@@ -1,0 +1,321 @@
+window.WildApp = window.WildApp || {};
+
+(function () {
+  function createTextures(gl) {
+    function makeTex(size, fn, repeat = true) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      fn(c.getContext('2d'), size);
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      return t;
+    }
+
+    const sand = makeTex(64, (g, s) => {
+      const bands = ['#8f331c','#b54426','#cb582d','#9e3b20','#732614','#c96234'];
+      for (let y = 0; y < s; y++) {
+        g.fillStyle = bands[Math.floor(y / 6) % bands.length];
+        g.fillRect(0, y, s, 1);
+        for (let x = 0; x < s; x += 2) {
+          if ((x * 7 + y * 13) % 11 === 0) { g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, y, 2, 1); }
+        }
+      }
+    });
+
+    const ground = makeTex(64, (g, s) => {
+      g.fillStyle = '#c46c3b'; g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 160; i++) {
+        g.fillStyle = i % 3 === 0 ? '#9c4e28' : (i % 5 === 0 ? '#5c6b3c' : '#d98852');
+        g.fillRect((i * 29) % s, (i * 43) % s, 3, 2);
+      }
+    });
+
+    const runes = makeTex(64, (g, s) => {
+      g.fillStyle = '#4e5b66'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#38434d'; for (let y = 0; y < s; y += 16) g.fillRect(0, y, s, 2);
+      g.fillStyle = '#22f7e0';
+      g.fillRect(26, 10, 12, 3); g.fillRect(30, 13, 4, 18);
+      g.fillRect(22, 24, 20, 3); g.fillRect(26, 36, 12, 12);
+    });
+
+    const wood = makeTex(64, (g, s) => {
+      g.fillStyle = '#6b4226'; g.fillRect(0, 0, s, s);
+      for (let y = 0; y < s; y += 8) {
+        g.fillStyle = '#452814'; g.fillRect(0, y, s, 1);
+        g.fillStyle = '#825232'; g.fillRect(0, y + 2, s, 2);
+      }
+    });
+
+    const water = makeTex(64, (g, s) => {
+      g.fillStyle = '#189c94'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#2dc4b8'; for (let i = 0; i < 24; i++) g.fillRect((i * 19) % s, (i * 11) % s, 10, 2);
+      g.fillStyle = '#8bf0e6'; for (let i = 0; i < 10; i++) g.fillRect((i * 27) % s, (i * 23) % s, 5, 1);
+    });
+
+    const waterfall = makeTex(64, (g, s) => {
+      g.fillStyle = '#2bb8b8'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#72ece8'; for (let x = 0; x < s; x += 6) g.fillRect(x, (x * 7) % 20, 3, 28);
+      g.fillStyle = '#e6fffe'; for (let x = 2; x < s; x += 11) g.fillRect(x, (x * 13) % 32, 2, 18);
+    });
+
+    const foam = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = 'rgba(235,255,255,0.85)'; g.beginPath(); g.arc(16, 16, 12, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(120,240,240,0.6)'; g.beginPath(); g.arc(16, 16, 15, 0, Math.PI * 2); g.fill();
+    }, false);
+
+    const cactus = makeTex(32, (g, s) => {
+      g.fillStyle = '#2f6e38'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#418f4b'; for (let x = 2; x < s; x += 6) g.fillRect(x, 0, 2, s);
+      g.fillStyle = '#d4e899'; for (let i = 0; i < 24; i++) g.fillRect((i * 13) % s, (i * 7) % s, 1, 1);
+    });
+
+    const pine = makeTex(32, (g, s) => {
+      g.fillStyle = '#21472c'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#2f633d'; for (let i = 0; i < 30; i++) g.fillRect((i * 11) % s, (i * 17) % s, 4, 3);
+    });
+
+    const rust = makeTex(32, (g, s) => {
+      g.fillStyle = '#5c3424'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#8a4c32'; g.fillRect(4, 4, 10, 6); g.fillRect(18, 16, 10, 8);
+    });
+
+    const bucket = makeTex(32, (g, s) => {
+      g.fillStyle = '#784828'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#4a2c16'; for (let x = 0; x < s; x += 6) g.fillRect(x, 0, 1, s);
+      g.fillStyle = '#3b424c'; g.fillRect(0, 4, s, 3); g.fillRect(0, 22, s, 3);
+    });
+
+    const lantern = makeTex(16, (g, s) => {
+      g.fillStyle = '#ffb703'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#fff3b0'; g.fillRect(4, 4, 8, 8);
+    });
+
+    function makeHeroSprite(pose) {
+      return makeTex(64, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        const isBob = pose === 'IDLE1';
+        const isCharge = pose === 'CHARGE';
+        const isStrike = pose === 'STRIKE';
+        const isPull = pose === 'PULL';
+        const bob = isBob ? 1 : (isPull ? 2 : 0);
+        const lean = isCharge ? 4 : (isStrike ? -5 : (isPull ? 3 : 0));
+        const wind = (isBob || isStrike) ? -1 : 1;
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+        if (isStrike) {
+          px(4, 14, 10, 2, '#fef08a');
+          px(2, 20, 8, 2, '#ffffff');
+          px(6, 28, 9, 2, '#38bdf8');
+        }
+
+        px(19 + (isStrike ? -2 : 0), 51, 9, 11, '#140b0e');
+        px(33 + (isPull ? 2 : 0), 50, 10, 12, '#140b0e');
+        px(21 + Math.round(lean * 0.4), 38, 17, 15, '#140b0e');
+        px(33 + lean, 32, 16, 15, '#140b0e');
+        px(22 + lean, 21 + bob, 19, 18, '#140b0e');
+        if (isCharge) px(34 + lean, 16 + bob, 10, 10, '#140b0e');
+        else if (isStrike) px(8, 19 + bob, 15, 7, '#140b0e');
+        else px(12 + lean, 24 + bob, 12, 7, '#140b0e');
+        px(34 + lean, 18 + bob, 18, 7, '#140b0e');
+        px(44 + lean, 21 + bob + wind, 10, 5, '#140b0e');
+        px(21 + lean, 10 + bob, 14, 12, '#140b0e');
+        px(16 + lean, 6 + bob, 23, 6, '#140b0e');
+        px(21 + lean, 3 + bob, 14, 5, '#140b0e');
+
+        const fBootX = 20 + (isStrike ? -2 : 0);
+        const bBootX = 34 + (isPull ? 2 : 0);
+        px(fBootX, 52, 7, 9, '#5c2c16'); px(fBootX, 52, 3, 7, '#7d3e20'); px(fBootX, 59, 7, 2, '#2a140a');
+        px(bBootX, 51, 8, 10, '#4a2311'); px(bBootX + 1, 51, 3, 7, '#6b341a'); px(bBootX, 59, 8, 2, '#2a140a');
+
+        const legX = Math.round(lean * 0.4);
+        px(22 + legX, 39, 6, 13, '#25334a'); px(23 + legX, 39, 2, 11, '#364969');
+        px(31 + legX, 39, 6, 12, '#1c2638'); px(33 + legX, 39, 2, 10, '#2b3b54');
+
+        const tailLen = (isStrike || isPull) ? 14 : (isBob ? 13 : 11);
+        px(34 + lean, 33 + bob, tailLen, 12, '#1e3a5f');
+        px(35 + lean, 34 + bob, 6, 10, '#294d7d');
+        px(34 + lean, 43 + bob, tailLen, 2, '#eab308');
+        px(33 + lean, 36 + bob, 3, 8, '#991b1b');
+
+        px(23 + lean, 22 + bob, 14, 13, '#1e3a5f');
+        px(25 + lean, 22 + bob, 5, 11, '#f3ead8');
+        px(24 + lean, 24 + bob, 12, 3, '#78350f');
+        px(29 + lean, 24 + bob, 3, 3, '#facc15');
+        px(34 + lean, 21 + bob, 6, 5, '#b91c1c');
+        px(35 + lean, 21 + bob, 4, 2, '#fbbf24');
+
+        px(22 + lean, 34 + bob, 15, 3, '#6b3416');
+        px(24 + lean, 34 + bob, 4, 3, '#facc15');
+        px(33 + lean, 35 + bob, 5, 6, '#854d0e');
+        px(34 + lean, 36 + bob, 3, 2, '#fde047');
+
+        if (isCharge) {
+          px(35 + lean, 18 + bob, 7, 7, '#294d7d');
+          px(39 + lean, 16 + bob, 4, 4, '#451a03');
+          px(40 + lean, 15 + bob, 3, 2, '#facc15');
+        } else if (isStrike) {
+          px(11, 20 + bob, 11, 4, '#294d7d');
+          px(9, 20 + bob, 4, 4, '#451a03');
+          px(9, 19 + bob, 3, 2, '#facc15');
+        } else {
+          px(15 + lean, 25 + bob, 9, 4, '#294d7d');
+          px(13 + lean, 25 + bob, 4, 4, '#451a03');
+          px(13 + lean, 24 + bob, 3, 2, '#facc15');
+        }
+
+        px(23 + lean, 19 + bob, 12, 3, '#dc2626');
+        px(25 + lean, 20 + bob, 8, 2, '#ef4444');
+        px(35 + lean, 19 + bob, 14, 4, '#b91c1c');
+        px(36 + lean, 19 + bob, 11, 2, '#ef4444');
+        px(45 + lean, 21 + bob + wind, 8, 3, '#991b1b');
+        px(46 + lean, 21 + bob + wind, 6, 1, '#ef4444');
+
+        px(22 + lean, 11 + bob, 11, 8, '#f4c7a1');
+        px(28 + lean, 12 + bob, 5, 7, '#d49a73');
+        px(23 + lean, 14 + bob, 2, 2, '#1e1b4b');
+        px(24 + lean, 14 + bob, 1, 1, '#ffffff');
+        px(20 + lean, 10 + bob, 4, 4, '#c2591b');
+        px(24 + lean, 10 + bob, 10, 3, '#d97724');
+        px(31 + lean, 12 + bob, 4, 6, '#9a4012');
+
+        px(17 + lean, 7 + bob, 21, 3, '#5c2c16');
+        px(18 + lean, 7 + bob, 18, 1, '#854222');
+        px(22 + lean, 4 + bob, 12, 4, '#4a2210');
+        px(22 + lean, 6 + bob, 12, 2, '#dc2626');
+        px(23 + lean, 6 + bob, 3, 2, '#facc15');
+      }, false);
+    }
+
+    const particle = makeTex(16, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#ffffff'; g.fillRect(4, 4, 8, 8);
+      g.fillStyle = '#bae6fd'; g.fillRect(6, 2, 4, 12); g.fillRect(2, 6, 12, 4);
+    }, false);
+
+    const firefly = makeTex(16, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = 'rgba(253, 224, 71, 0.35)'; g.fillRect(2, 2, 12, 12);
+      g.fillStyle = '#fef08a'; g.fillRect(6, 6, 4, 4);
+    }, false);
+
+    const alert = makeTex(16, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#140b0e'; g.fillRect(5, 1, 6, 10); g.fillRect(5, 12, 6, 3);
+      g.fillStyle = '#ef4444'; g.fillRect(6, 2, 4, 8); g.fillRect(6, 13, 4, 2);
+      g.fillStyle = '#fef08a'; g.fillRect(7, 2, 2, 6);
+    }, false);
+
+    const targetRing = makeTex(64, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 24, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 2; g.beginPath(); g.arc(32, 32, 13, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#ffffff';
+      g.fillRect(30, 2, 4, 8); g.fillRect(30, 54, 4, 8);
+      g.fillRect(2, 30, 8, 4); g.fillRect(54, 30, 8, 4); g.fillRect(30, 30, 4, 4);
+    }, false);
+
+    const impactStar = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#fb923c';
+      g.beginPath(); g.moveTo(16,0); g.lineTo(20,12); g.lineTo(32,16); g.lineTo(20,20);
+      g.lineTo(16,32); g.lineTo(12,20); g.lineTo(0,16); g.lineTo(12,12); g.closePath(); g.fill();
+      g.fillStyle = '#fef08a';
+      g.beginPath(); g.moveTo(16,5); g.lineTo(19,13); g.lineTo(27,16); g.lineTo(19,19);
+      g.lineTo(16,27); g.lineTo(13,19); g.lineTo(5,16); g.lineTo(13,13); g.closePath(); g.fill();
+      g.fillStyle = '#ffffff'; g.fillRect(13, 13, 6, 6);
+    }, false);
+
+    const dirArrow = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#140b0e';
+      g.beginPath(); g.moveTo(2,10); g.lineTo(15,10); g.lineTo(15,3); g.lineTo(31,16); g.lineTo(15,29); g.lineTo(15,22); g.lineTo(2,22); g.closePath(); g.fill();
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.moveTo(4,12); g.lineTo(17,12); g.lineTo(17,7); g.lineTo(28,16); g.lineTo(17,25); g.lineTo(17,20); g.lineTo(4,20); g.closePath(); g.fill();
+    }, false);
+
+    const reelCue = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#140b0e';
+      g.beginPath(); g.moveTo(5,4); g.lineTo(16,14); g.lineTo(27,4); g.lineTo(27,11); g.lineTo(16,21); g.lineTo(5,11); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(5,14); g.lineTo(16,24); g.lineTo(27,14); g.lineTo(27,21); g.lineTo(16,31); g.lineTo(5,21); g.closePath(); g.fill();
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.moveTo(7,6); g.lineTo(16,14); g.lineTo(25,6); g.lineTo(25,10); g.lineTo(16,18); g.lineTo(7,10); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(7,16); g.lineTo(16,24); g.lineTo(25,16); g.lineTo(25,20); g.lineTo(16,28); g.lineTo(7,20); g.closePath(); g.fill();
+    }, false);
+
+    function makeBrightFishTex(shape) {
+      return makeTex(32, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        if (shape === 'sleek') {
+          g.fillStyle = '#ffffff'; g.fillRect(8,12,16,8); g.fillRect(12,10,8,12); g.fillRect(3,10,5,12); g.fillRect(24,13,5,6);
+          g.fillStyle = '#d1d5db'; g.fillRect(10,16,14,4);
+        } else if (shape === 'chunky') {
+          g.fillStyle = '#ffffff'; g.fillRect(8,9,16,14); g.fillRect(11,7,10,18); g.fillRect(3,9,5,14); g.fillRect(24,11,5,10);
+          g.fillStyle = '#cbd5e1'; g.fillRect(10,17,14,5);
+        } else if (shape === 'catfish') {
+          g.fillStyle = '#ffffff'; g.fillRect(6,10,16,12); g.fillRect(20,8,7,16); g.fillRect(2,12,4,8);
+          g.fillStyle = '#e2e8f0'; g.fillRect(26,7,4,2); g.fillRect(26,23,4,2);
+        } else if (shape === 'eel') {
+          g.fillStyle = '#ffffff'; g.fillRect(2,13,8,6); g.fillRect(9,11,8,6); g.fillRect(16,14,8,6); g.fillRect(23,12,7,6);
+        } else {
+          g.fillStyle = '#ffffff'; g.fillRect(6,8,19,16); g.fillRect(12,5,9,4); g.fillRect(2,7,5,18); g.fillRect(25,10,5,12);
+        }
+        g.fillStyle = '#111827'; g.fillRect(24, 13, 2, 2);
+      }, false);
+    }
+
+    const fishSleek = makeTex(32, (g, s) => {
+      g.clearRect(0,0,s,s); g.fillStyle='#032429';
+      g.fillRect(8,13,16,6); g.fillRect(12,12,8,8); g.fillRect(4,11,4,10); g.fillRect(24,14,4,4);
+    }, false);
+    const fishChunky = makeTex(32, (g, s) => {
+      g.clearRect(0,0,s,s); g.fillStyle='#021d1a';
+      g.fillRect(8,10,16,12); g.fillRect(11,8,10,16); g.fillRect(3,10,5,12); g.fillRect(24,12,4,8);
+    }, false);
+    const fishCatfish = makeTex(32, (g, s) => {
+      g.clearRect(0,0,s,s); g.fillStyle='#0b1b1c';
+      g.fillRect(6,11,16,10); g.fillRect(20,9,6,14); g.fillRect(2,13,4,6);
+      g.fillRect(26,8,4,2); g.fillRect(26,22,4,2);
+    }, false);
+    const fishEel = makeTex(32, (g, s) => {
+      g.clearRect(0,0,s,s); g.fillStyle='#042f40';
+      g.fillRect(2,14,8,4); g.fillRect(9,12,8,4); g.fillRect(16,15,8,4); g.fillRect(23,13,7,5);
+      g.fillStyle='#22f7e0'; g.fillRect(6,15,20,1);
+    }, false);
+    const fishGiant = makeTex(32, (g, s) => {
+      g.clearRect(0,0,s,s); g.fillStyle='#19092b';
+      g.fillRect(7,9,18,14); g.fillRect(12,6,8,3); g.fillRect(2,8,5,16); g.fillRect(25,11,5,10);
+      g.fillStyle='#ffd166'; g.fillRect(12,15,10,2);
+    }, false);
+
+    const bird = makeTex(16, (g, s) => {
+      g.clearRect(0,0,s,s); g.fillStyle='#3b2416';
+      g.fillRect(2,6,4,2); g.fillRect(6,8,4,3); g.fillRect(10,6,4,2);
+    }, false);
+
+    return {
+      sand, ground, runes, wood, water, waterfall, foam, cactus, pine, rust, bucket, lantern,
+      heroIdle0: makeHeroSprite('IDLE0'),
+      heroIdle1: makeHeroSprite('IDLE1'),
+      heroCharge: makeHeroSprite('CHARGE'),
+      heroStrike: makeHeroSprite('STRIKE'),
+      heroPull: makeHeroSprite('PULL'),
+      particle, firefly, alert, targetRing, impactStar, dirArrow, reelCue,
+      fishSleek, fishChunky, fishCatfish, fishEel, fishGiant,
+      caughtSleek: makeBrightFishTex('sleek'),
+      caughtChunky: makeBrightFishTex('chunky'),
+      caughtCatfish: makeBrightFishTex('catfish'),
+      caughtEel: makeBrightFishTex('eel'),
+      caughtGiant: makeBrightFishTex('giant'),
+      bird
+    };
+  }
+
+  window.WildApp.Textures = { createTextures };
+})();

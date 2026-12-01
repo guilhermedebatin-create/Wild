@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Wild Waters — Cânion de Filgaia (Protótipo 3D PS1)</title>
+  <link rel="stylesheet" href="prototype/styles.css">
+</head>
+<body class="no-select">
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="brand-title">🎣 Wild Waters 3D (PS1)</span>
+        <span id="timeBadge" class="badge">☀️ Dia</span>
+      </div>
+      <div class="toolbar">
+        <button id="btnAudio" class="btn-tool">🔊 Som: ON</button>
+        <button id="btnCamPreset" class="btn-tool">🎥 Câmera</button>
+        <button id="btnPs1" class="btn-tool">📺 PS1: ON</button>
+        <button id="btnBase" class="btn-primary">🏕️ Base (Vender & Dia/Noite)</button>
+      </div>
+    </header>
+
+    <!-- 16:9 3D Viewport -->
+    <main class="viewport-frame">
+      <canvas id="glCanvas" width="320" height="180" class="gl-canvas pixelated"></canvas>
+
+      <!-- HUD Overlay -->
+      <div class="hud-layer">
+        <!-- Top Row -->
+        <div class="hud-top">
+          <div class="hud-stats">
+            <div class="stats-row">
+              <span class="stat-coins">🪙 <span id="hudCoins">0</span></span>
+              <span class="stat-bucket">🪣 Balde: <span id="hudBucket">0/5</span></span>
+            </div>
+            <div id="hudHint" class="hud-hint">Clique e segure na ÁGUA para mirar e arremessar • Solte no VERDE!</div>
+          </div>
+
+          <div id="hudFightBox" class="fight-box hidden">
+            <div class="fight-header">
+              <span class="text-amber">TENSÃO</span>
+              <span id="hudDistance" class="text-emerald">12.0m</span>
+            </div>
+            <div class="meter-track">
+              <div id="tensionFill" class="meter-fill bg-emerald" style="width: 20%"></div>
+            </div>
+            <div id="fishDirHint" class="fish-dir-hint">Segure RECOLHER!</div>
+          </div>
+        </div>
+
+        <!-- Center Banner & Cast Bar -->
+        <div class="hud-center">
+          <div id="centerBanner" class="center-banner hidden">⚡ TÉCNICA!</div>
+
+          <div id="castBarWrap" class="cast-wrap hidden">
+            <div class="cast-header">
+              <span id="castStateTxt" class="text-amber">🟡 MAIS FORÇA</span>
+              <span id="castPct" class="text-white">0%</span>
+            </div>
+            <div class="cast-track">
+              <div id="castSweetSpot" class="cast-sweet-spot" style="left: 30%; width: 28%"></div>
+              <div id="castFill" class="cast-fill bg-amber" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Touch Controls -->
+        <div class="hud-bottom">
+          <div id="rodPad" class="rod-pad">
+            <div id="rodKnob" class="rod-knob">🎣</div>
+            <span class="pad-label">SWIPE/VARA</span>
+          </div>
+
+          <button id="reelBtn" class="reel-btn">
+            <span id="reelIcon" class="reel-icon">🎯</span>
+            <span id="reelLabel">ARREMESSAR</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal -->
+      <div id="modalOverlay" class="modal-overlay hidden">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3 id="modalTitle" class="modal-title">🐟 Peixe Capturado!</h3>
+            <span id="modalBadge" class="modal-badge">REAL</span>
+          </div>
+          <p id="modalBody" class="modal-body"></p>
+          <div id="modalList" class="modal-list"></div>
+          <div id="modalActions" class="modal-actions"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer Controls Guide -->
+    <footer class="footer-guide">
+      <span>
+        <b>Controles:</b> Clique/Segure na <b>água</b> (ou <code>Espaço</code>) p/ arremessar e recolher •
+        <code>WASD</code> / Controle Esquerdo = Técnicas (<i>Twitch, Pulo Duplo, Queda</i>) &amp; Inclinar Vara •
+        Arraste o céu p/ girar câmera
+      </span>
+    </footer>
+  </div>
+
+  <!-- Modular Prototype Scripts (compatible with both file:// and HTTPS) -->
+  <script defer src="prototype/audio.js"></script>
+  <script defer src="prototype/shaders.js"></script>
+  <script defer src="prototype/textures.js"></script>
+  <script defer src="prototype/world3d.js"></script>
+  <script defer src="prototype/game.js"></script>
+</body>
+</html>
