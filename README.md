@@ -11,15 +11,21 @@ Wild/
 ├── GDD.md                 # Documento completo de Design do Jogo
 ├── index.html             # Protótipo 3D jogável (pronto para GitHub Pages / Netlify / Cloudflare)
 ├── prototype/             # Módulos separados do protótipo 3D (fácil manutenção!)
-│   ├── styles.css         # Estilos responsivos (Desktop + Mobile paisagem)
-│   ├── audio.js           # Áudio procedural (cachoeira, splash, fisgada, violão western)
-│   ├── shaders.js         # Shaders WebGL PS1 (vertex snapping, dithering, água e neblina)
-│   ├── textures.js        # Texturas pixeladas e sprites Wild Arms 2 (64x64 multi-pose)
-│   ├── world3d.js         # Malhas 3D do cânion, cachoeira, cactos, árvores, píer e balde
-│   └── game.js            # Loop principal, mira 3D, técnicas Swipe, briga e saltos
+│   ├── styles.css         # Estilos responsivos, HUD limpo, barras verticais paralelas e modais
+│   ├── audio.js           # Áudio procedural (cachoeira, chuva/vento, sonar, ritmo, briga e violão western)
+│   ├── shaders.js         # Shaders WebGL PS1 (vertex snapping, dithering, água animada e neblina)
+│   ├── textures.js        # Texturas pixeladas, silhuetas de peixes lendários e sprites multi-pose
+│   ├── world3d.js         # Malhas 3D do cânion, ruínas antigas, alavanca e Golem da Cachoeira
+│   └── game.js            # Loop principal, sonar local, técnicas no ritmo, chefes lendários, bestiário e save
 ├── UnityProject/          # Pasta reservada para o projeto oficial na Unity (Android & iOS)
 └── .gitignore             # Ignora pastas temporárias da Unity (Library/, Temp/, Builds/, etc.)
 ```
+
+## ✨ Recursos Implementados no Protótipo Web
+
+* **Evento Interativo — Golem da Cachoeira:** Acerte a alavanca antiga próxima à cachoeira com a isca para abrir o mecanismo subterrâneo, despertar o Golem ancestral e liberar o Poço da Cachoeira.
+* **Sistema Rítmico Estilo *Breath of Fire IV* (`TECH 0 → TECH 4 ★`):** Cadência precisa com barras verticais paralelas de **Tensão (`TENS`)** e **Sincronia (`SINC`)**, sonar local por região da água, 4 classes de iscas (`Popper`, `Minnow`, `Jigger`, `Colher Rúnica`) e câmera lenta na fisgada.
+* **Habitats, Clima e Exploração:** Peixes normais no canal central e lendários em zonas exclusivas (com silhueta distinta, câmera de chefe e ataques especiais), cardumes de bolhas dinâmicos, clima (`Limpo`/`Vento`/`Chuva`), ciclo Dia/Noite, encomendas no Golem-Mercador R-02, Bestiário, Menu centralizado, apresentação do peixe na mão do personagem com card lateral minimalista e salvamento automático em `localStorage`.
 
 ---
 
@@ -30,7 +36,7 @@ Wild/
 2. No terminal dentro desta pasta (`c:\Users\Domus\Desktop\Wild`), execute:
    ```bash
    git add .
-   git commit -m "Estrutura inicial: GDD e prototipo 3D modular"
+   git commit -m "Protótipo 3D Wild Waters: Golem da Cachoeira, ritmo BoF4, lendários e HUD atualizado"
    git branch -M main
    git remote add origin https://github.com/SEU_USUARIO/wild-waters.git
    git push -u origin main
@@ -48,8 +54,12 @@ Como `index.html` e `prototype/` não dependem de servidor backend nem de CDNs e
 ---
 
 ## 🎮 Controles do Protótipo Web
-* **Mirar e Arremessar:** Clique/toque e segure **direto na água** (ou use `WASD` + segure `Espaço` / `ARREMESSAR`). Solte quando o círculo 3D estiver **🟢 Verde**!
-* **Técnicas (Antes da fisgada):** Faça Swipes rápidos no controle esquerdo ou aperte `W/A/S/D` (`⬇` para peixes de fundo, 2 swipes rápidos para Pulo Duplo).
+* **Mirar e Arremessar:** Clique/toque e segure **direto na água** (ou use `Espaço` / `ARREMESSAR`). Solte quando o medidor estiver na faixa **🟢 Verde**! Arraste no cenário para girar a câmera.
+* **Técnicas no Ritmo (Antes da fisgada):** Execute os comandos na janela verde da barra vertical **`SINC`** (`A ↔ D` Twitching, `W → W` Pulo Duplo, `S → S` Queda Funda ou toques em `Espaço` Stop & Go) ou deslize no controle esquerdo (`SWIPE/VARA`).
+* **Relançar Isca:** `R` ou botão **`Relançar (R)`** recolhe e libera um novo arremesso imediato.
+* **Trocar Isca / Menu / Bestiário:** `L` ou `1-4` troca a isca equipada • `M` (ou botão **`MENU`** ao lado de `ARREMESSAR`) abre moedas, balde, encomenda e atalhos • `B` abre o **Bestiário**.
+* **Explorar Acampamento:** `Q` (ou **`Guardar Vara`**) alterna para caminhada (`WASD` / clique no chão) e `E` (ou clique no **Golem-Mercador R-02** / **Fogueira**) abre a loja de upgrades ou descansa para trocar Dia/Noite.
 * **Fisgar & Briga:** Quando aparecer **`! MORDEU!`**, aperte **`FISGAR!`** (`Espaço`).
   * **🟢 Peixe calmo:** Segure **`PUXAR!`** (`Espaço`).
-  * **⚠️ Puxando para o lado:** **Solte** o botão e incline a vara (`A`/`D` ou arraste o controle esquerdo) na **mesma direção** da seta!
+  * **⚠️ Puxando para o lado:** **Solte** o botão e incline a vara (`A`/`D` ou arraste o controle esquerdo) na **mesma direção** da seta para aliviar a barra vertical **`TENS`**.
+  * **⚡ Salto no ar:** Aperte `Espaço` no momento do salto para um **Puxão Crítico**.
