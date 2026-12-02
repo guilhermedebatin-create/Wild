@@ -13,27 +13,28 @@ window.WildApp = window.WildApp || {};
 
   const ROBOT_POS = { x: 6.45, y: 1.31, z: -0.65 };
   const CAMPFIRE_POS = { x: 5.75, y: 1.31, z: 0.65 };
+  const BUCKET_POS = { x: 2.35, y: 0.76, z: 0.55 };
   const LEVER_POS = { x: -1.65, y: 0.86, z: -5.65 };
   const GOLEM_POS = { x: -4.3, y: 0.14, z: -7.3 };
 
-  const BOF_SPAM_SEC = 0.28;
-  const BOF_SWEET_MIN = 0.42;
-  const BOF_SWEET_MAX = 0.78;
-  const BOF_BAR_MAX = 1.15;
-  const BOF_GRACE_SEC = 1.32;
-  const BOF_DECAY_RATE = 0.78;
+  const BOF_SPAM_SEC = 0.34;
+  const BOF_SWEET_MIN = 0.58;
+  const BOF_SWEET_MAX = 1.24;
+  const BOF_BAR_MAX = 1.85;
+  const BOF_GRACE_SEC = 2.15;
+  const BOF_DECAY_RATE = 0.45;
   const SAVE_KEY = 'wild_waters_save_v1';
-  const NORMAL_ZONE = { minX: -6.1, maxX: -0.35, minZ: -4.1, maxZ: 5.2 };
+  const NORMAL_ZONE = { minX: -11.2, maxX: -0.55, minZ: -4.2, maxZ: 8.2 };
   const LEGEND_ZONES = {
-    ruins_abyss: { name: 'Abismo das Ruínas (Oeste)', minX: -8.9, maxX: -6.5, minZ: -3.2, maxZ: 3.8 },
-    golem_pool:  { name: 'Poço da Cachoeira (Golem)', minX: -5.8, maxX: -1.2, minZ: -7.8, maxZ: -4.8 }
+    ruins_abyss: { name: 'Abismo das Ruínas (Oeste)', minX: -15.6, maxX: -11.6, minZ: -4.0, maxZ: 5.5 },
+    golem_pool:  { name: 'Poço da Cachoeira (Golem)', minX: -5.8, maxX: -1.2, minZ: -8.2, maxZ: -4.8 }
   };
 
   const RODS = [
-    { id:'bamboo', name:'Vara de Bambu', short:'Bambu', price:0, owned:true, maxDist:7.8, tensionMult:1.0, reelMult:1.0, tol:0.14, tint:[0.92,0.76,0.42], desc:'Leve e confiável para começar.' },
-    { id:'filgaia', name:'Vara Flexível Filgaia', short:'Filgaia', price:0, owned:true, maxDist:9.4, tensionMult:0.85, reelMult:1.15, tol:0.15, tint:[0.45,0.78,0.95], desc:'Mais alcance e controle suave de linha.' },
-    { id:'steam', name:'Vara Reforçada a Vapor', short:'Vapor', price:150, owned:false, maxDist:10.8, tensionMult:0.72, reelMult:1.30, tol:0.16, tint:[0.95,0.45,0.25], desc:'Carretilha veloz para peixes médios e grandes.' },
-    { id:'rune', name:'Vara Ancestral das Runas', short:'Runas', price:400, owned:false, maxDist:12.5, tensionMult:0.58, reelMult:1.45, tol:0.18, tint:[0.22,0.98,0.92], desc:'Relíquia de Filgaia. Domina os peixes lendários.' }
+    { id:'bamboo', name:'Vara de Bambu', short:'Bambu', price:0, owned:true, maxDist:8.0, tensionMult:1.0, reelMult:1.0, tol:0.14, tint:[0.92,0.76,0.42], desc:'Leve para começar na margem do píer.' },
+    { id:'filgaia', name:'Vara Flexível Filgaia', short:'Filgaia', price:0, owned:true, maxDist:11.0, tensionMult:0.85, reelMult:1.15, tol:0.15, tint:[0.45,0.78,0.95], desc:'Mais alcance pelo canal central e controle suave.' },
+    { id:'steam', name:'Vara Reforçada a Vapor', short:'Vapor', price:150, owned:false, maxDist:15.5, tensionMult:0.72, reelMult:1.30, tol:0.16, tint:[0.95,0.45,0.25], desc:'Alcança as águas fundas e a borda das ruínas.' },
+    { id:'rune', name:'Vara Ancestral das Runas', short:'Runas', price:400, owned:false, maxDist:21.0, tensionMult:0.58, reelMult:1.45, tol:0.18, tint:[0.22,0.98,0.92], desc:'Relíquia de Filgaia. Alcança todo o lago e os lendários.' }
   ];
 
   const LURES = [
@@ -114,7 +115,7 @@ window.WildApp = window.WildApp || {};
   ];
 
   const game = {
-    isNight: false, ps1Filter: true, coins: 0, bucket: [],
+    isNight: false, ps1Filter: true, showSonar: false, coins: 0, bucket: [],
     rods: RODS, equippedRod: RODS[0],
     lures: LURES, equippedLure: LURES[1],
     rodEquipped: true,
@@ -136,13 +137,13 @@ window.WildApp = window.WildApp || {};
     techCombo: { seq: [], timer: 0, activeTech: null, activeTimer: 0 },
     tech: {
       score: 0, level: 0, lastInputAt: 0, elapsed: 0, graceTimer: 0,
-      reelDownAt: 0, style: null, lastDir: null, streak: 0,
+      reelDownAt: 0, style: null, lastDir: null, lastScoredStyle: null, sameStyleCount: 0, streak: 0,
       feedback: 'Ritmo: A/D/W/S ou toque Espaço',
       feedbackKind: 'idle', feedbackTimer: 0, sparkTimer: 0
     },
     fakeBite: { fish: null, timer: 0, cooldown: 0 },
     castPower: 0, castDir: 1, lastCastZone: 'YELLOW',
-    aim: { x: -3.2, z: -0.4, reqPower: 0.45 },
+    aim: { x: -3.2, z: -0.4, reqPower: 0.45, outOfRange: false },
     lure: { x: 0.4, y: 1.5, z: 0.05, vx: 0, vy: 0, vz: 0, splash: 0, wakeTimer: 0 },
     rodTilt: 0, padY: 0, reeling: false, swipeHist: [],
     fishes: [],
@@ -168,6 +169,10 @@ window.WildApp = window.WildApp || {};
     shakeTimer: 0,
     shakePower: 0,
     techWave: 0,
+    aimZoneState: { lastText: '', timer: 0 },
+    techPop: { tex: null, x: 0, y: 0, z: 0, timer: 0, maxTimer: 0.9, tint: [1, 1, 1] },
+    hitstopTimer: 0,
+    fpAimKind: 'off',
     particles: [],
     fireflies: Array.from({ length: 14 }, (_, i) => ({
       x: -7.0 + (i % 7) * 1.4, y: 0.45 + (i % 3) * 0.45, z: -5.5 + Math.floor(i / 7) * 5.0, ph: i * 1.3
@@ -187,9 +192,9 @@ window.WildApp = window.WildApp || {};
       ph: i * 1.7, spd: 2.0 + (i % 4) * 0.85,
       sz: 0.34 + (i % 3) * 0.16
     })),
-    waterGlints: Array.from({ length: 16 }, (_, i) => ({
-      x: -8.5 + ((i * 37) % 17) * 0.50,
-      z: -7.5 + ((i * 53) % 19) * 0.72,
+    waterGlints: Array.from({ length: 22 }, (_, i) => ({
+      x: -15.5 + ((i * 41) % 23) * 0.68,
+      z: -8.5 + ((i * 53) % 25) * 0.70,
       ph: i * 1.1, spd: 2.5 + (i % 5) * 0.7,
       sz: 0.22 + (i % 3) * 0.08
     })),
@@ -211,11 +216,76 @@ window.WildApp = window.WildApp || {};
       phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0,
       runeGlow: 0.15, dustTimer: 0
     },
+    birdThief: {
+      state: 'IDLE',
+      x: -4.8, y: 5.5, z: -3.5,
+      startX: -4.8, startY: 5.5, startZ: -3.5,
+      vx: 0, vy: 0, vz: 0,
+      t: 0, dur: 4.2,
+      cooldown: 4.5,
+      stolenFish: null
+    },
     savedCam: null,
     camRestoreTimer: 0
   };
 
-  let camYaw = 0.40, camPitch = 0.36, camDist = 10.6, camTarget = [-0.9, 0.9, -1.2], camPreset = 0;
+  let camYaw = 0.44, camPitch = 0.38, camDist = 12.6, camTarget = [-2.2, 0.9, -0.8], camPreset = 0;
+  let fpMode = false, lastThirdPreset = 0, fpYaw = 1.38, fpPitch = -0.30;
+
+  function lerpAngle(a, b, k) {
+    let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    return a + d * k;
+  }
+
+  function getCameraPose(t = 0, sx = 0, sy = 0) {
+    let ex, ey, ez, tx, ty, tz, fx, fy, fz;
+    if (fpMode) {
+      const headBob = (!game.rodEquipped && game.player.moving) ? Math.sin(game.player.walkPhase * 2) * 0.045 : Math.sin(t * 1.8) * 0.012;
+      ex = game.player.x + sx;
+      ey = game.player.y + 1.38 + headBob + sy;
+      ez = game.player.z;
+      fx = -Math.sin(fpYaw) * Math.cos(fpPitch);
+      fy = Math.sin(fpPitch);
+      fz = -Math.cos(fpYaw) * Math.cos(fpPitch);
+      tx = ex + fx; ty = ey + fy; tz = ez + fz;
+    } else {
+      ex = camTarget[0] + Math.sin(camYaw) * Math.cos(camPitch) * camDist + sx;
+      ey = camTarget[1] + Math.sin(camPitch) * camDist + sy;
+      ez = camTarget[2] + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+      tx = camTarget[0] + sx; ty = camTarget[1] + sy; tz = camTarget[2];
+      fx = tx - ex; fy = ty - ey; fz = tz - ez;
+      const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+    }
+    let rx = -fz, ry = 0, rz = fx;
+    const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+    const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+    return { ex, ey, ez, tx, ty, tz, fx, fy, fz, rx, ry, rz, ux, uy, uz };
+  }
+
+  function applyCamPreset(p) {
+    camPreset = p;
+    game.camRestoreTimer = 0;
+    const btn = document.getElementById('btnCamPreset');
+    if (p === 3) {
+      fpMode = true;
+      if (game.rodEquipped && game.state === 'IDLE') { fpYaw = 1.38; fpPitch = -0.30; }
+      btn.innerText = '👁️ 1ª Pessoa';
+    } else {
+      fpMode = false;
+      lastThirdPreset = p;
+      if (p === 0) { camYaw = 0.44; camPitch = 0.38; camDist = 12.6; camTarget = [-2.2, 0.9, -0.8]; }
+      else if (p === 1) { camYaw = -0.45; camPitch = 0.45; camDist = 14.2; camTarget = [-3.6, 1.3, -2.6]; }
+      else { camYaw = 2.45; camPitch = 0.34; camDist = 9.2; camTarget = [6.3, 2.0, -0.5]; }
+      btn.innerText = '🎥 Câmera';
+    }
+  }
+
+  function toggleFirstPerson() {
+    applyCamPreset(fpMode ? lastThirdPreset : 3);
+    Audio.playUiBlip(fpMode ? 760 : 580);
+    showBanner(fpMode ? '👁️ 1ª Pessoa (Arraste p/ olhar, Espaço p/ lançar)' : '🎥 3ª Pessoa', 1.5);
+    updateHUD();
+  }
 
   function getBucketMax() { return [5, 8, 12, 16, 20][game.upgrades.bucketLv] || 5; }
   function getReelMult() { return game.equippedRod.reelMult * (1 + game.upgrades.reelLv * 0.15); }
@@ -240,9 +310,28 @@ window.WildApp = window.WildApp || {};
     game.techCombo = { seq: [], timer: 0, activeTech: null, activeTimer: 0 };
     game.tech = {
       score: 0, level: 0, lastInputAt: 0, elapsed: 0, graceTimer: 0,
-      reelDownAt: 0, style: null, lastDir: null, streak: 0,
+      reelDownAt: 0, style: null, lastDir: null, lastScoredStyle: null, sameStyleCount: 0, streak: 0,
       feedback: 'Ritmo: A/D/W/S ou toque Espaço',
       feedbackKind: 'idle', feedbackTimer: 0, sparkTimer: 0
+    };
+  }
+
+  function getTechWindow(lv = game.tech.level) {
+    const table = [
+      { min: 0.45, max: 1.35, spam: 0.26, grace: 2.25 },
+      { min: 0.58, max: 1.24, spam: 0.34, grace: 2.05 },
+      { min: 0.68, max: 1.18, spam: 0.40, grace: 1.90 },
+      { min: 0.74, max: 1.14, spam: 0.44, grace: 1.80 },
+      { min: 0.78, max: 1.12, spam: 0.48, grace: 1.70 }
+    ];
+    const base = table[Math.min(4, Math.max(0, lv))];
+    const lr = game.equippedLure;
+    const extra = lr.id === 'rune' ? 0.10 : 0;
+    return {
+      min: Math.max(base.spam + 0.05, base.min - extra * 0.5),
+      max: Math.min(BOF_BAR_MAX - 0.05, base.max + extra * 0.5),
+      spam: base.spam,
+      grace: base.grace + (lr.graceBonus || 0)
     };
   }
 
@@ -318,6 +407,7 @@ window.WildApp = window.WildApp || {};
       const data = {
         coins: game.coins,
         isNight: game.isNight,
+        showSonar: !!game.showSonar,
         upgrades: game.upgrades,
         ownedRods: game.rods.filter(r => r.owned).map(r => r.id),
         equippedRodId: game.equippedRod.id,
@@ -344,6 +434,7 @@ window.WildApp = window.WildApp || {};
       if (!data || typeof data !== 'object') return;
       if (typeof data.coins === 'number') game.coins = Math.max(0, Math.floor(data.coins));
       if (typeof data.isNight === 'boolean') game.isNight = data.isNight;
+      if (typeof data.showSonar === 'boolean') game.showSonar = data.showSonar;
       if (data.upgrades && typeof data.upgrades === 'object') {
         Object.keys(game.upgrades).forEach(k => {
           if (typeof data.upgrades[k] === 'number') game.upgrades[k] = data.upgrades[k];
@@ -461,7 +552,7 @@ window.WildApp = window.WildApp || {};
 
   function openBestiaryModal() {
     Audio.playUiBlip();
-    document.getElementById('modalCard').classList.remove('modal-card-lg');
+    document.getElementById('modalCard').classList.add('modal-card-lg');
     const entries = Object.values(game.bestiary);
     const disc = entries.filter(e => e && e.count > 0).length;
     const totalCatches = entries.reduce((s, e) => s + (e ? e.count : 0), 0);
@@ -475,6 +566,7 @@ window.WildApp = window.WildApp || {};
 
     const list = document.getElementById('modalList');
     list.innerHTML = '';
+    list.classList.add('modal-list-grid');
     SPECIES.forEach(sp => {
       const rec = game.bestiary[sp.id];
       const found = rec && rec.count > 0;
@@ -672,10 +764,19 @@ window.WildApp = window.WildApp || {};
     ctx.fillRect(cx - 1, ly + 1, 3, 2);
   }
 
+  const TECH_PILLS = [
+    { id: 'techRowTwitch', key: 'TWITCHING', icon: '⚡', label: 'A↔D', seqDirs: ['LEFT', 'RIGHT'] },
+    { id: 'techRowDouble', key: 'PULO_DUPLO', icon: '⬆️', label: 'W→W', seqDirs: ['UP'] },
+    { id: 'techRowDrop', key: 'QUEDA_FUNDO', icon: '⬇️', label: 'S→S', seqDirs: ['DOWN'] },
+    { id: 'techRowStopGo', key: 'STOP_GO', icon: '🌊', label: 'ESP', seqDirs: ['REEL'] }
+  ];
+
   function updateDepthHUD() {
-    const radarR = 2.45;
-    const lureReg = getWaterRegion(game.lure.x, game.lure.z);
-    drawDepthSonar(radarR, lureReg);
+    if (game.showSonar) {
+      const radarR = 2.45;
+      const lureReg = getWaterRegion(game.lure.x, game.lure.z);
+      drawDepthSonar(radarR, lureReg);
+    }
     updateTechHUD();
   }
 
@@ -694,10 +795,43 @@ window.WildApp = window.WildApp || {};
       cur.style.opacity = '0.45';
     }
 
-    const lr = game.equippedLure;
+    const tw = getTechWindow();
     const swEl = document.getElementById('rhythmSweet');
-    swEl.style.bottom = `${((lr.sweetMin / BOF_BAR_MAX) * 100).toFixed(1)}%`;
-    swEl.style.height = `${(((lr.sweetMax - lr.sweetMin) / BOF_BAR_MAX) * 100).toFixed(1)}%`;
+    swEl.style.bottom = `${((tw.min / BOF_BAR_MAX) * 100).toFixed(1)}%`;
+    swEl.style.height = `${(((tw.max - tw.min) / BOF_BAR_MAX) * 100).toFixed(1)}%`;
+
+    const inSweet = game.tech.lastInputAt > 0 && game.tech.elapsed >= tw.min && game.tech.elapsed <= tw.max;
+    swEl.classList.toggle('rhythm-sweet-hot', inSweet);
+
+    const hintEl = document.getElementById('techSyncHint');
+    if (game.tech.feedbackTimer > 0.35 && game.tech.feedbackKind === 'warn') {
+      hintEl.innerText = game.tech.feedback.includes('Mesma')
+        ? '↺ VARIE!'
+        : (game.tech.feedback.includes('Adiantado') ? '⚠️ CEDO' : '⚠️ RITMO');
+      hintEl.className = 'tech-sync-hint tech-sync-warn';
+    } else if (game.tech.feedbackTimer > 0.45 && game.tech.feedbackKind === 'perfect') {
+      hintEl.innerText = '✨ +TECH';
+      hintEl.className = 'tech-sync-hint tech-sync-ok';
+    } else if (inSweet) {
+      hintEl.innerText = '🟢 AGORA!';
+      hintEl.className = 'tech-sync-hint tech-sync-now';
+    } else if (game.tech.lastInputAt > 0 && game.tech.elapsed < tw.min) {
+      hintEl.innerText = 'ESPERE';
+      hintEl.className = 'tech-sync-hint';
+    } else {
+      hintEl.innerText = 'INICIE';
+      hintEl.className = 'tech-sync-hint';
+    }
+
+    TECH_PILLS.forEach(p => {
+      const el = document.getElementById(p.id);
+      const isUsed = lv >= 1 && game.tech.lastScoredStyle === p.key;
+      const isActive = game.techCombo.activeTech === p.key && game.techCombo.activeTimer > 1.6;
+      const isSeq = game.techCombo.seq.length > 0 && game.tech.graceTimer > 0 && p.seqDirs.includes(game.tech.lastDir);
+      const isAvail = lv >= 1 && !!game.tech.lastScoredStyle && !isUsed;
+      el.className = `tech-pill${isUsed ? ' tech-pill-used' : (isActive ? ' tech-pill-active' : '')}${isSeq ? ' tech-pill-seq' : ''}${isAvail ? ' tech-pill-avail' : ''}`;
+      el.innerHTML = `<span>${p.icon}</span><b>${isUsed ? `${p.label}↺` : p.label}</b>`;
+    });
   }
 
   function scareFish(f) {
@@ -739,11 +873,22 @@ window.WildApp = window.WildApp || {};
     const pool = SPECIES.filter(s => s.type !== 'LENDÁRIO' && (s.time === 'BOTH' || (game.isNight ? s.time === 'NIGHT' : s.time === 'DAY')));
     while (game.fishes.filter(f => !f.isLegendary).length < NORMAL_FISH_CAP && game.fishes.length < MAX_ACTIVE_FISH) {
       const sp = pool[Math.floor(Math.random() * pool.length)];
+      let bestX = NORMAL_ZONE.minX + Math.random() * (NORMAL_ZONE.maxX - NORMAL_ZONE.minX);
+      let bestZ = NORMAL_ZONE.minZ + Math.random() * (NORMAL_ZONE.maxZ - NORMAL_ZONE.minZ);
+      let bestMinD = -1;
+      for (let attempt = 0; attempt < 14; attempt++) {
+        const cx = NORMAL_ZONE.minX + Math.random() * (NORMAL_ZONE.maxX - NORMAL_ZONE.minX);
+        const cz = NORMAL_ZONE.minZ + Math.random() * (NORMAL_ZONE.maxZ - NORMAL_ZONE.minZ);
+        let minD = 99;
+        for (let fi = 0; fi < game.fishes.length; fi++) {
+          const d = Math.hypot(cx - game.fishes[fi].x, cz - game.fishes[fi].z);
+          if (d < minD) minD = d;
+        }
+        if (minD > bestMinD) { bestMinD = minD; bestX = cx; bestZ = cz; }
+        if (minD >= 2.8) break;
+      }
       game.fishes.push({
-        sp,
-        x: NORMAL_ZONE.minX + Math.random() * (NORMAL_ZONE.maxX - NORMAL_ZONE.minX),
-        y: sp.y,
-        z: NORMAL_ZONE.minZ + Math.random() * (NORMAL_ZONE.maxZ - NORMAL_ZONE.minZ),
+        sp, x: bestX, y: sp.y, z: bestZ,
         dir: Math.random() < 0.5 ? 1 : -1,
         isLegendary: false,
         techOk: false,
@@ -752,10 +897,11 @@ window.WildApp = window.WildApp || {};
     }
   }
 
-  function showBanner(txt, sec = 1.5) {
+  function showBanner(txt) {
     const b = document.getElementById('centerBanner');
-    b.innerText = txt; b.classList.remove('hidden');
-    game.bannerTimer = sec;
+    b.innerText = txt;
+    b.classList.remove('hidden', 'hud-toast-fading');
+    game.bannerTimer = 3.0;
   }
 
   function getTerrainY(x) {
@@ -779,6 +925,9 @@ window.WildApp = window.WildApp || {};
   const interactPrompt = document.getElementById('interactPrompt');
 
   function getAimZoneInfo(x, z) {
+    if (Math.hypot(x - game.player.x, z - game.player.z) > game.equippedRod.maxDist + 0.04) {
+      return { text: `⛔ Fora do alcance (${game.equippedRod.short}: ${game.equippedRod.maxDist}m) — melhore a vara!`, cls: 'aim-zone-oos' };
+    }
     if (game.golemEvent.phase === 'DORMANT' && Math.hypot(x - LEVER_POS.x, z - LEVER_POS.z) < 1.25) {
       return { text: '⚙️ Alavanca Antiga (Mecanismo)', cls: 'aim-zone-rune' };
     }
@@ -801,24 +950,30 @@ window.WildApp = window.WildApp || {};
   function updateAimZoneHUD() {
     const el = document.getElementById('aimZoneLine');
     const show = game.rodEquipped && (game.state === 'IDLE' || game.state === 'CHARGING');
-    el.classList.toggle('hidden', !show);
-    if (!show) return;
+    if (!show) {
+      el.classList.add('hidden');
+      el.classList.remove('hud-toast-fading');
+      game.aimZoneState.lastText = '';
+      game.aimZoneState.timer = 0;
+      return;
+    }
     const z = getAimZoneInfo(game.aim.x, game.aim.z);
-    el.innerText = z.text;
-    el.className = `aim-zone-line aim-zone-pill ${z.cls}`;
+    if (z.text !== game.aimZoneState.lastText) {
+      game.aimZoneState.lastText = z.text;
+      game.aimZoneState.timer = 3.0;
+      el.innerText = z.text;
+      el.className = `aim-zone-line aim-zone-pill hud-toast ${z.cls}`;
+    }
   }
 
   function updateHUD() {
     document.getElementById('timeBadge').innerText = game.isNight ? '🌙 Noite' : '☀️ Dia';
     const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva' };
     document.getElementById('weatherBadge').innerText = wMap[game.weather.type] || '🌤️ Limpo';
-    const oDef = getCurrentOrderDef();
     const menuAlert = game.order.done || game.bucket.length >= getBucketMax();
     const statusMenuBtn = document.getElementById('btnStatusMenu');
     statusMenuBtn.className = `hud-menu-btn ${menuAlert ? 'hud-menu-btn-alert' : ''}`;
     document.getElementById('statusMenuLbl').innerText = menuAlert ? 'MENU !' : 'MENU';
-    document.getElementById('btnRod').innerText = `🎣 Vara: ${game.equippedRod.short}`;
-    document.getElementById('btnLure').innerText = `${game.equippedLure.icon} Isca: ${game.equippedLure.short}`;
     document.getElementById('crtOverlay').classList.toggle('hidden', !game.ps1Filter);
     updateAimZoneHUD();
 
@@ -860,6 +1015,13 @@ window.WildApp = window.WildApp || {};
     bwrap.classList.toggle('hidden', game.state !== 'BITE');
     fbox.classList.toggle('hidden', game.state !== 'FIGHTING');
     ccard.classList.toggle('hidden', game.state !== 'SHOWCASE');
+    const fpCh = document.getElementById('fpCrosshair');
+    const showFpCh = fpMode && (game.state === 'IDLE' || game.state === 'CHARGING');
+    fpCh.classList.toggle('hidden', !showFpCh);
+    if (showFpCh) {
+      const kCls = (game.fpAimKind && game.fpAimKind !== 'water') ? `fp-crosshair-${game.fpAimKind}` : '';
+      fpCh.className = `fp-crosshair ${kCls}`;
+    }
     if (game.state === 'SHOWCASE' && game.showcase.sp && game.showcase.catchData) {
       document.getElementById('catchFishName').innerText = game.showcase.sp.name;
       document.getElementById('catchFishSize').innerText = `${game.showcase.catchData.cm} cm`;
@@ -874,7 +1036,8 @@ window.WildApp = window.WildApp || {};
       tf.style.height = '0%';
       tf.className = 'vmeter-fill bg-emerald';
     }
-    document.getElementById('sonarDock').classList.toggle('hidden', !showFishHud);
+    document.getElementById('sonarDock').classList.toggle('hidden', !(showFishHud && game.showSonar));
+    document.getElementById('techStrip').classList.toggle('hidden', game.state === 'FIGHTING');
     document.getElementById('btnQuickRecast').classList.toggle('hidden', !(game.rodEquipped && (game.state === 'FISHING' || game.state === 'FAKE_BITE')));
     if (showFishHud) updateDepthHUD();
 
@@ -896,7 +1059,8 @@ window.WildApp = window.WildApp || {};
 
   function updateAimReqPower() {
     const d = Math.hypot(game.aim.x - game.player.x, game.aim.z - game.player.z);
-    game.aim.reqPower = Math.max(0.14, Math.min(0.92, d / game.equippedRod.maxDist));
+    game.aim.outOfRange = d > game.equippedRod.maxDist + 0.04;
+    game.aim.reqPower = Math.max(0.14, Math.min(0.95, d / game.equippedRod.maxDist));
   }
   updateAimReqPower();
 
@@ -908,7 +1072,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function clampToRiver(x, z) {
-    return { x: Math.max(-9.2, Math.min(0.1, x)), z: Math.max(-8.4, Math.min(6.4, z)) };
+    return { x: Math.max(-16.0, Math.min(0.1, x)), z: Math.max(-9.2, Math.min(9.2, z)) };
   }
 
   function clampPlayerPos(nx, nz) {
@@ -916,7 +1080,8 @@ window.WildApp = window.WildApp || {};
     if (game.player.x >= 4.15 && Math.abs(z) > 0.85) x = Math.max(4.15, x);
     if (x < 4.15) {
       x = Math.max(0.72, Math.min(4.15, x));
-      z = Math.max(-0.82, Math.min(0.82, z));
+      if (x < 2.05) z = Math.max(-2.15, Math.min(2.15, z));
+      else z = Math.max(-0.82, Math.min(0.82, z));
     } else {
       x = Math.max(4.15, Math.min(9.7, x));
       z = Math.max(-5.2, Math.min(5.8, z));
@@ -958,21 +1123,14 @@ window.WildApp = window.WildApp || {};
     const rect = canvas.getBoundingClientRect();
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
-    const ex = camTarget[0] + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
-    const ey = camTarget[1] + Math.sin(camPitch) * camDist;
-    const ez = camTarget[2] + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-    let fx = camTarget[0] - ex, fy = camTarget[1] - ey, fz = camTarget[2] - ez;
-    const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
-    let rx = -fz, ry = 0, rz = fx;
-    const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
-    const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+    const cp = getCameraPose(0, 0, 0);
     const tanHalf = Math.tan((50 * Math.PI / 180) / 2);
     const asp = canvas.width / canvas.height;
     return {
-      ex, ey, ez,
-      dx: fx + rx * (ndcX * asp * tanHalf) + ux * (ndcY * tanHalf),
-      dy: fy + ry * (ndcX * asp * tanHalf) + uy * (ndcY * tanHalf),
-      dz: fz + rz * (ndcX * asp * tanHalf) + uz * (ndcY * tanHalf)
+      ex: cp.ex, ey: cp.ey, ez: cp.ez,
+      dx: cp.fx + cp.rx * (ndcX * asp * tanHalf) + cp.ux * (ndcY * tanHalf),
+      dy: cp.fy + cp.ry * (ndcX * asp * tanHalf) + cp.uy * (ndcY * tanHalf),
+      dz: cp.fz + cp.rz * (ndcX * asp * tanHalf) + cp.uz * (ndcY * tanHalf)
     };
   }
 
@@ -991,9 +1149,9 @@ window.WildApp = window.WildApp || {};
     const ray = getCamRay(clientX, clientY);
     if (ray.dy >= -0.04) return null;
     const tHit = -ray.ey / ray.dy;
-    if (tHit <= 0 || tHit > 48) return null;
+    if (tHit <= 0 || tHit > 65) return null;
     const hx = ray.ex + tHit * ray.dx, hz = ray.ez + tHit * ray.dz;
-    if (hx > 0.35 || hx < -9.8 || hz < -9.2 || hz > 6.8) return null;
+    if (hx > 0.35 || hx < -16.6 || hz < -9.8 || hz > 9.8) return null;
     return clampToRiver(hx, hz);
   }
 
@@ -1007,16 +1165,18 @@ window.WildApp = window.WildApp || {};
     }
     if (ray.dy < -0.04) {
       const tPlat = (1.31 - ray.ey) / ray.dy;
-      if (tPlat > 0 && tPlat < 48) {
+      if (tPlat > 0 && tPlat < 65) {
         const px = ray.ex + tPlat * ray.dx, pz = ray.ez + tPlat * ray.dz;
         if (px >= 4.05 && px <= 10.2 && pz >= -5.6 && pz <= 6.2) {
           return { hitType: 'walk', x: px, y: 1.31, z: pz };
         }
       }
       const tPier = (0.54 - ray.ey) / ray.dy;
-      if (tPier > 0 && tPier < 48) {
+      if (tPier > 0 && tPier < 65) {
         const px = ray.ex + tPier * ray.dx, pz = ray.ez + tPier * ray.dz;
-        if (px >= 0.55 && px <= 4.10 && pz >= -1.05 && pz <= 1.05) {
+        const onTHead = px >= 0.45 && px <= 2.10 && pz >= -2.5 && pz <= 2.5;
+        const onGangway = px >= 2.0 && px <= 4.10 && pz >= -1.05 && pz <= 1.05;
+        if (onTHead || onGangway) {
           return { hitType: 'walk', x: px, y: getTerrainY(px), z: pz };
         }
       }
@@ -1057,7 +1217,9 @@ window.WildApp = window.WildApp || {};
     document.getElementById('modalTitle').innerText = t;
     document.getElementById('modalBadge').innerText = b;
     document.getElementById('modalBody').innerHTML = html;
-    document.getElementById('modalList').innerHTML = '';
+    const listEl = document.getElementById('modalList');
+    listEl.innerHTML = '';
+    listEl.classList.remove('modal-list-grid');
     document.getElementById('modalTabs').classList.add('hidden');
     const port = document.getElementById('modalPortrait');
     if (showPortrait) { drawRobotPortrait(); port.classList.remove('hidden'); }
@@ -1074,6 +1236,7 @@ window.WildApp = window.WildApp || {};
   }
   function closeModal() {
     document.getElementById('modalCard').classList.remove('modal-card-lg');
+    document.getElementById('modalList').classList.remove('modal-list-grid');
     document.getElementById('modalOverlay').classList.add('hidden');
   }
 
@@ -1150,15 +1313,17 @@ window.WildApp = window.WildApp || {};
   function openRobotShop(tab = game.shopTab || 'upgrades', silent = false) {
     game.shopTab = tab;
     if (!silent) Audio.playRobotTalk();
-    document.getElementById('modalCard').classList.remove('modal-card-lg');
+    document.getElementById('modalCard').classList.add('modal-card-lg');
     drawRobotPortrait();
     document.getElementById('modalPortrait').classList.remove('hidden');
-    document.getElementById('modalTitle').innerText = '🤖 Golem-Mercador R-02';
+    document.getElementById('modalTitle').innerText = '⚙️ Oficina R-02';
     document.getElementById('modalBadge').innerText = `🪙 ${game.coins}`;
     const oDef = getCurrentOrderDef();
     document.getElementById('modalBody').innerHTML =
-      `"Unidade R-02 operacional! Trouxe moedas de Filgaia para melhorar seu equipamento?"<br>` +
-      `<span class="rod-meta">📜 <b>Encomenda:</b> ${oDef.title} — ${oDef.desc} (<b>${game.order.prog}/${oDef.target}</b> • +🪙 ${oDef.reward})</span>`;
+      `<div class="shop-counter-bar">` +
+        `<span>"Engrenagens prontas, pescador. Escolha seu equipamento de fronteira:"</span>` +
+        `<span class="rod-meta">📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward})</span>` +
+      `</div>`;
 
     const tabsEl = document.getElementById('modalTabs');
     tabsEl.classList.remove('hidden');
@@ -1177,6 +1342,7 @@ window.WildApp = window.WildApp || {};
 
     const list = document.getElementById('modalList');
     list.innerHTML = '';
+    list.classList.add('modal-list-grid');
 
     if (tab === 'upgrades') {
       UPGRADES.forEach(upg => {
@@ -1255,50 +1421,83 @@ window.WildApp = window.WildApp || {};
     openRobotShop('lures', true);
   }
 
-  function openStatusModal() {
+  function openStatusModal(tab = 'status') {
     Audio.playUiBlip(680);
     document.getElementById('modalCard').classList.add('modal-card-lg');
     document.getElementById('modalPortrait').classList.add('hidden');
-    document.getElementById('modalTabs').classList.add('hidden');
     document.getElementById('modalTitle').innerText = '🎒 Menu do Pescador';
     document.getElementById('modalBadge').innerText = `🪙 ${game.coins}`;
 
-    const bMax = getBucketMax();
-    const sellVal = Math.round(game.bucket.reduce((s, f) => s + f.val, 0) * getValueMult());
-    const oDef = getCurrentOrderDef();
-    const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva' };
-    const wLbl = wMap[game.weather.type] || '🌤️ Limpo';
-
-    document.getElementById('modalBody').innerHTML =
-      `<div class="status-grid">` +
-        `<div class="status-tile"><span class="status-tile-lbl">🪙 Moedas</span><span class="status-tile-val text-amber">${game.coins}</span></div>` +
-        `<div class="status-tile"><span class="status-tile-lbl">🪣 Balde</span><span class="status-tile-val text-emerald">${game.bucket.length}/${bMax} ${sellVal > 0 ? `(+🪙${sellVal})` : ''}</span></div>` +
-        `<div class="status-tile"><span class="status-tile-lbl">🎣 Equipamento</span><span class="status-tile-val">${game.equippedRod.short} • ${game.equippedLure.icon} ${game.equippedLure.short}</span></div>` +
-        `<div class="status-tile"><span class="status-tile-lbl">🌄 Cânion</span><span class="status-tile-val">${game.isNight ? '🌙 Noite' : '☀️ Dia'} • ${wLbl}</span></div>` +
-      `</div>` +
-      `<div class="status-order-box ${game.order.done ? 'status-order-ready' : ''}">` +
-        (game.order.done
-          ? `🎁 <b>Encomenda Pronta (${oDef.title})!</b> Resgate <b>+🪙${oDef.reward}</b> no Golem-Mercador R-02.`
-          : `📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (Recompensa: 🪙${oDef.reward})`) +
-      `</div>`;
+    const tabsEl = document.getElementById('modalTabs');
+    tabsEl.classList.remove('hidden');
+    tabsEl.innerHTML = '';
+    [
+      { id: 'status', label: '🎒 Status & Balde' },
+      { id: 'guide', label: '📖 Técnicas & Controles' }
+    ].forEach(tb => {
+      const b = document.createElement('button');
+      b.className = `modal-tab ${tab === tb.id ? 'modal-tab-active' : ''}`;
+      b.innerText = tb.label;
+      b.onclick = () => { Audio.playUiBlip(); openStatusModal(tb.id); };
+      tabsEl.appendChild(b);
+    });
 
     const list = document.getElementById('modalList');
     list.innerHTML = '';
-    if (game.bucket.length === 0) {
-      const emptyCard = document.createElement('div');
-      emptyCard.className = 'rod-card';
-      emptyCard.innerHTML = `<div class="rod-info"><b>🪣 Balde vazio</b><span class="rod-meta">Segure na água para mirar e arremessar a isca.</span></div>`;
-      list.appendChild(emptyCard);
-    } else {
-      game.bucket.forEach(c => {
+    const useGrid = (tab === 'guide') || (tab === 'status' && game.bucket.length > 0);
+    list.classList.toggle('modal-list-grid', useGrid);
+
+    if (tab === 'guide') {
+      document.getElementById('modalBody').innerHTML =
+        `<b>Ritmo estilo Breath of Fire IV:</b> acompanhe o pulso verde na isca ou na barra <b>SINC</b> e <b>varie</b> os estilos abaixo após atingir TECH 1 para subir até <b>TECH 4 ★</b>.`;
+      [
+        { title: '⚡ Twitching — A ↔ D', meta: 'Alterne esquerda/direita no ritmo verde (Superfície/Meia-água).' },
+        { title: '⬆️ Pulo Duplo — W → W', meta: 'Dois puxões curtos p/ cima no ritmo (bom p/ Enguia & Lúcio).' },
+        { title: '⬇️ Queda Funda — S → S', meta: 'Dois toques p/ baixo no ritmo (ideal p/ Bagre, Pirarucu & Guardião).' },
+        { title: '🌊 Stop & Go — Espaço → Espaço', meta: 'Toques curtos no Espaço/Recolher intercalados com pausa.' },
+        { title: '🎮 Atalhos Rápidos', meta: 'V = 1ª/3ª Pessoa • Q = Guardar Vara • E = Interagir • R = Relançar • L / 1-4 = Iscas • B = Bestiário' }
+      ].forEach(item => {
         const card = document.createElement('div');
-        card.className = `rod-card ${c.sp.type === 'LENDÁRIO' ? 'bestiary-legend' : ''}`;
-        const val = Math.round(c.val * getValueMult());
-        card.innerHTML =
-          `<div class="rod-info"><b>${c.sp.name}</b><span class="rod-meta">${c.cm} cm • ${c.kg} kg • ${c.grade}</span></div>` +
-          `<div class="bestiary-stats">🪙 ${val}</div>`;
+        card.className = 'rod-card';
+        card.innerHTML = `<div class="rod-info"><b>${item.title}</b><span class="rod-meta">${item.meta}</span></div>`;
         list.appendChild(card);
       });
+    } else {
+      const bMax = getBucketMax();
+      const sellVal = Math.round(game.bucket.reduce((s, f) => s + f.val, 0) * getValueMult());
+      const oDef = getCurrentOrderDef();
+      const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva' };
+      const wLbl = wMap[game.weather.type] || '🌤️ Limpo';
+
+      document.getElementById('modalBody').innerHTML =
+        `<div class="status-grid">` +
+          `<div class="status-tile"><span class="status-tile-lbl">🪙 Moedas</span><span class="status-tile-val text-amber">${game.coins}</span></div>` +
+          `<div class="status-tile"><span class="status-tile-lbl">🪣 Balde</span><span class="status-tile-val text-emerald">${game.bucket.length}/${bMax} ${sellVal > 0 ? `(+🪙${sellVal})` : ''}</span></div>` +
+          `<div class="status-tile"><span class="status-tile-lbl">🎣 Equipamento</span><span class="status-tile-val">${game.equippedRod.short} • ${game.equippedLure.icon} ${game.equippedLure.short}</span></div>` +
+          `<div class="status-tile"><span class="status-tile-lbl">🌄 Cânion</span><span class="status-tile-val">${game.isNight ? '🌙 Noite' : '☀️ Dia'} • ${wLbl}</span></div>` +
+        `</div>` +
+        `<div class="status-order-box ${game.order.done ? 'status-order-ready' : ''}">` +
+          (game.order.done
+            ? `🎁 <b>Encomenda Pronta (${oDef.title})!</b> Resgate <b>+🪙${oDef.reward}</b> no Golem-Mercador R-02.`
+            : `📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (Recompensa: 🪙${oDef.reward})`) +
+        `</div>`;
+
+      if (game.bucket.length === 0) {
+        const emptyCard = document.createElement('div');
+        emptyCard.className = 'rod-card';
+        emptyCard.innerHTML = `<div class="rod-info"><b>🪣 Balde vazio</b><span class="rod-meta">Segure na água para mirar e arremessar a isca.</span></div>`;
+        list.appendChild(emptyCard);
+      } else {
+        game.bucket.forEach(c => {
+          const card = document.createElement('div');
+          card.className = `rod-card ${c.sp.type === 'LENDÁRIO' ? 'bestiary-legend' : ''}`;
+          const val = Math.round(c.val * getValueMult());
+          card.innerHTML =
+            `<div class="rod-info"><b>${c.sp.name}</b><span class="rod-meta">${c.cm} cm • ${c.kg} kg • ${c.grade}</span></div>` +
+            `<div class="bestiary-stats">🪙 ${val}</div>`;
+          list.appendChild(card);
+        });
+      }
     }
 
     const act = document.getElementById('modalActions');
@@ -1307,7 +1506,8 @@ window.WildApp = window.WildApp || {};
       { label: '📖 Bestiário', fn: () => { Audio.playUiBlip(); openBestiaryModal(); } },
       { label: '🪝 Iscas', fn: () => { Audio.playUiBlip(); openLureModal(); } },
       { label: '🎣 Varas', fn: () => { Audio.playUiBlip(); openRodModal(); } },
-      { label: '🏕️ Base', fn: () => { goToBase(false); } }
+      { label: '🏕️ Base', fn: () => { goToBase(false); } },
+      { label: game.showSonar ? '📡 Sonar: ON' : '📡 Sonar: OFF', fn: () => { Audio.playUiBlip(); game.showSonar = !game.showSonar; saveProgress(); updateHUD(); openStatusModal(tab); } }
     ].forEach(b => {
       const el = document.createElement('button');
       el.className = 'btn-tool';
@@ -1332,6 +1532,7 @@ window.WildApp = window.WildApp || {};
     resetTechState();
     Audio.setBattleMusic(false);
     Audio.updateLineTensionAudio(false, 0, false, false);
+    Audio.updateCastChargeAudio(false, 0, 'YELLOW');
     if (cnt > 0) Audio.playUpgradeBuy();
     else Audio.playUiBlip();
     spawnFishes(true); updateHUD(); saveProgress();
@@ -1358,6 +1559,7 @@ window.WildApp = window.WildApp || {};
         resetTechState();
         Audio.setBattleMusic(false);
         Audio.updateLineTensionAudio(false, 0, false, false);
+        Audio.updateCastChargeAudio(false, 0, 'YELLOW');
       }
       game.rodEquipped = false;
       game.player.moveTarget = null;
@@ -1414,6 +1616,13 @@ window.WildApp = window.WildApp || {};
         return;
       }
       updateAimReqPower();
+      if (game.aim.outOfRange) {
+        Audio.playErrorBeep();
+        flashVignette('#f43f5e', 0.22);
+        updateAimZoneHUD();
+        showBanner(`⛔ Fora do alcance da ${game.equippedRod.short} (máx ${game.equippedRod.maxDist}m)! Mire mais perto ou compre uma vara melhor.`, 1.8);
+        return;
+      }
       game.lastCastZone = 'YELLOW';
       game.state = 'CHARGING'; game.castPower = 0.05; game.castDir = 1;
       updateHUD();
@@ -1454,15 +1663,16 @@ window.WildApp = window.WildApp || {};
       game.fight.diveTimer = 0;
       game.fight.diveCooldown = 4.2 + Math.random() * 1.8;
       game.strikeTimer = 0.45; game.shakeTimer = 0.28; game.shakePower = 0.16;
+      game.hitstopTimer = 0.06;
       game.hookStar = { x: game.lure.x, y: 0.45, z: game.lure.z, timer: 0.55 };
       game.hookWave = 1.0;
       flashVignette('#facc15', 0.32);
       if (f.sp.tier === 'HARD') triggerImpactFlash('cyan', 0.34);
       spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 18, [1.0, 0.9, 0.42], 3.3);
       Audio.playHookSound();
-      Audio.setBattleMusic(true, f.sp.tier === 'HARD');
+      Audio.setBattleMusic(true, f.sp.tier === 'HARD', f.sp.type === 'LENDÁRIO');
       resetTechState();
-      showBanner(`🔥 FISGOU: ${f.sp.name.toUpperCase()}!`, 1.4);
+      showBanner(`🔥 FISGOU: ${f.sp.name.toUpperCase()}!`);
       updateHUD();
     } else if (game.state === 'FISHING' || game.state === 'FIGHTING') {
       if (game.state === 'FISHING' && !game.reeling) {
@@ -1475,6 +1685,7 @@ window.WildApp = window.WildApp || {};
         game.fight.fishDir = 0;
         game.fight.dirTimer = 2.4;
         game.strikeTimer = 0.35; game.shakeTimer = 0.22; game.shakePower = 0.14;
+        game.hitstopTimer = 0.065;
         game.hookStar = { x: game.lure.x, y: Math.max(0.45, game.lure.y), z: game.lure.z, timer: 0.5 };
         flashVignette('#facc15', 0.35);
         triggerImpactFlash('gold', 0.38);
@@ -1505,12 +1716,13 @@ window.WildApp = window.WildApp || {};
       const ux = dx / dAim, uz = dz / dAim;
       const maxD = game.equippedRod.maxDist;
       let landX = game.aim.x, landZ = game.aim.z;
+      if (dAim > maxD) { landX = game.player.x + ux * maxD; landZ = game.player.z + uz * maxD; }
       if (zone === 'YELLOW') {
-        const sd = Math.max(1.1, game.castPower * maxD);
+        const sd = Math.max(1.1, Math.min(maxD, game.castPower * maxD));
         landX = game.player.x + ux * sd; landZ = game.player.z + uz * sd;
         showBanner('🟡 Faltou força! Caiu curto.', 1.2);
       } else if (zone === 'RED') {
-        const od = Math.min(maxD + 0.5, game.castPower * maxD);
+        const od = Math.min(maxD, game.castPower * maxD);
         landX = game.player.x + ux * od; landZ = game.player.z + uz * od;
         showBanner('🔴 Passou da força! Foi além.', 1.2);
       } else {
@@ -1523,13 +1735,18 @@ window.WildApp = window.WildApp || {};
       game.inHotspot = false;
       game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
       resetTechState();
-      game.lure.x = game.player.x - 1.2; game.lure.y = game.player.y + 1.35; game.lure.z = game.player.z;
+      const x0 = game.player.x - 1.2, y0 = game.player.y + 1.35, z0 = game.player.z;
+      game.lure.x = x0; game.lure.y = y0; game.lure.z = z0;
       game.lure.wakeTimer = 0;
-      const ft = 0.52 + game.castPower * 0.36;
-      game.lure.vx = (cl.x - game.lure.x) / ft;
-      game.lure.vz = (cl.z - game.lure.z) / ft;
-      game.lure.vy = 2.9 + game.castPower * 1.5;
+      const castDist = Math.hypot(cl.x - x0, cl.z - z0);
+      const CAST_G = 9.5;
+      const vy = 2.45 + Math.min(1.0, castDist / 18.0) * 2.55;
+      const tAir = (vy + Math.sqrt(vy * vy + 2 * CAST_G * y0)) / CAST_G;
+      game.lure.vx = (cl.x - x0) / tAir;
+      game.lure.vz = (cl.z - z0) / tAir;
+      game.lure.vy = vy;
       game.state = 'CASTING'; game.strikeTimer = 0.35;
+      Audio.updateCastChargeAudio(false, 0, 'YELLOW');
       Audio.playCastWhoosh(zone);
       updateHUD();
     }
@@ -1558,21 +1775,20 @@ window.WildApp = window.WildApp || {};
     const elapsed = hasPrev ? (nowS - game.tech.lastInputAt) : 99;
     const prevLv = game.tech.level;
     const lr = game.equippedLure;
-    const swMin = lr.sweetMin || BOF_SWEET_MIN;
-    const swMax = lr.sweetMax || BOF_SWEET_MAX;
+    const tw = getTechWindow(prevLv);
     const matchedStyle = matchTechPattern(game.tech.lastDir, dir);
 
-    if (!hasPrev || elapsed > BOF_GRACE_SEC) {
+    if (!hasPrev || elapsed > tw.grace) {
       game.tech.lastInputAt = nowS;
       game.tech.elapsed = 0;
       game.tech.lastDir = dir;
       game.tech.streak = 0;
-      game.tech.graceTimer = 1.15;
+      game.tech.graceTimer = tw.grace;
       game.tech.feedback = '🎵 Batida iniciada! Acerte no verde';
       game.tech.feedbackKind = 'good';
       game.tech.feedbackTimer = 1.2;
       Audio.playTechBeat(game.tech.level, 'GOOD');
-    } else if (elapsed < BOF_SPAM_SEC) {
+    } else if (elapsed < tw.spam) {
       game.tech.score = Math.max(0, game.tech.score - 0.55);
       game.tech.streak = 0;
       game.tech.lastDir = null;
@@ -1582,51 +1798,95 @@ window.WildApp = window.WildApp || {};
       game.tech.feedbackKind = 'warn';
       game.tech.feedbackTimer = 1.1;
       game.tech.level = Math.min(4, Math.floor(game.tech.score));
+      if (game.tech.level === 0) { game.tech.lastScoredStyle = null; game.tech.sameStyleCount = 0; }
       Audio.playTechBeat(game.tech.level, 'SPAM');
       game.fishes.forEach(f => {
         if ((f.interest || 0) > 0) f.interest = Math.max(0, f.interest - 0.18);
       });
-    } else if (elapsed < swMin || elapsed > swMax) {
+    } else if (elapsed < tw.min || elapsed > tw.max) {
       game.tech.score = Math.max(0, game.tech.score - 0.18);
       game.tech.streak = 0;
       game.tech.lastDir = dir;
       game.tech.lastInputAt = nowS;
       game.tech.elapsed = 0;
-      game.tech.feedback = elapsed < swMin ? '⚠️ Adiantado! Espere o verde' : '⚠️ Atrasado! Mantenha o ritmo';
+      game.tech.feedback = elapsed < tw.min ? '⚠️ Adiantado! Espere o verde' : '⚠️ Atrasado! Mantenha o ritmo';
       game.tech.feedbackKind = 'warn';
       game.tech.feedbackTimer = 1.1;
       game.tech.level = Math.min(4, Math.floor(game.tech.score));
+      if (game.tech.level === 0) { game.tech.lastScoredStyle = null; game.tech.sameStyleCount = 0; }
       Audio.playTechBeat(game.tech.level, 'SPAM');
     } else if (!matchedStyle) {
       game.tech.streak = 0;
       game.tech.lastDir = dir;
       game.tech.lastInputAt = nowS;
       game.tech.elapsed = 0;
-      game.tech.graceTimer = 1.05;
+      game.tech.graceTimer = tw.grace;
       game.tech.feedback = '🔄 Novo padrão — repita no ritmo!';
       game.tech.feedbackKind = 'good';
       game.tech.feedbackTimer = 1.15;
       Audio.playTechBeat(game.tech.level, 'GOOD');
     } else {
-      game.tech.streak = (game.tech.streak || 0) + 1;
-      const lureBonus = lr.bonusStyles.includes(matchedStyle) ? lr.techBonus : (lr.id === 'rune' ? 0.10 : 0);
-      const gain = 0.58 + Math.min(0.24, game.tech.streak * 0.06) + lureBonus;
-      game.tech.score = Math.min(4.65, game.tech.score + gain);
-      game.tech.graceTimer = BOF_GRACE_SEC + (lr.graceBonus || 0);
-      game.tech.lastInputAt = nowS;
-      game.tech.elapsed = 0;
-      game.tech.lastDir = dir;
-      game.tech.style = matchedStyle;
-      game.techCombo.activeTech = matchedStyle;
-      game.techCombo.activeTimer = 2.8;
-      game.techCombo.seq = [];
-      game.techWave = 0.85;
-      spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 8, [0.35, 0.98, 0.95], 2.0);
-      game.tech.feedback = '✨ RITMO PERFEITO!';
-      game.tech.feedbackKind = 'perfect';
-      game.tech.feedbackTimer = 1.25;
-      game.tech.level = Math.min(4, Math.floor(game.tech.score));
-      Audio.playTechBeat(game.tech.level, 'PERFECT');
+      const techIconMap = {
+        TWITCHING: tex.techTwitch,
+        PULO_DUPLO: tex.techDouble,
+        QUEDA_FUNDO: tex.techDrop,
+        STOP_GO: tex.techStopGo
+      };
+      const isRepeat = (game.tech.lastScoredStyle === matchedStyle);
+      if (isRepeat && prevLv >= 1) {
+        game.tech.graceTimer = tw.grace;
+        game.tech.lastInputAt = nowS;
+        game.tech.elapsed = 0;
+        game.tech.lastDir = dir;
+        game.tech.sameStyleCount = (game.tech.sameStyleCount || 1) + 1;
+        game.techCombo.activeTech = matchedStyle;
+        game.techCombo.activeTimer = 2.4;
+        game.techCombo.seq = [];
+        game.tech.score = Math.min(prevLv + 0.92, Math.max(game.tech.score, prevLv + 0.25));
+        game.tech.level = prevLv;
+        game.techPop = {
+          tex: techIconMap[matchedStyle] || tex.techTwitch,
+          x: game.lure.x, y: 0.35, z: game.lure.z,
+          timer: 0.75, maxTimer: 0.75,
+          tint: [0.62, 0.70, 0.78]
+        };
+        spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 4, [0.45, 0.92, 0.96], 1.5);
+        game.tech.feedback = '🔄 Mesma técnica! Varie para subir TECH';
+        game.tech.feedbackKind = 'warn';
+        game.tech.feedbackTimer = 1.2;
+        Audio.playTechBeat(prevLv, 'REPEAT');
+        if (game.tech.sameStyleCount >= 2 && prevLv < 4) {
+          showBanner('🔄 Técnica repetida! Varie (A↔D / W→W / S→S / Espaço) p/ subir TECH!');
+        }
+      } else {
+        game.tech.lastScoredStyle = matchedStyle;
+        game.tech.sameStyleCount = 1;
+        game.tech.streak = (game.tech.streak || 0) + 1;
+        const lureBonus = lr.bonusStyles.includes(matchedStyle) ? lr.techBonus : (lr.id === 'rune' ? 0.10 : 0);
+        const gain = prevLv === 0 ? 1.04 : Math.max(1.02, 0.78 + lureBonus + Math.min(0.26, game.tech.streak * 0.08));
+        game.tech.score = Math.min(4.65, Math.floor(game.tech.score) + gain);
+        game.tech.level = Math.min(4, Math.floor(game.tech.score));
+        game.tech.graceTimer = getTechWindow(game.tech.level).grace;
+        game.tech.lastInputAt = nowS;
+        game.tech.elapsed = 0;
+        game.tech.lastDir = dir;
+        game.tech.style = matchedStyle;
+        game.techCombo.activeTech = matchedStyle;
+        game.techCombo.activeTimer = 2.8;
+        game.techCombo.seq = [];
+        game.techWave = 0.85;
+        game.techPop = {
+          tex: techIconMap[matchedStyle] || tex.techTwitch,
+          x: game.lure.x, y: 0.38, z: game.lure.z,
+          timer: 0.90, maxTimer: 0.90,
+          tint: prevLv > 0 ? [1.0, 0.92, 0.34] : [0.35, 1.0, 0.96]
+        };
+        spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 8, [0.35, 0.98, 0.95], 2.0);
+        game.tech.feedback = '✨ RITMO PERFEITO!';
+        game.tech.feedbackKind = 'perfect';
+        game.tech.feedbackTimer = 1.25;
+        Audio.playTechBeat(game.tech.level, prevLv > 0 ? 'VARIED' : 'PERFECT');
+      }
     }
 
     if (game.tech.level > prevLv) {
@@ -1654,8 +1914,8 @@ window.WildApp = window.WildApp || {};
     const ux = dxS / dS, uz = dzS / dS;
     const lr = game.equippedLure;
 
-    game.lure.vx += ux * 1.45;
-    game.lure.vz += uz * 1.45;
+    game.lure.vx += ux * 0.44;
+    game.lure.vz += uz * 0.44;
     if (lr.id === 'minnow') {
       game.lure.vy = -0.35;
       spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 4);
@@ -1675,7 +1935,7 @@ window.WildApp = window.WildApp || {};
 
     game.techCombo.seq.push('REEL');
     if (game.techCombo.seq.length > 2) game.techCombo.seq.shift();
-    game.techCombo.timer = 1.6;
+    game.techCombo.timer = 2.4;
     registerTechInput('REEL');
   }
 
@@ -1685,24 +1945,24 @@ window.WildApp = window.WildApp || {};
     const dxS = shoreX - game.lure.x, dzS = shoreZ - game.lure.z;
     const dS = Math.hypot(dxS, dzS) || 1;
     const ux = dxS / dS, uz = dzS / dS;
-    const rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
+    const rX = Math.cos(fpMode ? fpYaw : camYaw), rZ = -Math.sin(fpMode ? fpYaw : camYaw);
     const lr = game.equippedLure;
 
     if (dir === 'LEFT') {
-      game.lure.vx += ux * 1.55 - rX * 2.85;
-      game.lure.vz += uz * 1.55 - rZ * 2.85;
+      game.lure.vx += ux * 0.42 - rX * 0.85;
+      game.lure.vz += uz * 0.42 - rZ * 0.85;
       game.lure.vy = Math.max(game.lure.vy, 0.22);
     } else if (dir === 'RIGHT') {
-      game.lure.vx += ux * 1.55 + rX * 2.85;
-      game.lure.vz += uz * 1.55 + rZ * 2.85;
+      game.lure.vx += ux * 0.42 + rX * 0.85;
+      game.lure.vz += uz * 0.42 + rZ * 0.85;
       game.lure.vy = Math.max(game.lure.vy, 0.22);
     } else if (dir === 'UP') {
-      game.lure.vx += ux * 1.70;
-      game.lure.vz += uz * 1.70;
+      game.lure.vx += ux * 0.46;
+      game.lure.vz += uz * 0.46;
       game.lure.vy = (lr.id === 'jigger' && game.lure.y <= -0.92) ? 0.85 : 1.05;
     } else if (dir === 'DOWN') {
-      game.lure.vx += ux * 1.05;
-      game.lure.vz += uz * 1.05;
+      game.lure.vx += ux * 0.30;
+      game.lure.vz += uz * 0.30;
       if (lr.id === 'popper') game.lure.vy = -0.65;
       else if (lr.id === 'jigger' && game.lure.y <= -0.92) game.lure.vy = 0.48;
       else game.lure.vy = -1.65;
@@ -1720,7 +1980,7 @@ window.WildApp = window.WildApp || {};
 
     game.techCombo.seq.push(dir);
     if (game.techCombo.seq.length > 2) game.techCombo.seq.shift();
-    game.techCombo.timer = 1.6;
+    game.techCombo.timer = 2.4;
     registerTechInput(dir);
   }
 
@@ -1762,6 +2022,7 @@ window.WildApp = window.WildApp || {};
       return;
     }
     if (e.code === 'KeyQ') { toggleRodMode(); return; }
+    if (e.code === 'KeyV') { Audio.initAudio(() => game.isNight); toggleFirstPerson(); return; }
     if (e.code === 'KeyR') { Audio.initAudio(() => game.isNight); quickRecast(); return; }
     if (e.code === 'KeyB') {
       Audio.initAudio(() => game.isNight);
@@ -1803,7 +2064,7 @@ window.WildApp = window.WildApp || {};
     Audio.initAudio(() => game.isNight); canvas.setPointerCapture(e.pointerId);
     game.camRestoreTimer = 0;
     downPos = { x: e.clientX, y: e.clientY, moved: false };
-    if (e.button === 0 && game.rodEquipped && game.state === 'IDLE') {
+    if (!fpMode && e.button === 0 && game.rodEquipped && game.state === 'IDLE') {
       const hit = raycastWater(e.clientX, e.clientY);
       if (hit) { game.aim.x = hit.x; game.aim.z = hit.z; waterHold = true; pressAction(); return; }
     }
@@ -1812,15 +2073,20 @@ window.WildApp = window.WildApp || {};
   canvas.addEventListener('pointermove', e => {
     if (waterHold) return;
     if (!dragging) {
-      if (game.rodEquipped && game.state === 'IDLE') {
+      if (!fpMode && game.rodEquipped && game.state === 'IDLE') {
         const hover = raycastWater(e.clientX, e.clientY);
         if (hover) { game.aim.x = hover.x; game.aim.z = hover.z; updateAimReqPower(); updateAimZoneHUD(); }
       }
       return;
     }
     if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) downPos.moved = true;
-    camYaw -= (e.clientX - lx) * 0.008;
-    camPitch = Math.max(0.14, Math.min(1.0, camPitch + (e.clientY - ly) * 0.006));
+    if (fpMode) {
+      fpYaw -= (e.clientX - lx) * 0.0065;
+      fpPitch = Math.max(-1.02, Math.min(0.68, fpPitch - (e.clientY - ly) * 0.0055));
+    } else {
+      camYaw -= (e.clientX - lx) * 0.008;
+      camPitch = Math.max(0.14, Math.min(1.0, camPitch + (e.clientY - ly) * 0.006));
+    }
     lx = e.clientX; ly = e.clientY;
   });
   const endCanvasPointer = e => {
@@ -1878,21 +2144,6 @@ window.WildApp = window.WildApp || {};
     if (near) triggerInteraction(near);
   });
 
-  document.getElementById('btnRod').addEventListener('click', () => {
-    Audio.initAudio(() => game.isNight); Audio.playUiBlip();
-    if (game.state === 'IDLE') openRodModal();
-    else { Audio.playErrorBeep(); showBanner('⚠️ Termine a pescaria atual para trocar a vara!', 1.2); }
-  });
-  document.getElementById('btnLure').addEventListener('click', () => {
-    Audio.initAudio(() => game.isNight); Audio.playUiBlip();
-    if (game.state === 'IDLE') openLureModal();
-    else { Audio.playErrorBeep(); showBanner('⚠️ Recolha a linha antes de trocar a isca!', 1.2); }
-  });
-  document.getElementById('btnBestiary').addEventListener('click', () => {
-    Audio.initAudio(() => game.isNight);
-    if (game.state === 'IDLE') openBestiaryModal();
-    else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para abrir o Bestiário!', 1.2); }
-  });
   document.getElementById('btnAudio').addEventListener('click', () => {
     Audio.initAudio(() => game.isNight);
     const on = Audio.toggleAudio();
@@ -1907,19 +2158,16 @@ window.WildApp = window.WildApp || {};
   });
   document.getElementById('btnCamPreset').addEventListener('click', () => {
     Audio.initAudio(() => game.isNight); Audio.playUiBlip();
-    game.camRestoreTimer = 0;
-    camPreset = (camPreset + 1) % 3;
-    if (camPreset === 0) { camYaw = 0.40; camPitch = 0.36; camDist = 10.6; camTarget = [-0.9, 0.9, -1.2]; }
-    else if (camPreset === 1) { camYaw = -0.50; camPitch = 0.44; camDist = 12.0; camTarget = [-1.8, 1.3, -3.0]; }
-    else { camYaw = 2.45; camPitch = 0.34; camDist = 9.2; camTarget = [6.3, 2.0, -0.5]; }
+    applyCamPreset((camPreset + 1) % 4);
+    updateHUD();
   });
-  document.getElementById('btnBase').addEventListener('click', () => { Audio.initAudio(() => game.isNight); goToBase(); });
 
-  function drawMesh(m, tImg, mat, alpha = 1, alphaTest = 0, wave = 0, uvOff = [0, 0], tint = [1, 1, 1]) {
+  function drawMesh(m, tImg, mat, alpha = 1, alphaTest = 0, wave = 0, uvOff = [0, 0], tint = [1, 1, 1], waterMode = 0) {
     gl.uniformMatrix4fv(loc.uModel, false, mat);
     gl.uniform1f(loc.uAlpha, alpha); gl.uniform1f(loc.uAlphaTest, alphaTest);
     gl.uniform1f(loc.uWaveAmp, wave); gl.uniform2f(loc.uUvOffset, uvOff[0], uvOff[1]);
     gl.uniform3f(loc.uTintColor, tint[0], tint[1], tint[2]);
+    gl.uniform1f(loc.uWaterMode, waterMode);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tImg); gl.uniform1i(loc.uTex, 0);
     const bind = (b, l, s) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 0, 0); };
     bind(m.vboPos, loc.aPos, 3); bind(m.vboNorm, loc.aNormal, 3); bind(m.vboUv, loc.aUv, 2); bind(m.vboEm, loc.aEmissive, 1);
@@ -1953,6 +2201,7 @@ window.WildApp = window.WildApp || {};
     gl.uniformMatrix4fv(loc.uModel, false, M.id());
     gl.uniform1f(loc.uAlpha, 1); gl.uniform1f(loc.uAlphaTest, 0); gl.uniform1f(loc.uWaveAmp, 0);
     gl.uniform2f(loc.uUvOffset, 0, 0);
+    gl.uniform1f(loc.uWaterMode, 0);
     gl.uniform3f(loc.uTintColor, rodTint[0], rodTint[1], rodTint[2]);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.lantern);
     const bind = (b, l, s) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 0, 0); };
@@ -1978,8 +2227,8 @@ window.WildApp = window.WildApp || {};
     if (padActive) { inX += game.rodTilt; inZ += game.padY; }
 
     let vx = 0, vz = 0;
-    const fX = -Math.sin(camYaw), fZ = -Math.cos(camYaw);
-    const rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
+    const fX = -Math.sin(fpMode ? fpYaw : camYaw), fZ = -Math.cos(fpMode ? fpYaw : camYaw);
+    const rX = Math.cos(fpMode ? fpYaw : camYaw), rZ = -Math.sin(fpMode ? fpYaw : camYaw);
 
     if (Math.hypot(inX, inZ) > 0.12) {
       game.player.moveTarget = null;
@@ -2093,8 +2342,8 @@ window.WildApp = window.WildApp || {};
     if (!hs.active) {
       if (hs.timer <= 0) {
         hs.active = true;
-        hs.x = -5.6 + Math.random() * 4.4;
-        hs.z = -3.4 + Math.random() * 7.6;
+        hs.x = -11.0 + Math.random() * 9.4;
+        hs.z = -3.4 + Math.random() * 10.6;
         hs.timer = 38 + Math.random() * 12;
         hs.pulseTimer = 0;
         game.extraRings.push({ x: hs.x, z: hs.z, life: 0.9, tint: [0.65, 0.98, 1.0] });
@@ -2136,9 +2385,9 @@ window.WildApp = window.WildApp || {};
         w.dropTimer = 0.06;
         for (let i = 0; i < 2; i++) {
           game.particles.push({
-            x: -8.5 + Math.random() * 12.0,
+            x: -15.5 + Math.random() * 20.0,
             y: 4.5 + Math.random() * 2.0,
-            z: -7.5 + Math.random() * 13.0,
+            z: -8.5 + Math.random() * 16.5,
             vx: -1.2, vy: -9.5, vz: 0.3,
             life: 0.55, maxLife: 0.55, rain: true,
             tint: [0.72, 0.88, 1.0]
@@ -2146,8 +2395,8 @@ window.WildApp = window.WildApp || {};
         }
         if (Math.random() < 0.25) {
           game.extraRings.push({
-            x: -8.2 + Math.random() * 7.8,
-            z: -7.0 + Math.random() * 11.8,
+            x: -14.8 + Math.random() * 14.0,
+            z: -8.0 + Math.random() * 16.0,
             life: 0.45, decay: 1.8, tint: [0.68, 0.88, 1.0]
           });
         }
@@ -2155,17 +2404,103 @@ window.WildApp = window.WildApp || {};
     }
   }
 
+  function updateBirdThief(dt) {
+    const bt = game.birdThief;
+    const distPB = Math.hypot(game.player.x - BUCKET_POS.x, game.player.z - BUCKET_POS.z);
+    if (bt.state === 'IDLE') {
+      if (game.bucket.length > 3 && distPB > 2.8 && game.state === 'IDLE') {
+        bt.cooldown -= dt;
+        if (bt.cooldown <= 0) {
+          bt.state = 'SWOOPING';
+          bt.t = 0; bt.dur = 4.2; bt.stolenFish = null;
+          bt.startX = -5.2; bt.startY = 5.4; bt.startZ = -3.8;
+          bt.x = bt.startX; bt.y = bt.startY; bt.z = bt.startZ;
+          Audio.playBirdWarn();
+          showBanner('🦅 ALERTA! Pássaro voando p/ roubar o balde! Aproxime-se!', 2.6);
+        }
+      } else if (game.bucket.length <= 3 || distPB <= 2.4) {
+        bt.cooldown = Math.max(bt.cooldown, 4.0);
+      }
+    } else if (bt.state === 'SWOOPING') {
+      if (game.bucket.length === 0) {
+        bt.state = 'FLEEING'; bt.t = 2.4;
+        bt.vx = -2.2; bt.vy = 2.6; bt.vz = -1.8;
+        return;
+      }
+      if (distPB < 2.25) {
+        bt.state = 'FLEEING'; bt.t = 2.5;
+        bt.vx = -2.6; bt.vy = 2.8; bt.vz = -1.8;
+        bt.cooldown = 18 + Math.random() * 10;
+        Audio.playBirdScared();
+        flashVignette('#34d399', 0.25);
+        spawnSplashBurst(bt.x, bt.y, bt.z, 8, [0.95, 0.85, 0.65], 1.6);
+        showBanner('🛡️ Você espantou o pássaro e protegeu o balde!', 1.8);
+        return;
+      }
+      bt.t += dt / bt.dur;
+      const p = Math.min(1, bt.t);
+      bt.x = bt.startX + (BUCKET_POS.x - bt.startX) * p;
+      bt.z = bt.startZ + (BUCKET_POS.z - bt.startZ) * p;
+      bt.y = bt.startY + (BUCKET_POS.y + 0.32 - bt.startY) * p + Math.sin(p * Math.PI) * 0.45;
+      if (p >= 1) {
+        const stolen = game.bucket.pop();
+        bt.stolenFish = stolen;
+        bt.state = 'ESCAPING'; bt.t = 3.6;
+        bt.vx = -2.4; bt.vy = 2.1; bt.vz = -1.6;
+        bt.cooldown = 20 + Math.random() * 10;
+        Audio.playBirdSteal();
+        flashVignette('#f43f5e', 0.38);
+        spawnSplashBurst(BUCKET_POS.x, BUCKET_POS.y + 0.3, BUCKET_POS.z, 10, [1.0, 0.85, 0.55], 2.0);
+        saveProgress();
+        updateHUD();
+        showBanner(`🦅 Um pássaro roubou ${stolen ? stolen.sp.name : 'um peixe'} do balde!`, 2.4);
+      }
+    } else if (bt.state === 'FLEEING' || bt.state === 'ESCAPING') {
+      bt.x += bt.vx * dt; bt.y += bt.vy * dt; bt.z += bt.vz * dt;
+      bt.t -= dt;
+      if (bt.t <= 0 || bt.y > 9.0) {
+        bt.state = 'IDLE';
+        bt.stolenFish = null;
+      }
+    }
+  }
+
   let prev = performance.now();
   function loop(now) {
-    const dt = Math.min(0.05, (now - prev) / 1000);
+    const rawDt = Math.min(0.05, (now - prev) / 1000);
     prev = now;
+    let dt = rawDt;
+    if (game.hitstopTimer > 0) {
+      game.hitstopTimer = Math.max(0, game.hitstopTimer - rawDt);
+      dt = rawDt * 0.08;
+    }
     const t = (now % 628318) * 0.001;
 
     if (keys['KeyA'] || keys['ArrowLeft']) game.rodTilt = -1;
     else if (keys['KeyD'] || keys['ArrowRight']) game.rodTilt = 1;
     else if (!padActive) game.rodTilt *= 0.85;
 
-    if (game.bannerTimer > 0) { game.bannerTimer -= dt; if (game.bannerTimer <= 0) document.getElementById('centerBanner').classList.add('hidden'); }
+    if (game.bannerTimer > 0) {
+      game.bannerTimer -= rawDt;
+      const bEl = document.getElementById('centerBanner');
+      if (game.bannerTimer <= 0) {
+        bEl.classList.add('hidden');
+        bEl.classList.remove('hud-toast-fading');
+      } else if (game.bannerTimer <= 0.55) {
+        bEl.classList.add('hud-toast-fading');
+      }
+    }
+    if (game.aimZoneState.timer > 0) {
+      game.aimZoneState.timer -= rawDt;
+      const azEl = document.getElementById('aimZoneLine');
+      if (game.aimZoneState.timer <= 0) {
+        azEl.classList.add('hidden');
+        azEl.classList.remove('hud-toast-fading');
+      } else if (game.aimZoneState.timer <= 0.55) {
+        azEl.classList.add('hud-toast-fading');
+      }
+    }
+    if (game.techPop.timer > 0) game.techPop.timer = Math.max(0, game.techPop.timer - rawDt);
     if (game.strikeTimer > 0) game.strikeTimer = Math.max(0, game.strikeTimer - dt);
     if (game.shakeTimer > 0) game.shakeTimer = Math.max(0, game.shakeTimer - dt);
     if (game.hookStar.timer > 0) game.hookStar.timer = Math.max(0, game.hookStar.timer - dt);
@@ -2189,7 +2524,7 @@ window.WildApp = window.WildApp || {};
     if (!game.isNight) {
       game.windMotes.forEach(m => {
         m.x -= m.spd * windMult * dt; m.z += m.spd * 0.45 * windMult * dt;
-        if (m.x < -8.0) { m.x = 8.5; m.z = -5.5 + Math.random() * 9.0; }
+        if (m.x < -16.0) { m.x = 8.5; m.z = -7.5 + Math.random() * 14.0; }
       });
     }
 
@@ -2261,10 +2596,11 @@ window.WildApp = window.WildApp || {};
       updateWeatherSystem(dt);
       updateLegendarySystem(dt);
       updateHotspotSystem(dt);
+      updateBirdThief(dt);
       game.jumpTimer -= dt;
       if (game.jumpTimer <= 0) {
         game.jumpTimer = 4.5 + Math.random() * 3.0;
-        const cands = game.fishes.filter(f => !f.jumping && f !== game.fight.fish && f.x > -8.4 && f.x < -0.5);
+        const cands = game.fishes.filter(f => !f.jumping && f !== game.fight.fish && f.x > -14.8 && f.x < -0.5);
         if (cands.length > 0) {
           const jf = cands[Math.floor(Math.random() * cands.length)];
           jf.jumping = true; jf.jumpT = 0; jf.jumpDur = 1.15; jf.wasAbove = false;
@@ -2390,6 +2726,20 @@ window.WildApp = window.WildApp || {};
         if (game.state !== 'FISHING') f.y += (f.sp.y - f.y) * 1.6 * dt;
         const zone = f.isLegendary ? (LEGEND_ZONES[f.sp.zone] || LEGEND_ZONES.ruins_abyss) : NORMAL_ZONE;
         f.x += f.dir * f.sp.speed * 0.45 * dt;
+        let sepX = 0, sepZ = 0;
+        for (let oi = 0; oi < game.fishes.length; oi++) {
+          const of = game.fishes[oi];
+          if (of === f) continue;
+          const sx = f.x - of.x, sz = f.z - of.z;
+          const sd = Math.hypot(sx, sz);
+          if (sd > 0.001 && sd < 2.35) {
+            const push = (2.35 - sd) / 2.35;
+            sepX += (sx / sd) * push;
+            sepZ += (sz / sd) * push;
+          }
+        }
+        f.x += sepX * 0.65 * dt;
+        f.z += sepZ * 0.85 * dt;
         if (f.x > zone.maxX) { f.x = zone.maxX; f.dir = -1; }
         if (f.x < zone.minX) { f.x = zone.minX; f.dir = 1; }
         if (f.z > zone.maxZ) f.z = zone.maxZ;
@@ -2410,6 +2760,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
+    if (game.state !== 'CHARGING') Audio.updateCastChargeAudio(false, 0, 'YELLOW');
     if (game.state === 'CHARGING') {
       game.castPower += game.castDir * 0.85 * dt;
       if (game.castPower >= 1) { game.castPower = 1; game.castDir = -1; }
@@ -2419,6 +2770,7 @@ window.WildApp = window.WildApp || {};
         game.lastCastZone = zone;
         if (zone === 'GREEN' || zone === 'RED') Audio.playCastZoneCue(zone);
       }
+      Audio.updateCastChargeAudio(true, game.castPower, zone);
       const swLeft = Math.max(0, (game.aim.reqPower - game.equippedRod.tol) * 100);
       const swRight = Math.min(100, (game.aim.reqPower + game.equippedRod.tol) * 100);
       const swEl = document.getElementById('castSweetSpot');
@@ -2430,10 +2782,17 @@ window.WildApp = window.WildApp || {};
       else if (zone === 'GREEN') { fill.className = 'cast-fill bg-emerald'; stTxt.innerText = '🟢 PERFEITO! SOLTE!'; stTxt.className = 'text-emerald'; }
       else { fill.className = 'cast-fill bg-rose'; stTxt.innerText = '🔴 PASSOU DA FORÇA!'; stTxt.className = 'text-rose'; }
     } else if (game.state === 'CASTING') {
-      game.lure.x += game.lure.vx * dt; game.lure.z += game.lure.vz * dt; game.lure.y += game.lure.vy * dt; game.lure.vy -= 9.5 * dt;
+      const prevX = game.lure.x, prevY = game.lure.y, prevZ = game.lure.z;
+      game.lure.x += game.lure.vx * dt;
+      game.lure.z += game.lure.vz * dt;
+      game.lure.y += (game.lure.vy - 0.5 * 9.5 * dt) * dt;
+      game.lure.vy -= 9.5 * dt;
       if (game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.15 && game.lure.y <= 1.85 && game.lure.y >= -0.2) {
         activateWaterfallLever();
       } else if (game.lure.y <= 0.0) {
+        const frac = prevY > 0 ? Math.max(0, Math.min(1, prevY / (prevY - game.lure.y))) : 1;
+        const hitCl = clampToRiver(prevX + (game.lure.x - prevX) * frac, prevZ + (game.lure.z - prevZ) * frac);
+        game.lure.x = hitCl.x; game.lure.z = hitCl.z;
         game.lure.y = -0.05; game.lure.vx = 0; game.lure.vy = 0; game.lure.vz = 0; game.lure.splash = 1.0;
         spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1);
         Audio.playSplash(false);
@@ -2445,7 +2804,7 @@ window.WildApp = window.WildApp || {};
           game.state = 'FISHING'; updateHUD();
         }
       }
-    } else if (game.state === 'FISHING') {
+      } else if (game.state === 'FISHING') {
       if (game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.0) {
         activateWaterfallLever();
       }
@@ -2474,6 +2833,7 @@ window.WildApp = window.WildApp || {};
         const decayMult = game.reeling ? 1.25 : 1.0;
         game.tech.score = Math.max(0, game.tech.score - BOF_DECAY_RATE * decayMult * dt);
         game.tech.level = Math.min(4, Math.floor(game.tech.score));
+        if (game.tech.score <= 0.01) { game.tech.lastScoredStyle = null; game.tech.sameStyleCount = 0; }
       }
       if (game.tech.level >= 3) {
         game.tech.sparkTimer -= dt;
@@ -2639,7 +2999,6 @@ window.WildApp = window.WildApp || {};
       }
 
       const hint = document.getElementById('fishDirHint'), rIconEl = document.getElementById('reelIcon'), rLblEl = document.getElementById('reelLabel');
-      const keyL = document.getElementById('keyLeft'), keyA = document.getElementById('keyAction'), keyR = document.getElementById('keyRight');
       const okTilt = game.fight.fishDir !== 0 && Math.sign(game.rodTilt) === game.fight.fishDir && Math.abs(game.rodTilt) > 0.3;
       const isRelieving = okTilt && !game.reeling;
       const jumpWindow = game.fight.isJumping && !game.fight.jumpCritUsed && game.fight.airT >= 0.08 && game.fight.airT <= 0.85;
@@ -2647,7 +3006,7 @@ window.WildApp = window.WildApp || {};
 
       if (game.fight.heavyDive) {
         game.fight.diveTimer -= fdt;
-        hint.innerText = '⚓ MERGULHO ABISSAL! SOLTE A LINHA!'; hint.className = 'fish-dir-warn';
+        hint.innerText = '⚓ MERGULHO! SOLTE!'; hint.className = 'fish-dir-warn';
         reelBtn.className = 'reel-btn reel-btn-wait';
         rIconEl.innerText = '⚓'; rLblEl.innerText = 'SOLTE!';
         if (game.reeling) {
@@ -2659,16 +3018,22 @@ window.WildApp = window.WildApp || {};
           game.fight.tension -= 24 * fdt;
           game.fight.calmBonus = Math.min(1.8, game.fight.calmBonus + 0.65 * fdt);
         }
+        game.fight.wakeTimer -= fdt;
+        if (game.fight.wakeTimer <= 0) {
+          game.fight.wakeTimer = 0.09;
+          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.72, tint: [0.35, 0.95, 1.0] });
+          spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 6, [0.75, 0.96, 1.0], 2.1);
+        }
         if (game.fight.diveTimer <= 0) {
           game.fight.heavyDive = false;
           game.fight.fishDir = 0;
           game.fight.dirTimer = 2.4 + game.fight.calmBonus;
           game.fight.calmBonus = 0;
-          showBanner('🟢 Ele cansou do mergulho! PUXE!', 1.2);
+          showBanner('🟢 Ele cansou do mergulho! PUXE!');
         }
       } else if (game.fight.fishDir === 0) {
         game.fight.lastOkTilt = false;
-        hint.innerText = isHookSlow ? '🟢 FISGADO! Segure ESPAÇO para puxar!' : '🟢 SOMENTE PUXE! SEGURE RECOLHER!';
+        hint.innerText = jumpWindow ? '⚡ SALTO! ESPAÇO!' : (isHookSlow ? '🟢 FISGADO! PUXE!' : '🟢 PUXE!');
         hint.className = 'fish-dir-calm';
         reelBtn.className = jumpWindow ? 'reel-btn reel-btn-crit' : 'reel-btn reel-btn-pull';
         rIconEl.innerText = jumpWindow ? '⚡' : '🟢'; rLblEl.innerText = jumpWindow ? 'CRÍTICO!' : 'PUXAR!';
@@ -2687,19 +3052,19 @@ window.WildApp = window.WildApp || {};
             flashVignette('#22d3ee', 0.2);
           }
           game.fight.lastOkTilt = true;
-          hint.innerText = `✓ Cansando peixe (${arr})!`; hint.className = 'fish-dir-hint';
+          hint.innerText = `✓ Aliviando (${arr})`; hint.className = 'fish-dir-hint';
           game.fight.tension -= 28 * fdt;
           game.fight.dirTimer -= 1.2 * fdt;
           game.fight.calmBonus = Math.min(1.2, game.fight.calmBonus + 0.5 * fdt);
         } else {
           game.fight.lastOkTilt = false;
           if (isHookSlow || game.fight.graceTimer > 0) {
-            hint.innerText = isHookSlow ? `⏳ FISGADO! Incline ${arr} e solte!` : `⏳ REAGINDO (${arr})...`;
+            hint.innerText = `⏳ ${arr}`;
             hint.className = 'fish-dir-hint';
             Audio.playDragClick(game.fight.tension);
           } else {
             isStraining = true;
-            hint.innerText = `⚠️ SOLTE E INCLINE ${arr}!`; hint.className = 'fish-dir-warn';
+            hint.innerText = `⚠️ SOLTE • ${arr}`; hint.className = 'fish-dir-warn';
             const pen = game.reeling ? tier.penReel : tier.penIdle;
             game.fight.tension += pen * tensMult * fdt;
             game.fight.dist += 0.45 * fdt;
@@ -2710,33 +3075,26 @@ window.WildApp = window.WildApp || {};
         game.fight.sideOffset = Math.max(-1.1, Math.min(1.1, game.fight.sideOffset + game.fight.fishDir * 0.50 * fdt));
         game.fight.wakeTimer -= fdt;
         if (game.fight.wakeTimer <= 0) {
-          game.fight.wakeTimer = 0.14;
-          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.55, tint: [0.95, 1.0, 1.0] });
-          game.particles.push({
-            x: game.lure.x, y: 0.08, z: game.lure.z,
-            vx: -game.fight.fishDir * (1.2 + Math.random() * 0.8), vy: 1.5 + Math.random() * 0.8, vz: (Math.random() - 0.5) * 0.8,
-            life: 0.38, maxLife: 0.4, tint: [0.9, 0.98, 1.0]
-          });
+          const isHeavyBurst = f.sp.big || f.sp.type === 'LENDÁRIO';
+          game.fight.wakeTimer = isHeavyBurst ? 0.08 : 0.12;
+          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: isHeavyBurst ? 0.72 : 0.58, tint: isHeavyBurst ? [0.75, 0.98, 1.0] : [0.95, 1.0, 1.0] });
+          const sprayCnt = isHeavyBurst ? 3 : 2;
+          for (let si = 0; si < sprayCnt; si++) {
+            game.particles.push({
+              x: game.lure.x + (Math.random() - 0.5) * 0.2, y: 0.08, z: game.lure.z + (Math.random() - 0.5) * 0.2,
+              vx: -game.fight.fishDir * (1.3 + Math.random() * 1.1), vy: 1.5 + Math.random() * 1.0, vz: (Math.random() - 0.5) * 1.0,
+              life: 0.42, maxLife: 0.45, tint: [0.9, 0.98, 1.0]
+            });
+          }
         }
       }
 
-      keyL.className = `key-cap ${game.fight.fishDir < 0 ? (isRelieving ? 'key-ok' : 'key-warn') : ''}`;
-      keyR.className = `key-cap ${game.fight.fishDir > 0 ? (isRelieving ? 'key-ok' : 'key-warn') : ''}`;
-      if (game.fight.heavyDive) {
-        keyA.className = 'key-cap key-warn'; keyA.innerText = '✋ SOLTE TUDO';
-      } else if (jumpWindow) {
-        keyA.className = 'key-cap key-crit'; keyA.innerText = '⚡ ESPAÇO';
-      } else if (game.fight.fishDir === 0) {
-        keyA.className = 'key-cap key-pull'; keyA.innerText = 'SEGURE ESPAÇO';
-      } else {
-        keyA.className = 'key-cap'; keyA.innerText = 'SOLTE';
-      }
-
       if (game.fight.tension > 75) Audio.playTensionWarn();
+      if (game.fight.tension >= 80) Audio.playTensionHeartbeat(game.fight.tension);
       Audio.updateLineTensionAudio(true, game.fight.tension, isStraining || game.fight.tension > 75, isRelieving);
 
       game.fight.tension = Math.max(0, Math.min(100, game.fight.tension));
-      game.fight.dist = Math.max(0, Math.min(34, game.fight.dist));
+      game.fight.dist = Math.max(0, Math.min(56, game.fight.dist));
       const wd = game.fight.dist * 0.35;
       const lureOriginX = game.player.x - 1.2;
       game.lure.x = lureOriginX + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
@@ -2893,10 +3251,22 @@ window.WildApp = window.WildApp || {};
       ge.runeGlow = 0.82 + 0.18 * Math.sin(t * 2.4);
     }
 
-    // Dynamic Camera Zoom / Exploration Tracking
+    // Dynamic Camera Zoom / Exploration Tracking (3rd Person & 1st Person Auto-Track)
     if (!dragging) {
       const k = 1 - Math.exp(-3.4 * dt);
-      if (ge.phase === 'LEVER_PULL' || ge.phase === 'OPENING' || ge.phase === 'RISING') {
+      if (fpMode) {
+        const eyeX = game.player.x, eyeY = game.player.y + 1.38, eyeZ = game.player.z;
+        if (ge.phase === 'LEVER_PULL' || ge.phase === 'OPENING' || ge.phase === 'RISING') {
+          const dx = GOLEM_POS.x - eyeX, dy = (1.35 + ge.riseT * 1.25) - eyeY, dz = GOLEM_POS.z - eyeZ;
+          fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k);
+          fpPitch += (Math.atan2(dy, Math.hypot(dx, dz) || 1) - fpPitch) * k;
+        } else if (game.state === 'FIGHTING') {
+          const dx = game.lure.x - eyeX, dy = Math.max(0.0, game.lure.y) - eyeY, dz = game.lure.z - eyeZ;
+          const targetPitch = Math.max(-0.75, Math.min(0.45, Math.atan2(dy, Math.hypot(dx, dz) || 1)));
+          fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k * 0.85);
+          fpPitch += (targetPitch - fpPitch) * (k * 0.85);
+        }
+      } else if (ge.phase === 'LEVER_PULL' || ge.phase === 'OPENING' || ge.phase === 'RISING') {
         camTarget[0] += ((GOLEM_POS.x + 0.9) - camTarget[0]) * k;
         camTarget[1] += ((1.25 + ge.riseT * 1.15) - camTarget[1]) * k;
         camTarget[2] += ((GOLEM_POS.z + 0.6) - camTarget[2]) * k;
@@ -2943,23 +3313,23 @@ window.WildApp = window.WildApp || {};
 
     const isRain = game.weather.type === 'RAIN';
     if (game.isNight) {
-      const fR = isRain ? 0.04 : 0.05, fG = isRain ? 0.08 : 0.09, fB = isRain ? 0.16 : 0.18;
+      const fR = isRain ? 0.04 : 0.06, fG = isRain ? 0.08 : 0.11, fB = isRain ? 0.15 : 0.20;
       gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
-      gl.uniform3f(loc.uSunDir,-0.4,0.8,0.3); gl.uniform3f(loc.uSunColor,0.28,0.38,0.58);
-      gl.uniform3f(loc.uAmbientColor,0.14,0.18,0.28); gl.uniform3f(loc.uLanternColor,1.0,0.65,0.2);
+      gl.uniform3f(loc.uSunDir,-0.4,0.8,0.3); gl.uniform3f(loc.uSunColor,0.30,0.42,0.64);
+      gl.uniform3f(loc.uAmbientColor,0.15,0.20,0.30); gl.uniform3f(loc.uLanternColor,1.0,0.66,0.22);
     } else {
-      const fR = isRain ? 0.58 : 0.84, fG = isRain ? 0.54 : 0.50, fB = isRain ? 0.54 : 0.28;
+      const fR = isRain ? 0.48 : 0.76, fG = isRain ? 0.49 : 0.56, fB = isRain ? 0.52 : 0.40;
       gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
-      gl.uniform3f(loc.uSunDir,0.6,0.75,0.4); gl.uniform3f(loc.uSunColor,0.95,0.82,0.64);
-      gl.uniform3f(loc.uAmbientColor,0.42,0.34,0.32); gl.uniform3f(loc.uLanternColor,0.15,0.08,0.0);
+      gl.uniform3f(loc.uSunDir,0.6,0.75,0.4); gl.uniform3f(loc.uSunColor,1.0,0.88,0.68);
+      gl.uniform3f(loc.uAmbientColor,0.38,0.35,0.37); gl.uniform3f(loc.uLanternColor,0.15,0.08,0.0);
     }
-    gl.uniform3f(loc.uLanternPos, 0.65, 1.45, -0.9);
+    gl.uniform3f(loc.uLanternPos, 0.65, 1.45, -2.35);
     const flicker = 0.86 + 0.14 * (Math.sin(t * 13) * 0.6 + Math.sin(t * 29) * 0.4);
     const fireInt = (game.isNight ? 1.15 : 0.62) * flicker;
     gl.uniform3f(loc.uCampfirePos, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.45, CAMPFIRE_POS.z);
     gl.uniform3f(loc.uCampfireColor, 1.0 * fireInt, 0.52 * fireInt, 0.16 * fireInt);
 
-    gl.uniform1f(loc.uFogStart, isRain ? 10.5 : 13.0); gl.uniform1f(loc.uFogEnd, isRain ? 29.5 : 36.0);
+    gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 38.0 : 54.0);
     gl.uniform1f(loc.uPs1Snap, game.ps1Filter ? 1 : 0); gl.uniform1f(loc.uDither, game.ps1Filter ? 1 : 0);
     gl.uniform1f(loc.uTime, t);
 
@@ -2970,11 +3340,36 @@ window.WildApp = window.WildApp || {};
     let sx = 0, sy = 0;
     if (game.shakeTimer > 0) { sx = (Math.random() - 0.5) * game.shakePower; sy = (Math.random() - 0.5) * game.shakePower; }
     else if (game.state === 'FIGHTING' && game.fight.tension > 78) { sx = (Math.random() - 0.5) * 0.04; sy = (Math.random() - 0.5) * 0.04; }
-    const ex = camTarget[0] + Math.sin(camYaw) * Math.cos(camPitch) * camDist + sx;
-    const ey = camTarget[1] + Math.sin(camPitch) * camDist + sy;
-    const ez = camTarget[2] + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-    gl.uniformMatrix4fv(loc.uView, false, M.look([ex, ey, ez], [camTarget[0] + sx, camTarget[1] + sy, camTarget[2]], [0, 1, 0]));
-    gl.uniformMatrix4fv(loc.uProj, false, M.persp(50, canvas.width / canvas.height, 0.2, 65.0));
+    const cp = getCameraPose(t, sx, sy);
+    const ex = cp.ex, ey = cp.ey, ez = cp.ez;
+    gl.uniform3f(loc.uCamPos, ex, ey, ez);
+    gl.uniformMatrix4fv(loc.uView, false, M.look([cp.ex, cp.ey, cp.ez], [cp.tx, cp.ty, cp.tz], [0, 1, 0]));
+    gl.uniformMatrix4fv(loc.uProj, false, M.persp(50, canvas.width / canvas.height, 0.2, 115.0));
+
+    if (fpMode && game.rodEquipped && (game.state === 'IDLE' || game.state === 'CHARGING')) {
+      let nextKind = 'off';
+      if (cp.fy < -0.04) {
+        const tHit = -cp.ey / cp.fy;
+        if (tHit > 0 && tHit < 65) {
+          const hx = cp.ex + tHit * cp.fx, hz = cp.ez + tHit * cp.fz;
+          if (hx <= 0.35 && hx >= -16.6 && hz >= -9.8 && hz <= 9.8) {
+            const cl = clampToRiver(hx, hz);
+            game.aim.x = cl.x; game.aim.z = cl.z;
+            updateAimReqPower(); updateAimZoneHUD();
+            const zInfo = getAimZoneInfo(cl.x, cl.z);
+            if (zInfo.cls === 'aim-zone-oos') nextKind = 'off';
+            else if (zInfo.cls === 'aim-zone-rune' || zInfo.cls === 'aim-zone-hot') nextKind = 'hot';
+            else if (zInfo.cls === 'aim-zone-legend') nextKind = 'legend';
+            else nextKind = 'water';
+          }
+        }
+      }
+      if (nextKind !== game.fpAimKind) {
+        game.fpAimKind = nextKind;
+        const fpCh = document.getElementById('fpCrosshair');
+        fpCh.className = `fp-crosshair ${nextKind !== 'water' ? `fp-crosshair-${nextKind}` : ''}`;
+      }
+    }
 
     const drawSkyBill = (m, tImg, bx, by, bz, sxS, syS, alpha = 1, tint = [1, 1, 1]) => {
       const yaw = Math.atan2(ex - bx, ez - bz);
@@ -2983,10 +3378,11 @@ window.WildApp = window.WildApp || {};
       drawMesh(m, tImg, M.mul(M.tr(bx, by, bz), M.mul(M.ry(yaw), M.mul(M.rx(pitch), M.sc(sxS, syS, 1)))), alpha, 0, 0, [0, 0], tint);
     };
 
-    // 1. Living Sky Pass (Sun / Moon / Stars / Drifting Clouds)
+    // 1. Living Sky Pass (Gradient Sky Dome + Sun / Moon / Stars / Drifting Clouds)
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform1f(loc.uFogStart, 999.0); gl.uniform1f(loc.uFogEnd, 1000.0);
+    drawMesh(meshes.skyDome, game.isNight ? tex.skyNight : tex.skyDay, M.tr(ex, ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1]);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const skyR = 26.0;
     if (!game.isNight) {
       const sunPulse = 6.4 + Math.sin(t * 1.6) * 0.25;
@@ -3013,14 +3409,24 @@ window.WildApp = window.WildApp || {};
         drawSkyBill(meshes.skyQuad, tex.cloud, cx, cy, cz, c.w, c.h, 0.42, [0.35, 0.45, 0.72]);
       });
     }
-    gl.uniform1f(loc.uFogStart, 13.0); gl.uniform1f(loc.uFogEnd, 36.0);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
 
     const id = M.id();
+    // 1b. Distant Horizon Mesas & Colossal Forgotten Monuments
+    gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 40.0 : 54.0);
+    const distTint = game.isNight ? [0.45, 0.56, 0.76] : [0.92, 0.80, 0.70];
+    drawMesh(meshes.horizonMesas, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
+    drawMesh(meshes.horizonMonuments, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
+    gl.uniform1f(loc.uFogStart, isRain ? 10.5 : 14.0); gl.uniform1f(loc.uFogEnd, isRain ? 30.0 : 40.0);
+
     drawMesh(meshes.canyon, tex.sand, id);
     drawMesh(meshes.ground, tex.ground, id);
+    drawMesh(meshes.mossRocks, tex.mossRock, id);
+    drawMesh(meshes.abyssRuins, tex.ruinStone, id);
     drawMesh(meshes.runes, tex.runes, id);
     drawMesh(meshes.pier, tex.wood, id);
+    drawMesh(meshes.pierRope, tex.rope, id);
+    drawMesh(meshes.pierRocks, tex.stone, id);
     drawMesh(meshes.bucket, tex.bucket, id);
     drawMesh(meshes.rust, tex.rust, id);
     drawMesh(meshes.lantern, tex.lantern, id);
@@ -3091,7 +3497,9 @@ window.WildApp = window.WildApp || {};
       heroTex = tex.heroPull; handOffset = -0.28; handHeight = 0.90;
     }
     const heroScaleX = game.rodEquipped ? 1 : game.player.facing;
-    drawMesh(meshes.hero, heroTex, M.mul(M.tr(hPos[0], hPos[1], hPos[2]), M.mul(M.ry(billA), M.sc(heroScaleX, 1, 1))), 1, 1);
+    if (!fpMode) {
+      drawMesh(meshes.hero, heroTex, M.mul(M.tr(hPos[0], hPos[1], hPos[2]), M.mul(M.ry(billA), M.sc(heroScaleX, 1, 1))), 1, 1);
+    }
 
     if (!game.isNight) {
       game.birds.forEach(b => {
@@ -3105,6 +3513,18 @@ window.WildApp = window.WildApp || {};
         const pulse = 0.65 + 0.35 * Math.sin(t * 5 + ff.ph);
         drawMesh(meshes.particle, tex.firefly, M.mul(M.tr(fx, fy, fz), M.mul(M.ry(Math.atan2(ex - fx, ez - fz)), M.sc(pulse, pulse, 1))), 1, 1);
       });
+    }
+
+    if (game.birdThief.state !== 'IDLE') {
+      const bt = game.birdThief;
+      const flapB = 0.45 + 0.55 * Math.abs(Math.sin(t * (bt.state === 'SWOOPING' ? 14 : 18)));
+      const bYaw = Math.atan2(ex - bt.x, ez - bt.z);
+      drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(bt.x, bt.y, bt.z), M.mul(M.ry(bYaw), M.sc(1.75, 1.45 * flapB, 1))), 1, 1, 0, [0, 0], [0.95, 0.72, 0.50]);
+      if (bt.state === 'SWOOPING') {
+        drawMesh(meshes.alert, tex.alert, M.mul(M.tr(bt.x, bt.y + 0.55, bt.z), M.ry(bYaw)), 1, 1);
+      } else if (bt.state === 'ESCAPING' && bt.stolenFish) {
+        drawMesh(meshes.fishCenter, bt.stolenFish.sp.caughtTex, M.mul(M.tr(bt.x, bt.y - 0.24, bt.z), M.mul(M.ry(bYaw), M.sc(0.48, 0.48, 1))), 1, 1, 0, [0, 0], bt.stolenFish.sp.tint);
+      }
     }
 
     game.fishes.forEach(f => {
@@ -3123,21 +3543,53 @@ window.WildApp = window.WildApp || {};
     });
 
     if (game.rodEquipped) {
-      const hx = hPos[0] + Math.cos(billA) * handOffset, hy = hPos[1] + handHeight, hz = hPos[2] - Math.sin(billA) * handOffset;
-      const aimAngle = Math.atan2(game.aim.z - hPos[2], game.aim.x - hPos[0]);
-      let tipX = (hPos[0] - 1.6) + game.rodTilt * 0.55;
-      let tipY = hPos[1] + 1.56 - (game.state === 'FIGHTING' ? game.fight.tension * 0.008 : 0);
-      let tipZ = hPos[2] + Math.sin(aimAngle) * 0.55;
-      let rodBend = 0.22;
-      if (game.state === 'CHARGING') { tipX = hPos[0] + 0.95 + game.castPower * 0.6; tipY = hPos[1] + 1.96 + game.castPower * 0.4; tipZ = hPos[2] - Math.sin(aimAngle) * 0.4; rodBend = 0.35; }
-      else if (game.state === 'SHOWCASE') {
-        tipX = hPos[0] + 0.55; tipY = hPos[1] + 1.85; tipZ = hPos[2] - 0.15; rodBend = 0.12;
-      } else if (game.strikeTimer > 0) { tipX = hPos[0] - 1.95; tipY = hPos[1] + 1.91; tipZ = game.lure.z * 0.15; rodBend = 0.45; }
-      else if (game.state === 'FIGHTING' || game.state === 'FISHING') { tipZ = game.lure.z * 0.18; rodBend = game.state === 'FIGHTING' ? (0.3 + (game.fight.tension / 100) * 0.55) : 0.22; }
+      let hx, hy, hz, tipX, tipY, tipZ, rodBend = 0.22;
+      if (fpMode) {
+        hx = cp.ex + cp.fx * 0.52 - cp.ux * 0.42 + cp.rx * (game.rodTilt * 0.08);
+        hy = cp.ey + cp.fy * 0.52 - cp.uy * 0.42 + cp.ry * (game.rodTilt * 0.08);
+        hz = cp.ez + cp.fz * 0.52 - cp.uz * 0.42 + cp.rz * (game.rodTilt * 0.08);
+        let fwdLen = 2.05, upOff = 0.22, sideOff = game.rodTilt * 0.72;
+        rodBend = 0.20;
+        if (game.state === 'CHARGING') {
+          fwdLen = 1.35 - game.castPower * 0.42;
+          upOff = 0.58 + game.castPower * 0.46;
+          sideOff = 0; rodBend = 0.28;
+        } else if (game.state === 'SHOWCASE') {
+          fwdLen = 1.45; upOff = -0.34; sideOff = 0.88; rodBend = 0.08;
+        } else if (game.strikeTimer > 0) {
+          fwdLen = 1.95; upOff = 0.68; sideOff = game.rodTilt * 0.45; rodBend = 0.38;
+        } else if (game.state === 'FIGHTING') {
+          fwdLen = 2.05;
+          upOff = 0.24 - (game.fight.tension / 100) * 0.48;
+          sideOff = game.rodTilt * 0.85;
+          rodBend = 0.26 + (game.fight.tension / 100) * 0.52;
+        }
+        tipX = cp.ex + cp.fx * fwdLen + cp.ux * upOff + cp.rx * sideOff;
+        tipY = cp.ey + cp.fy * fwdLen + cp.uy * upOff + cp.ry * sideOff;
+        tipZ = cp.ez + cp.fz * fwdLen + cp.uz * upOff + cp.rz * sideOff;
+      } else {
+        hx = hPos[0] + Math.cos(billA) * handOffset; hy = hPos[1] + handHeight; hz = hPos[2] - Math.sin(billA) * handOffset;
+        const aimAngle = Math.atan2(game.aim.z - hPos[2], game.aim.x - hPos[0]);
+        tipX = (hPos[0] - 1.6) + game.rodTilt * 0.55;
+        tipY = hPos[1] + 1.56 - (game.state === 'FIGHTING' ? game.fight.tension * 0.008 : 0);
+        tipZ = hPos[2] + Math.sin(aimAngle) * 0.55;
+        if (game.state === 'CHARGING') { tipX = hPos[0] + 0.95 + game.castPower * 0.6; tipY = hPos[1] + 1.96 + game.castPower * 0.4; tipZ = hPos[2] - Math.sin(aimAngle) * 0.4; rodBend = 0.35; }
+        else if (game.state === 'SHOWCASE') {
+          tipX = hPos[0] + 0.55; tipY = hPos[1] + 1.85; tipZ = hPos[2] - 0.15; rodBend = 0.12;
+        } else if (game.strikeTimer > 0) { tipX = hPos[0] - 1.95; tipY = hPos[1] + 1.91; tipZ = game.lure.z * 0.15; rodBend = 0.45; }
+        else if (game.state === 'FIGHTING' || game.state === 'FISHING') { tipZ = game.lure.z * 0.18; rodBend = game.state === 'FIGHTING' ? (0.3 + (game.fight.tension / 100) * 0.55) : 0.22; }
+      }
 
       let lineVib = 0, lineTint = [1, 1, 1];
       if (game.state === 'FIGHTING') {
         const tens = game.fight.tension;
+        if (tens > 78) {
+          const crit = (tens - 78) / 22;
+          const jAmp = (fpMode ? 0.018 : 0.032) * crit;
+          tipX += Math.sin(t * 58) * jAmp;
+          tipY += Math.cos(t * 71) * jAmp;
+          tipZ += Math.sin(t * 49) * jAmp;
+        }
         lineVib = (tens / 100) * 0.045;
         if (tens > 75) lineTint = (Math.floor(t * 14) % 2 === 0) ? [1.0, 0.25, 0.25] : [1.0, 0.78, 0.25];
         else if (tens > 45) lineTint = [1.0, 0.85, 0.35];
@@ -3149,17 +3601,29 @@ window.WildApp = window.WildApp || {};
     if (game.state === 'SHOWCASE' && game.showcase.sp) {
       const sp = game.showcase.sp;
       const smMult = game.showcase.catchData ? game.showcase.catchData.scaleMult : 1.0;
-      const hx = hPos[0] + Math.cos(billA) * handOffset;
-      const hy = hPos[1] + handHeight;
-      const hz = hPos[2] - Math.sin(billA) * handOffset;
-      const fwd = sp.big ? 0.28 : 0.24;
-      const fx = hx + Math.sin(billA) * fwd;
-      const fy = hy + (sp.big ? 0.04 : 0.10);
-      const fz = hz + Math.cos(billA) * fwd;
-      const rotZ = sp.big ? Math.sin(t * 10) * 0.08 : (0.42 + Math.sin(t * 14) * 0.14);
-      const sc = sp.big ? 0.95 : 1.15;
-      const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(sp.scale[0] * sc * smMult, sp.scale[1] * sc * smMult, 1))));
-      drawMesh(meshes.fishCenter, sp.caughtTex, fm, 1.0, 1, 0, [0, 0], sp.tint);
+      if (fpMode) {
+        const distF = sp.big ? 1.55 : 1.20;
+        const fx = ex + cp.fx * distF - cp.ux * 0.06;
+        const fy = ey + cp.fy * distF - cp.uy * 0.06;
+        const fz = ez + cp.fz * distF - cp.uz * 0.06;
+        const fYaw = Math.atan2(ex - fx, ez - fz);
+        const rotZ = sp.big ? Math.sin(t * 10) * 0.08 : (0.32 + Math.sin(t * 14) * 0.14);
+        const sc = sp.big ? 0.72 : 0.85;
+        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(fYaw), M.mul(M.rz(rotZ), M.sc(sp.scale[0] * sc * smMult, sp.scale[1] * sc * smMult, 1))));
+        drawMesh(meshes.fishCenter, sp.caughtTex, fm, 1.0, 1, 0, [0, 0], sp.tint);
+      } else {
+        const hx = hPos[0] + Math.cos(billA) * handOffset;
+        const hy = hPos[1] + handHeight;
+        const hz = hPos[2] - Math.sin(billA) * handOffset;
+        const fwd = sp.big ? 0.28 : 0.24;
+        const fx = hx + Math.sin(billA) * fwd;
+        const fy = hy + (sp.big ? 0.04 : 0.10);
+        const fz = hz + Math.cos(billA) * fwd;
+        const rotZ = sp.big ? Math.sin(t * 10) * 0.08 : (0.42 + Math.sin(t * 14) * 0.14);
+        const sc = sp.big ? 0.95 : 1.15;
+        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(sp.scale[0] * sc * smMult, sp.scale[1] * sc * smMult, 1))));
+        drawMesh(meshes.fishCenter, sp.caughtTex, fm, 1.0, 1, 0, [0, 0], sp.tint);
+      }
     }
 
     if (game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE' && !(game.state === 'FIGHTING' && game.fight.isJumping)) {
@@ -3184,6 +3648,13 @@ window.WildApp = window.WildApp || {};
     if (game.state === 'BITE') {
       const ax = game.lure.x, ay = 0.38 + Math.abs(Math.sin(t * 14)) * 0.22, az = game.lure.z;
       drawMesh(meshes.alert, tex.alert, M.mul(M.tr(ax, ay, az), M.ry(Math.atan2(ex - ax, ez - az))), 1, 1);
+    }
+    if (game.techPop.timer > 0 && game.techPop.tex) {
+      const pPop = game.techPop.timer / game.techPop.maxTimer;
+      const py = game.techPop.y + (1 - pPop) * 0.68;
+      const pYaw = Math.atan2(ex - game.techPop.x, ez - game.techPop.z);
+      const pSc = 0.95 + Math.sin((1 - pPop) * Math.PI) * 0.25;
+      drawMesh(meshes.alert, game.techPop.tex, M.mul(M.tr(game.techPop.x, py, game.techPop.z), M.mul(M.ry(pYaw), M.sc(pSc, pSc, 1))), Math.min(1, pPop * 1.4), 1, 0, [0, 0], game.techPop.tint);
     }
     if (game.hookStar.timer > 0) {
       const hs = 0.7 + (0.55 - game.hookStar.timer) * 2.4;
@@ -3217,7 +3688,7 @@ window.WildApp = window.WildApp || {};
     const drawShadow = (sx0, sy0, sz0, rxS, rzS, alpha = 0.72) => {
       drawMesh(meshes.shadowQuad, tex.shadow, M.mul(M.tr(sx0, sy0, sz0), M.mul(M.rx(-Math.PI / 2), M.sc(rxS, rzS, 1))), alpha, 0);
     };
-    drawShadow(hPos[0], hPos[1] + 0.025, hPos[2], 1.15, 0.78, 0.75);
+    if (!fpMode) drawShadow(hPos[0], hPos[1] + 0.025, hPos[2], 1.15, 0.78, 0.75);
     drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.025, ROBOT_POS.z, 1.35, 1.05, 0.80);
     drawShadow(8.75, 1.335, -2.25, 2.9, 2.9, 0.65);
     [[6.2, -4.4], [9.6, 3.0], [7.2, 5.8]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.335, tz0, 1.75, 1.75, 0.55));
@@ -3226,8 +3697,17 @@ window.WildApp = window.WildApp || {};
       if (f.y > 0.0) drawShadow(f.x, 0.04, f.z, f.sp.scale[0] * 1.1, 0.7, 0.65);
     });
 
-    // Water + Water Surface Sun/Moon Glints
-    drawMesh(meshes.water, tex.water, id, game.isNight ? 0.62 : 0.68, 0, 0.05);
+    // Water + Shoreline Foam + Water Surface Sun/Moon Glints & Reflections
+    drawMesh(meshes.water, tex.water, id, game.isNight ? 0.64 : 0.70, 0, 0.05, [t * 0.015, -t * 0.055], [1, 1, 1], 1);
+    drawMesh(meshes.shoreFoam, tex.foam, id, 0.34 + 0.12 * Math.sin(t * 2.4), 0, 0.02);
+    if (game.isNight) {
+      drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
+      drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.24 * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
+    }
+    drawSkyBill(meshes.skyQuad, tex.glowOrb, -2.2, 0.65, -8.9, 3.6, 2.4, game.isNight ? 0.24 : 0.34, [0.75, 0.96, 1.0]);
+    if (!game.isNight && !isRain) {
+      drawMesh(meshes.lightShaft, tex.lightShaft, id, 0.15 + 0.04 * Math.sin(t * 0.9), 0, 0, [0, 0], [1.0, 0.93, 0.76]);
+    }
     game.waterGlints.forEach(g => {
       const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
       if (tw > 0.45) {
@@ -3246,12 +3726,12 @@ window.WildApp = window.WildApp || {};
 
     // 4. Pulsing Rune Halos, Campfire Glow & Night Lantern Glow
     const runePulse = 0.28 + 0.14 * Math.sin(t * 3.0);
-    [[-6.8, 1.3, -5.8], [-0.8, 0.8, -7.4], [-7.6, 0.6, 2.4]].forEach(([rx0, ry0, rz0]) => {
+    [[-6.8, 1.3, -5.8], [-0.8, 0.8, -7.4], [-14.6, 0.6, 3.2]].forEach(([rx0, ry0, rz0]) => {
       drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, game.isNight ? runePulse * 1.4 : runePulse * 0.75, [0.18, 0.96, 0.92]);
     });
     drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.4 * flicker, 2.4 * flicker, game.isNight ? 0.45 : 0.22, [1.0, 0.55, 0.18]);
     if (game.isNight) {
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -0.9, 1.85, 1.85, 0.42, [1.0, 0.72, 0.24]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 1.85, 1.85, 0.42, [1.0, 0.72, 0.24]);
     }
     if (game.golemEvent.phase === 'DORMANT') {
       const lOrbY = LEVER_POS.y + Math.cos(game.golemEvent.leverAngle) * 0.90;
@@ -3261,6 +3741,12 @@ window.WildApp = window.WildApp || {};
     } else if (game.golemEvent.phase !== 'LEVER_PULL') {
       const vGlow = game.golemEvent.phase === 'AWAKENED' ? (0.35 + 0.12 * Math.sin(t * 2.2)) : 0.62;
       drawSkyBill(meshes.skyQuad, tex.glowOrb, GOLEM_POS.x, 1.6, GOLEM_POS.z, 4.2, 5.2, vGlow, [0.18, 0.92, 0.90]);
+    }
+    const twNow = getTechWindow();
+    const inSweet = game.state === 'FISHING' && game.tech.lastInputAt > 0 && game.tech.elapsed >= twNow.min && game.tech.elapsed <= twNow.max;
+    if (inSweet) {
+      const swPulse = 0.85 + Math.sin(t * 14) * 0.14;
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, game.lure.x, Math.max(0.06, game.lure.y + 0.12), game.lure.z, swPulse, swPulse, 0.52, [0.22, 1.0, 0.56]);
     }
     if (game.state === 'FISHING' && (game.tech.level >= 2 || game.equippedLure.id === 'rune')) {
       const lvA = Math.max(1, game.tech.level);
@@ -3282,18 +3768,29 @@ window.WildApp = window.WildApp || {};
     if (game.state === 'SHOWCASE' && game.showcase.catchData) {
       const cdA = game.showcase.catchData;
       if (cdA.grade === 'Troféu 👑' || cdA.grade === 'Grande ★' || cdA.sp.type === 'LENDÁRIO') {
-        const ax = cdA.sp.big ? hPos[0] : game.lure.x;
-        const ay = cdA.sp.big ? hPos[1] + 0.9 : game.lure.y;
-        const az = cdA.sp.big ? hPos[2] : game.lure.z;
+        const ax = fpMode ? (ex + cp.fx * 1.45) : (hPos[0] + Math.cos(billA) * handOffset);
+        const ay = fpMode ? (ey + cp.fy * 1.45 - 0.06) : (hPos[1] + handHeight);
+        const az = fpMode ? (ez + cp.fz * 1.45) : (hPos[2] - Math.sin(billA) * handOffset);
         const pulseA = 1.0 + Math.sin(t * 8) * 0.14;
         const auraTint = cdA.sp.type === 'LENDÁRIO' ? [0.45, 0.98, 0.95] : [1.0, 0.86, 0.28];
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.8 * pulseA, 3.2 * pulseA, 0.62, auraTint);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.8 * pulseA, 2.8 * pulseA, 0.58, auraTint);
       }
     }
 
     if (game.rodEquipped && game.player.x <= 4.2 && (game.state === 'IDLE' || game.state === 'CHARGING')) {
+      const reachR = game.equippedRod.maxDist;
+      const arcTint = game.aim.outOfRange ? [1.0, 0.35, 0.35] : [0.95, 0.82, 0.42];
+      for (let ai = 0; ai <= 15; ai++) {
+        const ang = Math.PI * 0.56 + (ai / 15) * (Math.PI * 0.88);
+        const ax = game.player.x + Math.cos(ang) * reachR;
+        const az = game.player.z + Math.sin(ang) * reachR;
+        if (ax <= 0.05 && ax >= -15.95 && az >= -9.15 && az <= 9.15) {
+          drawMesh(meshes.particle, tex.particle, M.mul(M.tr(ax, 0.06, az), M.mul(M.rx(-Math.PI / 2), M.sc(0.75, 0.75, 1))), 0.62, 0, 0, [0, 0], arcTint);
+        }
+      }
       const nearLever = game.golemEvent.phase === 'DORMANT' && Math.hypot(game.aim.x - LEVER_POS.x, game.aim.z - LEVER_POS.z) < 1.25;
-      let tint = nearLever ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15], ringScale = (nearLever ? 1.12 : 0.92) + Math.sin(t * 5) * 0.06;
+      let tint = game.aim.outOfRange ? [1.0, 0.24, 0.28] : (nearLever ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15]);
+      let ringScale = game.aim.outOfRange ? 0.85 : ((nearLever ? 1.12 : 0.92) + Math.sin(t * 5) * 0.06);
       if (game.state === 'CHARGING') {
         const z = getCastZone();
         if (z === 'GREEN') { tint = [0.15, 0.98, 0.38]; ringScale = 1.08 + Math.sin(t * 10) * 0.08; }
@@ -3311,9 +3808,13 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(game.walkRing.x, game.walkRing.y, game.walkRing.z), M.mul(M.rx(-Math.PI / 2), M.sc(ws, ws, 1))), game.walkRing.timer * 1.4, 0);
     }
     if (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE') {
-      const lrSc = 0.85 + Math.sin(t * 5) * 0.08;
-      const lrTint = game.state === 'BITE' ? [1.0, 0.35, 0.35] : (game.state === 'FAKE_BITE' ? [1.0, 0.85, 0.25] : (game.perfectCast ? [0.45, 1.0, 0.72] : [1.0, 1.0, 1.0]));
-      drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(game.lure.x, 0.055, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(lrSc, lrSc, 1))), 0.65, 0, 0, [0, 0], lrTint);
+      const lrSc = inSweet ? (1.04 + Math.sin(t * 14) * 0.12) : (0.85 + Math.sin(t * 5) * 0.08);
+      const lrTint = game.state === 'BITE'
+        ? [1.0, 0.35, 0.35]
+        : (game.state === 'FAKE_BITE'
+          ? [1.0, 0.85, 0.25]
+          : (inSweet ? [0.22, 1.0, 0.60] : (game.perfectCast ? [0.45, 1.0, 0.72] : [1.0, 1.0, 1.0])));
+      drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(game.lure.x, 0.055, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(lrSc, lrSc, 1))), inSweet ? 0.92 : 0.65, 0, 0, [0, 0], lrTint);
     }
 
     const foamSc = 1.0 + Math.sin(t * 6) * 0.12;

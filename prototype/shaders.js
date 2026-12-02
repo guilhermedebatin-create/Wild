@@ -78,6 +78,8 @@ window.WildApp = window.WildApp || {};
     uniform float uDither;
     uniform float uTime;
     uniform vec3 uTintColor;
+    uniform vec3 uCamPos;
+    uniform float uWaterMode;
 
     float bayer4x4(vec2 p) {
       float x = floor(mod(p.x, 4.0));
@@ -128,6 +130,32 @@ window.WildApp = window.WildApp || {};
         lit = mix(lit, texColor.rgb * 1.3 * pulse, 0.85);
       }
 
+      if (uWaterMode > 0.5) {
+        float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-7.1, -3.4)) / 3.8, 0.0, 1.0);
+        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-4.3, -7.3)) / 3.2, 0.0, 1.0);
+        float dWest = clamp((-vWorldPos.x - 1.2) / 7.0, 0.0, 1.0);
+        float depthF = clamp(max(dWest * 0.65, max(dAbyss, dGolem)), 0.0, 1.0);
+        vec3 abyssCol = vec3(0.04, 0.16, 0.22) * (uAmbientColor + uSunColor * 0.45);
+        lit = mix(lit, abyssCol, depthF * 0.52);
+
+        vec3 wn = normalize(vec3(sin(vWorldPos.x * 2.6 + uTime * 2.3) * 0.14, 1.0, cos(vWorldPos.z * 2.4 - uTime * 1.9) * 0.14));
+        vec3 V = normalize(uCamPos - vWorldPos);
+        vec3 H = normalize(normalize(uSunDir) + V);
+        float spec = pow(max(dot(wn, H), 0.0), 26.0);
+        lit += uSunColor * spec * 0.85;
+
+        lit += uLanternColor * (atten * atten) * (0.45 + 0.35 * sin(vWorldPos.z * 5.0 + uTime * 3.5));
+        lit += uCampfireColor * (attenF * attenF) * (0.35 + 0.25 * cos(vWorldPos.x * 4.5 - uTime * 3.0));
+
+        float eastFoam = smoothstep(0.65, 0.02, abs(vWorldPos.x - 0.35)) * step(-8.5, vWorldPos.z) * step(vWorldPos.z, 6.8);
+        float westFoam = smoothstep(-8.8, -9.8, vWorldPos.x);
+        float wfFoam = smoothstep(2.5, 0.6, length(vWorldPos.xz - vec2(-2.2, -9.1)));
+        float foamWave = 0.55 + 0.45 * sin(vWorldPos.z * 3.2 + vWorldPos.x * 2.4 - uTime * 2.6);
+        float foamAmt = clamp(max(wfFoam, max(eastFoam, westFoam)) * foamWave, 0.0, 1.0);
+        vec3 foamLight = vec3(0.76, 0.96, 0.98) * (uAmbientColor + uSunColor * 0.65);
+        lit = mix(lit, foamLight, foamAmt * 0.55);
+      }
+
       float fogFactor = clamp((vDist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
       vec3 col = mix(lit, uFogColor, fogFactor);
 
@@ -160,7 +188,7 @@ window.WildApp = window.WildApp || {};
 
     const loc = {};
     ['aPos','aNormal','aUv','aEmissive'].forEach(k => loc[k] = gl.getAttribLocation(prog, k));
-    ['uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uTex','uSunDir','uSunColor','uAmbientColor','uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor','uAlpha','uAlphaTest','uDither','uTintColor'].forEach(k => loc[k] = gl.getUniformLocation(prog, k));
+    ['uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uTex','uSunDir','uSunColor','uAmbientColor','uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor','uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode'].forEach(k => loc[k] = gl.getUniformLocation(prog, k));
 
     return { gl, loc };
   }

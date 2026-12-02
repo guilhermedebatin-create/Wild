@@ -71,18 +71,89 @@ window.WildApp = window.WildApp || {};
       });
     }
 
+    function pushPrism(a, cx, y0, cz, rx0, rz0, rx1, rz1, h, sides = 6, rotY = 0, uvS = 0.5, em = 0) {
+      const y1 = y0 + h;
+      const bPts = [], tPts = [];
+      for (let i = 0; i < sides; i++) {
+        const ang = rotY + (i / sides) * Math.PI * 2;
+        const c = Math.cos(ang), s = Math.sin(ang);
+        bPts.push([cx + c * rx0, y0, cz + s * rz0]);
+        tPts.push([cx + c * rx1, y1, cz + s * rz1]);
+      }
+      for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides;
+        const b0 = bPts[i], b1 = bPts[j], t0 = tPts[i], t1 = tPts[j];
+        const u0 = (i / sides) * uvS * 4, u1 = ((i + 1) / sides) * uvS * 4, vh = h * uvS;
+        pushTri(a, b0, b1, t1, [u0, vh], [u1, vh], [u1, 0], em);
+        if (rx1 > 0.03 && rz1 > 0.03) {
+          pushTri(a, b0, t1, t0, [u0, vh], [u1, 0], [u0, 0], em);
+        }
+      }
+      if (rx1 > 0.03 && rz1 > 0.03) {
+        for (let i = 1; i < sides - 1; i++) {
+          pushTri(a, tPts[0], tPts[i], tPts[i + 1], [0, 0], [uvS, 0], [uvS, uvS], em);
+        }
+      }
+    }
+
+    function pushRotatedBox(a, cx, cy, cz, sx, sy, sz, rx = 0, ry = 0, rz = 0, uvS = 0.5, em = 0) {
+      const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+      const cx0 = Math.cos(rx), sx0 = Math.sin(rx);
+      const cy0 = Math.cos(ry), sy0 = Math.sin(ry);
+      const cz0 = Math.cos(rz), sz0 = Math.sin(rz);
+      const rotPt = (lx, ly, lz) => {
+        let x1 = lx * cz0 - ly * sz0, y1 = lx * sz0 + ly * cz0, z1 = lz;
+        let y2 = y1 * cx0 - z1 * sx0, z2 = y1 * sx0 + z1 * cx0;
+        let x3 = x1 * cy0 + z2 * sy0, z3 = -x1 * sy0 + z2 * cy0;
+        return [cx + x3, cy + y2, cz + z3];
+      };
+      const faces = [
+        { v: [[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]], u: [sx, sy] },
+        { v: [[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]], u: [sx, sy] },
+        { v: [[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz]], u: [sx, sz] },
+        { v: [[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]], u: [sx, sz] },
+        { v: [[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz]], u: [sz, sy] },
+        { v: [[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz]], u: [sz, sy] }
+      ];
+      faces.forEach(f => {
+        const p = f.v.map(pt => rotPt(pt[0], pt[1], pt[2]));
+        const uW = f.u[0] * uvS, uH = f.u[1] * uvS;
+        pushTri(a, p[0], p[1], p[2], [0, uH], [uW, uH], [uW, 0], em);
+        pushTri(a, p[0], p[2], p[3], [0, uH], [uW, 0], [0, 0], em);
+      });
+    }
+
     const canyonD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(canyonD, 0, -1.9, 0, 38, 0.5, 38, 0.25);
-    pushBox(canyonD, -7.8, 1.5, -11.5, 7.6, 3.8, 5.2, 0.3);
-    pushBox(canyonD, -8.5, 3.8, -12.5, 5.0, 2.4, 3.8, 0.3);
+    pushBox(canyonD, -4.0, -1.9, 0.0, 56, 0.5, 52, 0.25);
+    pushBox(canyonD, -11.4, 1.5, -11.6, 14.8, 3.8, 5.2, 0.3);
+    pushBox(canyonD, -12.2, 3.8, -12.6, 11.2, 2.4, 3.8, 0.3);
     pushBox(canyonD, 3.25, 2.0, -12.0, 14.5, 4.4, 4.5, 0.3);
-    pushBox(canyonD, -12.2, 1.0, -1.5, 4.4, 2.8, 16.0, 0.3);
-    pushBox(canyonD, 7.7, 0.2, 0.5, 7.2, 2.2, 14.0, 0.3);
+    pushBox(canyonD, -18.8, 1.0, -0.5, 4.4, 3.0, 26.0, 0.3);
+    pushBox(canyonD, 7.7, 0.2, 0.5, 7.2, 2.2, 20.0, 0.3);
+    // Sculpted layered cliff buttresses & natural strata (expanded lake x in [-16..0], z in [-9.2..9.2])
+    pushPrism(canyonD, -16.8, -1.2, -9.2, 2.6, 2.2, 1.7, 1.4, 4.8, 6, 0.35, 0.32);
+    pushPrism(canyonD, -12.8, -1.0, -10.2, 2.4, 1.8, 1.5, 1.1, 5.0, 5, 0.2, 0.32);
+    pushPrism(canyonD, -7.2, -1.0, -10.0, 2.2, 1.6, 1.3, 1.0, 5.2, 5, 0.25, 0.32);
+    pushPrism(canyonD, 0.1, -1.0, -9.9, 2.2, 1.5, 1.3, 0.9, 5.5, 6, -0.25, 0.32);
+    pushPrism(canyonD, 3.4, -0.8, -9.8, 2.6, 1.7, 1.7, 1.1, 5.4, 5, 0.4, 0.32);
+    pushPrism(canyonD, 7.5, -0.6, -9.6, 3.0, 2.0, 2.0, 1.3, 5.6, 6, 0.15, 0.32);
+    pushPrism(canyonD, -17.0, -1.4, -5.2, 2.0, 2.6, 1.2, 1.7, 4.2, 6, 0.5, 0.35);
+    pushPrism(canyonD, -17.1, -1.4, 0.4, 2.1, 3.0, 1.1, 1.9, 4.0, 5, 0.12, 0.35);
+    pushPrism(canyonD, -16.9, -1.4, 6.4, 2.2, 2.8, 1.2, 1.7, 3.9, 6, -0.35, 0.35);
+    // East bank rocky ledges framing T-pier without blocking stairs or waterfront deck
+    pushPrism(canyonD, 3.9, -1.4, -4.4, 1.2, 2.1, 0.7, 1.4, 2.6, 5, 0.2, 0.4);
+    pushPrism(canyonD, 3.8, -1.4, -7.8, 1.4, 2.1, 0.9, 1.4, 2.7, 6, -0.4, 0.4);
+    pushPrism(canyonD, 3.9, -1.4, 4.4, 1.2, 2.1, 0.7, 1.3, 2.5, 5, 0.3, 0.4);
+    pushPrism(canyonD, 3.7, -1.4, 7.8, 1.5, 2.1, 0.9, 1.3, 2.6, 6, -0.15, 0.4);
+    // Waterline angular canyon boulders
+    [[-15.9, -4.2, 0.9, 0.7], [-16.1, 2.6, 1.0, 0.6], [-13.8, 10.1, 1.4, 1.0], [-7.5, 10.5, 1.5, 1.1], [-0.4, -9.1, 0.85, 0.85], [0.9, -8.5, 0.75, 0.65], [1.4, 9.4, 0.9, 0.7]].forEach(([bx, bz, br, bh]) => {
+      pushPrism(canyonD, bx, -0.45, bz, br, br * 0.85, br * 0.52, br * 0.46, bh, 5, bx * 0.4, 0.45);
+    });
     const canyon = createMesh(canyonD.pos, canyonD.norm, canyonD.uv, canyonD.em);
 
     const groundD = { pos:[], norm:[], uv:[], em:[] };
-    pushPlane(groundD, 7.7, 1.31, 0.5, 7.1, 13.9, 4);
-    pushPlane(groundD, -7.8, 3.41, -11.5, 7.5, 5.1, 3);
+    pushPlane(groundD, 7.7, 1.31, 0.5, 7.1, 19.8, 5);
+    pushPlane(groundD, -11.4, 3.41, -11.6, 14.6, 5.1, 4);
     pushPlane(groundD, 3.25, 4.21, -12.0, 14.4, 4.4, 3);
     const ground = createMesh(groundD.pos, groundD.norm, groundD.uv, groundD.em);
 
@@ -96,15 +167,25 @@ window.WildApp = window.WildApp || {};
     pushBox(runeD, -6.8, 0.7, -5.8, 1.1, 4.0, 1.1, 0.6, 1.0);
     pushBox(runeD, -6.8, 2.75, -5.8, 1.45, 0.35, 1.45, 0.5, 0.0);
     pushBox(runeD, -0.8, 0.2, -7.4, 1.1, 3.2, 1.1, 0.6, 1.0);
-    pushBox(runeD, -7.6, 0.1, 2.4, 1.0, 2.6, 1.0, 0.6, 1.0);
+    pushBox(runeD, -14.6, 0.1, 3.2, 1.0, 2.6, 1.0, 0.6, 1.0);
     const runes = createMesh(runeD.pos, runeD.norm, runeD.uv, runeD.em);
 
+    // T-Shaped Frontier Pier (wide waterfront deck x in [0.40..2.05], z in [-2.55..2.55] + gangway & stairs)
     const pierD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(pierD, 1.675, 0.45, 0.0, 2.55, 0.18, 2.2, 0.5);
-    pushBox(pierD, 0.65, -0.5, -0.85, 0.24, 2.1, 0.24, 0.5);
-    pushBox(pierD, 0.65, -0.5, 0.85, 0.24, 2.1, 0.24, 0.5);
-    pushBox(pierD, 2.75, -0.5, -0.85, 0.24, 2.1, 0.24, 0.5);
-    pushBox(pierD, 2.75, -0.5, 0.85, 0.24, 2.1, 0.24, 0.5);
+    pushBox(pierD, 1.225, 0.45, 0.0, 1.65, 0.18, 5.10, 0.5);
+    pushBox(pierD, 2.48, 0.45, 0.0, 0.96, 0.18, 2.2, 0.5);
+    // Weathered irregular plank overlays across the T-head & gangway
+    for (let pz = -2.35; pz <= 2.35; pz += 0.39) {
+      const jitX = Math.sin(pz * 8.0) * 0.03;
+      pushRotatedBox(pierD, 1.22 + jitX, 0.545, pz, 1.56 + Math.cos(pz * 6.0) * 0.05, 0.03, 0.29, 0, Math.sin(pz * 11) * 0.02, 0, 0.65);
+    }
+    for (let px = 2.08; px <= 2.80; px += 0.36) {
+      const jitZ = Math.sin(px * 9.0) * 0.04;
+      pushRotatedBox(pierD, px, 0.545, jitZ, 0.28, 0.03, 2.06, 0, Math.sin(px * 13) * 0.025, 0, 0.65);
+    }
+    [[0.65, -2.35], [0.65, 2.35], [0.65, -0.85], [0.65, 0.85], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85]].forEach(([bx, bz]) => {
+      pushBox(pierD, bx, -0.44, bz, 0.24, 2.22, 0.24, 0.5);
+    });
     [
       [3.07, 0.58, 0.22], [3.30, 0.74, 0.22], [3.53, 0.89, 0.22], [3.76, 1.05, 0.22], [3.98, 1.19, 0.22]
     ].forEach(([sx, sy, sh]) => {
@@ -121,6 +202,23 @@ window.WildApp = window.WildApp || {};
     });
     const pier = createMesh(pierD.pos, pierD.norm, pierD.uv, pierD.em);
 
+    // Braided ropes around T-pier bollards & handrail lashings + shoreline base stones
+    const pierRopeD = { pos:[], norm:[], uv:[], em:[] };
+    [[0.65, -2.35], [0.65, 2.35], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85]].forEach(([bx, bz]) => {
+      pushBox(pierRopeD, bx, 0.61, bz, 0.29, 0.08, 0.29, 1.0);
+      pushBox(pierRopeD, bx, 0.42, bz, 0.27, 0.07, 0.27, 1.0);
+    });
+    pushRotatedBox(pierRopeD, 1.35, 0.56, 2.25, 0.55, 0.05, 0.22, 0, 0.45, 0, 1.0);
+    pushBox(pierRopeD, 2.96, 1.15, -0.98, 0.14, 0.08, 0.14, 1.0);
+    pushBox(pierRopeD, 2.96, 1.15, 0.98, 0.14, 0.08, 0.14, 1.0);
+    const pierRope = createMesh(pierRopeD.pos, pierRopeD.norm, pierRopeD.uv, pierRopeD.em);
+
+    const pierRockD = { pos:[], norm:[], uv:[], em:[] };
+    [[0.65, -0.25, -2.35, 0.36, 0.45], [0.65, -0.25, 2.35, 0.36, 0.45], [2.75, -0.20, -0.95, 0.52, 0.58], [2.75, -0.20, 0.95, 0.55, 0.58], [3.35, -0.05, -1.15, 0.65, 0.72], [3.35, -0.05, 1.15, 0.62, 0.70]].forEach(([rx, ry, rz, rad, h]) => {
+      pushPrism(pierRockD, rx, ry, rz, rad, rad * 0.9, rad * 0.55, rad * 0.5, h, 5, rx * 0.7, 0.6);
+    });
+    const pierRocks = createMesh(pierRockD.pos, pierRockD.norm, pierRockD.uv, pierRockD.em);
+
     const bucketD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(bucketD, 2.35, 0.76, 0.55, 0.52, 0.44, 0.52, 0.8);
     pushBox(bucketD, 8.65, 1.56, -0.25, 0.55, 0.50, 0.55, 0.8);
@@ -128,11 +226,11 @@ window.WildApp = window.WildApp || {};
 
     const rustD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(rustD, 3.2, 4.3, -10.4, 12.0, 0.22, 0.32, 0.5);
-    pushBox(rustD, 0.65, 0.9, -0.9, 0.12, 0.9, 0.12, 0.5);
+    pushBox(rustD, 0.65, 0.9, -2.35, 0.12, 0.9, 0.12, 0.5);
     const rust = createMesh(rustD.pos, rustD.norm, rustD.uv, rustD.em);
 
     const lanternD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(lanternD, 0.65, 1.42, -0.9, 0.24, 0.28, 0.24, 1.0, 1.0);
+    pushBox(lanternD, 0.65, 1.42, -2.35, 0.24, 0.28, 0.24, 1.0, 1.0);
     const lantern = createMesh(lanternD.pos, lanternD.norm, lanternD.uv, lanternD.em);
 
     const cactiD = { pos:[], norm:[], uv:[], em:[] };
@@ -153,10 +251,10 @@ window.WildApp = window.WildApp || {};
     const trunkD = { pos:[], norm:[], uv:[], em:[] };
     const leafD = { pos:[], norm:[], uv:[], em:[] };
     const addTree = (x, y, z, s = 1) => {
-      pushBox(trunkD, x, y + 0.45 * s, z, 0.28 * s, 0.9 * s, 0.28 * s, 1.0);
-      pushBox(leafD, x, y + 1.1 * s, z, 1.3 * s, 0.65 * s, 1.3 * s, 0.7);
-      pushBox(leafD, x, y + 1.65 * s, z, 0.95 * s, 0.6 * s, 0.95 * s, 0.7);
-      pushBox(leafD, x, y + 2.15 * s, z, 0.55 * s, 0.5 * s, 0.55 * s, 0.7);
+      pushPrism(trunkD, x, y, z, 0.17 * s, 0.17 * s, 0.10 * s, 0.10 * s, 0.95 * s, 5, x * 0.3, 1.0);
+      pushPrism(leafD, x, y + 0.78 * s, z, 0.76 * s, 0.76 * s, 0.04 * s, 0.04 * s, 0.88 * s, 5, 0.15, 0.65);
+      pushPrism(leafD, x, y + 1.32 * s, z, 0.58 * s, 0.58 * s, 0.03 * s, 0.03 * s, 0.78 * s, 5, 0.75, 0.65);
+      pushPrism(leafD, x, y + 1.82 * s, z, 0.38 * s, 0.38 * s, 0.02 * s, 0.02 * s, 0.64 * s, 5, 1.35, 0.65);
     };
     addTree(6.2, 1.31, -4.4, 1.15);
     addTree(9.6, 1.31, 3.0, 1.0);
@@ -248,10 +346,10 @@ window.WildApp = window.WildApp || {};
     const robotScarf = createMesh(roboScarfD.pos, roboScarfD.norm, roboScarfD.uv, roboScarfD.em);
 
     const waterD = { pos:[], norm:[], uv:[], em:[] };
-    const segs = 16, wS = 28, st = wS / segs;
+    const segs = 20, wS = 44, st = wS / segs;
     for (let ix = 0; ix < segs; ix++) for (let iz = 0; iz < segs; iz++) {
-      const x0 = -wS / 2 + ix * st, x1 = x0 + st, z0 = -wS / 2 + iz * st, z1 = z0 + st;
-      const pts = [[x0,0,z1,ix*0.5,(iz+1)*0.5],[x1,0,z1,(ix+1)*0.5,(iz+1)*0.5],[x1,0,z0,(ix+1)*0.5,iz*0.5],[x0,0,z0,ix*0.5,iz*0.5]];
+      const x0 = -6.0 - wS / 2 + ix * st, x1 = x0 + st, z0 = -wS / 2 + iz * st, z1 = z0 + st;
+      const pts = [[x0,0,z1,ix*0.6,(iz+1)*0.6],[x1,0,z1,(ix+1)*0.6,(iz+1)*0.6],[x1,0,z0,(ix+1)*0.6,iz*0.6],[x0,0,z0,ix*0.6,iz*0.6]];
       [0,1,2,0,2,3].forEach(k => { waterD.pos.push(pts[k][0],0,pts[k][2]); waterD.norm.push(0,1,0); waterD.uv.push(pts[k][3],pts[k][4]); waterD.em.push(0); });
     }
     const water = createMesh(waterD.pos, waterD.norm, waterD.uv, waterD.em);
@@ -339,6 +437,95 @@ window.WildApp = window.WildApp || {};
     const ancientGolemTrim = createMesh(agTrimD.pos, agTrimD.norm, agTrimD.uv, agTrimD.em);
     const ancientGolemRunes = createMesh(agRuneD.pos, agRuneD.norm, agRuneD.uv, agRuneD.em);
 
+    // 1. Sky Dome (inverted cylinder gradient enveloping the canyon)
+    const skyD = { pos:[], norm:[], uv:[], em:[] };
+    const skySides = 14, skyR = 44.0, skyY0 = -10.0, skyY1 = 30.0;
+    for (let i = 0; i < skySides; i++) {
+      const a0 = (i / skySides) * Math.PI * 2, a1 = ((i + 1) / skySides) * Math.PI * 2;
+      const p00 = [Math.cos(a0) * skyR, skyY0, Math.sin(a0) * skyR];
+      const p10 = [Math.cos(a1) * skyR, skyY0, Math.sin(a1) * skyR];
+      const p11 = [Math.cos(a1) * skyR, skyY1, Math.sin(a1) * skyR];
+      const p01 = [Math.cos(a0) * skyR, skyY1, Math.sin(a0) * skyR];
+      pushTri(skyD, p00, p11, p10, [0.5, 1.0], [0.5, 0.0], [0.5, 1.0], 1.0);
+      pushTri(skyD, p00, p01, p11, [0.5, 1.0], [0.5, 0.0], [0.5, 0.0], 1.0);
+    }
+    const skyDome = createMesh(skyD.pos, skyD.norm, skyD.uv, skyD.em);
+
+    // 2. Distant Horizon Mesas & Colossal Forgotten Monuments (Shadow of the Colossus / Wild ARMs scale)
+    const mesaD = { pos:[], norm:[], uv:[], em:[] };
+    [
+      [-28, -26, 7.5, 4.5, 10.5], [-16, -29, 8.2, 5.0, 12.0], [10, -29, 9.0, 5.2, 11.5],
+      [24, -24, 7.2, 4.8, 9.8], [-32, -8, 6.2, 7.5, 9.0], [-30, 10, 6.5, 6.2, 8.2],
+      [25, -10, 6.0, 7.0, 8.8]
+    ].forEach(([mx, mz, rx, rz, h]) => {
+      pushPrism(mesaD, mx, -2.0, mz, rx, rz, rx * 0.72, rz * 0.72, h * 0.65, 6, mx * 0.1, 0.18);
+      pushPrism(mesaD, mx + rx * 0.12, -2.0 + h * 0.62, mz - rz * 0.08, rx * 0.66, rz * 0.64, rx * 0.52, rz * 0.50, h * 0.42, 6, mx * 0.25, 0.18);
+    });
+    const horizonMesas = createMesh(mesaD.pos, mesaD.norm, mesaD.uv, mesaD.em);
+
+    const monD = { pos:[], norm:[], uv:[], em:[] };
+    // Colossal broken twin-tower monument fading into mist behind waterfall
+    pushPrism(monD, -8.5, -1.5, -28.0, 2.2, 2.2, 1.35, 1.35, 18.5, 4, 0.35, 0.2);
+    pushPrism(monD, -3.5, -1.5, -28.5, 2.1, 2.1, 1.30, 1.30, 16.0, 4, 0.25, 0.2);
+    pushRotatedBox(monD, -6.0, 12.2, -28.2, 6.6, 1.4, 1.7, 0.0, -0.06, -0.10, 0.25);
+    pushRotatedBox(monD, -2.4, 13.8, -28.4, 2.4, 1.1, 1.4, 0.0, 0.1, 0.28, 0.25);
+    // Distant tilted western canyon arch silhouette
+    pushRotatedBox(monD, -25.0, 5.2, -16.5, 2.0, 13.5, 2.0, 0.06, 0.2, 0.14, 0.22);
+    pushRotatedBox(monD, -23.5, 4.4, -22.0, 1.9, 11.5, 1.9, -0.05, 0.15, -0.10, 0.22);
+    pushRotatedBox(monD, -24.2, 10.6, -19.2, 1.8, 1.4, 6.8, 0.08, 0.18, 0.0, 0.22);
+    const horizonMonuments = createMesh(monD.pos, monD.norm, monD.uv, monD.em);
+
+    // 3. Wet Mossy Rocks around Waterfall & Golem Sanctuary
+    const mossD = { pos:[], norm:[], uv:[], em:[] };
+    [
+      [-3.85, -1.2, -9.55, 1.05, 2.6], [-0.55, -1.2, -9.45, 1.10, 2.8], [-4.85, -1.0, -9.15, 0.95, 2.1],
+      [-3.45, -0.55, -8.95, 0.62, 0.95], [-1.05, -0.55, -8.85, 0.65, 1.05],
+      [-6.35, -0.7, -7.85, 0.85, 1.35], [-2.10, -0.7, -7.65, 0.72, 1.10]
+    ].forEach(([rx, ry, rz, rad, h]) => {
+      pushPrism(mossD, rx, ry, rz, rad, rad * 0.9, rad * 0.52, rad * 0.48, h, 5, rx * 0.8, 0.55);
+    });
+    const mossRocks = createMesh(mossD.pos, mossD.norm, mossD.uv, mossD.em);
+
+    // 4. Abismo das Ruinas Landmarks (Leaning Pillars, Broken Obelisk & Submerged Ancient Steps framing expanded ruins_abyss)
+    const abyssD = { pos:[], norm:[], uv:[], em:[] };
+    // Leaning weathered pillar at NW border of ruins_abyss (-15.5, -3.9)
+    pushBox(abyssD, -15.5, -0.3, -3.9, 1.15, 1.2, 1.15, 0.5);
+    pushRotatedBox(abyssD, -15.4, 1.15, -3.85, 0.68, 2.45, 0.68, 0.09, 0.25, -0.18, 0.5);
+    // Leaning broken obelisk at SW border of ruins_abyss (-15.5, 4.9)
+    pushBox(abyssD, -15.55, -0.35, 4.9, 1.10, 1.1, 1.10, 0.5);
+    pushRotatedBox(abyssD, -15.4, 0.92, 4.85, 0.58, 2.05, 0.58, -0.10, -0.2, -0.16, 0.5);
+    // East boundary column stub & fallen drum segment (-11.4, -4.1)
+    pushBox(abyssD, -11.4, -0.55, -4.1, 0.85, 1.35, 0.85, 0.55);
+    pushRotatedBox(abyssD, -12.15, -0.28, -3.85, 0.55, 1.10, 0.55, 0.35, 0.5, 1.42, 0.55);
+    // Submerged ancient stone steps descending along western cliff edge into Abismo das Ruinas
+    pushBox(abyssD, -15.2, -0.24, 0.5, 1.05, 0.24, 2.85, 0.6);
+    pushBox(abyssD, -14.5, -0.44, 0.5, 0.95, 0.24, 2.65, 0.6);
+    pushBox(abyssD, -13.8, -0.64, 0.5, 0.85, 0.24, 2.45, 0.6);
+    const abyssRuins = createMesh(abyssD.pos, abyssD.norm, abyssD.uv, abyssD.em);
+
+    // 5. Continuous Shoreline & Base Foam Ribbons
+    const sFoamD = { pos:[], norm:[], uv:[], em:[] };
+    pushPlane(sFoamD, -2.2, 0.045, -8.95, 3.4, 1.15, 1.0);
+    pushPlane(sFoamD, 0.32, 0.045, -5.6, 0.52, 6.2, 1.0);
+    pushPlane(sFoamD, 0.32, 0.045, 5.4, 0.52, 6.4, 1.0);
+    pushPlane(sFoamD, 0.65, 0.048, -2.35, 0.55, 0.55, 1.0);
+    pushPlane(sFoamD, 0.65, 0.048, 2.35, 0.55, 0.55, 1.0);
+    pushPlane(sFoamD, -15.4, 0.045, -3.85, 1.25, 1.25, 1.0);
+    pushPlane(sFoamD, -15.4, 0.045, 4.85, 1.20, 1.20, 1.0);
+    const shoreFoam = createMesh(sFoamD.pos, sFoamD.norm, sFoamD.uv, sFoamD.em);
+
+    // 6. Inclined Soft Sunbeam Light Shafts near Waterfall
+    const shaftD = { pos:[], norm:[], uv:[], em:[] };
+    const addShaft = (tx, ty, tz, bx, by, bz, w) => {
+      const hw = w * 0.5;
+      pushTri(shaftD, [bx - hw, by, bz], [bx + hw, by, bz], [tx + hw, ty, tz], [0, 1], [1, 1], [1, 0], 1.0);
+      pushTri(shaftD, [bx - hw, by, bz], [tx + hw, ty, tz], [tx - hw, ty, tz], [0, 1], [1, 0], [0, 0], 1.0);
+    };
+    addShaft(-3.9, 5.4, -8.6, -2.1, 0.2, -7.8, 1.35);
+    addShaft(-2.6, 5.6, -9.0, -0.7, 0.2, -8.0, 1.15);
+    addShaft(-5.0, 5.0, -8.1, -3.4, 0.2, -7.0, 1.05);
+    const lightShaft = createMesh(shaftD.pos, shaftD.norm, shaftD.uv, shaftD.em);
+
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       cacti, trunks, leaves, water,
@@ -348,6 +535,8 @@ window.WildApp = window.WildApp || {};
       waterfallRuins, golemPit, golemDoorL, golemDoorR,
       leverBase, leverArm, leverOrb,
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
+      skyDome, horizonMesas, horizonMonuments, mossRocks, abyssRuins,
+      pierRope, pierRocks, shoreFoam, lightShaft,
       shopIcon: pushQuad(0.55, 0.55, 1.0),
       walkRing: pushCenteredQuad(0.75, 0.75, 1.0),
       skyQuad: pushCenteredQuad(1.0, 1.0, 1.0),

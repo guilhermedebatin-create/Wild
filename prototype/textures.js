@@ -17,12 +17,17 @@ window.WildApp = window.WildApp || {};
     }
 
     const sand = makeTex(64, (g, s) => {
-      const bands = ['#8f331c','#b54426','#cb582d','#9e3b20','#732614','#c96234'];
+      const bands = ['#7d3924','#9b4a2e','#b35e3a','#87422a','#5e2b1c','#a65836'];
       for (let y = 0; y < s; y++) {
         g.fillStyle = bands[Math.floor(y / 6) % bands.length];
         g.fillRect(0, y, s, 1);
+        if (y % 12 === 0) {
+          g.fillStyle = 'rgba(42, 18, 12, 0.35)';
+          g.fillRect(0, y, s, 1);
+        }
         for (let x = 0; x < s; x += 2) {
           if ((x * 7 + y * 13) % 11 === 0) { g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, y, 2, 1); }
+          if (x % 16 === 6 && (y % 9 < 5)) { g.fillStyle = 'rgba(28,12,8,0.25)'; g.fillRect(x, y, 1, 1); }
         }
       }
     });
@@ -44,10 +49,11 @@ window.WildApp = window.WildApp || {};
     });
 
     const wood = makeTex(64, (g, s) => {
-      g.fillStyle = '#6b4226'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#623d24'; g.fillRect(0, 0, s, s);
       for (let y = 0; y < s; y += 8) {
-        g.fillStyle = '#452814'; g.fillRect(0, y, s, 1);
-        g.fillStyle = '#825232'; g.fillRect(0, y + 2, s, 2);
+        g.fillStyle = '#3b2110'; g.fillRect(0, y, s, 2);
+        g.fillStyle = '#784c2d'; g.fillRect(0, y + 2, s, 2);
+        g.fillStyle = '#54331d'; g.fillRect((y * 5) % s, y + 4, 14, 2);
       }
     });
 
@@ -76,8 +82,10 @@ window.WildApp = window.WildApp || {};
     });
 
     const pine = makeTex(32, (g, s) => {
-      g.fillStyle = '#21472c'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#2f633d'; for (let i = 0; i < 30; i++) g.fillRect((i * 11) % s, (i * 17) % s, 4, 3);
+      g.fillStyle = '#1c3f28'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#132c1c'; for (let i = 0; i < 18; i++) g.fillRect((i * 13) % s, 18 + (i * 7) % 12, 5, 3);
+      g.fillStyle = '#2a5738'; for (let i = 0; i < 26; i++) g.fillRect((i * 11) % s, (i * 17) % s, 4, 3);
+      g.fillStyle = '#376b44'; for (let i = 0; i < 16; i++) g.fillRect((i * 7) % s, (i * 5) % 14, 3, 2);
     });
 
     const rust = makeTex(32, (g, s) => {
@@ -495,8 +503,102 @@ window.WildApp = window.WildApp || {};
       g.fillRect(6, 15, 20, 2); g.fillRect(15, 6, 2, 20);
     });
 
+    const mossRock = makeTex(64, (g, s) => {
+      g.fillStyle = '#4c4a46'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#5e5952'; g.fillRect(2, 2, 26, 22); g.fillRect(34, 30, 26, 26);
+      g.fillStyle = '#363431';
+      for (let x = 6; x < s; x += 14) g.fillRect(x, 0, 2, s);
+      g.fillStyle = '#2d4a2b'; g.fillRect(0, 0, 22, 18); g.fillRect(26, 22, 28, 18);
+      g.fillStyle = '#3e6138'; g.fillRect(4, 3, 14, 10); g.fillRect(30, 26, 18, 10);
+      g.fillStyle = '#233b25'; g.fillRect(8, 42, 26, 14);
+    });
+
+    const skyDay = makeTex(64, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, 0, s);
+      gr.addColorStop(0.0, '#465873');
+      gr.addColorStop(0.45, '#8b7f82');
+      gr.addColorStop(0.78, '#cfa076');
+      gr.addColorStop(1.0, '#d9a97c');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }, false);
+
+    const skyNight = makeTex(64, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, 0, s);
+      gr.addColorStop(0.0, '#050a18');
+      gr.addColorStop(0.5, '#0d1b33');
+      gr.addColorStop(1.0, '#1d3552');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }, false);
+
+    const distantHaze = makeTex(64, (g, s) => {
+      g.fillStyle = '#785e54'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#665048'; g.fillRect(0, 20, s, 14); g.fillRect(0, 48, s, 16);
+      g.fillStyle = '#8a6f62'; g.fillRect(0, 6, s, 8); g.fillRect(0, 36, s, 6);
+    });
+
+    const lightShaft = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      const gr = g.createLinearGradient(0, 0, s, 0);
+      gr.addColorStop(0.0, 'rgba(255, 240, 195, 0.0)');
+      gr.addColorStop(0.5, 'rgba(255, 240, 195, 0.44)');
+      gr.addColorStop(1.0, 'rgba(255, 240, 195, 0.0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      const vg = g.createLinearGradient(0, 0, 0, s);
+      vg.addColorStop(0.0, 'rgba(255, 240, 195, 0.35)');
+      vg.addColorStop(1.0, 'rgba(255, 240, 195, 0.0)');
+      g.fillStyle = vg; g.fillRect(0, 0, s, s);
+    }, false);
+
+    const rope = makeTex(16, (g, s) => {
+      g.fillStyle = '#735634'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#9c7b52';
+      for (let i = 0; i < s; i += 4) g.fillRect(i, 0, 2, s);
+      g.fillStyle = '#bca074';
+      for (let i = 0; i < s; i += 4) g.fillRect(i, i, 2, 2);
+    });
+
+    const techTwitch = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#140b0e';
+      g.fillRect(14, 2, 10, 8); g.fillRect(10, 8, 12, 8); g.fillRect(14, 14, 10, 8); g.fillRect(10, 20, 8, 10);
+      g.fillStyle = '#ffffff';
+      g.fillRect(15, 3, 7, 6); g.fillRect(12, 9, 8, 6); g.fillRect(15, 15, 7, 6); g.fillRect(12, 21, 4, 7);
+    }, false);
+
+    const techDouble = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#140b0e';
+      g.fillRect(6, 9, 20, 7); g.fillRect(11, 3, 10, 7);
+      g.fillRect(6, 20, 20, 7); g.fillRect(11, 15, 10, 6);
+      g.fillStyle = '#ffffff';
+      g.fillRect(8, 10, 16, 4); g.fillRect(13, 5, 6, 6);
+      g.fillRect(8, 21, 16, 4); g.fillRect(13, 17, 6, 5);
+    }, false);
+
+    const techDrop = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#140b0e';
+      g.fillRect(6, 5, 20, 7); g.fillRect(11, 11, 10, 6);
+      g.fillRect(6, 16, 20, 7); g.fillRect(11, 22, 10, 7);
+      g.fillStyle = '#ffffff';
+      g.fillRect(8, 6, 16, 4); g.fillRect(13, 10, 6, 5);
+      g.fillRect(8, 17, 16, 4); g.fillRect(13, 21, 6, 6);
+    }, false);
+
+    const techStopGo = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#140b0e';
+      g.fillRect(4, 11, 24, 10); g.fillRect(9, 7, 14, 18);
+      g.fillStyle = '#ffffff';
+      g.fillRect(6, 13, 20, 5); g.fillRect(11, 9, 10, 13);
+      g.fillStyle = '#140b0e';
+      g.fillRect(13, 13, 6, 5);
+    }, false);
+
     return {
       sand, ground, runes, wood, water, waterfall, foam, cactus, pine, rust, bucket, lantern,
+      mossRock, skyDay, skyNight, distantHaze, lightShaft, rope,
+      techTwitch, techDouble, techDrop, techStopGo,
       heroIdle0: makeHeroSprite('IDLE0'),
       heroIdle1: makeHeroSprite('IDLE1'),
       heroCharge: makeHeroSprite('CHARGE'),

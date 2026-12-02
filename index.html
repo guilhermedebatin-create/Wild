@@ -11,19 +11,15 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="brand-group">
-        <span class="brand-title">🎣 Wild Waters 3D (PS1)</span>
+        <span class="brand-title">⚙️ Wild Waters • Filgaia</span>
         <span id="timeBadge" class="badge">☀️ Dia</span>
         <span id="weatherBadge" class="badge badge-weather">🌤️ Limpo</span>
       </div>
       <div class="toolbar">
         <button id="btnToggleRod" class="btn-tool btn-mode-fish">🎒 Guardar Vara (Q)</button>
-        <button id="btnRod" class="btn-tool">🎣 Vara: Bambu</button>
-        <button id="btnLure" class="btn-tool">🔵 Isca: Minnow</button>
-        <button id="btnBestiary" class="btn-tool">📖 Bestiário</button>
-        <button id="btnAudio" class="btn-tool">🔊 Som: ON</button>
         <button id="btnCamPreset" class="btn-tool">🎥 Câmera</button>
+        <button id="btnAudio" class="btn-tool">🔊 Som: ON</button>
         <button id="btnPs1" class="btn-tool">📺 PS1: ON</button>
-        <button id="btnBase" class="btn-primary">🏕️ Base (Vender & Dia/Noite)</button>
       </div>
     </header>
 
@@ -38,26 +34,22 @@
       <div class="hud-layer">
         <!-- Top Row -->
         <div class="hud-top">
-          <div id="aimZoneLine" class="aim-zone-line aim-zone-pill hidden">🎯 Canal Central do Cânion</div>
+          <div class="hud-top-left-stack">
+            <div id="aimZoneLine" class="aim-zone-line aim-zone-pill hud-toast hidden">🎯 Canal Central do Cânion</div>
+            <div id="centerBanner" class="center-banner hud-toast hidden">⚡ TÉCNICA!</div>
+          </div>
 
           <div id="hudFightBox" class="fight-box hidden">
             <div class="fight-header">
               <span class="text-amber">LUTA</span>
               <span id="hudDistance" class="text-emerald">12.0m</span>
             </div>
-            <div id="fishDirHint" class="fish-dir-hint">Segure RECOLHER!</div>
-            <div id="fightKeyCue" class="fight-keys">
-              <span id="keyLeft" class="key-cap">A / ⬅️</span>
-              <span id="keyAction" class="key-cap">ESPAÇO</span>
-              <span id="keyRight" class="key-cap">D / ➡️</span>
-            </div>
+            <div id="fishDirHint" class="fish-dir-hint">Segure PUXAR!</div>
           </div>
         </div>
 
-        <!-- Center Banner & Cast Bar -->
+        <!-- Center Cast & Bite Bars -->
         <div class="hud-center">
-          <div id="centerBanner" class="center-banner hidden">⚡ TÉCNICA!</div>
-
           <div id="castBarWrap" class="cast-wrap hidden">
             <div class="cast-header">
               <span id="castStateTxt" class="text-amber">🟡 MAIS FORÇA</span>
@@ -85,26 +77,36 @@
           <div id="catchFishName" class="catch-fish-name">Carpa Dourada</div>
           <div id="catchFishSize" class="catch-fish-size">42 cm</div>
         </div>
+        <div id="fpCrosshair" class="fp-crosshair hidden"></div>
 
         <!-- Bottom Touch Controls -->
         <div class="hud-bottom">
           <div class="hud-bottom-left">
             <div id="leftMetersDock" class="left-meters-dock hidden">
               <span id="techLevelBadge" class="tech-lv-badge tech-lv-0 vmeter-tech">TECH 0</span>
-              <div class="left-meters-cols">
-                <div id="tensionCol" class="vmeter-col">
-                  <div class="vmeter-track">
-                    <div id="tensionFill" class="vmeter-fill bg-emerald" style="height: 0%"></div>
+              <div class="left-meters-body">
+                <div class="left-meters-cols">
+                  <div id="tensionCol" class="vmeter-col">
+                    <div class="vmeter-track">
+                      <div id="tensionFill" class="vmeter-fill bg-emerald" style="height: 0%"></div>
+                    </div>
+                    <span class="vmeter-lbl text-amber">TENS</span>
                   </div>
-                  <span class="vmeter-lbl text-amber">TENS</span>
+                  <div id="syncCol" class="vmeter-col">
+                    <div class="vmeter-track rhythm-track-v">
+                      <div class="rhythm-spam-v"></div>
+                      <div id="rhythmSweet" class="rhythm-sweet-v"></div>
+                      <div id="rhythmCursor" class="rhythm-cursor-v" style="bottom: 0%"></div>
+                    </div>
+                    <span class="vmeter-lbl text-cyan">SINC</span>
+                  </div>
                 </div>
-                <div id="syncCol" class="vmeter-col">
-                  <div class="vmeter-track rhythm-track-v">
-                    <div class="rhythm-spam-v"></div>
-                    <div id="rhythmSweet" class="rhythm-sweet-v"></div>
-                    <div id="rhythmCursor" class="rhythm-cursor-v" style="bottom: 0%"></div>
-                  </div>
-                  <span class="vmeter-lbl text-cyan">SINC</span>
+                <div id="techStrip" class="tech-strip">
+                  <div id="techSyncHint" class="tech-sync-hint">INICIE</div>
+                  <div id="techRowTwitch" class="tech-pill"><span>⚡</span><b>A↔D</b></div>
+                  <div id="techRowDouble" class="tech-pill"><span>⬆️</span><b>W→W</b></div>
+                  <div id="techRowDrop" class="tech-pill"><span>⬇️</span><b>S→S</b></div>
+                  <div id="techRowStopGo" class="tech-pill"><span>🌊</span><b>ESP</b></div>
                 </div>
               </div>
             </div>
@@ -162,7 +164,7 @@
       <span>
         <b>Controles:</b> <code>Q</code> ou <b>Guardar Vara</b> = explorar acampamento (<code>WASD</code> / clicar no chão) •
         <code>E</code> ou clique no <b>Robô/Fogueira</b> = loja de upgrades e fogueira •
-        Pesca: segure na <b>água</b> / <code>Espaço</code> • Arraste p/ girar câmera • <code>R</code> = recolher/relançar isca • <code>L</code> / <code>1-4</code> = trocar isca • <code>B</code> = Bestiário • <code>M</code> = Menu
+        Pesca: segure na <b>água</b> / <code>Espaço</code> • Arraste p/ girar câmera • <code>V</code> = 1ª/3ª Pessoa • <code>R</code> = recolher/relançar isca • <code>L</code> / <code>1-4</code> = trocar isca • <code>B</code> = Bestiário • <code>M</code> = Menu
       </span>
     </footer>
   </div>
