@@ -13,10 +13,13 @@
       <div class="brand-group">
         <span class="brand-title">🎣 Wild Waters 3D (PS1)</span>
         <span id="timeBadge" class="badge">☀️ Dia</span>
+        <span id="weatherBadge" class="badge badge-weather">🌤️ Limpo</span>
       </div>
       <div class="toolbar">
         <button id="btnToggleRod" class="btn-tool btn-mode-fish">🎒 Guardar Vara (Q)</button>
         <button id="btnRod" class="btn-tool">🎣 Vara: Bambu</button>
+        <button id="btnLure" class="btn-tool">🔵 Isca: Minnow</button>
+        <button id="btnBestiary" class="btn-tool">📖 Bestiário</button>
         <button id="btnAudio" class="btn-tool">🔊 Som: ON</button>
         <button id="btnCamPreset" class="btn-tool">🎥 Câmera</button>
         <button id="btnPs1" class="btn-tool">📺 PS1: ON</button>
@@ -28,28 +31,26 @@
     <main class="viewport-frame">
       <canvas id="glCanvas" width="320" height="180" class="gl-canvas pixelated"></canvas>
       <div id="feedbackVignette" class="feedback-vignette"></div>
+      <div id="impactFlash" class="impact-flash"></div>
+      <div id="crtOverlay" class="crt-overlay"></div>
 
       <!-- HUD Overlay -->
       <div class="hud-layer">
         <!-- Top Row -->
         <div class="hud-top">
-          <div class="hud-stats">
-            <div class="stats-row">
-              <span class="stat-coins">🪙 <span id="hudCoins">0</span></span>
-              <span class="stat-bucket">🪣 Balde: <span id="hudBucket">0/5</span></span>
-            </div>
-            <div id="hudHint" class="hud-hint">Clique e segure na ÁGUA para mirar e arremessar • Solte no VERDE!</div>
-          </div>
+          <div id="aimZoneLine" class="aim-zone-line aim-zone-pill hidden">🎯 Canal Central do Cânion</div>
 
           <div id="hudFightBox" class="fight-box hidden">
             <div class="fight-header">
-              <span class="text-amber">TENSÃO</span>
+              <span class="text-amber">LUTA</span>
               <span id="hudDistance" class="text-emerald">12.0m</span>
             </div>
-            <div class="meter-track">
-              <div id="tensionFill" class="meter-fill bg-emerald" style="width: 20%"></div>
-            </div>
             <div id="fishDirHint" class="fish-dir-hint">Segure RECOLHER!</div>
+            <div id="fightKeyCue" class="fight-keys">
+              <span id="keyLeft" class="key-cap">A / ⬅️</span>
+              <span id="keyAction" class="key-cap">ESPAÇO</span>
+              <span id="keyRight" class="key-cap">D / ➡️</span>
+            </div>
           </div>
         </div>
 
@@ -67,30 +68,80 @@
               <div id="castFill" class="cast-fill bg-amber" style="width: 0%"></div>
             </div>
           </div>
+
+          <div id="biteBarWrap" class="bite-wrap hidden">
+            <div class="cast-header">
+              <span class="text-rose">❗ FISGUE AGORA! [ESPAÇO]</span>
+              <span id="biteTimeTxt" class="text-white">1.2s</span>
+            </div>
+            <div class="meter-track">
+              <div id="biteFill" class="meter-fill bg-rose" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Minimal Right-Side Catch Card (Name + Size only) -->
+        <div id="catchSideCard" class="catch-side-card hidden">
+          <div id="catchFishName" class="catch-fish-name">Carpa Dourada</div>
+          <div id="catchFishSize" class="catch-fish-size">42 cm</div>
         </div>
 
         <!-- Bottom Touch Controls -->
         <div class="hud-bottom">
-          <div id="rodPad" class="rod-pad">
-            <div id="rodKnob" class="rod-knob">🎣</div>
-            <span id="padLabel" class="pad-label">SWIPE/VARA</span>
+          <div class="hud-bottom-left">
+            <div id="leftMetersDock" class="left-meters-dock hidden">
+              <span id="techLevelBadge" class="tech-lv-badge tech-lv-0 vmeter-tech">TECH 0</span>
+              <div class="left-meters-cols">
+                <div id="tensionCol" class="vmeter-col">
+                  <div class="vmeter-track">
+                    <div id="tensionFill" class="vmeter-fill bg-emerald" style="height: 0%"></div>
+                  </div>
+                  <span class="vmeter-lbl text-amber">TENS</span>
+                </div>
+                <div id="syncCol" class="vmeter-col">
+                  <div class="vmeter-track rhythm-track-v">
+                    <div class="rhythm-spam-v"></div>
+                    <div id="rhythmSweet" class="rhythm-sweet-v"></div>
+                    <div id="rhythmCursor" class="rhythm-cursor-v" style="bottom: 0%"></div>
+                  </div>
+                  <span class="vmeter-lbl text-cyan">SINC</span>
+                </div>
+              </div>
+            </div>
+            <div class="hud-left-controls">
+              <div id="rodPad" class="rod-pad">
+                <div id="rodKnob" class="rod-knob">🎣</div>
+                <span id="padLabel" class="pad-label">SWIPE/VARA</span>
+              </div>
+              <div id="sonarDock" class="sonar-dock hidden">
+                <canvas id="sonarCanvas" width="76" height="98" class="sonar-canvas pixelated"></canvas>
+                <span class="sonar-cap">SONAR</span>
+              </div>
+            </div>
           </div>
 
           <div class="hud-mid-actions">
             <button id="interactPrompt" class="interact-prompt hidden">🤖 [E] Golem-Mercador</button>
+            <button id="btnQuickRecast" class="hud-mode-btn hidden">↩️ Relançar (R)</button>
             <button id="hudToggleRod" class="hud-mode-btn">🎒 Guardar Vara</button>
           </div>
 
-          <button id="reelBtn" class="reel-btn">
-            <span id="reelIcon" class="reel-icon">🎯</span>
-            <span id="reelLabel">ARREMESSAR</span>
-          </button>
+          <div class="hud-bottom-right">
+            <button id="btnStatusMenu" class="hud-menu-btn" title="Abrir Menu (M)">
+              <span class="menu-btn-icon">🎒</span>
+              <span id="statusMenuLbl">MENU</span>
+            </button>
+            <button id="reelBtn" class="reel-btn">
+              <span id="reelIcon" class="reel-icon">🎯</span>
+              <span id="reelLabel">ARREMESSAR</span>
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- Modal -->
       <div id="modalOverlay" class="modal-overlay hidden">
-        <div class="modal-card">
+        <div id="modalCard" class="modal-card">
           <div class="modal-head">
             <div class="modal-head-left">
               <canvas id="modalPortrait" width="48" height="48" class="modal-portrait pixelated hidden"></canvas>
@@ -111,7 +162,7 @@
       <span>
         <b>Controles:</b> <code>Q</code> ou <b>Guardar Vara</b> = explorar acampamento (<code>WASD</code> / clicar no chão) •
         <code>E</code> ou clique no <b>Robô/Fogueira</b> = loja de upgrades e fogueira •
-        Pesca: segure na <b>água</b> / <code>Espaço</code> • Arraste p/ girar câmera
+        Pesca: segure na <b>água</b> / <code>Espaço</code> • Arraste p/ girar câmera • <code>R</code> = recolher/relançar isca • <code>L</code> / <code>1-4</code> = trocar isca • <code>B</code> = Bestiário • <code>M</code> = Menu
       </span>
     </footer>
   </div>

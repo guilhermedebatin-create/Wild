@@ -273,6 +273,10 @@ window.WildApp = window.WildApp || {};
           g.fillStyle = '#e2e8f0'; g.fillRect(26,7,4,2); g.fillRect(26,23,4,2);
         } else if (shape === 'eel') {
           g.fillStyle = '#ffffff'; g.fillRect(2,13,8,6); g.fillRect(9,11,8,6); g.fillRect(16,14,8,6); g.fillRect(23,12,7,6);
+        } else if (shape === 'legendary') {
+          g.fillStyle = '#ffffff'; g.fillRect(5,10,20,11); g.fillRect(10,6,3,4); g.fillRect(15,5,4,5); g.fillRect(21,7,3,3);
+          g.fillRect(1,6,4,6); g.fillRect(1,20,4,6); g.fillRect(3,11,3,10); g.fillRect(25,11,5,9);
+          g.fillStyle = '#cbd5e1'; g.fillRect(8,18,16,3);
         } else {
           g.fillStyle = '#ffffff'; g.fillRect(6,8,19,16); g.fillRect(12,5,9,4); g.fillRect(2,7,5,18); g.fillRect(25,10,5,12);
         }
@@ -302,6 +306,12 @@ window.WildApp = window.WildApp || {};
       g.clearRect(0,0,s,s); g.fillStyle='#19092b';
       g.fillRect(7,9,18,14); g.fillRect(12,6,8,3); g.fillRect(2,8,5,16); g.fillRect(25,11,5,10);
       g.fillStyle='#ffd166'; g.fillRect(12,15,10,2);
+    }, false);
+    const fishLegendary = makeTex(32, (g, s) => {
+      g.clearRect(0,0,s,s); g.fillStyle='#091424';
+      g.fillRect(6,11,19,10); g.fillRect(11,8,3,3); g.fillRect(16,7,4,4);
+      g.fillRect(2,7,4,6); g.fillRect(2,19,4,6); g.fillRect(4,12,3,8); g.fillRect(25,12,5,8);
+      g.fillStyle='rgba(45, 212, 191, 0.42)'; g.fillRect(14,15,3,1); g.fillRect(20,15,2,1);
     }, false);
 
     const bird = makeTex(16, (g, s) => {
@@ -392,6 +402,99 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#fef08a'; g.fillRect(14, 14, 4, 4);
     }, false);
 
+    const sun = makeTex(64, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = 'rgba(251, 146, 60, 0.32)'; g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(253, 224, 71, 0.58)'; g.beginPath(); g.arc(32, 32, 22, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fde047'; g.beginPath(); g.arc(32, 32, 15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fffbeb'; g.beginPath(); g.arc(32, 32, 10, 0, Math.PI * 2); g.fill();
+    }, false);
+
+    const moon = makeTex(64, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = 'rgba(125, 211, 252, 0.28)'; g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#bae6fd'; g.beginPath(); g.arc(32, 32, 16, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f0f9ff'; g.beginPath(); g.arc(32, 32, 13, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#93c5fd'; g.fillRect(26, 25, 4, 4); g.fillRect(35, 34, 3, 3); g.fillRect(28, 37, 2, 2);
+    }, false);
+
+    const cloud = makeTex(64, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#e2c6a6';
+      g.fillRect(10, 34, 44, 12); g.fillRect(18, 26, 28, 12);
+      g.fillStyle = '#fff7ed';
+      g.fillRect(14, 30, 36, 10); g.fillRect(20, 22, 24, 12); g.fillRect(26, 18, 12, 8);
+    }, false);
+
+    const star = makeTex(16, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#e0f2fe'; g.fillRect(7, 2, 2, 12); g.fillRect(2, 7, 12, 2);
+      g.fillStyle = '#ffffff'; g.fillRect(6, 6, 4, 4);
+    }, false);
+
+    const shadow = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      const gr = g.createRadialGradient(16, 16, 2, 16, 16, 15);
+      gr.addColorStop(0, 'rgba(10, 6, 14, 0.58)');
+      gr.addColorStop(0.65, 'rgba(10, 6, 14, 0.28)');
+      gr.addColorStop(1, 'rgba(10, 6, 14, 0.0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }, false);
+
+    const glowOrb = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      const gr = g.createRadialGradient(16, 16, 1, 16, 16, 15);
+      gr.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+      gr.addColorStop(0.45, 'rgba(255, 255, 255, 0.35)');
+      gr.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }, false);
+
+    const fakeAlert = makeTex(16, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#140b0e';
+      g.fillRect(4, 1, 8, 5); g.fillRect(9, 4, 4, 5); g.fillRect(6, 7, 5, 4); g.fillRect(6, 12, 4, 3);
+      g.fillStyle = '#fbbf24';
+      g.fillRect(5, 2, 6, 3); g.fillRect(10, 4, 2, 4); g.fillRect(7, 8, 3, 2); g.fillRect(7, 13, 2, 2);
+      g.fillStyle = '#fef9c3';
+      g.fillRect(6, 2, 4, 1); g.fillRect(10, 5, 1, 2);
+    }, false);
+
+    const bobberStripe = makeTex(16, (g, s) => {
+      g.fillStyle = '#ef4444'; g.fillRect(0, 0, s, 7);
+      g.fillStyle = '#1f2937'; g.fillRect(0, 7, s, 2);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 9, s, 7);
+    });
+
+    const ruinStone = makeTex(64, (g, s) => {
+      g.fillStyle = '#6e6259'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#8c7a6b'; g.fillRect(2, 2, 28, 26); g.fillRect(34, 34, 28, 28);
+      g.fillStyle = '#524842';
+      g.fillRect(0, 30, s, 3); g.fillRect(31, 0, 3, s);
+      for (let i = 0; i < 42; i++) {
+        g.fillStyle = i % 3 === 0 ? '#453c36' : (i % 5 === 0 ? '#4a5e44' : '#9c8a78');
+        g.fillRect((i * 19) % s, (i * 29) % s, 3, 2);
+      }
+      g.fillStyle = '#3e3530';
+      g.fillRect(8, 12, 16, 2); g.fillRect(40, 44, 16, 2);
+    });
+
+    const ancientBronze = makeTex(32, (g, s) => {
+      g.fillStyle = '#6e5233'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#8f6b40'; g.fillRect(2, 2, s - 4, s - 4);
+      g.fillStyle = '#3b7068';
+      g.fillRect(3, 5, 7, 5); g.fillRect(20, 18, 8, 6); g.fillRect(10, 24, 5, 4);
+      g.fillStyle = '#3d2a16';
+      g.fillRect(0, 15, s, 2); g.fillRect(4, 4, 2, 2); g.fillRect(26, 4, 2, 2);
+    });
+
+    const vaultAbyss = makeTex(32, (g, s) => {
+      g.fillStyle = '#070b12'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#0c1b26'; g.fillRect(4, 4, s - 8, s - 8);
+      g.fillStyle = '#145c63';
+      g.fillRect(6, 15, 20, 2); g.fillRect(15, 6, 2, 20);
+    });
+
     return {
       sand, ground, runes, wood, water, waterfall, foam, cactus, pine, rust, bucket, lantern,
       heroIdle0: makeHeroSprite('IDLE0'),
@@ -401,18 +504,21 @@ window.WildApp = window.WildApp || {};
       heroPull: makeHeroSprite('PULL'),
       heroWalk0: makeHeroSprite('WALK0'),
       heroWalk1: makeHeroSprite('WALK1'),
-      particle, firefly, alert, targetRing, impactStar, dirArrow, reelCue,
-      fishSleek, fishChunky, fishCatfish, fishEel, fishGiant,
+      particle, firefly, alert, fakeAlert, bobberStripe, targetRing, impactStar, dirArrow, reelCue,
+      fishSleek, fishChunky, fishCatfish, fishEel, fishGiant, fishLegendary,
       caughtSleek: makeBrightFishTex('sleek'),
       caughtChunky: makeBrightFishTex('chunky'),
       caughtCatfish: makeBrightFishTex('catfish'),
       caughtEel: makeBrightFishTex('eel'),
       caughtGiant: makeBrightFishTex('giant'),
+      caughtLegendary: makeBrightFishTex('legendary'),
       bird,
       tent, tentDark, stone,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),
-      robotArmor, robotCore, robotScarf, shopIcon, walkRing
+      robotArmor, robotCore, robotScarf, shopIcon, walkRing,
+      sun, moon, cloud, star, shadow, glowOrb,
+      ruinStone, ancientBronze, vaultAbyss
     };
   }
 
