@@ -4186,18 +4186,21 @@ window.WildApp = window.WildApp || {};
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
 
     // 2. PS1 Contact Shadows (Hero, Robot, Tent, Trees/Cacti & Jumping Fish)
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-2.0, -4.0);
     const drawShadow = (sx0, sy0, sz0, rxS, rzS, alpha = 0.72) => {
       drawMesh(meshes.shadowQuad, tex.shadow, M.mul(M.tr(sx0, sy0, sz0), M.mul(M.rx(-Math.PI / 2), M.sc(rxS, rzS, 1))), alpha, 0);
     };
-    if (!fpMode) drawShadow(hPos[0], hPos[1] + 0.025, hPos[2], 1.15, 0.78, 0.75);
-    drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.025, ROBOT_POS.z, 1.35, 1.05, 0.80);
-    drawShadow(8.75, 1.335, -2.25, 2.9, 2.9, 0.65);
-    [[6.2, -4.4], [9.6, 3.0], [7.2, 5.8]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.335, tz0, 1.75, 1.75, 0.55));
-    [[4.6, -3.5], [7.8, 4.4], [4.4, 5.2]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.335, cz0, 0.85, 0.85, 0.45));
+    if (!fpMode) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
+    drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
+    drawShadow(8.75, 1.345, -2.25, 2.9, 2.9, 0.65);
+    [[6.2, -4.4], [9.6, 3.0], [7.2, 5.8]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 1.75, 1.75, 0.55));
+    [[4.6, -3.5], [7.8, 4.4], [4.4, 5.2]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
     game.fishes.forEach(f => {
       if (f.y > 0.0) drawShadow(f.x, 0.04, f.z, f.sp.scale[0] * 1.1, 0.7, 0.65);
       else drawShadow(f.x, Math.max(-1.38, f.y - 0.14), f.z, f.sp.scale[0] * 1.12, 0.72, 0.34);
     });
+    gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // Water + Shoreline Foam + Water Surface Sun/Moon Glints & Reflections
     drawMesh(meshes.water, tex.water, id, game.isNight ? 0.64 : 0.70, 0, 0.05, [t * 0.015, -t * 0.055], [1, 1, 1], 1);

@@ -14,12 +14,12 @@ window.WildApp = window.WildApp || {};
       return m;
     }
 
-    function pushBox(a, cx, cy, cz, sx, sy, sz, uvS = 1, em = 0) {
+    function pushBox(a, cx, cy, cz, sx, sy, sz, uvS = 1, em = 0, skipTop = false) {
       const hx = sx / 2, hy = sy / 2, hz = sz / 2;
       const faces = [
         {n:[0,0,1],v:[[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]],u:[sx,sy]},
         {n:[0,0,-1],v:[[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]],u:[sx,sy]},
-        {n:[0,1,0],v:[[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz]],u:[sx,sz]},
+        ...(!skipTop ? [{n:[0,1,0],v:[[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz]],u:[sx,sz]}] : []),
         {n:[0,-1,0],v:[[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]],u:[sx,sz]},
         {n:[1,0,0],v:[[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz]],u:[sz,sy]},
         {n:[-1,0,0],v:[[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz]],u:[sz,sy]}
@@ -35,16 +35,24 @@ window.WildApp = window.WildApp || {};
       });
     }
 
-    function pushPlane(a, cx, cy, cz, sx, sz, uvS = 2) {
-      const hx = sx / 2, hz = sz / 2;
-      const vs = [[-hx,0,hz],[hx,0,hz],[hx,0,-hz],[-hx,0,-hz]];
-      const uvs = [[0,uvS],[uvS,uvS],[uvS,0],[0,0]];
-      [0,1,2,0,2,3].forEach(i => {
-        a.pos.push(cx + vs[i][0], cy, cz + vs[i][2]);
-        a.norm.push(0, 1, 0);
-        a.uv.push(uvs[i][0], uvs[i][1]);
-        a.em.push(0);
-      });
+    function pushPlane(a, cx, cy, cz, sx, sz, uvS = 2, segX = 1, segZ = 1) {
+      const x0 = cx - sx / 2, z0 = cz - sz / 2;
+      const dx = sx / segX, dz = sz / segZ;
+      for (let ix = 0; ix < segX; ix++) {
+        for (let iz = 0; iz < segZ; iz++) {
+          const px0 = x0 + ix * dx, px1 = px0 + dx;
+          const pz0 = z0 + iz * dz, pz1 = pz0 + dz;
+          const u0 = (ix / segX) * uvS, u1 = ((ix + 1) / segX) * uvS;
+          const v0 = (iz / segZ) * uvS, v1 = ((iz + 1) / segZ) * uvS;
+          const pts = [[px0, pz1, u0, v1], [px1, pz1, u1, v1], [px1, pz0, u1, v0], [px0, pz0, u0, v0]];
+          [0,1,2,0,2,3].forEach(i => {
+            a.pos.push(pts[i][0], cy, pts[i][1]);
+            a.norm.push(0, 1, 0);
+            a.uv.push(pts[i][2], pts[i][3]);
+            a.em.push(0);
+          });
+        }
+      }
     }
 
     function pushQuad(w, h, em = 0) {
@@ -125,11 +133,11 @@ window.WildApp = window.WildApp || {};
 
     const canyonD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(canyonD, -4.0, -1.9, 0.0, 56, 0.5, 52, 0.25);
-    pushBox(canyonD, -11.4, 1.5, -11.6, 14.8, 3.8, 5.2, 0.3);
+    pushBox(canyonD, -11.4, 1.505, -11.6, 14.8, 3.81, 5.2, 0.3, 0, true);
     pushBox(canyonD, -12.2, 3.8, -12.6, 11.2, 2.4, 3.8, 0.3);
-    pushBox(canyonD, 3.25, 2.0, -12.0, 14.5, 4.4, 4.5, 0.3);
+    pushBox(canyonD, 3.25, 2.005, -12.0, 14.5, 4.41, 4.5, 0.3, 0, true);
     pushBox(canyonD, -18.8, 1.0, -0.5, 4.4, 3.0, 26.0, 0.3);
-    pushBox(canyonD, 7.7, 0.2, 0.5, 7.2, 2.2, 20.0, 0.3);
+    pushBox(canyonD, 7.7, 0.205, 0.5, 7.2, 2.21, 20.0, 0.3, 0, true);
     // Sculpted layered cliff buttresses & natural strata (expanded lake x in [-16..0], z in [-9.2..9.2])
     pushPrism(canyonD, -16.8, -1.2, -9.2, 2.6, 2.2, 1.7, 1.4, 4.8, 6, 0.35, 0.32);
     pushPrism(canyonD, -12.8, -1.0, -10.2, 2.4, 1.8, 1.5, 1.1, 5.0, 5, 0.2, 0.32);
@@ -141,10 +149,10 @@ window.WildApp = window.WildApp || {};
     pushPrism(canyonD, -17.1, -1.4, 0.4, 2.1, 3.0, 1.1, 1.9, 4.0, 5, 0.12, 0.35);
     pushPrism(canyonD, -16.9, -1.4, 6.4, 2.2, 2.8, 1.2, 1.7, 3.9, 6, -0.35, 0.35);
     // East bank rocky ledges framing T-pier without blocking stairs or waterfront deck
-    pushPrism(canyonD, 3.9, -1.4, -4.4, 1.2, 2.1, 0.7, 1.4, 2.6, 5, 0.2, 0.4);
-    pushPrism(canyonD, 3.8, -1.4, -7.8, 1.4, 2.1, 0.9, 1.4, 2.7, 6, -0.4, 0.4);
+    pushPrism(canyonD, 3.9, -1.4, -4.4, 1.2, 2.1, 0.7, 1.4, 2.55, 5, 0.2, 0.4);
+    pushPrism(canyonD, 3.8, -1.4, -7.8, 1.4, 2.1, 0.9, 1.4, 2.58, 6, -0.4, 0.4);
     pushPrism(canyonD, 3.9, -1.4, 4.4, 1.2, 2.1, 0.7, 1.3, 2.5, 5, 0.3, 0.4);
-    pushPrism(canyonD, 3.7, -1.4, 7.8, 1.5, 2.1, 0.9, 1.3, 2.6, 6, -0.15, 0.4);
+    pushPrism(canyonD, 3.7, -1.4, 7.8, 1.5, 2.1, 0.9, 1.3, 2.55, 6, -0.15, 0.4);
     // Waterline angular canyon boulders
     [[-15.9, -4.2, 0.9, 0.7], [-16.1, 2.6, 1.0, 0.6], [-13.8, 10.1, 1.4, 1.0], [-7.5, 10.5, 1.5, 1.1], [-0.4, -9.1, 0.85, 0.85], [0.9, -8.5, 0.75, 0.65], [1.4, 9.4, 0.9, 0.7]].forEach(([bx, bz, br, bh]) => {
       pushPrism(canyonD, bx, -0.45, bz, br, br * 0.85, br * 0.52, br * 0.46, bh, 5, bx * 0.4, 0.45);
@@ -152,9 +160,9 @@ window.WildApp = window.WildApp || {};
     const canyon = createMesh(canyonD.pos, canyonD.norm, canyonD.uv, canyonD.em);
 
     const groundD = { pos:[], norm:[], uv:[], em:[] };
-    pushPlane(groundD, 7.7, 1.31, 0.5, 7.1, 19.8, 5);
-    pushPlane(groundD, -11.4, 3.41, -11.6, 14.6, 5.1, 4);
-    pushPlane(groundD, 3.25, 4.21, -12.0, 14.4, 4.4, 3);
+    pushPlane(groundD, 7.7, 1.31, 0.5, 7.2, 20.0, 5, 4, 10);
+    pushPlane(groundD, -11.4, 3.41, -11.6, 14.8, 5.2, 4, 6, 2);
+    pushPlane(groundD, 3.25, 4.21, -12.0, 14.5, 4.5, 3, 6, 2);
     const ground = createMesh(groundD.pos, groundD.norm, groundD.uv, groundD.em);
 
     const wfD = { pos:[], norm:[], uv:[], em:[] };
@@ -275,16 +283,13 @@ window.WildApp = window.WildApp || {};
     const fl = tPt(-tW, 0, tL), fr = tPt(tW, 0, tL), ft = tPt(0, tH, tL);
     const bl = tPt(-tW, 0, -tL), br = tPt(tW, 0, -tL), bt = tPt(0, tH, -tL);
     const il = tPt(-tW * 0.78, 0, tL * 0.92), ir = tPt(tW * 0.78, 0, tL * 0.92), it = tPt(0, tH * 0.84, tL * 0.92);
-    // Roof left & right slopes (double-sided)
+    // Roof left & right slopes (CULL_FACE is off so each face renders both sides cleanly)
     pushTri(tentD, fl, bl, bt, [0,1],[1,1],[1,0]); pushTri(tentD, fl, bt, ft, [0,1],[1,0],[0,0]);
-    pushTri(tentD, fl, bt, bl, [0,1],[1,0],[1,1]); pushTri(tentD, fl, ft, bt, [0,1],[0,0],[1,0]);
     pushTri(tentD, fr, bt, br, [0,1],[1,0],[1,1]); pushTri(tentD, fr, ft, bt, [0,1],[0,0],[1,0]);
-    pushTri(tentD, fr, br, bt, [0,1],[1,1],[1,0]); pushTri(tentD, fr, bt, ft, [0,1],[1,0],[0,0]);
-    // Rear triangle wall (double-sided)
-    pushTri(tentD, bl, br, bt, [0,1],[1,1],[0.5,0]); pushTri(tentD, bl, bt, br, [0,1],[0.5,0],[1,1]);
+    // Rear triangle wall
+    pushTri(tentD, bl, br, bt, [0,1],[1,1],[0.5,0]);
     // Cozy dark interior doorway
     pushTri(tentIntD, il, ir, it, [0,1],[1,1],[0.5,0]);
-    pushTri(tentIntD, il, it, ir, [0,1],[0.5,0],[1,1]);
     // Tent poles & stakes
     pushBox(tentPoleD, ft[0], 1.31 + tH * 0.5, ft[2], 0.08, tH, 0.08, 0.5);
     pushBox(tentPoleD, bt[0], 1.31 + tH * 0.5, bt[2], 0.08, tH, 0.08, 0.5);
