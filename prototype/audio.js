@@ -29,6 +29,10 @@ window.WildApp = window.WildApp || {};
   let battleIsBoss = false;
   let battleIsLegendary = false;
   let battleTension = 0;
+  let titleMusicOn = false;
+  let titleTimer = null;
+  let titleStep = 0;
+  let guitarLoopStarted = false;
   let noiseBuf = null;
   let lastRumble = 0;
 
@@ -43,18 +47,28 @@ window.WildApp = window.WildApp || {};
     return noiseBuf;
   }
 
-  function initAudio(isNightGetter) {
+  function ensureAudioCtx(tryResume = true) {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+      if (!AC) return null;
       audioCtx = new AC();
     }
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (tryResume && audioCtx.state === 'suspended') {
+      try { audioCtx.resume(); } catch (e) {}
+    }
     if (!tensionGain && audioCtx) setupTensionSynth();
     if (!chargeGain && audioCtx) setupCastChargeSynth();
-    if (!musicStarted) {
+    if (!musicStarted && audioCtx) {
       musicStarted = true;
       startWaterfallAmbience();
+    }
+    return audioCtx;
+  }
+
+  function initAudio(isNightGetter) {
+    ensureAudioCtx(true);
+    if (!guitarLoopStarted && audioCtx) {
+      guitarLoopStarted = true;
       startGuitarLoop(isNightGetter);
     }
   }
@@ -1452,7 +1466,7 @@ window.WildApp = window.WildApp || {};
 
     let step = 0;
     setInterval(() => {
-      if (!audioOn || !audioCtx || audioCtx.state !== 'running' || battleMusicOn) return;
+      if (!audioOn || !audioCtx || audioCtx.state !== 'running' || battleMusicOn || titleMusicOn) return;
       const isNight = isNightGetter ? isNightGetter() : false;
       const bar = Math.floor(step / 8) % 4;
       const sub = step % 8;
@@ -1488,9 +1502,184 @@ window.WildApp = window.WildApp || {};
     }, 340);
   }
 
+  // Wild Waters Opening Theme ("Tema Assobiado de Filgaia")
+  function playThemeWhistle(freq, dur = 0.85, vol = 0.048, glideFrom = null) {
+    if (!audioOn || !audioCtx || !freq) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const over = audioCtx.createOscillator();
+      const overGain = audioCtx.createGain();
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      const lp = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+
+      osc.type = 'sine';
+      over.type = 'triangle';
+      if (glideFrom && glideFrom > 0) {
+        osc.frequency.setValueAtTime(glideFrom, now);
+        osc.frequency.exponentialRampToValueAtTime(freq, now + 0.075);
+        over.frequency.setValueAtTime(glideFrom * 2, now);
+        over.frequency.exponentialRampToValueAtTime(freq * 2, now + 0.075);
+      } else {
+        osc.frequency.setValueAtTime(freq, now);
+        over.frequency.setValueAtTime(freq * 2, now);
+      }
+
+      lfo.type = 'sine';
+      lfo.frequency.value = 5.6;
+      lfoGain.gain.setValueAtTime(0.4, now);
+      lfoGain.gain.linearRampToValueAtTime(Math.max(3.2, freq * 0.0085), now + Math.min(0.22, dur * 0.45));
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      lp.type = 'lowpass';
+      lp.frequency.value = Math.min(4800, freq * 3.4);
+      overGain.gain.value = 0.09;
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.045);
+      g.gain.setValueAtTime(vol * 0.88, Math.max(now + 0.06, now + dur - 0.14));
+      g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+
+      osc.connect(lp);
+      over.connect(overGain);
+      overGain.connect(lp);
+      lp.connect(g);
+      g.connect(audioCtx.destination);
+      lfo.start(now); osc.start(now); over.start(now);
+      lfo.stop(now + dur + 0.03); osc.stop(now + dur + 0.03); over.stop(now + dur + 0.03);
+
+      const nBuf = getNoiseBuf();
+      if (nBuf) {
+        const nSrc = audioCtx.createBufferSource();
+        const bp = audioCtx.createBiquadFilter();
+        const ng = audioCtx.createGain();
+        nSrc.buffer = nBuf;
+        nSrc.loop = true;
+        bp.type = 'bandpass';
+        bp.frequency.value = freq * 1.45;
+        bp.Q.value = 5.5;
+        ng.gain.setValueAtTime(0.0001, now);
+        ng.gain.linearRampToValueAtTime(vol * 0.22, now + 0.04);
+        ng.gain.exponentialRampToValueAtTime(0.0002, now + dur * 0.85);
+        nSrc.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+        nSrc.start(now); nSrc.stop(now + dur + 0.02);
+      }
+    } catch (e) {}
+  }
+
+  // 64-step original Wild ARMs-inspired frontier whistled melody (D minor / Dorian)
+  const THEME_CHORDS = [
+    { bass: 73.42,  arp: [146.83, 220.00, 293.66, 349.23] }, // Dm7
+    { bass: 65.41,  arp: [130.81, 196.00, 261.63, 329.63] }, // C
+    { bass: 58.27,  arp: [116.54, 174.61, 233.08, 293.66] }, // BbMaj7
+    { bass: 55.00,  arp: [110.00, 164.81, 220.00, 277.18] }, // A7
+    { bass: 73.42,  arp: [146.83, 220.00, 293.66, 349.23] }, // Dm7
+    { bass: 87.31,  arp: [174.61, 220.00, 261.63, 349.23] }, // F
+    { bass: 98.00,  arp: [196.00, 233.08, 293.66, 349.23] }, // Gm7
+    { bass: 55.00,  arp: [110.00, 164.81, 220.00, 293.66] }, // A7sus4
+    { bass: 58.27,  arp: [116.54, 174.61, 233.08, 329.63] }, // BbMaj7
+    { bass: 65.41,  arp: [130.81, 196.00, 261.63, 329.63] }, // C
+    { bass: 73.42,  arp: [146.83, 220.00, 293.66, 349.23] }, // Dm
+    { bass: 55.00,  arp: [110.00, 164.81, 220.00, 261.63] }, // Am
+    { bass: 98.00,  arp: [196.00, 233.08, 293.66, 349.23] }, // Gm7
+    { bass: 65.41,  arp: [130.81, 196.00, 261.63, 329.63] }, // C
+    { bass: 55.00,  arp: [110.00, 164.81, 220.00, 277.18] }, // A7
+    { bass: 73.42,  arp: [146.83, 220.00, 293.66, 349.23] }  // Dm
+  ];
+  const THEME_WHISTLE = {
+    0:  [587.33, 0.72, 523.25],  // D5 <- C5
+    3:  [659.25, 0.34, null],    // E5
+    4:  [698.46, 0.78, 659.25],  // F5 <- E5
+    7:  [659.25, 0.34, null],    // E5
+    8:  [587.33, 0.52, null],    // D5
+    10: [523.25, 0.45, null],    // C5
+    12: [440.00, 0.96, 493.88],  // A4
+    16: [587.33, 0.65, 523.25],  // D5
+    19: [659.25, 0.34, null],    // E5
+    20: [698.46, 0.56, null],    // F5
+    22: [783.99, 0.58, 698.46],  // G5
+    24: [880.00, 0.95, 783.99],  // A5!
+    28: [698.46, 0.48, null],    // F5
+    30: [659.25, 0.52, null],    // E5
+    32: [698.46, 0.72, 659.25],  // F5 (Chorus)
+    35: [783.99, 0.35, null],    // G5
+    36: [880.00, 0.78, 783.99],  // A5
+    39: [783.99, 0.35, null],    // G5
+    40: [698.46, 0.54, null],    // F5
+    42: [659.25, 0.48, null],    // E5
+    44: [587.33, 0.96, 659.25],  // D5
+    48: [466.16, 0.55, 440.00],  // Bb4
+    50: [523.25, 0.48, null],    // C5
+    52: [587.33, 0.55, null],    // D5
+    54: [659.25, 0.55, null],    // E5
+    56: [554.37, 0.85, 587.33],  // C#5 (A7 tension)
+    60: [587.33, 1.05, 554.37]   // D5 (heroic resolve)
+  };
+  const THEME_ARP = [0, 1, 2, 3];
+
+  function tickTitleTheme() {
+    if (!titleMusicOn || !audioOn || !audioCtx || audioCtx.state !== 'running') return;
+    const s = titleStep % 64;
+    const bar = Math.floor(s / 4) % 16;
+    const sub = s % 4;
+    const ch = THEME_CHORDS[bar];
+    playAcousticGuitar(ch.arp[THEME_ARP[sub]], 0.95, sub === 0 ? 0.036 : 0.022, sub === 0 ? 1.05 : 0.82);
+    if (sub === 0) playWarmBass(ch.bass, 1.05, 0.030);
+    if (s >= 32 && sub === 2) playBattleDrum('H');
+    if (THEME_WHISTLE[s]) {
+      const [wf, wDur, wGlide] = THEME_WHISTLE[s];
+      playThemeWhistle(wf, wDur, 0.048, wGlide);
+    }
+    if (s === 24 || s === 36 || s === 60) {
+      playStarBell(THEME_WHISTLE[s][0] * 1.0, 1.35, 0.012);
+    }
+    titleStep = (titleStep + 1) % 64;
+  }
+
+  function setTitleMusic(active) {
+    if (active) {
+      if (titleMusicOn) return;
+      ensureAudioCtx(true);
+      titleMusicOn = true;
+      titleStep = 0;
+      if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.045 : 0.0;
+      if (titleTimer) clearInterval(titleTimer);
+      tickTitleTheme();
+      titleTimer = setInterval(tickTitleTheme, 290);
+    } else {
+      titleMusicOn = false;
+      if (titleTimer) { clearInterval(titleTimer); titleTimer = null; }
+      if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.105 : 0.0;
+    }
+  }
+
+  function tryStartTitleMusic() {
+    ensureAudioCtx(true);
+    setTitleMusic(true);
+    return !!(audioCtx && audioCtx.state === 'running');
+  }
+
+  function isAudioUnlocked() {
+    return !!(audioCtx && audioCtx.state === 'running');
+  }
+
+  function playTitleStartChime() {
+    if (!audioOn || !audioCtx) return;
+    try {
+      [[587.33, 0], [880.0, 75], [1174.66, 150]].forEach(([fr, ms]) => {
+        setTimeout(() => playStarBell(fr, 1.15, 0.032), ms);
+      });
+      playPluck(293.66, 0.9, 0.055);
+      setTimeout(() => playPluck(440.0, 0.9, 0.05), 80);
+    } catch (e) {}
+  }
+
   function toggleAudio() {
     audioOn = !audioOn;
-    if (waterfallGain) waterfallGain.gain.value = audioOn ? (battleMusicOn ? 0.05 : 0.105) : 0.0;
+    if (waterfallGain) waterfallGain.gain.value = audioOn ? (battleMusicOn || titleMusicOn ? 0.045 : 0.105) : 0.0;
     setWeatherAudio(currentWeather);
     if (!audioOn && audioCtx) {
       if (tensionGain) tensionGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.02);
@@ -1502,6 +1691,10 @@ window.WildApp = window.WildApp || {};
 
   window.WildApp.Audio = {
     initAudio,
+    setTitleMusic,
+    tryStartTitleMusic,
+    isAudioUnlocked,
+    playTitleStartChime,
     setBattleMusic,
     setBattleTension,
     setWeatherAudio,

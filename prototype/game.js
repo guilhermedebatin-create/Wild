@@ -159,6 +159,7 @@ window.WildApp = window.WildApp || {};
     upgrades: { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0 },
     shopTab: 'upgrades',
     state: 'IDLE',
+    titleScreen: true, titleTimer: 0, titleFadePhase: 'IDLE', titleFadeT: 0, titleSavedNight: false,
     perfectCast: false,
     inHotspot: false,
     hotspot: { active: false, x: -3.4, z: 0.6, timer: 12, pulseTimer: 0 },
@@ -1939,7 +1940,115 @@ window.WildApp = window.WildApp || {};
     );
   }
 
+  const titleOverlayEl = document.getElementById('titleOverlay');
+  const titleFadeEl = document.getElementById('titleFadeCurtain');
+  const titlePillEl = document.getElementById('titleScenePill');
+  const btnTitleAudioEl = document.getElementById('btnTitleAudio');
+  const btnTitleSwitchEl = document.getElementById('btnTitleSwitch');
+  const appShellEl = document.getElementById('appShell');
+
+  function syncTitleUI() {
+    if (!titleOverlayEl) return;
+    titleOverlayEl.classList.toggle('title-theme-night', !!game.isNight);
+    titleOverlayEl.classList.toggle('title-theme-day', !game.isNight);
+    if (titlePillEl) {
+      titlePillEl.innerText = game.isNight ? '🌙 NOITE NAS RUÍNAS' : '☀️ CÂNION AO AMANHECER';
+    }
+    if (btnTitleAudioEl) {
+      const unlocked = Audio.isAudioUnlocked && Audio.isAudioUnlocked();
+      btnTitleAudioEl.innerText = unlocked ? '🔊 Tema Assobiado' : '🎵 Ouvir Tema';
+      btnTitleAudioEl.classList.toggle('title-audio-pulse', !unlocked);
+    }
+  }
+
+  function applyTitleCamSnap(night) {
+    if (night) {
+      camYaw = -0.58; camPitch = 0.36; camDist = 13.2; camTarget = [-3.0, 1.15, -2.1];
+    } else {
+      camYaw = 0.50; camPitch = 0.34; camDist = 13.8; camTarget = [-1.4, 1.05, -0.4];
+    }
+  }
+
+  function switchTitleScene(forceNight = null) {
+    if (!game.titleScreen) return;
+    if (game.titleFadePhase !== 'IDLE' && forceNight === null) return;
+    game.titleTargetNight = (typeof forceNight === 'boolean') ? forceNight : !game.isNight;
+    game.titleFadePhase = 'OUT';
+    game.titleFadeT = 0;
+    if (titleFadeEl) titleFadeEl.classList.add('active');
+  }
+
+  function initTitleScreen() {
+    game.titleSavedNight = !!game.isNight;
+    game.titleScreen = true;
+    game.titleTimer = 0;
+    game.titleFadePhase = 'IDLE';
+    game.titleFadeT = 0;
+    game.isNight = false;
+    applyTitleCamSnap(false);
+    if (appShellEl) appShellEl.classList.add('is-title');
+    if (titleOverlayEl) {
+      titleOverlayEl.classList.remove('hidden', 'title-closing');
+    }
+    if (titleFadeEl) titleFadeEl.classList.remove('active');
+    Audio.tryStartTitleMusic();
+    syncTitleUI();
+  }
+
+  function startGameFromTitle(silent = false) {
+    if (!game.titleScreen) return;
+    game.titleScreen = false;
+    game.titleFadePhase = 'IDLE';
+    game.isNight = !!game.titleSavedNight;
+    Audio.setTitleMusic(false);
+    Audio.initAudio(() => game.isNight);
+    if (!silent) Audio.playTitleStartChime();
+    if (appShellEl) appShellEl.classList.remove('is-title');
+    if (titleFadeEl) titleFadeEl.classList.remove('active');
+    if (titleOverlayEl) {
+      titleOverlayEl.classList.add('title-closing');
+      setTimeout(() => { if (!game.titleScreen) titleOverlayEl.classList.add('hidden'); }, 450);
+    }
+    game.savedCam = { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
+    game.camRestoreTimer = 1.1;
+    updateHUD();
+    if (!silent) showBanner('🎣 Bem-vindo ao Cânion de Filgaia!', 1.8);
+  }
+
+  if (btnTitleSwitchEl) {
+    btnTitleSwitchEl.addEventListener('pointerdown', e => { e.stopPropagation(); });
+    btnTitleSwitchEl.addEventListener('click', e => {
+      e.stopPropagation();
+      Audio.tryStartTitleMusic();
+      switchTitleScene();
+      syncTitleUI();
+    });
+  }
+  if (btnTitleAudioEl) {
+    btnTitleAudioEl.addEventListener('pointerdown', e => { e.stopPropagation(); });
+    btnTitleAudioEl.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!Audio.isAudioUnlocked()) {
+        Audio.tryStartTitleMusic();
+      } else {
+        const on = Audio.toggleAudio();
+        document.getElementById('btnAudio').innerText = on ? '🔊 Som: ON' : '🔇 Som: OFF';
+        if (on) Audio.tryStartTitleMusic();
+      }
+      syncTitleUI();
+    });
+  }
+  if (titleOverlayEl) {
+    titleOverlayEl.addEventListener('pointerdown', e => {
+      if (e.target === btnTitleAudioEl || e.target === btnTitleSwitchEl) return;
+      e.preventDefault();
+      e.stopPropagation();
+      startGameFromTitle();
+    });
+  }
+
   function toggleRodMode() {
+    if (game.titleScreen) startGameFromTitle(true);
     Audio.initAudio(() => game.isNight);
     if (game.rodEquipped) {
       if (['BITE', 'FIGHTING', 'SHOWCASE', 'CASTING', 'CHARGING'].includes(game.state)) {
@@ -2464,6 +2573,13 @@ window.WildApp = window.WildApp || {};
 
   const keys = {};
   window.addEventListener('keydown', e => {
+    if (game.titleScreen) {
+      if (['ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight','F5','F11','F12'].includes(e.code)) return;
+      e.preventDefault();
+      keys[e.code] = true;
+      startGameFromTitle();
+      return;
+    }
     if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
     const modalOpen = isModalOpen();
@@ -3235,10 +3351,12 @@ window.WildApp = window.WildApp || {};
     game.birds.forEach(b => b.angle += b.speed * dt);
 
     if (!isModalOpen()) {
-      updateWeatherSystem(dt);
-      updateLegendarySystem(dt);
-      updateHotspotSystem(dt);
-      updateBirdThief(dt);
+      if (!game.titleScreen) {
+        updateWeatherSystem(dt);
+        updateLegendarySystem(dt);
+        updateHotspotSystem(dt);
+        updateBirdThief(dt);
+      }
       game.jumpTimer -= dt;
       if (game.jumpTimer <= 0) {
         game.jumpTimer = 4.5 + Math.random() * 3.0;
@@ -3959,8 +4077,39 @@ window.WildApp = window.WildApp || {};
       ge.runeGlow = 0.82 + 0.18 * Math.sin(t * 2.4);
     }
 
-    // Dynamic Camera Zoom / Exploration Tracking (3rd Person & 1st Person Auto-Track)
-    if (!dragging) {
+    // Dynamic Camera Zoom / Exploration Tracking (Title Screen, 3rd Person & 1st Person Auto-Track)
+    if (game.titleScreen) {
+      game.titleTimer += rawDt;
+      if (game.titleFadePhase === 'IDLE' && game.titleTimer >= 7.5) {
+        game.titleTimer = 0;
+        switchTitleScene();
+      } else if (game.titleFadePhase === 'OUT') {
+        game.titleFadeT += rawDt;
+        if (game.titleFadeT >= 0.52) {
+          game.isNight = !!game.titleTargetNight;
+          game.titleTimer = 0;
+          game.titleFadePhase = 'IN';
+          game.titleFadeT = 0;
+          applyTitleCamSnap(game.isNight);
+          syncTitleUI();
+          if (titleFadeEl) titleFadeEl.classList.remove('active');
+        }
+      } else if (game.titleFadePhase === 'IN') {
+        game.titleFadeT += rawDt;
+        if (game.titleFadeT >= 0.52) game.titleFadePhase = 'IDLE';
+      }
+      if (game.isNight) {
+        camYaw = -0.58 + Math.sin(t * 0.16) * 0.18;
+        camPitch = 0.36 + Math.cos(t * 0.11) * 0.035;
+        camDist = 13.2 + Math.sin(t * 0.12) * 0.5;
+        camTarget = [-3.0, 1.15, -2.1];
+      } else {
+        camYaw = 0.50 + Math.sin(t * 0.16) * 0.16;
+        camPitch = 0.34 + Math.sin(t * 0.11) * 0.035;
+        camDist = 13.8 + Math.cos(t * 0.12) * 0.5;
+        camTarget = [-1.4, 1.05, -0.4];
+      }
+    } else if (!dragging) {
       const k = 1 - Math.exp(-3.4 * dt);
       if (fpMode) {
         const eyeX = game.player.x, eyeY = game.player.y + 1.38, eyeZ = game.player.z;
@@ -4702,7 +4851,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (game.rodEquipped && game.player.x <= 4.2 && (game.state === 'IDLE' || game.state === 'CHARGING')) {
+    if (!game.titleScreen && game.rodEquipped && game.player.x <= 4.2 && (game.state === 'IDLE' || game.state === 'CHARGING')) {
       const reachR = game.equippedRod.maxDist;
       const arcTint = game.aim.outOfRange ? [1.0, 0.35, 0.35] : [0.95, 0.82, 0.42];
       for (let ai = 0; ai <= 15; ai++) {
@@ -4772,6 +4921,7 @@ window.WildApp = window.WildApp || {};
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS,
     pressAction, releaseAction, triggerTech, triggerStopAndGoTap,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress,
+    initTitleScreen, startGameFromTitle, switchTitleScene,
     grantXp, getRankInfo, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
     getCamState: () => ({ camYaw, camPitch, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
@@ -4780,6 +4930,7 @@ window.WildApp = window.WildApp || {};
 
   loadProgress();
   spawnFishes();
+  initTitleScreen();
   updateHUD();
   requestAnimationFrame(loop);
 })();

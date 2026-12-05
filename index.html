@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="prototype/styles.css">
 </head>
 <body class="no-select">
-  <div class="app-shell">
+  <div id="appShell" class="app-shell is-title">
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="brand-group">
@@ -157,6 +157,29 @@
           <div id="modalTabs" class="modal-tabs hidden"></div>
           <div id="modalList" class="modal-list"></div>
           <div id="modalActions" class="modal-actions"></div>
+        </div>
+      </div>
+
+      <!-- Opening Title Screen (Alternating Day & Night) -->
+      <div id="titleOverlay" class="title-overlay title-theme-day">
+        <div id="titleFadeCurtain" class="title-fade-curtain"></div>
+        <div class="title-vignette"></div>
+        <div class="title-top-row">
+          <div id="titleScenePill" class="title-scene-pill">☀️ CÂNION AO AMANHECER</div>
+          <div class="title-top-actions">
+            <button id="btnTitleSwitch" class="title-mini-btn" type="button" title="Alternar Dia / Noite">☀️ / 🌙</button>
+            <button id="btnTitleAudio" class="title-mini-btn title-audio-pulse" type="button" title="Ativar / Silenciar Tema Assobiado">🎵 Tema Assobiado</button>
+          </div>
+        </div>
+        <div class="title-crest">
+          <div class="title-eyebrow">⚙️ CRÔNICAS DE FILGAIA</div>
+          <h1 class="title-logo">WILD WATERS</h1>
+          <div class="title-sub">CÂNION DE FILGAIA</div>
+          <div class="title-rule"><span>✦</span></div>
+        </div>
+        <div class="title-bottom-row">
+          <div class="title-press-any">▶ APERTE QUALQUER BOTÃO PARA INICIAR ◀</div>
+          <div class="title-hint">Teclado, Mouse ou Toque • Tema Assobiado Original</div>
         </div>
       </div>
     </main>
