@@ -22,8 +22,8 @@ window.WildApp = window.WildApp || {};
   const BOF_SWEET_MIN = 0.58;
   const BOF_SWEET_MAX = 1.24;
   const BOF_BAR_MAX = 1.85;
-  const BOF_GRACE_SEC = 2.15;
-  const BOF_DECAY_RATE = 0.45;
+  const BOF_GRACE_SEC = 2.60;
+  const BOF_DECAY_RATE = 0.20;
   const SAVE_KEY = 'wild_waters_save_v1';
   const NORMAL_ZONE = { minX: -11.2, maxX: -0.55, minZ: -4.2, maxZ: 8.2 };
   const LEGEND_ZONES = {
@@ -34,8 +34,8 @@ window.WildApp = window.WildApp || {};
   const RODS = [
     { id:'bamboo', name:'Vara de Bambu', short:'Bambu', price:0, owned:true, maxDist:8.0, tensionMult:1.0, reelMult:1.0, tol:0.14, tint:[0.92,0.76,0.42], desc:'Leve para começar na margem do píer.' },
     { id:'filgaia', name:'Vara Flexível Filgaia', short:'Filgaia', price:0, owned:true, maxDist:11.0, tensionMult:0.85, reelMult:1.15, tol:0.15, tint:[0.45,0.78,0.95], desc:'Mais alcance pelo canal central e controle suave.' },
-    { id:'steam', name:'Vara Reforçada a Vapor', short:'Vapor', price:150, owned:false, maxDist:15.5, tensionMult:0.72, reelMult:1.30, tol:0.16, tint:[0.95,0.45,0.25], desc:'Alcança as águas fundas e a borda das ruínas.' },
-    { id:'rune', name:'Vara Ancestral das Runas', short:'Runas', price:400, owned:false, maxDist:21.0, tensionMult:0.58, reelMult:1.45, tol:0.18, tint:[0.22,0.98,0.92], desc:'Relíquia de Filgaia. Alcança todo o lago e os lendários.' }
+    { id:'steam', name:'Vara Reforçada a Vapor', short:'Vapor', price:280, owned:false, maxDist:15.5, tensionMult:0.72, reelMult:1.30, tol:0.16, tint:[0.95,0.45,0.25], desc:'Alcança as águas fundas e a borda das ruínas.' },
+    { id:'rune', name:'Vara Ancestral das Runas', short:'Runas', price:780, owned:false, maxDist:21.0, tensionMult:0.58, reelMult:1.45, tol:0.18, tint:[0.22,0.98,0.92], desc:'Relíquia de Filgaia. Alcança todo o lago e os lendários.' }
   ];
 
   const LURES = [
@@ -57,7 +57,7 @@ window.WildApp = window.WildApp || {};
     },
     {
       id: 'jigger', name: 'Jigger de Fundo', short: 'Jigger', icon: '🟠', zone: 'Fundo',
-      price: 85, owned: false, minY: -1.25, maxY: 0.02,
+      price: 150, owned: false, minY: -1.25, maxY: 0.02,
       bonusStyles: ['QUEDA_FUNDO', 'STOP_GO'], techBonus: 0.20, attractMult: 1.12,
       sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0.08,
       tint: [1.0, 0.68, 0.25], sonarColor: '#fb923c', zoneBand: [61, 25],
@@ -65,7 +65,7 @@ window.WildApp = window.WildApp || {};
     },
     {
       id: 'rune', name: 'Colher Rúnica Ancestral', short: 'Rúnica', icon: '✨', zone: 'Todas',
-      price: 260, owned: false, minY: -1.25, maxY: 0.02,
+      price: 480, owned: false, minY: -1.25, maxY: 0.02,
       bonusStyles: ['TWITCHING', 'STOP_GO', 'PULO_DUPLO', 'QUEDA_FUNDO'], techBonus: 0.22, attractMult: 1.25,
       sweetMin: 0.34, sweetMax: 0.86, graceBonus: 0.28,
       tint: [0.25, 1.0, 0.92], sonarColor: '#fde047', zoneBand: [10, 76],
@@ -74,11 +74,11 @@ window.WildApp = window.WildApp || {};
   ];
 
   const UPGRADES = [
-    { key:'bucketLv', name:'Balde Reforçado', max:4, prices:[90, 180, 320, 500], descFn: lv => `Capacidade: ${[5,8,12,16,20][lv]} → ${[5,8,12,16,20][Math.min(4,lv+1)]} peixes` },
-    { key:'reelLv', name:'Carretilha a Vapor', max:4, prices:[100, 200, 350, 550], descFn: lv => `Recolhimento: +${lv*15}% → +${(lv+1)*15}%` },
-    { key:'lineLv', name:'Linha Trançada Rúnica', max:4, prices:[120, 240, 400, 620], descFn: lv => `Menos tensão & +${((lv+1)*0.15).toFixed(2)}s reação` },
-    { key:'lureLv', name:'Isca Luminescente', max:3, prices:[140, 280, 460], descFn: lv => `Atração: +${(lv+1)*32}% raio e mordida` },
-    { key:'valueLv', name:'Conservador Térmico', max:3, prices:[130, 260, 450], descFn: lv => `Venda dos peixes: +${lv*20}% → +${(lv+1)*20}% moedas` }
+    { key:'bucketLv', name:'Balde Reforçado', max:4, prices:[180, 420, 820, 1450], descFn: lv => `Capacidade: ${[5,8,12,16,20][lv]} → ${[5,8,12,16,20][Math.min(4,lv+1)]} peixes` },
+    { key:'reelLv', name:'Carretilha a Vapor', max:4, prices:[220, 480, 920, 1600], descFn: lv => `Recolhimento: +${lv*15}% → +${(lv+1)*15}%` },
+    { key:'lineLv', name:'Linha Trançada Rúnica', max:4, prices:[240, 540, 1020, 1750], descFn: lv => `Menos tensão & +${((lv+1)*0.15).toFixed(2)}s reação` },
+    { key:'lureLv', name:'Isca Luminescente', max:3, prices:[280, 640, 1200], descFn: lv => `Atração: +${(lv+1)*32}% raio e mordida` },
+    { key:'valueLv', name:'Conservador Térmico', max:3, prices:[260, 600, 1150], descFn: lv => `Venda dos peixes: +${lv*20}% → +${(lv+1)*20}% moedas` }
   ];
 
   const MAX_ACTIVE_FISH = 11;
@@ -408,11 +408,11 @@ window.WildApp = window.WildApp || {};
 
   function getTechWindow(lv = game.tech.level) {
     const table = [
-      { min: 0.45, max: 1.35, spam: 0.26, grace: 2.25 },
-      { min: 0.58, max: 1.24, spam: 0.34, grace: 2.05 },
-      { min: 0.68, max: 1.18, spam: 0.40, grace: 1.90 },
-      { min: 0.74, max: 1.14, spam: 0.44, grace: 1.80 },
-      { min: 0.78, max: 1.12, spam: 0.48, grace: 1.70 }
+      { min: 0.45, max: 1.35, spam: 0.26, grace: 2.75 },
+      { min: 0.56, max: 1.26, spam: 0.34, grace: 2.60 },
+      { min: 0.64, max: 1.20, spam: 0.38, grace: 2.45 },
+      { min: 0.70, max: 1.16, spam: 0.42, grace: 2.35 },
+      { min: 0.74, max: 1.14, spam: 0.46, grace: 2.25 }
     ];
     const base = table[Math.min(4, Math.max(0, lv))];
     const lr = game.equippedLure;
@@ -985,16 +985,20 @@ window.WildApp = window.WildApp || {};
     badge.innerText = lv === 4 ? 'TECH 4 ★' : `TECH ${lv}`;
     badge.className = `tech-lv-badge tech-lv-${lv} vmeter-tech`;
 
+    const tw = getTechWindow();
+    const spamEl = document.querySelector('#syncCol .rhythm-spam-v');
+    if (spamEl) spamEl.style.height = `${((tw.spam / BOF_BAR_MAX) * 100).toFixed(1)}%`;
+
     const cur = document.getElementById('rhythmCursor');
-    if (game.tech.lastInputAt > 0 && game.tech.elapsed <= BOF_BAR_MAX) {
-      cur.style.bottom = `${Math.max(2, Math.min(98, (game.tech.elapsed / BOF_BAR_MAX) * 100)).toFixed(0)}%`;
-      cur.style.opacity = '1';
+    if (game.tech.lastInputAt > 0) {
+      const pct = Math.max(2, Math.min(98, (game.tech.elapsed / BOF_BAR_MAX) * 100));
+      cur.style.bottom = `${pct.toFixed(1)}%`;
+      cur.style.opacity = game.tech.elapsed <= BOF_BAR_MAX ? '1' : '0.6';
     } else {
-      cur.style.bottom = '52%';
+      cur.style.bottom = '2%';
       cur.style.opacity = '0.45';
     }
 
-    const tw = getTechWindow();
     const swEl = document.getElementById('rhythmSweet');
     swEl.style.bottom = `${((tw.min / BOF_BAR_MAX) * 100).toFixed(1)}%`;
     swEl.style.height = `${(((tw.max - tw.min) / BOF_BAR_MAX) * 100).toFixed(1)}%`;
@@ -1310,17 +1314,28 @@ window.WildApp = window.WildApp || {};
     else if (game.state === 'SHOWCASE') { rIcon.innerText = '🏆'; rLbl.innerText = 'CAPTURADO!'; }
   }
 
+  function castPowerToDist(p, maxD = game.equippedRod.maxDist) {
+    return maxD * Math.pow(Math.max(0, Math.min(1, p)), 1.55);
+  }
+  function distToCastPower(d, maxD = game.equippedRod.maxDist) {
+    return Math.max(0.10, Math.min(0.95, Math.pow(Math.max(0, Math.min(1, d / maxD)), 1 / 1.55)));
+  }
+  function getCastTol() {
+    return Math.min(game.equippedRod.tol, Math.max(0.08, game.equippedRod.tol * (0.52 + 0.48 * game.aim.reqPower)));
+  }
+
   function updateAimReqPower() {
     const d = Math.hypot(game.aim.x - game.player.x, game.aim.z - game.player.z);
     game.aim.outOfRange = d > game.equippedRod.maxDist + 0.04;
-    game.aim.reqPower = Math.max(0.14, Math.min(0.95, d / game.equippedRod.maxDist));
+    game.aim.reqPower = distToCastPower(d, game.equippedRod.maxDist);
   }
   updateAimReqPower();
 
   function getCastZone() {
     const diff = game.castPower - game.aim.reqPower;
-    if (diff < -game.equippedRod.tol) return 'YELLOW';
-    if (diff <= game.equippedRod.tol) return 'GREEN';
+    const tol = getCastTol();
+    if (diff < -tol) return 'YELLOW';
+    if (diff <= tol) return 'GREEN';
     return 'RED';
   }
 
@@ -2101,7 +2116,7 @@ window.WildApp = window.WildApp || {};
     if (game.state === 'FISHING' && game.reeling) {
       const holdDur = performance.now() * 0.001 - (game.tech.reelDownAt || 0);
       game.reeling = false;
-      if (holdDur > 0.01 && holdDur <= 0.36) triggerStopAndGoTap();
+      if (holdDur > 0.01 && holdDur <= 0.50) triggerStopAndGoTap();
     } else {
       game.reeling = false;
     }
@@ -2114,11 +2129,11 @@ window.WildApp = window.WildApp || {};
       let landX = game.aim.x, landZ = game.aim.z;
       if (dAim > maxD) { landX = game.player.x + ux * maxD; landZ = game.player.z + uz * maxD; }
       if (zone === 'YELLOW') {
-        const sd = Math.max(1.1, Math.min(maxD, game.castPower * maxD));
+        const sd = Math.max(1.1, Math.min(maxD, castPowerToDist(game.castPower, maxD)));
         landX = game.player.x + ux * sd; landZ = game.player.z + uz * sd;
         showBanner('🟡 Faltou força! Caiu curto.', 1.2);
       } else if (zone === 'RED') {
-        const od = Math.min(maxD, game.castPower * maxD);
+        const od = Math.min(maxD, Math.max(dAim + 0.55, castPowerToDist(game.castPower, maxD)));
         landX = game.player.x + ux * od; landZ = game.player.z + uz * od;
         showBanner('🔴 Passou da força! Foi além.', 1.2);
       } else {
@@ -2173,6 +2188,7 @@ window.WildApp = window.WildApp || {};
     const lr = game.equippedLure;
     const tw = getTechWindow(prevLv);
     const matchedStyle = matchTechPattern(game.tech.lastDir, dir);
+    const floorScore = prevLv > 0 ? prevLv + 0.02 : 0;
 
     if (!hasPrev || elapsed > tw.grace) {
       game.tech.lastInputAt = nowS;
@@ -2185,31 +2201,31 @@ window.WildApp = window.WildApp || {};
       game.tech.feedbackTimer = 1.2;
       Audio.playTechBeat(game.tech.level, 'GOOD');
     } else if (elapsed < tw.spam) {
-      game.tech.score = Math.max(0, game.tech.score - 0.55);
-      game.tech.streak = 0;
-      game.tech.lastDir = null;
-      game.tech.lastInputAt = nowS;
-      game.tech.elapsed = 0;
-      game.tech.feedback = '❌ Rápido demais! Quebrou o ritmo';
-      game.tech.feedbackKind = 'warn';
-      game.tech.feedbackTimer = 1.1;
-      game.tech.level = Math.min(4, Math.floor(game.tech.score));
-      if (game.tech.level === 0) { game.tech.lastScoredStyle = null; game.tech.sameStyleCount = 0; }
-      Audio.playTechBeat(game.tech.level, 'SPAM');
-      game.fishes.forEach(f => {
-        if ((f.interest || 0) > 0) f.interest = Math.max(0, f.interest - 0.18);
-      });
-    } else if (elapsed < tw.min || elapsed > tw.max) {
-      game.tech.score = Math.max(0, game.tech.score - 0.18);
+      game.tech.score = Math.max(floorScore, game.tech.score - 0.25);
       game.tech.streak = 0;
       game.tech.lastDir = dir;
       game.tech.lastInputAt = nowS;
       game.tech.elapsed = 0;
+      game.tech.graceTimer = tw.grace;
+      game.tech.feedback = '❌ Rápido demais! Aguarde o verde';
+      game.tech.feedbackKind = 'warn';
+      game.tech.feedbackTimer = 1.1;
+      game.tech.level = Math.min(4, Math.floor(game.tech.score));
+      Audio.playTechBeat(game.tech.level, 'SPAM');
+      game.fishes.forEach(f => {
+        if ((f.interest || 0) > 0) f.interest = Math.max(0, f.interest - 0.12);
+      });
+    } else if (elapsed < tw.min || elapsed > tw.max) {
+      game.tech.score = Math.max(floorScore, game.tech.score - 0.10);
+      game.tech.streak = 0;
+      game.tech.lastDir = dir;
+      game.tech.lastInputAt = nowS;
+      game.tech.elapsed = 0;
+      game.tech.graceTimer = tw.grace;
       game.tech.feedback = elapsed < tw.min ? '⚠️ Adiantado! Espere o verde' : '⚠️ Atrasado! Mantenha o ritmo';
       game.tech.feedbackKind = 'warn';
       game.tech.feedbackTimer = 1.1;
       game.tech.level = Math.min(4, Math.floor(game.tech.score));
-      if (game.tech.level === 0) { game.tech.lastScoredStyle = null; game.tech.sameStyleCount = 0; }
       Audio.playTechBeat(game.tech.level, 'SPAM');
     } else if (!matchedStyle) {
       if (prevLv >= 1) {
@@ -2494,6 +2510,7 @@ window.WildApp = window.WildApp || {};
     }
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') releaseAction(); });
+  window.addEventListener('blur', () => { Object.keys(keys).forEach(k => { keys[k] = false; }); game.reeling = false; });
 
   let dragging = false, waterHold = false, lx = 0, ly = 0, downPos = { x: 0, y: 0, moved: false };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -3381,6 +3398,27 @@ window.WildApp = window.WildApp || {};
         if (f.z > zone.maxZ) f.z = zone.maxZ;
         if (f.z < zone.minZ) f.z = zone.minZ;
       }
+      // Subtle surface rings vs deep rising sediment bubbles to distinguish swim depth visually
+      if (!isModalOpen() && f.y <= 0 && !f.jumping) {
+        if (f.y >= -0.44) {
+          f.depthFxTimer = (f.depthFxTimer ?? (1.5 + Math.random() * 2.5)) - dt;
+          if (f.depthFxTimer <= 0) {
+            f.depthFxTimer = 2.6 + Math.random() * 2.4;
+            game.extraRings.push({ x: f.x, z: f.z, life: 0.48, decay: 1.35, tint: [0.82, 0.96, 1.0] });
+          }
+        } else if (f.y <= -0.88) {
+          f.depthFxTimer = (f.depthFxTimer ?? (1.8 + Math.random() * 2.8)) - dt;
+          if (f.depthFxTimer <= 0) {
+            f.depthFxTimer = 2.8 + Math.random() * 2.6;
+            game.particles.push({
+              x: f.x + (Math.random() - 0.5) * 0.25, y: f.y + 0.15, z: f.z + (Math.random() - 0.5) * 0.25,
+              vx: 0, vy: 0.95 + Math.random() * 0.4, vz: 0,
+              life: 0.68, maxLife: 0.68, drop: true, ember: true,
+              tint: f.isLegendary ? [0.35, 0.96, 0.92] : [0.58, 0.86, 0.96]
+            });
+          }
+        }
+      }
     });
 
     if (game.rodEquipped && game.state === 'IDLE' && game.player.x <= 4.2 && !isModalOpen()) {
@@ -3405,17 +3443,18 @@ window.WildApp = window.WildApp || {};
 
     if (game.state !== 'CHARGING') Audio.updateCastChargeAudio(false, 0, 'YELLOW');
     if (game.state === 'CHARGING') {
-      game.castPower += game.castDir * 0.85 * dt;
+      game.castPower += game.castDir * 0.72 * dt;
       if (game.castPower >= 1) { game.castPower = 1; game.castDir = -1; }
-      if (game.castPower <= 0.05) { game.castPower = 0.05; game.castDir = 1; }
+      if (game.castPower <= 0.04) { game.castPower = 0.04; game.castDir = 1; }
       const pct = Math.round(game.castPower * 100), zone = getCastZone();
       if (zone !== game.lastCastZone) {
         game.lastCastZone = zone;
         if (zone === 'GREEN' || zone === 'RED') Audio.playCastZoneCue(zone);
       }
       Audio.updateCastChargeAudio(true, game.castPower, zone);
-      const swLeft = Math.max(0, (game.aim.reqPower - game.equippedRod.tol) * 100);
-      const swRight = Math.min(100, (game.aim.reqPower + game.equippedRod.tol) * 100);
+      const tolNow = getCastTol();
+      const swLeft = Math.max(0, (game.aim.reqPower - tolNow) * 100);
+      const swRight = Math.min(100, (game.aim.reqPower + tolNow) * 100);
       const swEl = document.getElementById('castSweetSpot');
       swEl.style.left = `${swLeft}%`; swEl.style.width = `${Math.max(4, swRight - swLeft)}%`;
       document.getElementById('castPct').innerText = `${pct}%`;
@@ -3463,6 +3502,11 @@ window.WildApp = window.WildApp || {};
 
       const nowTechS = performance.now() * 0.001;
       game.tech.elapsed = game.tech.lastInputAt > 0 ? Math.max(0, nowTechS - game.tech.lastInputAt) : 0;
+      if (game.tech.lastInputAt > 0 && game.tech.elapsed > BOF_BAR_MAX) {
+        game.tech.lastInputAt = 0;
+        game.tech.elapsed = 0;
+        game.tech.lastDir = null;
+      }
       if (game.tech.feedbackTimer > 0) {
         game.tech.feedbackTimer = Math.max(0, game.tech.feedbackTimer - dt);
         if (game.tech.feedbackTimer <= 0) {
@@ -3473,8 +3517,9 @@ window.WildApp = window.WildApp || {};
       if (game.tech.graceTimer > 0) {
         game.tech.graceTimer = Math.max(0, game.tech.graceTimer - dt);
       } else if (game.tech.score > 0) {
-        const decayMult = game.reeling ? 1.25 : 1.0;
-        game.tech.score = Math.max(0, game.tech.score - BOF_DECAY_RATE * decayMult * dt);
+        const decayFloor = game.tech.level >= 1 ? game.tech.level + 0.02 : 0;
+        const decayMult = game.reeling ? 1.15 : 1.0;
+        game.tech.score = Math.max(decayFloor, game.tech.score - BOF_DECAY_RATE * decayMult * dt);
         game.tech.level = Math.min(4, Math.floor(game.tech.score));
         if (game.tech.score <= 0.01) { game.tech.lastScoredStyle = null; game.tech.sameStyleCount = 0; }
       }
@@ -4328,11 +4373,17 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? [1, 1, 1] : f.sp.tint);
       } else {
         const wob = Math.sin(f.phase) * 0.08;
-        const dFactor = Math.max(0.58, 1.0 + f.y * 0.32);
-        const subTint = [dFactor * 0.92, dFactor * 0.98, Math.min(1, dFactor * 1.08)];
-        const alphaF = f.isLegendary ? 0.92 * (f.fadeAlpha ?? 1) : 0.9;
+        const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
+        const subTint = [
+          1.18 - depthNorm * 0.72,
+          1.18 - depthNorm * 0.50,
+          1.12 - depthNorm * 0.10
+        ];
+        const baseAlpha = 0.98 - depthNorm * 0.20;
+        const alphaF = f.isLegendary ? baseAlpha * (f.fadeAlpha ?? 1) : baseAlpha;
         const sTex = fa ? (Math.floor(f.phase * 1.6) % 2 === 0 ? fa.swim0 : fa.swim1) : f.sp.tex;
-        const fm = M.mul(M.tr(f.x, f.y, f.z + wob), M.mul(M.ry(f.dir > 0 ? 0 : Math.PI), M.mul(M.rx(-Math.PI / 2), M.sc(f.sp.scale[0], f.sp.scale[1], 1))));
+        const scSwim = 1.22 - depthNorm * 0.08;
+        const fm = M.mul(M.tr(f.x, f.y, f.z + wob), M.mul(M.ry(f.dir > 0 ? 0 : Math.PI), M.mul(M.rx(-Math.PI / 2), M.sc(f.sp.scale[0] * scSwim, f.sp.scale[1] * scSwim, 1))));
         drawMesh(meshes.fishQuad, sTex, fm, alphaF, 1, 0, [0, 0], subTint);
       }
     });
@@ -4540,12 +4591,16 @@ window.WildApp = window.WildApp || {};
     [[4.6, -3.5], [7.8, 4.4], [4.4, 5.2]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
     game.fishes.forEach(f => {
       if (f.y > 0.0) drawShadow(f.x, 0.04, f.z, f.sp.scale[0] * 1.1, 0.7, 0.65);
-      else drawShadow(f.x, Math.max(-1.38, f.y - 0.14), f.z, f.sp.scale[0] * 1.12, 0.72, 0.34);
+      else {
+        const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
+        const scBoost = 1.25 - depthNorm * 0.18;
+        drawShadow(f.x, -1.36, f.z, f.sp.scale[0] * scBoost, 0.76 * scBoost, 0.22 + depthNorm * 0.24);
+      }
     });
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // Water + Shoreline Foam + Water Surface Sun/Moon Glints & Reflections
-    drawMesh(meshes.water, tex.water, id, game.isNight ? 0.64 : 0.70, 0, 0.05, [t * 0.015, -t * 0.055], [1, 1, 1], 1);
+    drawMesh(meshes.water, tex.water, id, game.isNight ? 0.52 : 0.56, 0, 0.05, [t * 0.015, -t * 0.055], [1, 1, 1], 1);
     drawMesh(meshes.shoreFoam, tex.foam, id, 0.34 + 0.12 * Math.sin(t * 2.4), 0, 0.02);
     if (game.isNight) {
       drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);

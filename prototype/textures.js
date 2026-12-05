@@ -828,7 +828,6 @@ window.WildApp = window.WildApp || {};
         };
 
         if (cfg.body === 'eel') {
-          // Sinuous 4-segment serpent eel
           const segs = [
             [4, 26 + wag, 14, 8],
             [16, 23 - wag, 15, 9],
@@ -851,21 +850,20 @@ window.WildApp = window.WildApp || {};
         }
 
         if (cfg.body === 'catfish') {
-          // Broad flat-headed catfish with trailing whiskers
           px(4, 24 + wag, 12, 15, out);
           px(26, 17 + finLift, 10, 8, out);
           px(18, 37, 10, 6, out);
           drawBody(12, 24, 28, 15, cfg.top, cfg.mid, cfg.bot);
           drawBody(38, 22, 18, 17, cfg.top, cfg.mid, cfg.bot);
-          if (!silOnly) {
+          if (silOnly) {
+            px(55, 33, 6, 2, out); px(53, 36, 7, 2, out); px(55, 28, 5, 2, out);
+          } else {
             px(5, 25 + wag, 9, 12, cfg.fin);
             px(27, 18 + finLift, 8, 6, cfg.fin);
             px(19, 38, 8, 4, cfg.fin);
-            // Barbels/whiskers
             px(55, 33, 6, 2, '#140b0e'); px(56, 33, 5, 1, cfg.accent);
             px(53, 36, 7, 2, '#140b0e'); px(54, 36, 6, 1, cfg.accent);
             px(55, 28, 5, 2, '#140b0e'); px(56, 28, 4, 1, cfg.accent);
-            // Spots & eye
             [18, 25, 32, 41].forEach((sx, i) => px(sx, 28 + (i % 2) * 3, 2, 2, cfg.top));
             px(49, 25, 3, 3, '#140b0e'); px(50, 26, 2, 2, cfg.eye);
           }
@@ -887,6 +885,12 @@ window.WildApp = window.WildApp || {};
         // Dorsal & pectoral fins
         px(bx + 8, by - 7 + finLift, Math.floor(bw * 0.48), 8, out);
         px(bx + 12, by + bh - 2, 10, 6, out);
+        if (silOnly && spId === 'leviathan') {
+          [6, 14, 22, 30].forEach(ox => px(bx + ox, by - 9 + finLift, 3, 4, out));
+        } else if (silOnly && spId === 'stone_guardian') {
+          px(bx + 12, by - 9 + finLift, 16, 4, out);
+          px(bx + 4, by + bh - 1, 14, 5, out);
+        }
 
         if (!silOnly) {
           px(bx - 10, by + 3 + wag, 10, bh - 6, cfg.fin);
@@ -901,7 +905,6 @@ window.WildApp = window.WildApp || {};
         drawBody(bx + bw - 4, by + 3, 8, bh - 6, cfg.top, cfg.mid, cfg.bot);
 
         if (!silOnly) {
-          // Species-distinctive Wild Arms 2 pixel patterns
           if (cfg.pattern === 'stripe') {
             px(bx + 6, by + 6, bw - 8, 2, cfg.accent);
           } else if (cfg.pattern === 'rainbow') {
@@ -930,7 +933,6 @@ window.WildApp = window.WildApp || {};
             });
             px(bx + 16, by + 7, 5, 5, '#22f7e0');
           } else if (cfg.pattern === 'golem') {
-            // Stone plates + glowing cyan Filgaia rune core
             px(bx + 10, by + 2, 2, bh - 4, '#2b2e33');
             px(bx + 24, by + 2, 2, bh - 4, '#2b2e33');
             px(bx + 14, by + 5, 8, 8, '#0891b2');
@@ -938,7 +940,6 @@ window.WildApp = window.WildApp || {};
             px(bx + 17, by + 8, 2, 2, '#cffafe');
             px(bx + 4, by + 7, 4, 3, '#22f7e0');
           }
-          // Gill plate & eye
           const ex = bx + bw - 3, ey = by + Math.floor(bh * 0.28);
           px(bx + bw - 9, by + 4, 2, bh - 8, out);
           px(ex, ey, 4, 4, '#140b0e');
@@ -951,32 +952,203 @@ window.WildApp = window.WildApp || {};
         g.clearRect(0, 0, 64, 64);
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
         const wag = frame === 1 ? 3 : -2;
-        if (cfg.body === 'eel') {
-          px(6, 28 + wag, 14, 7, cfg.swim);
-          px(18, 25 - wag, 15, 8, cfg.swim);
-          px(31, 29 + wag, 15, 8, cfg.swim);
-          px(44, 27 - Math.round(wag * 0.5), 14, 9, cfg.swim);
-          px(10, 30 + wag, 40, 2, '#22f7e0');
-        } else {
-          const w = (cfg.body === 'legendary' || cfg.body === 'giant') ? 38 : (cfg.body === 'sleek' ? 32 : 30);
-          const h = cfg.body === 'sleek' ? 12 : (cfg.body === 'catfish' ? 18 : 16);
-          const x = Math.round((64 - w) * 0.52), y = Math.round((64 - h) * 0.5);
-          px(x - 10, y + 3 + wag, 10, h - 6, cfg.swim);
-          px(x, y, w, h, cfg.swim);
-          px(x + 4, y - 3, w - 8, h + 6, cfg.swim);
-          px(x + w - 2, y + 3, 7, h - 6, cfg.swim);
-          if (cfg.body === 'catfish') {
-            px(x + w + 3, y + 1, 6, 2, cfg.swim);
-            px(x + w + 3, y + h - 3, 6, 2, cfg.swim);
-          }
-          if (spId === 'stone_guardian') {
-            px(x + 12, y + Math.floor(h / 2) - 2, 6, 4, '#22f7e0');
-          } else if (spId === 'leviathan') {
-            px(x + 14, y + Math.floor(h / 2) - 1, 8, 2, '#facc15');
-          } else if (spId === 'pirarucu') {
-            px(x + 6, y + Math.floor(h / 2) - 1, 10, 2, '#ef4444');
-          }
+        const finSway = frame === 1 ? 2 : -1;
+        const edgeCol = '#050c18';
+
+        if (spId === 'rune_eel') {
+          const segs = [
+            [4, 28 + wag, 13, 8],
+            [14, 24 - wag, 14, 10],
+            [25, 28 + wag, 14, 10],
+            [36, 25 - wag, 14, 11],
+            [47, 26 + Math.round(wag * 0.4), 13, 12]
+          ];
+          segs.forEach(([sx, sy, sw, sh]) => px(sx - 2, sy - 2, sw + 4, sh + 4, edgeCol));
+          segs.forEach(([sx, sy, sw, sh]) => px(sx, sy, sw, sh, '#0f3f58'));
+          segs.forEach(([sx, sy, sw, sh], i) => {
+            if (i < 4) px(sx + 3, sy + Math.floor(sh / 2) - 2, 7, 4, '#22f7e0');
+          });
+          px(55, 28 + Math.round(wag * 0.4), 3, 3, '#cffafe');
+          px(55, 34 + Math.round(wag * 0.4), 3, 3, '#cffafe');
+          return;
         }
+
+        if (spId === 'catfish') {
+          // Broad shovel-head + wide swept pectoral spines + 4 bold whiskers
+          const y0 = 21;
+          px(6, 26 + wag, 12, 12, edgeCol);
+          px(14, 24, 22, 16, edgeCol);
+          px(33, y0 - 2, 16, 24, edgeCol);
+          px(32, 12 - finSway, 9, 10, edgeCol);
+          px(32, 42 + finSway, 9, 10, edgeCol);
+          px(4, 25 + wag, 8, 5, '#6b4d32'); px(4, 34 + wag, 8, 5, '#6b4d32');
+          px(8, 28 + wag, 10, 8, '#543c26');
+          px(15, 25, 21, 14, '#63472d');
+          px(34, y0, 14, 20, '#543c26');
+          px(34, 14 - finSway, 6, 8, '#7c5b3b');
+          px(34, 42 + finSway, 6, 8, '#7c5b3b');
+          px(22, 30, 20, 4, '#9c7853');
+          // Thick prominent barbels/whiskers
+          px(48, 22, 13, 3, '#e7c89b'); px(57, 20, 5, 3, '#fde047');
+          px(48, 39, 13, 3, '#e7c89b'); px(57, 41, 5, 3, '#fde047');
+          px(47, 26, 9, 2, '#c8aa80');
+          px(47, 36, 9, 2, '#c8aa80');
+          return;
+        }
+
+        if (spId === 'lambari') {
+          const x = 16, y = 27, w = 28, h = 10;
+          px(x - 10, y + 2 + wag, 10, 6, edgeCol);
+          px(x - 13, y - 2 + wag, 6, 4, edgeCol); px(x - 13, y + 8 + wag, 6, 4, edgeCol);
+          px(x - 2, y - 2, w + 6, h + 4, edgeCol);
+          px(x - 9, y + 3 + wag, 9, 4, '#38bdf8');
+          px(x - 12, y - 1 + wag, 5, 3, '#7dd3fc'); px(x - 12, y + 8 + wag, 5, 3, '#7dd3fc');
+          px(x, y, w, h, '#286496');
+          px(x + w - 1, y + 2, 6, 6, '#286496');
+          px(x + 12, y - 4 - finSway, 6, 4, '#60a5fa');
+          px(x + 12, y + h + finSway, 6, 4, '#60a5fa');
+          px(x + 2, y + 3, w - 3, 4, '#bae6fd');
+          return;
+        }
+
+        if (spId === 'trout') {
+          const x = 14, y = 25, w = 33, h = 13;
+          px(x - 10, y + 1 + wag, 11, 11, edgeCol);
+          px(x - 2, y - 2, w + 8, h + 4, edgeCol);
+          px(x - 9, y + 2 + wag, 10, 9, '#2a6e68');
+          px(x, y, w, h, '#215751');
+          px(x + 4, y - 1, w - 8, h + 2, '#2b7068');
+          px(x + w - 2, y + 2, 7, h - 4, '#215751');
+          px(x + 14, y - 5 - finSway, 8, 4, '#41998e');
+          px(x + 14, y + h + 1 + finSway, 8, 4, '#41998e');
+          px(x + 3, y + 5, w - 5, 3, '#f9a8d4');
+          [8, 16, 24].forEach(ox => px(x + ox, y + 2, 3, 3, '#0b2220'));
+          return;
+        }
+
+        if (spId === 'tilapia') {
+          const x = 16, y = 21, w = 29, h = 21;
+          px(x - 10, y + 3 + wag, 11, 15, edgeCol);
+          px(x - 2, y - 3, w + 7, h + 6, edgeCol);
+          px(x - 9, y + 4 + wag, 9, 13, '#993333');
+          px(x, y, w, h, '#345c3c');
+          px(x + 4, y - 2, w - 8, h + 4, '#44754e');
+          px(x + w - 2, y + 4, 7, h - 8, '#345c3c');
+          px(x + 11, y - 6 - finSway, 8, 5, '#599665');
+          px(x + 11, y + h + 1 + finSway, 8, 5, '#599665');
+          [4, 11, 18, 24].forEach(ox => px(x + ox, y + 1, 3, h - 2, '#132618'));
+          px(x + 4, y + 9, w - 8, 3, '#a3e635');
+          return;
+        }
+
+        if (spId === 'bass') {
+          const x = 14, y = 23, w = 32, h = 18;
+          px(x - 10, y + 2 + wag, 11, 14, edgeCol);
+          px(x - 2, y - 3, w + 9, h + 6, edgeCol);
+          px(x - 9, y + 3 + wag, 10, 12, '#1a5c39');
+          px(x, y, w, h, '#1d6b43');
+          px(x + 5, y - 2, w - 10, h + 4, '#248251');
+          px(x + w - 2, y + 3, 9, h - 6, '#1d6b43');
+          px(x + 15, y - 6 - finSway, 9, 5, '#34a869');
+          px(x + 15, y + h + 1 + finSway, 9, 5, '#34a869');
+          [6, 13, 21].forEach((ox, i) => px(x + ox, y + 4 + (i % 2) * 4, 4, 5, '#0b2919'));
+          px(x + 5, y + 7, w - 7, 3, '#6ee7b7');
+          return;
+        }
+
+        if (spId === 'carp') {
+          const x = 14, y = 21, w = 32, h = 21;
+          px(x - 11, y + 2 + wag, 12, 17, edgeCol);
+          px(x - 2, y - 3, w + 8, h + 6, edgeCol);
+          px(x - 10, y + 3 + wag, 10, 15, '#c2511a');
+          px(x, y, w, h, '#8c5116');
+          px(x + 4, y - 2, w - 8, h + 4, '#ad661c');
+          px(x + w - 2, y + 4, 7, h - 8, '#8c5116');
+          px(x + 14, y - 6 - finSway, 8, 5, '#d97724');
+          px(x + 14, y + h + 1 + finSway, 8, 5, '#d97724');
+          [6, 14, 22].forEach(ox => px(x + ox, y + 7, 5, 6, '#f59e0b'));
+          px(x + 8, y + 8, 17, 4, '#fef08a');
+          return;
+        }
+
+        if (spId === 'sand_trout') {
+          const x = 14, y = 23, w = 32, h = 17;
+          px(x - 10, y + 2 + wag, 11, 13, edgeCol);
+          px(x - 2, y - 3, w + 9, h + 6, edgeCol);
+          px(x - 9, y + 3 + wag, 9, 11, '#9a3412');
+          px(x, y, w, h, '#752e14');
+          px(x + 5, y - 2, w - 10, h + 4, '#963b18');
+          px(x + w - 2, y + 3, 8, h - 6, '#752e14');
+          px(x + 14, y - 6 - finSway, 8, 5, '#d97706');
+          px(x + 14, y + h + 1 + finSway, 8, 5, '#d97706');
+          px(x + 7, y + 4, 9, 8, '#f97316');
+          px(x + 18, y + 6, 8, 5, '#fde047');
+          return;
+        }
+
+        if (spId === 'dorado') {
+          const x = 13, y = 24, w = 36, h = 15;
+          px(x - 12, y + 1 + wag, 13, 13, edgeCol);
+          px(x - 2, y - 3, w + 10, h + 6, edgeCol);
+          px(x - 11, y + 2 + wag, 11, 11, '#ef4444');
+          px(x - 12, y - 1 + wag, 6, 4, '#f87171'); px(x - 12, y + 12 + wag, 6, 4, '#f87171');
+          px(x, y, w, h, '#995c0d');
+          px(x + 5, y - 1, w - 10, h + 2, '#ba7110');
+          px(x + w - 2, y + 2, 9, h - 4, '#995c0d');
+          px(x + 18, y - 6 - finSway, 9, 5, '#f59e0b');
+          px(x + 18, y + h + 1 + finSway, 9, 5, '#f59e0b');
+          px(x + 4, y + 5, w - 6, 5, '#fef08a');
+          return;
+        }
+
+        if (spId === 'pirarucu') {
+          const x = 11, y = 21, w = 41, h = 21;
+          px(x - 11, y + 2 + wag, 12, 17, edgeCol);
+          px(x - 2, y - 3, w + 9, h + 6, edgeCol);
+          px(x - 10, y + 3 + wag, 11, 15, '#dc2626');
+          px(x - 11, y + 5 + wag, 7, 11, '#f87171');
+          px(x, y, w, h, '#2c384f');
+          px(x + 5, y - 2, w - 10, h + 4, '#3b4a69');
+          px(x + w - 2, y + 3, 8, h - 6, '#2c384f');
+          px(x + 18, y - 6 - finSway, 10, 5, '#64748b');
+          px(x + 18, y + h + 1 + finSway, 10, 5, '#64748b');
+          px(x + 4, y + 5, 17, 11, '#b91c1c');
+          px(x + 6, y + 7, 13, 7, '#f87171');
+          px(x + 24, y + 6, 11, 8, '#64748b');
+          return;
+        }
+
+        if (spId === 'leviathan') {
+          const x = 11, y = 22, w = 43, h = 20;
+          px(x - 12, y + 1 + wag, 13, 18, edgeCol);
+          px(x - 2, y - 3, w + 10, h + 6, edgeCol);
+          px(x - 11, y + 2 + wag, 11, 16, '#991b1b');
+          px(x, y, w, h, '#593b14');
+          px(x + 5, y - 2, w - 10, h + 4, '#784f1b');
+          px(x + w - 2, y + 3, 9, h - 6, '#593b14');
+          [10, 20, 31].forEach(ox => {
+            px(x + ox, y - 7 - finSway, 6, 6, '#facc15');
+            px(x + ox, y + h + 1 + finSway, 6, 6, '#facc15');
+          });
+          px(x + 8, y + 8, 26, 4, '#fde047');
+          px(x + 18, y + 6, 7, 7, '#22f7e0');
+          return;
+        }
+
+        const x = 11, y = 20, w = 42, h = 23;
+        px(x - 11, y + 2 + wag, 12, 19, edgeCol);
+        px(x - 2, y - 3, w + 9, h + 6, edgeCol);
+        px(x - 10, y + 3 + wag, 11, 17, '#5c554e');
+        px(x, y, w, h, '#383d47');
+        px(x + 4, y - 2, w - 8, h + 4, '#4a505c');
+        px(x + w - 2, y + 3, 8, h - 6, '#383d47');
+        px(x + 22, y - 7 - finSway, 11, 6, '#8f6b40');
+        px(x + 22, y + h + 1 + finSway, 11, 6, '#8f6b40');
+        px(x + 11, y + 2, 2, h - 4, '#14171c');
+        px(x + 27, y + 2, 2, h - 4, '#14171c');
+        px(x + 15, y + 6, 11, 11, '#0891b2');
+        px(x + 17, y + 8, 7, 7, '#22f7e0');
+        px(x + 19, y + 10, 3, 3, '#cffafe');
       }, false, false);
 
       const caught0Obj = makeTexWithUrl(64, (g) => drawProfile(g, 0, false), false);
