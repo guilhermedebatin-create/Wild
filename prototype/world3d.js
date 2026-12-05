@@ -531,6 +531,71 @@ window.WildApp = window.WildApp || {};
     addShaft(-5.0, 5.0, -8.1, -3.4, 0.2, -7.0, 1.05);
     const lightShaft = createMesh(shaftD.pos, shaftD.norm, shaftD.uv, shaftD.em);
 
+    // 7. Etapa B: Trophy Rack (local space around 0,0,0 facing +Z, placed at TROPHY_POS with M.ry)
+    const trPostD = { pos:[], norm:[], uv:[], em:[] };
+    const trBoardD = { pos:[], norm:[], uv:[], em:[] };
+    const trTrimD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(trPostD, -0.78, 0.68, 0.0, 0.12, 1.36, 0.12, 0.7);
+    pushBox(trPostD,  0.78, 0.68, 0.0, 0.12, 1.36, 0.12, 0.7);
+    pushBox(trPostD,  0.00, 1.36, 0.02, 1.72, 0.12, 0.22, 0.7);
+    pushBox(trBoardD, 0.00, 0.80, 0.02, 1.44, 0.96, 0.08, 0.8);
+    pushBox(trTrimD,  0.00, 1.29, 0.05, 0.56, 0.10, 0.12, 1.0);
+    [[-0.36, 1.00], [0.36, 1.00], [-0.36, 0.56], [0.36, 0.56]].forEach(([px, py]) => {
+      pushBox(trTrimD, px, py, 0.07, 0.08, 0.06, 0.04, 1.0);
+    });
+    const trophyPosts = createMesh(trPostD.pos, trPostD.norm, trPostD.uv, trPostD.em);
+    const trophyBoard = createMesh(trBoardD.pos, trBoardD.norm, trBoardD.uv, trBoardD.em);
+    const trophyTrim = createMesh(trTrimD.pos, trTrimD.norm, trTrimD.uv, trTrimD.em);
+
+    // 8. Etapa B: Ark Camp Visual Evolution Props (world space at camp y = 1.31)
+    const barrelD = { pos:[], norm:[], uv:[], em:[] };
+    const barrelTrimD = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(barrelD, 8.55, 1.31, -0.82, 0.30, 0.30, 0.28, 0.28, 0.64, 8, 0.2, 0.8);
+    pushBox(barrelTrimD, 8.55, 1.44, -0.82, 0.58, 0.07, 0.58, 1.0);
+    pushBox(barrelTrimD, 8.55, 1.78, -0.82, 0.56, 0.07, 0.56, 1.0);
+    const campBarrel = createMesh(barrelD.pos, barrelD.norm, barrelD.uv, barrelD.em);
+    const campBarrelTrim = createMesh(barrelTrimD.pos, barrelTrimD.norm, barrelTrimD.uv, barrelTrimD.em);
+
+    const barrel2D = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(barrel2D, 8.98, 1.31, -0.45, 0.25, 0.25, 0.23, 0.23, 0.54, 8, 0.5, 0.8);
+    pushBox(barrel2D, 8.98, 1.88, -0.45, 0.14, 0.10, 0.14, 1.0, 0.6);
+    const campBarrel2 = createMesh(barrel2D.pos, barrel2D.norm, barrel2D.uv, barrel2D.em);
+
+    // Ark Steam Boiler & Workbench behind Ark (7.55, 1.31, -2.55)
+    const boilerD = { pos:[], norm:[], uv:[], em:[] };
+    const boilerGlowD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(boilerD, 7.55, 1.66, -2.55, 0.68, 0.70, 0.52, 0.8);
+    pushPrism(boilerD, 7.55, 2.01, -2.55, 0.20, 0.20, 0.14, 0.14, 0.58, 6, 0.2, 0.8);
+    pushBox(boilerD, 7.55, 2.61, -2.55, 0.26, 0.08, 0.26, 0.8);
+    pushBox(boilerGlowD, 7.55, 1.78, -2.27, 0.22, 0.22, 0.08, 1.0, 1.0);
+    pushBox(boilerGlowD, 7.55, 2.68, -2.55, 0.16, 0.16, 0.16, 1.0, 1.0);
+    const arkBoiler = createMesh(boilerD.pos, boilerD.norm, boilerD.uv, boilerD.em);
+    const arkBoilerGlow = createMesh(boilerGlowD.pos, boilerGlowD.norm, boilerGlowD.uv, boilerGlowD.em);
+
+    // Thermal Merchant Chest beside crate (8.65, 1.31, 0.35)
+    const chestD = { pos:[], norm:[], uv:[], em:[] };
+    const chestTrimD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(chestD, 8.65, 1.53, 0.35, 0.58, 0.44, 0.44, 0.8);
+    pushBox(chestTrimD, 8.65, 1.55, 0.35, 0.62, 0.10, 0.48, 1.0);
+    pushBox(chestTrimD, 8.36, 1.55, 0.35, 0.06, 0.14, 0.12, 1.0);
+    const merchantChest = createMesh(chestD.pos, chestD.norm, chestD.uv, chestD.em);
+    const merchantChestTrim = createMesh(chestTrimD.pos, chestTrimD.norm, chestTrimD.uv, chestTrimD.em);
+
+    // Ark Runic Lamp Post (6.35, 1.31, -2.05)
+    const arkLampD = { pos:[], norm:[], uv:[], em:[] };
+    const arkLampOrbD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(arkLampD, 6.35, 2.06, -2.05, 0.11, 1.50, 0.11, 0.7);
+    pushBox(arkLampD, 6.35, 2.78, -1.90, 0.10, 0.08, 0.34, 0.7);
+    pushBox(arkLampOrbD, 6.35, 2.60, -1.78, 0.20, 0.24, 0.20, 1.0, 1.0);
+    const arkLanternPost = createMesh(arkLampD.pos, arkLampD.norm, arkLampD.uv, arkLampD.em);
+    const arkLanternOrb = createMesh(arkLampOrbD.pos, arkLampOrbD.norm, arkLampOrbD.uv, arkLampOrbD.em);
+
+    // ARMS Guild Flagpole beside Trophy Rack (8.85, 1.31, 1.15)
+    const guildPoleD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(guildPoleD, 8.85, 2.36, 1.15, 0.08, 2.10, 0.08, 0.7);
+    pushBox(guildPoleD, 8.85, 3.43, 1.15, 0.14, 0.14, 0.14, 1.0);
+    const guildPole = createMesh(guildPoleD.pos, guildPoleD.norm, guildPoleD.uv, guildPoleD.em);
+
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       cacti, trunks, leaves, water,
@@ -542,6 +607,11 @@ window.WildApp = window.WildApp || {};
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
       skyDome, horizonMesas, horizonMonuments, mossRocks, abyssRuins,
       pierRope, pierRocks, shoreFoam, lightShaft,
+      trophyPosts, trophyBoard, trophyTrim,
+      campBarrel, campBarrelTrim, campBarrel2,
+      arkBoiler, arkBoilerGlow,
+      merchantChest, merchantChestTrim,
+      arkLanternPost, arkLanternOrb, guildPole,
       shopIcon: pushQuad(0.55, 0.55, 1.0),
       walkRing: pushCenteredQuad(0.75, 0.75, 1.0),
       skyQuad: pushCenteredQuad(1.0, 1.0, 1.0),

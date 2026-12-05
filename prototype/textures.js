@@ -1084,6 +1084,29 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#ffffff'; g.fillRect(5, 5, 6, 6);
     }, false);
 
+    const trophyPlaqueTex = makeTex(32, (g) => {
+      g.fillStyle = '#3b2416'; g.fillRect(0, 0, 32, 32);
+      g.fillStyle = '#5c3822'; g.fillRect(2, 2, 28, 28);
+      for (let y = 4; y < 30; y += 5) {
+        g.fillStyle = '#472a18'; g.fillRect(2, y, 28, 1);
+      }
+      g.fillStyle = '#c28836'; g.fillRect(1, 1, 30, 2); g.fillRect(1, 29, 30, 2);
+      g.fillRect(1, 1, 2, 30); g.fillRect(29, 1, 2, 30);
+      g.fillStyle = '#0f2848'; g.fillRect(6, 4, 20, 5);
+      g.fillStyle = '#fde047'; g.fillRect(14, 5, 4, 3);
+    }, true);
+
+    const guildFlagTex = makeTexRect(32, 16, (g) => {
+      g.clearRect(0, 0, 32, 16);
+      const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+      px(0, 1, 29, 12, '#140b0e');
+      px(1, 2, 26, 10, '#78350f');
+      px(1, 3, 25, 8, '#d97706');
+      px(2, 5, 22, 4, '#facc15');
+      px(25, 4, 6, 6, '#140b0e'); px(25, 5, 5, 4, '#22d3ee');
+      px(7, 4, 4, 6, '#fffbeb'); px(5, 6, 8, 2, '#fffbeb');
+    }, false, false);
+
     const makeButterfly = (wingOpen) => makeTex(16, (g) => {
       g.clearRect(0, 0, 16, 16);
       g.fillStyle = '#140b0e'; g.fillRect(7, 4, 2, 9);
@@ -1137,6 +1160,8 @@ window.WildApp = window.WildApp || {};
       lures,
       bobberFloat,
       tentFlagTex,
+      trophyPlaqueTex,
+      guildFlagTex,
       dropTex,
       starSpark,
       butterfly0: makeButterfly(true),

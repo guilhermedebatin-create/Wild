@@ -16,6 +16,7 @@ window.WildApp = window.WildApp || {};
   const BUCKET_POS = { x: 2.35, y: 0.76, z: 0.55 };
   const LEVER_POS = { x: -1.65, y: 0.86, z: -5.65 };
   const GOLEM_POS = { x: -4.3, y: 0.14, z: -7.3 };
+  const TROPHY_POS = { x: 8.45, y: 1.31, z: 1.65 };
 
   const BOF_SPAM_SEC = 0.34;
   const BOF_SWEET_MIN = 0.58;
@@ -696,6 +697,20 @@ window.WildApp = window.WildApp || {};
     };
   }
 
+  function getDisplayTrophies() {
+    const list = [];
+    SPECIES.forEach(sp => {
+      const rec = game.bestiary[sp.id];
+      if (!rec || !rec.count) return;
+      const isLeg = sp.type === 'LENDÁRIO';
+      const isTrophy = !!rec.trophy;
+      const score = (isLeg ? 10000 : 0) + (isTrophy ? 5000 : 0) + (sp.type === 'IMAGINÁRIO' ? 1000 : 0) + sp.val + (rec.maxCm || 0);
+      list.push({ sp, isTrophy, isLegendary: isLeg, score });
+    });
+    list.sort((a, b) => b.score - a.score);
+    return list.slice(0, 4);
+  }
+
   function checkBestiaryMilestones() {
     const counts = getBestiaryCounts();
     let unlockedNow = [];
@@ -1129,11 +1144,14 @@ window.WildApp = window.WildApp || {};
     if (game.rodEquipped || game.state !== 'IDLE') return null;
     const dRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
     const dFire = Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z);
-    const okRobot = dRobot < 2.9, okFire = dFire < 2.6;
-    if (okRobot && okFire) return (dRobot - 0.3) <= dFire ? 'robot' : 'campfire';
-    if (okRobot) return 'robot';
-    if (okFire) return 'campfire';
-    return null;
+    const dTrophy = Math.hypot(game.player.x - TROPHY_POS.x, game.player.z - TROPHY_POS.z);
+    const cands = [];
+    if (dRobot < 2.9) cands.push({ id: 'robot', score: dRobot - 0.3 });
+    if (dFire < 2.6) cands.push({ id: 'campfire', score: dFire });
+    if (dTrophy < 2.25) cands.push({ id: 'trophy', score: dTrophy - 0.15 });
+    if (!cands.length) return null;
+    cands.sort((a, b) => a.score - b.score);
+    return cands[0].id;
   }
 
   const reelBtn = document.getElementById('reelBtn');
@@ -1222,6 +1240,9 @@ window.WildApp = window.WildApp || {};
     } else if (near === 'campfire') {
       interactPrompt.innerText = '🔥 [E] Fogueira (Vender & Dia/Noite)';
       interactPrompt.classList.remove('hidden');
+    } else if (near === 'trophy') {
+      interactPrompt.innerText = '🏆 [E] Mural de Troféus (Bestiário)';
+      interactPrompt.classList.remove('hidden');
     } else {
       interactPrompt.classList.add('hidden');
     }
@@ -1277,6 +1298,7 @@ window.WildApp = window.WildApp || {};
     if (isWalk) {
       if (near === 'robot') { rIcon.innerText = '🤖'; rLbl.innerText = 'LOJA'; }
       else if (near === 'campfire') { rIcon.innerText = '🔥'; rLbl.innerText = 'FOGUEIRA'; }
+      else if (near === 'trophy') { rIcon.innerText = '🏆'; rLbl.innerText = 'MURAL'; }
       else { rIcon.innerText = '🚶'; rLbl.innerText = 'EXPLORAR'; }
     } else if (game.state === 'IDLE') { rIcon.innerText = '🎯'; rLbl.innerText = 'ARREMESSAR'; }
     else if (game.state === 'CHARGING') { rIcon.innerText = '⚡'; rLbl.innerText = 'SOLTE!'; }
@@ -1319,6 +1341,10 @@ window.WildApp = window.WildApp || {};
     [ROBOT_POS.x, ROBOT_POS.z, 0.72],
     [8.75, -2.25, 1.55],
     [8.65, -0.25, 0.48],
+    [8.65, 0.35, 0.48],
+    [8.55, -0.82, 0.48],
+    [6.35, -2.05, 0.36],
+    [TROPHY_POS.x, TROPHY_POS.z, 0.78],
     [4.6, -3.5, 0.45],
     [7.8, 4.4, 0.45],
     [4.4, 5.2, 0.45],
@@ -1442,11 +1468,15 @@ window.WildApp = window.WildApp || {};
     const ray = getCamRay(clientX, clientY);
     const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95);
     const tFire = raySphere(ray, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.35, CAMPFIRE_POS.z, 0.85);
-    if (tRobot !== null && (tFire === null || tRobot <= tFire)) {
+    const tTrophy = raySphere(ray, TROPHY_POS.x, TROPHY_POS.y + 0.85, TROPHY_POS.z, 0.90);
+    if (tRobot !== null && (tFire === null || tRobot <= tFire) && (tTrophy === null || tRobot <= tTrophy)) {
       return { hitType: 'robot', x: ROBOT_POS.x - 1.05, z: ROBOT_POS.z + 0.45 };
     }
-    if (tFire !== null) {
+    if (tFire !== null && (tTrophy === null || tFire <= tTrophy)) {
       return { hitType: 'campfire', x: CAMPFIRE_POS.x - 1.15, z: CAMPFIRE_POS.z };
+    }
+    if (tTrophy !== null) {
+      return { hitType: 'trophy', x: TROPHY_POS.x - 1.05, z: TROPHY_POS.z + 0.45 };
     }
     let best = null, bestT = Infinity;
     const consider = (tHit, hit) => { if (tHit > 0 && tHit < 65 && tHit < bestT) { bestT = tHit; best = hit; } };
@@ -1946,6 +1976,7 @@ window.WildApp = window.WildApp || {};
   function triggerInteraction(target) {
     if (target === 'robot') openRobotShop(game.shopTab);
     else if (target === 'campfire') goToBase(true);
+    else if (target === 'trophy') openBestiaryModal();
   }
 
   function pressAction() {
@@ -2524,6 +2555,8 @@ window.WildApp = window.WildApp || {};
           triggerInteraction('robot');
         } else if (hit.hitType === 'campfire' && Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z) < 2.6) {
           triggerInteraction('campfire');
+        } else if (hit.hitType === 'trophy' && Math.hypot(game.player.x - TROPHY_POS.x, game.player.z - TROPHY_POS.z) < 2.3) {
+          triggerInteraction('trophy');
         } else {
           const cl = clampPlayerPos(hit.x, hit.z);
           game.player.moveTarget = { x: cl.x, z: cl.z };
@@ -4078,6 +4111,56 @@ window.WildApp = window.WildApp || {};
     const flagSway = Math.sin(t * 5.2 * windMulF) * 0.18 * windMulF;
     const flagMat = M.mul(M.tr(7.81, 2.86, -1.28), M.mul(M.ry(-0.77 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
     drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
+
+    // Etapa B: Mural de Troféus (TROPHY_POS) + Peixes montados em 2D-em-3D
+    const trophyYaw = -0.22;
+    const trC = Math.cos(trophyYaw), trS = Math.sin(trophyYaw);
+    const trMat = M.mul(M.tr(TROPHY_POS.x, TROPHY_POS.y, TROPHY_POS.z), M.ry(trophyYaw));
+    drawMesh(meshes.trophyPosts, tex.wood, trMat);
+    drawMesh(meshes.trophyBoard, tex.trophyPlaqueTex, trMat);
+    drawMesh(meshes.trophyTrim, tex.ancientBronze, trMat);
+    const trSlots = [[-0.36, 1.04], [0.36, 1.04], [-0.36, 0.64], [0.36, 0.64]];
+    const mountedTrophies = getDisplayTrophies();
+    mountedTrophies.forEach((trItem, idx) => {
+      const [lx, ly] = trSlots[idx];
+      const lz = 0.14;
+      const wx = TROPHY_POS.x + lx * trC + lz * trS;
+      const wy = TROPHY_POS.y + ly;
+      const wz = TROPHY_POS.z - lx * trS + lz * trC;
+      const fa = getFishAsset(trItem.sp);
+      const tTint = trItem.isLegendary ? [0.95, 1.15, 1.15] : (trItem.isTrophy ? [1.15, 1.08, 0.88] : [1.05, 1.05, 1.05]);
+      const tSc = trItem.isLegendary ? 0.52 : (trItem.isTrophy ? 0.48 : 0.44);
+      drawMesh(meshes.fishCenter, fa ? fa.caught0 : trItem.sp.caughtTex, M.mul(M.tr(wx, wy, wz), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, 1))), 1, 1, 0, [0, 0], tTint);
+    });
+
+    // Etapa B: Evolução Visual do Acampamento / Oficina do Ark
+    if (game.upgrades.bucketLv >= 2) {
+      drawMesh(meshes.campBarrel, tex.wood, id);
+      drawMesh(meshes.campBarrelTrim, tex.ancientBronze, id);
+    }
+    if (game.upgrades.bucketLv >= 3) {
+      drawMesh(meshes.campBarrel2, tex.rust, id);
+    }
+    if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) {
+      drawMesh(meshes.arkBoiler, tex.rust, id);
+      const bPulse = 0.78 + 0.22 * Math.sin(t * (3.5 + game.upgrades.reelLv));
+      drawMesh(meshes.arkBoilerGlow, tex.robotCore, id, 1, 0, 0, [0, 0], [0.25 * bPulse + 0.2, 0.98 * bPulse, 0.95 * bPulse]);
+    }
+    if (game.upgrades.valueLv >= 1) {
+      drawMesh(meshes.merchantChest, tex.wood, id);
+      drawMesh(meshes.merchantChestTrim, tex.ancientBronze, id);
+    }
+    if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
+      drawMesh(meshes.arkLanternPost, tex.wood, id);
+      const lGlow = game.isNight ? [1.1, 0.95, 0.65] : [0.55, 0.95, 0.98];
+      drawMesh(meshes.arkLanternOrb, tex.lantern, id, 1, 0, 0, [0, 0], lGlow);
+    }
+    if (game.rankLv >= 4) {
+      drawMesh(meshes.guildPole, tex.ancientBronze, id);
+      const gMat = M.mul(M.tr(8.85, 3.02, 1.15), M.mul(M.ry(-0.62 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
+      drawMesh(meshes.tentFlag, tex.guildFlagTex, gMat, 1, 1);
+    }
+
     drawMesh(meshes.campfireStone, tex.stone, id);
     drawMesh(meshes.campfireLogs, tex.wood, id);
     drawMesh(meshes.waterfallRuins, tex.ruinStone, id);
@@ -4449,6 +4532,10 @@ window.WildApp = window.WildApp || {};
     if (!fpMode) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
     drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
     drawShadow(8.75, 1.345, -2.25, 2.9, 2.9, 0.65);
+    drawShadow(TROPHY_POS.x, 1.345, TROPHY_POS.z, 1.85, 0.95, 0.65);
+    if (game.upgrades.bucketLv >= 2) drawShadow(8.55, 1.345, -0.82, 0.85, 0.85, 0.55);
+    if (game.upgrades.valueLv >= 1) drawShadow(8.65, 1.345, 0.35, 0.85, 0.72, 0.55);
+    if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) drawShadow(7.55, 1.345, -2.55, 0.95, 0.85, 0.55);
     [[6.2, -4.4], [9.6, 3.0], [7.2, 5.8]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 1.75, 1.75, 0.55));
     [[4.6, -3.5], [7.8, 4.4], [4.4, 5.2]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
     game.fishes.forEach(f => {
@@ -4493,6 +4580,12 @@ window.WildApp = window.WildApp || {};
     if (game.isNight) {
       drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46, [1.0, 0.72, 0.24]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, 7.65, 1.95, -1.35, 2.35, 2.35, 0.36 * flicker, [1.0, 0.66, 0.24]);
+      if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, 6.35, 2.60, -1.78, 2.15, 2.15, 0.44 * flicker, [0.35, 0.96, 0.95]);
+      }
+      if (mountedTrophies.some(tr => tr.isTrophy || tr.isLegendary)) {
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, TROPHY_POS.x, TROPHY_POS.y + 0.92, TROPHY_POS.z, 1.55, 1.55, 0.24, [1.0, 0.86, 0.32]);
+      }
       game.fireflies.forEach((ff, ffi) => {
         if (ffi % 2 !== 0) return;
         const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
@@ -4621,10 +4714,10 @@ window.WildApp = window.WildApp || {};
   window.WildApp.Debug = {
     game, SPECIES, RODS, LURES, UPGRADES,
     RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES,
-    ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS,
+    ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS,
     pressAction, releaseAction, triggerTech, triggerStopAndGoTap,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress,
-    grantXp, getRankInfo, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones,
+    grantXp, getRankInfo, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
     getCamState: () => ({ camYaw, camPitch, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x); return c; }
