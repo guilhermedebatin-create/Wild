@@ -196,7 +196,7 @@ window.WildApp = window.WildApp || {};
       bp.frequency.value = 650;
 
       waterfallGain = audioCtx.createGain();
-      waterfallGain.gain.value = audioOn ? 0.14 : 0.0;
+      waterfallGain.gain.value = audioOn ? 0.105 : 0.0;
 
       src.connect(bp);
       bp.connect(waterfallGain);
@@ -273,6 +273,77 @@ window.WildApp = window.WildApp || {};
       og.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
       osc.connect(og); og.connect(audioCtx.destination);
       osc.start(now + 0.02); osc.stop(now + 0.2);
+    } catch (e) {}
+  }
+
+  function playLureSplash(lureId = 'minnow') {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      if (lureId === 'popper') {
+        playSplash(false);
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.065);
+        g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.095);
+      } else if (lureId === 'jigger') {
+        playSplash(true);
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(175, now);
+        osc.frequency.exponentialRampToValueAtTime(68, now + 0.22);
+        g.gain.setValueAtTime(0.12, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.24);
+      } else if (lureId === 'rune') {
+        playSplash(false);
+        [1046.5, 1318.5].forEach((fr, idx) => {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(fr, now + idx * 0.04);
+          g.gain.setValueAtTime(0.055, now + idx * 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.04 + 0.32);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(now + idx * 0.04); osc.stop(now + idx * 0.04 + 0.34);
+        });
+      } else {
+        playSplash(false);
+      }
+    } catch (e) {}
+  }
+
+  function playLureAction(lureId = 'minnow') {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      if (lureId === 'popper') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.045);
+        g.gain.setValueAtTime(0.055, now);
+      } else if (lureId === 'jigger') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
+        g.gain.setValueAtTime(0.05, now);
+      } else if (lureId === 'rune') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1174.66, now);
+        osc.frequency.exponentialRampToValueAtTime(1567.98, now + 0.08);
+        g.gain.setValueAtTime(0.036, now);
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(560, now + 0.045);
+        g.gain.setValueAtTime(0.035, now);
+      }
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.095);
     } catch (e) {}
   }
 
@@ -648,6 +719,25 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playRobotReaction(kind = 'greet') {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const notes = kind === 'cheer' ? [523.25, 659.25, 783.99, 1046.5] : [392, 523.25, 440];
+      notes.forEach((fr, idx) => {
+        const t0 = now + idx * 0.055;
+        const osc = audioCtx.createOscillator(), lp = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(fr, t0);
+        lp.type = 'lowpass'; lp.frequency.value = 1800;
+        g.gain.setValueAtTime(0.045, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
+        osc.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+        osc.start(t0); osc.stop(t0 + 0.085);
+      });
+    } catch (e) {}
+  }
+
   function playUpgradeBuy() {
     if (!audioOn || !audioCtx) return;
     [523.25, 659.25, 783.99, 1046.5].forEach((fr, i) => {
@@ -877,7 +967,7 @@ window.WildApp = window.WildApp || {};
       battleIsBoss = isBoss;
       battleIsLegendary = isLegendary;
       battleStep = 0;
-      if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.06 : 0.0;
+      if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.05 : 0.0;
       tickBattleStep();
       battleTimer = setInterval(tickBattleStep, isLegendary ? 84 : (isBoss ? 90 : 96));
     } else {
@@ -885,7 +975,7 @@ window.WildApp = window.WildApp || {};
       battleIsBoss = false;
       battleIsLegendary = false;
       if (battleTimer) { clearInterval(battleTimer); battleTimer = null; }
-      if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.14 : 0.0;
+      if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.105 : 0.0;
     }
   }
 
@@ -1299,7 +1389,7 @@ window.WildApp = window.WildApp || {};
 
   function toggleAudio() {
     audioOn = !audioOn;
-    if (waterfallGain) waterfallGain.gain.value = audioOn ? (battleMusicOn ? 0.06 : 0.14) : 0.0;
+    if (waterfallGain) waterfallGain.gain.value = audioOn ? (battleMusicOn ? 0.05 : 0.105) : 0.0;
     setWeatherAudio(currentWeather);
     if (!audioOn && audioCtx) {
       if (tensionGain) tensionGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.02);
@@ -1322,6 +1412,8 @@ window.WildApp = window.WildApp || {};
     updateLineTensionAudio,
     updateCastChargeAudio,
     playSplash,
+    playLureSplash,
+    playLureAction,
     playPluck,
     playHookSound,
     playJumpExitSound,
@@ -1344,6 +1436,7 @@ window.WildApp = window.WildApp || {};
     playUiBlip,
     playErrorBeep,
     playRobotTalk,
+    playRobotReaction,
     playUpgradeBuy,
     playCampfireCrackle,
     toggleAudio

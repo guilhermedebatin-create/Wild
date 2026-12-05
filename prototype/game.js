@@ -182,6 +182,11 @@ window.WildApp = window.WildApp || {};
     fireflies: Array.from({ length: 14 }, (_, i) => ({
       x: -7.0 + (i % 7) * 1.4, y: 0.45 + (i % 3) * 0.45, z: -5.5 + Math.floor(i / 7) * 5.0, ph: i * 1.3
     })),
+    butterflies: Array.from({ length: 6 }, (_, i) => ({
+      cx: 4.9 + (i % 3) * 1.65, cz: -3.2 + Math.floor(i / 3) * 5.4,
+      r: 0.65 + (i % 3) * 0.25, y: 1.85 + (i % 2) * 0.35, ph: i * 1.1, spd: 1.4 + (i % 3) * 0.45
+    })),
+    robotAnim: { waveT: 0, cheerT: 0, steamTimer: 0, wasNear: false },
     clouds: [
       { angle: -2.45, elev: 0.24, speed: 0.012, w: 6.8, h: 2.3 },
       { angle: -1.85, elev: 0.34, speed: 0.009, w: 5.4, h: 1.9 },
@@ -869,14 +874,15 @@ window.WildApp = window.WildApp || {};
     spawnSplashBurst(f.x, 0.05, f.z, 8, [0.95, 0.98, 1.0], 2.4);
   }
 
-  function spawnSplashBurst(x, y, z, count = 10, tint = [0.85, 0.96, 1.0], vyBase = 2.2) {
+  function spawnSplashBurst(x, y, z, count = 10, tint = [0.85, 0.96, 1.0], vyBase = 2.2, kind = 'drop') {
     for (let i = 0; i < count; i++) {
       const ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
       const spd = 0.7 + Math.random() * 1.5;
       game.particles.push({
         x, y: y + 0.08, z,
         vx: Math.cos(ang) * spd, vy: vyBase + Math.random() * 1.8, vz: Math.sin(ang) * spd,
-        life: 0.55 + Math.random() * 0.25, maxLife: 0.8, tint
+        life: 0.55 + Math.random() * 0.25, maxLife: 0.8, tint,
+        drop: kind === 'drop', star: kind === 'star'
       });
     }
   }
@@ -1364,8 +1370,10 @@ window.WildApp = window.WildApp || {};
         btn.onclick = () => {
           if (game.coins >= rod.price) {
             game.coins -= rod.price; rod.owned = true; game.equippedRod = rod;
-            Audio.playUpgradeBuy(); flashVignette('#facc15', 0.3);
-            spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 10, [0.22, 0.98, 0.92], 2.5);
+            Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+            game.robotAnim.cheerT = 1.4;
+            flashVignette('#facc15', 0.3);
+            spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.1, ROBOT_POS.z, 12, [1.0, 0.90, 0.35], 2.5, 'star');
             updateAimReqPower(); updateHUD(); saveProgress(); onRefresh();
           } else {
             Audio.playErrorBeep();
@@ -1382,10 +1390,17 @@ window.WildApp = window.WildApp || {};
       const isEq = game.equippedLure.id === lure.id;
       const card = document.createElement('div');
       card.className = `rod-card ${isEq ? 'rod-card-active' : ''}`;
+      if (tex.lures && tex.lures[lure.id]) {
+        const ic = document.createElement('img');
+        ic.className = 'rod-card-icon pixelated';
+        ic.src = tex.lures[lure.id].iconUrl;
+        ic.alt = lure.short;
+        card.appendChild(ic);
+      }
       const info = document.createElement('div');
       info.className = 'rod-info';
       const attPct = Math.round((lure.attractMult - 1) * 100);
-      info.innerHTML = `<b>${lure.icon} ${lure.name}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}</span>`;
+      info.innerHTML = `<b>${lure.name}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}</span>`;
 
       const btn = document.createElement('button');
       if (isEq) {
@@ -1399,8 +1414,10 @@ window.WildApp = window.WildApp || {};
         btn.onclick = () => {
           if (game.coins >= lure.price) {
             game.coins -= lure.price; lure.owned = true; game.equippedLure = lure;
-            Audio.playUpgradeBuy(); flashVignette('#facc15', 0.3);
-            spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 10, [0.22, 0.98, 0.92], 2.5);
+            Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+            game.robotAnim.cheerT = 1.4;
+            flashVignette('#facc15', 0.3);
+            spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.1, ROBOT_POS.z, 12, [1.0, 0.90, 0.35], 2.5, 'star');
             updateHUD(); saveProgress(); onRefresh();
           } else {
             Audio.playErrorBeep();
@@ -1414,7 +1431,11 @@ window.WildApp = window.WildApp || {};
 
   function openRobotShop(tab = game.shopTab || 'upgrades', silent = false) {
     game.shopTab = tab;
-    if (!silent) Audio.playRobotTalk();
+    if (!silent) {
+      Audio.playRobotTalk();
+      Audio.playRobotReaction('greet');
+      game.robotAnim.waveT = 1.2;
+    }
     document.getElementById('modalCard').classList.add('modal-card-lg');
     drawRobotPortrait();
     document.getElementById('modalPortrait').classList.remove('hidden');
@@ -1469,9 +1490,11 @@ window.WildApp = window.WildApp || {};
             if (game.coins >= price) {
               game.coins -= price;
               game.upgrades[upg.key] = lv + 1;
-              Audio.playUpgradeBuy(); flashVignette('#22d3ee', 0.35);
-              spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [0.22, 0.98, 0.92], 2.7);
-              spawnSplashBurst(game.player.x, game.player.y + 0.8, game.player.z, 8, [1.0, 0.9, 0.35], 2.3);
+              Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+              game.robotAnim.cheerT = 1.4;
+              flashVignette('#22d3ee', 0.35);
+              spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [0.22, 0.98, 0.92], 2.7, 'star');
+              spawnSplashBurst(game.player.x, game.player.y + 0.8, game.player.z, 8, [1.0, 0.9, 0.35], 2.3, 'star');
               showBanner(`⚙️ ${upg.name} Nv.${lv + 1}!`, 1.3);
               updateHUD(); saveProgress(); openRobotShop('upgrades', true);
             } else {
@@ -1505,7 +1528,10 @@ window.WildApp = window.WildApp || {};
       sellBtn.onclick = () => {
         const cnt = game.bucket.length;
         game.coins += sellVal; game.bucket = [];
-        Audio.playUpgradeBuy(); flashVignette('#facc15', 0.3);
+        Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+        game.robotAnim.cheerT = 1.4;
+        spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [1.0, 0.9, 0.35], 2.5, 'star');
+        flashVignette('#facc15', 0.3);
         showBanner(`🪙 Vendeu ${cnt} peixe(s) por ${sellVal}!`, 1.3);
         updateHUD(); saveProgress(); openRobotShop(tab, true);
       };
@@ -1641,8 +1667,12 @@ window.WildApp = window.WildApp || {};
     Audio.setBattleMusic(false);
     Audio.updateLineTensionAudio(false, 0, false, false);
     Audio.updateCastChargeAudio(false, 0, 'YELLOW');
-    if (cnt > 0) Audio.playUpgradeBuy();
-    else Audio.playUiBlip();
+    if (cnt > 0) {
+      Audio.playUpgradeBuy();
+      game.robotAnim.cheerT = 1.65;
+      Audio.playRobotReaction('cheer');
+      spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.45, ROBOT_POS.z, 8, [1.0, 0.88, 0.35], 1.7, 'star');
+    } else Audio.playUiBlip();
     spawnFishes(true); updateHUD(); saveProgress();
     showSimpleModal(
       fromCampfire ? '🔥 Fogueira do Acampamento' : '🏕️ Rancho do Cânion',
@@ -2047,22 +2077,35 @@ window.WildApp = window.WildApp || {};
 
     game.lure.vx += ux * 0.44;
     game.lure.vz += uz * 0.44;
+    const lureAccent = lr.id === 'popper' ? [0.78, 0.98, 1.0]
+      : (lr.id === 'minnow' ? [0.45, 0.96, 0.82]
+      : (lr.id === 'jigger' ? [0.92, 0.76, 0.44] : [0.72, 0.56, 1.0]));
+    Audio.playLureAction(lr.id);
     if (lr.id === 'minnow') {
       game.lure.vy = -0.35;
-      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 4);
+      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 4, lureAccent, 1.7, 'drop');
     } else if (lr.id === 'jigger' && game.lure.y <= -0.92) {
       game.lure.vy = 0.72;
-      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 5, [0.88, 0.72, 0.45], 1.5);
+      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 6, lureAccent, 1.5, 'drop');
     } else if (lr.id === 'popper') {
       game.lure.vy = Math.max(game.lure.vy, 0.35);
-      spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 7);
+      spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 8, lureAccent, 2.1, 'drop');
+    } else if (lr.id === 'rune') {
+      game.lure.vy = Math.max(game.lure.vy, 0.28);
+      spawnSplashBurst(game.lure.x, Math.max(0.05, game.lure.y + 0.1), game.lure.z, 5, lureAccent, 1.5, 'star');
     } else {
       game.lure.vy = Math.max(game.lure.vy, 0.28);
-      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 4);
+      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 4, lureAccent, 1.7, 'drop');
+    }
+    for (let ti = 0; ti < 3; ti++) {
+      game.trail.push({
+        x: game.lure.x - ux * ti * 0.14, y: Math.max(0.04, game.lure.y + 0.06), z: game.lure.z - uz * ti * 0.14,
+        life: 0.34 - ti * 0.06, maxLife: 0.34, tint: lureAccent
+      });
     }
     game.lure.splash = 0.72;
     game.strikeTimer = 0.16;
-    game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.6, tint: [0.55, 0.95, 1.0] });
+    game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.6, tint: lureAccent });
 
     game.techCombo.seq.push('REEL');
     if (game.techCombo.seq.length > 2) game.techCombo.seq.shift();
@@ -2099,14 +2142,29 @@ window.WildApp = window.WildApp || {};
       else game.lure.vy = -1.65;
     }
 
+    const techTint = dir === 'UP' ? [1.0, 0.88, 0.36]
+      : (dir === 'DOWN' ? [0.46, 0.82, 1.0]
+      : [0.42, 0.98, 0.88]);
+    const lureBurstTint = lr.id === 'rune' ? [0.72, 0.56, 1.0] : techTint;
+    Audio.playLureAction(lr.id);
     game.lure.splash = 0.85; game.strikeTimer = 0.20;
-    game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.65, tint: [0.65, 0.96, 1.0] });
+    game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.65, tint: lureBurstTint });
+    for (let ti = 0; ti < 4; ti++) {
+      game.trail.push({
+        x: game.lure.x - game.lure.vx * 0.05 * ti,
+        y: Math.max(0.05, game.lure.y + 0.08 + (dir === 'UP' ? ti * 0.06 : 0)),
+        z: game.lure.z - game.lure.vz * 0.05 * ti,
+        life: 0.38 - ti * 0.06, maxLife: 0.38, tint: lureBurstTint
+      });
+    }
     if (lr.id === 'jigger' && game.lure.y <= -0.92 && (dir === 'UP' || dir === 'DOWN')) {
-      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 6, [0.88, 0.72, 0.45], 1.6);
+      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 6, [0.92, 0.76, 0.44], 1.6, 'drop');
     } else if (lr.id === 'popper' && dir !== 'DOWN') {
-      spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 8);
+      spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 9, [0.80, 0.98, 1.0], 2.2, 'drop');
+    } else if (lr.id === 'rune' || game.tech.level >= 2) {
+      spawnSplashBurst(game.lure.x, Math.max(0.05, game.lure.y + 0.12), game.lure.z, 6, lureBurstTint, 1.6, 'star');
     } else {
-      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 5);
+      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 5, techTint, 1.8, 'drop');
     }
 
     game.techCombo.seq.push(dir);
@@ -2818,10 +2876,11 @@ window.WildApp = window.WildApp || {};
       game.trailTimer -= dt;
       if (game.trailTimer <= 0) {
         game.trailTimer = 0.025;
+        const lrTint = game.equippedLure.tint || [1.0, 0.88, 0.55];
         game.trail.push({
           x: game.lure.x, y: game.lure.y, z: game.lure.z,
           life: 0.36, maxLife: 0.36,
-          tint: game.perfectCast ? [0.35, 1.0, 0.65] : [1.0, 0.88, 0.55]
+          tint: game.perfectCast ? [0.35, 1.0, 0.65] : lrTint
         });
       }
     }
@@ -2829,6 +2888,33 @@ window.WildApp = window.WildApp || {};
     game.trail = game.trail.filter(tr => tr.life > 0);
 
     updatePlayerMovement(dt);
+
+    // Golem-Mercador R-02 reactive animations (greet, cheer, shoulder steam puffs)
+    const ra = game.robotAnim;
+    const distRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
+    if (!isModalOpen()) {
+      if (distRobot < 3.4 && !ra.wasNear) {
+        ra.wasNear = true;
+        ra.waveT = 1.35;
+        Audio.playRobotReaction('greet');
+      } else if (distRobot > 4.4) {
+        ra.wasNear = false;
+      }
+    }
+    if (ra.waveT > 0) ra.waveT = Math.max(0, ra.waveT - dt);
+    if (ra.cheerT > 0) ra.cheerT = Math.max(0, ra.cheerT - dt);
+    ra.steamTimer -= dt;
+    if (ra.steamTimer <= 0) {
+      ra.steamTimer = ra.cheerT > 0 ? 0.45 : (2.2 + Math.random() * 1.1);
+      game.particles.push({
+        x: ROBOT_POS.x - 0.18 + (Math.random() - 0.5) * 0.14,
+        y: ROBOT_POS.y + 1.54,
+        z: ROBOT_POS.z - 0.14 + (Math.random() - 0.5) * 0.14,
+        vx: (Math.random() - 0.5) * 0.25, vy: 0.72 + Math.random() * 0.32, vz: (Math.random() - 0.5) * 0.25,
+        life: 0.85, maxLife: 0.85, mist: true,
+        tint: ra.cheerT > 0 ? [1.0, 0.94, 0.65] : [0.86, 0.94, 0.98]
+      });
+    }
 
     // Campfire embers & crackle ambience
     game.emberTimer -= dt;
@@ -3081,8 +3167,8 @@ window.WildApp = window.WildApp || {};
         const hitCl = clampToRiver(prevX + (game.lure.x - prevX) * frac, prevZ + (game.lure.z - prevZ) * frac);
         game.lure.x = Math.min(-0.05, hitCl.x); game.lure.z = hitCl.z;
         game.lure.y = -0.05; game.lure.vx = 0; game.lure.vy = 0; game.lure.vz = 0; game.lure.splash = 1.0;
-        spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1);
-        Audio.playSplash(false);
+        spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1, 'drop');
+        Audio.playLureSplash(game.equippedLure.id);
         if (game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.2) {
           activateWaterfallLever();
         } else {
@@ -3131,7 +3217,7 @@ window.WildApp = window.WildApp || {};
             y: Math.max(0.06, game.lure.y + 0.18),
             z: game.lure.z + (Math.random() - 0.5) * 0.26,
             vx: (Math.random() - 0.5) * 0.25, vy: 0.75 + Math.random() * 0.45, vz: (Math.random() - 0.5) * 0.25,
-            life: 0.45, maxLife: 0.45, ember: true,
+            life: 0.52, maxLife: 0.52, ember: true, star: true,
             tint: game.tech.level >= 4 ? [1.0, 0.90, 0.30] : [0.35, 0.98, 0.95]
           });
         }
@@ -3430,7 +3516,10 @@ window.WildApp = window.WildApp || {};
         game.state = 'SHOWCASE'; game.reeling = false; game.showcase = { sp: f.sp, catchData, rec, timer: 2.8, elapsed: 0 };
         flashVignette('#fbbf24', 0.4);
         if (catchData.grade === 'Troféu 👑' || f.sp.type === 'LENDÁRIO') triggerImpactFlash('gold', 0.50);
-        spawnSplashBurst(game.lure.x, 0.08, game.lure.z, 14, [1.0, 0.95, 0.65], 2.8);
+        spawnSplashBurst(game.lure.x, 0.08, game.lure.z, 12, [0.85, 0.96, 1.0], 2.5, 'drop');
+        if (catchData.grade !== 'Normal' || f.sp.type === 'LENDÁRIO') {
+          spawnSplashBurst(game.lure.x, 0.14, game.lure.z, 10, f.sp.type === 'LENDÁRIO' ? [0.45, 0.98, 0.95] : [1.0, 0.90, 0.35], 2.9, 'star');
+        }
         Audio.playVictoryFanfare();
         game.bucket.push(catchData);
         game.fishes = game.fishes.filter(x => x !== f);
@@ -3453,16 +3542,21 @@ window.WildApp = window.WildApp || {};
       game.showcase.elapsed = (game.showcase.elapsed || 0) + dt;
       game.showcase.timer -= dt;
       const cdNow = game.showcase.catchData;
-      if (cdNow && (cdNow.grade === 'Troféu 👑' || (game.showcase.sp && game.showcase.sp.type === 'LENDÁRIO'))) {
+      const spNow = (cdNow && cdNow.sp) || game.showcase.sp;
+      if (cdNow) {
+        const isHigh = cdNow.grade === 'Troféu 👑' || (spNow && spNow.type === 'LENDÁRIO');
+        const isMid = cdNow.grade === 'Grande ★';
         game.showcaseSparkTimer -= dt;
         if (game.showcaseSparkTimer <= 0) {
-          game.showcaseSparkTimer = 0.14;
+          game.showcaseSparkTimer = isHigh ? 0.09 : (isMid ? 0.16 : 0.28);
+          const sTint = (spNow && spNow.type === 'LENDÁRIO') ? [0.42, 0.98, 0.96]
+            : ((isHigh || isMid) ? [1.0, 0.88, 0.32] : [0.85, 0.96, 1.0]);
           game.particles.push({
-            x: game.player.x + (Math.random() - 0.5) * 1.1,
-            y: game.player.y + 0.55 + Math.random() * 0.5,
-            z: game.player.z + (Math.random() - 0.5) * 1.1,
-            vx: (Math.random() - 0.5) * 0.5, vy: 1.3 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.5,
-            life: 0.65, maxLife: 0.65, mist: true, tint: [1.0, 0.88, 0.32]
+            x: game.player.x + (Math.random() - 0.5) * 1.15,
+            y: game.player.y + 0.55 + Math.random() * 0.55,
+            z: game.player.z + (Math.random() - 0.5) * 1.15,
+            vx: (Math.random() - 0.5) * 0.5, vy: 1.25 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.5,
+            life: 0.65, maxLife: 0.65, ember: true, star: true, tint: sTint
           });
         }
       }
@@ -3725,6 +3819,10 @@ window.WildApp = window.WildApp || {};
     drawMesh(meshes.tent, tex.tent, id);
     drawMesh(meshes.tentInterior, tex.tentDark, id);
     drawMesh(meshes.tentPoles, tex.wood, id);
+    const windMulF = game.weather.type === 'WIND' ? 1.85 : 1.0;
+    const flagSway = Math.sin(t * 5.2 * windMulF) * 0.18 * windMulF;
+    const flagMat = M.mul(M.tr(7.81, 2.86, -1.28), M.mul(M.ry(-0.77 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
+    drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
     drawMesh(meshes.campfireStone, tex.stone, id);
     drawMesh(meshes.campfireLogs, tex.wood, id);
     drawMesh(meshes.waterfallRuins, tex.ruinStone, id);
@@ -3755,12 +3853,17 @@ window.WildApp = window.WildApp || {};
     const fSc = 0.92 + Math.sin(t * 16) * 0.08;
     drawMesh(meshes.flameQuad, flameTex, M.mul(M.tr(CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.16, CAMPFIRE_POS.z), M.mul(M.ry(fireYaw), M.sc(fSc, fSc, 1))), 1, 1);
 
-    // Wild ARMs 2 Golem/Robot Shopkeeper with gentle breathing/head sway
-    const roboYaw = Math.atan2(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) * 0.45 - 0.85;
-    const roboBob = Math.sin(t * 2.6) * 0.025;
-    const roboMat = M.mul(M.tr(ROBOT_POS.x, ROBOT_POS.y + roboBob, ROBOT_POS.z), M.ry(roboYaw));
+    // Wild ARMs 2 Golem/Robot Shopkeeper with reactive greet/cheer/steam personality
+    const raRender = game.robotAnim;
+    const isCheering = raRender.cheerT > 0;
+    const isWaving = raRender.waveT > 0;
+    const roboYaw = Math.atan2(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) * 0.55 - 0.85 + (isWaving ? Math.sin(t * 12) * 0.14 : 0);
+    const roboBob = Math.sin(t * 2.6) * 0.025 + (isCheering ? Math.abs(Math.sin(t * 13)) * 0.13 : 0);
+    const roboRoll = isCheering ? Math.sin(t * 13) * 0.08 : (isWaving ? Math.sin(t * 10) * 0.06 : 0);
+    const roboMat = M.mul(M.tr(ROBOT_POS.x, ROBOT_POS.y + roboBob, ROBOT_POS.z), M.mul(M.ry(roboYaw), M.rz(roboRoll)));
+    const coreTintR = isCheering ? [1.25, 1.15, 0.72] : (isWaving ? [0.75, 1.18, 1.22] : [1, 1, 1]);
     drawMesh(meshes.robotBody, tex.robotArmor, roboMat);
-    drawMesh(meshes.robotGlow, tex.robotCore, roboMat);
+    drawMesh(meshes.robotGlow, tex.robotCore, roboMat, 1, 0, 0, [0, 0], coreTintR);
     drawMesh(meshes.robotScarf, tex.robotScarf, roboMat);
 
     // Floating upgrade prompt icon above the robot
@@ -3837,6 +3940,14 @@ window.WildApp = window.WildApp || {};
         const bx = -2.2 + Math.cos(b.angle) * b.r, bz = -5.5 + Math.sin(b.angle) * b.r;
         const flap = 0.6 + 0.4 * Math.abs(Math.sin(t * 7 + b.angle));
         drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(bx, b.y, bz), M.mul(M.ry(Math.atan2(ex - bx, ez - bz)), M.sc(1, flap, 1))), 1, 1);
+      });
+      game.butterflies.forEach((bf, bfi) => {
+        const bfx = bf.cx + Math.cos(t * bf.spd + bf.ph) * bf.r;
+        const bfz = bf.cz + Math.sin(t * bf.spd * 1.15 + bf.ph) * bf.r;
+        const bfy = bf.y + Math.sin(t * 4.5 + bf.ph) * 0.16;
+        const bfTex = (Math.floor(t * 9 + bfi) % 2 === 0) ? tex.butterfly0 : tex.butterfly1;
+        const bfTint = bfi % 2 === 0 ? [1, 1, 1] : [0.78, 0.96, 1.0];
+        drawMesh(meshes.lureQuad, bfTex, M.mul(M.tr(bfx, bfy, bfz), M.mul(M.ry(Math.atan2(ex - bfx, ez - bfz)), M.sc(0.78, 0.78, 1))), 1, 1, 0, [0, 0], bfTint);
       });
     } else {
       game.fireflies.forEach(ff => {
@@ -4007,18 +4118,26 @@ window.WildApp = window.WildApp || {};
     }
 
     if (game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE' && !(game.state === 'FIGHTING' && game.fight.isJumping)) {
-      const lt = game.equippedLure.tint;
-      const baseTint = game.perfectCast ? [Math.min(1, lt[0] * 0.6 + 0.4), Math.min(1, lt[1] * 0.6 + 0.4), Math.min(1, lt[2] * 0.6 + 0.4)] : lt;
+      const lrId = game.equippedLure.id || 'popper';
+      const lureAsset = tex.lures && tex.lures[lrId];
+      const lureSprite = lureAsset ? lureAsset.sprite : tex.bobberStripe;
+      const lYaw = Math.atan2(ex - game.lure.x, ez - game.lure.z);
+      const lRoll = Math.sin(t * 4.2) * 0.08 + (game.state === 'CASTING' ? Math.sin(t * 16) * 0.22 : 0);
+      const perfBoost = game.perfectCast ? [1.15, 1.15, 1.15] : [1, 1, 1];
       if (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE') {
         const surfY = game.state === 'BITE'
-          ? -0.20 + Math.sin(t * 26) * 0.06
-          : (game.state === 'FAKE_BITE' ? -0.04 + Math.sin(t * 22) * 0.05 : 0.06 + Math.sin(t * 4) * 0.02);
-        drawMesh(meshes.bobber, tex.bobberStripe, M.mul(M.tr(game.lure.x, surfY, game.lure.z), M.sc(1.4, 1.4, 1.4)), 1, 0, 0, [0, 0], baseTint);
-        if (game.lure.y < -0.22) {
-          drawMesh(meshes.bobber, tex.lantern, M.mul(M.tr(game.lure.x, game.lure.y, game.lure.z), M.sc(0.7, 0.7, 0.7)), 1, 0, 0, [0, 0], baseTint);
-        }
+          ? -0.14 + Math.sin(t * 26) * 0.06
+          : (game.state === 'FAKE_BITE' ? 0.01 + Math.sin(t * 22) * 0.05 : 0.08 + Math.sin(t * 4) * 0.025);
+        const topwater = game.lure.y > -0.18;
+        const bobX = topwater ? Math.min(game.player.x - 0.8, game.lure.x + 0.24) : game.lure.x;
+        const bobYaw = Math.atan2(ex - bobX, ez - game.lure.z);
+        drawMesh(meshes.lureQuad, tex.bobberFloat, M.mul(M.tr(bobX, surfY, game.lure.z), M.mul(M.ry(bobYaw), M.mul(M.rz(lRoll), M.sc(0.95, 0.95, 1)))), 1, 1, 0, [0, 0], perfBoost);
+        const lureDrawY = topwater ? Math.max(0.06, game.lure.y + 0.14) : game.lure.y;
+        const lureSc = topwater ? 0.92 : 0.78;
+        const lureDepthTint = topwater ? perfBoost : [0.82 * perfBoost[0], 0.92 * perfBoost[1], 1.0 * perfBoost[2]];
+        drawMesh(meshes.lureQuad, lureSprite, M.mul(M.tr(game.lure.x, lureDrawY, game.lure.z), M.mul(M.ry(lYaw), M.mul(M.rz(-lRoll * 0.8), M.sc(lureSc, lureSc, 1)))), 1, 1, 0, [0, 0], lureDepthTint);
       } else {
-        drawMesh(meshes.bobber, tex.bobberStripe, M.mul(M.tr(game.lure.x, game.lure.y, game.lure.z), M.sc(1.2, 1.2, 1.2)), 1, 0, 0, [0, 0], baseTint);
+        drawMesh(meshes.lureQuad, lureSprite, M.mul(M.tr(game.lure.x, Math.max(0.05, game.lure.y), game.lure.z), M.mul(M.ry(lYaw), M.mul(M.rz(lRoll), M.sc(0.96, 0.96, 1)))), 1, 1, 0, [0, 0], perfBoost);
       }
     }
     if (game.state === 'FAKE_BITE') {
@@ -4051,8 +4170,10 @@ window.WildApp = window.WildApp || {};
     }
 
     game.particles.forEach(p => {
-      const sc = (p.mist ? 1.65 : 1.0) * Math.max(0.2, p.life / p.maxLife);
-      drawMesh(meshes.particle, tex.particle, M.mul(M.tr(p.x, p.y, p.z), M.mul(M.ry(Math.atan2(ex - p.x, ez - p.z)), M.sc(sc, sc, 1))), 1, 1, 0, [0, 0], p.tint || [1, 1, 1]);
+      const pTex = p.star ? tex.starSpark : (p.drop ? tex.dropTex : tex.particle);
+      const baseSc = p.star ? 1.35 : (p.drop ? 1.25 : (p.mist ? 1.65 : 1.0));
+      const sc = baseSc * Math.max(0.24, p.life / p.maxLife);
+      drawMesh(meshes.particle, pTex, M.mul(M.tr(p.x, p.y, p.z), M.mul(M.ry(Math.atan2(ex - p.x, ez - p.z)), M.sc(sc, sc, 1))), 1, 1, 0, [0, 0], p.tint || [1, 1, 1]);
     });
 
     if (!game.isNight) {
@@ -4105,14 +4226,21 @@ window.WildApp = window.WildApp || {};
       drawSkyBill(meshes.skyQuad, tex.glowOrb, tr.x, tr.y, tr.z, sc, sc, kLife * 0.78, tr.tint);
     });
 
-    // 4. Pulsing Rune Halos, Campfire Glow & Night Lantern Glow
+    // 4. Pulsing Rune Halos, Campfire Glow & Night Lantern/Firefly Warmth
     const runePulse = 0.28 + 0.14 * Math.sin(t * 3.0);
     [[-6.8, 1.3, -5.8], [-0.8, 0.8, -7.4], [-14.6, 0.6, 3.2]].forEach(([rx0, ry0, rz0]) => {
       drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, game.isNight ? runePulse * 1.4 : runePulse * 0.75, [0.18, 0.96, 0.92]);
     });
-    drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.4 * flicker, 2.4 * flicker, game.isNight ? 0.45 : 0.22, [1.0, 0.55, 0.18]);
+    drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, game.isNight ? 0.48 : 0.24, [1.0, 0.56, 0.18]);
     if (game.isNight) {
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 1.85, 1.85, 0.42, [1.0, 0.72, 0.24]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46, [1.0, 0.72, 0.24]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, 7.65, 1.95, -1.35, 2.35, 2.35, 0.36 * flicker, [1.0, 0.66, 0.24]);
+      game.fireflies.forEach((ff, ffi) => {
+        if (ffi % 2 !== 0) return;
+        const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
+        const fPulse = 0.16 + 0.10 * Math.sin(t * 5 + ff.ph);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, fx, fy, fz, 0.65, 0.65, fPulse, [0.85, 1.0, 0.42]);
+      });
     }
     if (game.golemEvent.phase === 'DORMANT') {
       const lOrbY = LEVER_POS.y + Math.cos(game.golemEvent.leverAngle) * 0.90;
@@ -4145,17 +4273,26 @@ window.WildApp = window.WildApp || {};
       });
     }
 
-    // 5. Golden Showcase Aura for Grande / Troféu / Lendário catches
+    // 5. Rarity-scaled Showcase Aura (Normal subtle cyan, Grande gold, Troféu/Lendário double aura)
     if (game.state === 'SHOWCASE' && game.showcase.catchData) {
       const cdA = game.showcase.catchData;
       const spA = cdA.sp || game.showcase.sp;
-      if (spA && (cdA.grade === 'Troféu 👑' || cdA.grade === 'Grande ★' || spA.type === 'LENDÁRIO')) {
+      if (spA) {
         const ax = fpMode ? (ex + cp.fx * 1.45) : (hPos[0] + Math.cos(billA) * handOffset);
         const ay = fpMode ? (ey + cp.fy * 1.45 - 0.06) : (hPos[1] + handHeight);
         const az = fpMode ? (ez + cp.fz * 1.45) : (hPos[2] - Math.sin(billA) * handOffset);
         const pulseA = 1.0 + Math.sin(t * 8) * 0.14;
-        const auraTint = spA.type === 'LENDÁRIO' ? [0.45, 0.98, 0.95] : [1.0, 0.86, 0.28];
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.8 * pulseA, 2.8 * pulseA, 0.58, auraTint);
+        const isHigh = cdA.grade === 'Troféu 👑' || spA.type === 'LENDÁRIO';
+        const isMid = cdA.grade === 'Grande ★';
+        if (isHigh) {
+          const outerT = spA.type === 'LENDÁRIO' ? [0.35, 0.98, 0.96] : [1.0, 0.84, 0.24];
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 2.0 * pulseA, 3.0 * pulseA, 0.56, outerT);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.2 * pulseA, 1.8 * pulseA, 0.44, [1.0, 0.96, 0.68]);
+        } else if (isMid) {
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.65 * pulseA, 2.45 * pulseA, 0.48, [1.0, 0.86, 0.28]);
+        } else {
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.25 * pulseA, 1.85 * pulseA, 0.28, [0.75, 0.96, 1.0]);
+        }
       }
     }
 

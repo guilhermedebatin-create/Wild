@@ -553,6 +553,8 @@ window.WildApp = window.WildApp || {};
       dirArrow: pushCenteredQuad(0.84, 0.64, 1.0),
       target: pushCenteredQuad(1.36, 1.36, 1.0),
       rodReelQuad: pushCenteredQuad(0.38, 0.38),
+      lureQuad: pushCenteredQuad(0.36, 0.36),
+      tentFlag: pushQuad(0.68, 0.36, 1.0),
       dynLine: createMesh(new Array(180).fill(0), new Array(180).fill(1), new Array(120).fill(0), new Array(60).fill(0))
     };
   }

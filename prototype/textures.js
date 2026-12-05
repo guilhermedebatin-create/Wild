@@ -994,6 +994,108 @@ window.WildApp = window.WildApp || {};
       };
     }
 
+    function makeLureAssets(lureId) {
+      const spriteObj = makeTexWithUrl(48, (g) => {
+        g.clearRect(0, 0, 48, 48);
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+        // Brass line eye at top
+        px(22, 4, 4, 4, '#140b0e'); px(23, 5, 2, 2, '#facc15');
+        if (lureId === 'popper') {
+          // Red/white cupped popper body + tail feather
+          px(10, 17, 26, 15, '#140b0e');
+          px(12, 19, 11, 11, '#ef4444'); px(13, 20, 9, 4, '#fca5a5');
+          px(23, 19, 11, 11, '#f8fafc'); px(24, 25, 9, 4, '#cbd5e1');
+          px(11, 18, 3, 13, '#7f1d1d'); // cupped mouth
+          px(15, 21, 3, 3, '#140b0e'); px(16, 22, 2, 2, '#fde047');
+          // Tail feather + treble hook
+          px(35, 21, 9, 6, '#140b0e'); px(36, 22, 7, 4, '#fbbf24'); px(39, 23, 4, 2, '#ef4444');
+          px(21, 32, 3, 7, '#140b0e'); px(18, 37, 8, 3, '#94a3b8'); px(17, 35, 2, 3, '#f8fafc'); px(25, 35, 2, 3, '#f8fafc');
+        } else if (lureId === 'minnow') {
+          // Streamlined cobalt-silver minnow with diving lip
+          px(8, 18, 30, 11, '#140b0e');
+          px(10, 20, 26, 4, '#0284c7'); px(12, 20, 22, 2, '#38bdf8');
+          px(10, 24, 26, 4, '#e2e8f0');
+          [16, 21, 26].forEach(sx => px(sx, 20, 2, 7, '#1e3a8a'));
+          px(37, 19, 6, 9, '#140b0e'); px(38, 20, 4, 7, '#38bdf8');
+          // Diving lip + eye + treble
+          px(5, 24, 5, 6, '#140b0e'); px(6, 25, 3, 4, '#bae6fd');
+          px(12, 21, 3, 3, '#140b0e'); px(13, 22, 1, 1, '#fef08a');
+          px(21, 29, 3, 7, '#140b0e'); px(18, 34, 8, 3, '#cbd5e1');
+        } else if (lureId === 'jigger') {
+          // Heavy brass/copper jig head + fiery orange silicone skirt
+          px(11, 13, 15, 14, '#140b0e');
+          px(13, 15, 11, 10, '#c28836'); px(14, 15, 8, 4, '#fbbf24');
+          px(15, 18, 4, 4, '#140b0e'); px(16, 19, 2, 2, '#fef08a');
+          px(22, 17, 16, 12, '#140b0e');
+          px(24, 19, 12, 3, '#f97316'); px(25, 22, 13, 3, '#ea580c'); px(23, 25, 12, 3, '#facc15');
+          px(16, 27, 4, 10, '#140b0e'); px(12, 35, 7, 3, '#e2e8f0'); px(11, 32, 3, 4, '#e2e8f0');
+        } else {
+          // Ancestral Filgaia Rune Spoon: bronze/obsidian relic with glowing cyan rune core
+          px(14, 9, 20, 26, '#140b0e');
+          px(16, 11, 16, 22, '#6e5233'); px(17, 12, 14, 20, '#8f6b40');
+          px(19, 14, 10, 16, '#0f172a');
+          px(21, 16, 6, 12, '#0891b2'); px(22, 18, 4, 8, '#22f7e0'); px(23, 20, 2, 4, '#cffafe');
+          px(22, 12, 4, 3, '#fde047');
+          px(22, 35, 4, 7, '#140b0e'); px(18, 39, 11, 3, '#facc15'); px(17, 37, 2, 3, '#fef08a'); px(28, 37, 2, 3, '#fef08a');
+        }
+      }, false);
+      return { sprite: spriteObj.tex, iconUrl: spriteObj.url, emissive: lureId === 'rune' ? 1 : 0 };
+    }
+
+    const lures = {
+      popper: makeLureAssets('popper'),
+      minnow: makeLureAssets('minnow'),
+      jigger: makeLureAssets('jigger'),
+      rune: makeLureAssets('rune')
+    };
+
+    const bobberFloat = makeTex(48, (g) => {
+      g.clearRect(0, 0, 48, 48);
+      const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+      // Western brass/red-white floating bobber with antenna
+      px(22, 4, 4, 12, '#140b0e'); px(23, 5, 2, 10, '#fde047');
+      px(21, 3, 6, 4, '#ef4444');
+      px(13, 15, 22, 20, '#140b0e');
+      px(15, 17, 18, 8, '#ef4444'); px(16, 18, 7, 4, '#fca5a5');
+      px(15, 25, 18, 2, '#1e293b');
+      px(15, 27, 18, 6, '#f8fafc'); px(22, 27, 9, 5, '#cbd5e1');
+      px(21, 35, 6, 6, '#140b0e'); px(22, 36, 4, 4, '#eab308');
+    }, false);
+
+    const tentFlagTex = makeTexRect(32, 16, (g) => {
+      g.clearRect(0, 0, 32, 16);
+      const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+      px(0, 1, 28, 12, '#140b0e');
+      px(1, 2, 24, 10, '#1e3a5f');
+      px(1, 8, 22, 4, '#b91c1c');
+      px(24, 4, 6, 6, '#140b0e'); px(24, 5, 5, 4, '#eab308');
+      px(6, 4, 4, 4, '#fde047');
+    }, false, false);
+
+    const dropTex = makeTex(16, (g) => {
+      g.clearRect(0, 0, 16, 16);
+      g.fillStyle = '#bae6fd'; g.fillRect(6, 2, 4, 4); g.fillRect(4, 6, 8, 6); g.fillRect(5, 12, 6, 2);
+      g.fillStyle = '#ffffff'; g.fillRect(6, 4, 2, 6);
+    }, false);
+
+    const starSpark = makeTex(16, (g) => {
+      g.clearRect(0, 0, 16, 16);
+      g.fillStyle = '#fef08a'; g.fillRect(7, 1, 2, 14); g.fillRect(1, 7, 14, 2);
+      g.fillStyle = '#ffffff'; g.fillRect(5, 5, 6, 6);
+    }, false);
+
+    const makeButterfly = (wingOpen) => makeTex(16, (g) => {
+      g.clearRect(0, 0, 16, 16);
+      g.fillStyle = '#140b0e'; g.fillRect(7, 4, 2, 9);
+      if (wingOpen) {
+        g.fillStyle = '#fbbf24'; g.fillRect(2, 3, 5, 6); g.fillRect(9, 3, 5, 6);
+        g.fillStyle = '#fef08a'; g.fillRect(3, 5, 3, 3); g.fillRect(10, 5, 3, 3);
+        g.fillStyle = '#38bdf8'; g.fillRect(3, 9, 4, 4); g.fillRect(9, 9, 4, 4);
+      } else {
+        g.fillStyle = '#fbbf24'; g.fillRect(5, 3, 2, 8); g.fillRect(9, 3, 2, 8);
+      }
+    }, false);
+
     const fishAssets = {};
     ['lambari', 'trout', 'tilapia', 'bass', 'carp', 'catfish', 'sand_trout', 'dorado', 'rune_eel', 'pirarucu', 'leviathan', 'stone_guardian']
       .forEach(id => { fishAssets[id] = makeFishSpeciesAssets(id); });
@@ -1032,6 +1134,13 @@ window.WildApp = window.WildApp || {};
       heroPull: heroPull0,
       heroShowcase: makeHeroSprite('SHOWCASE'),
       rods,
+      lures,
+      bobberFloat,
+      tentFlagTex,
+      dropTex,
+      starSpark,
+      butterfly0: makeButterfly(true),
+      butterfly1: makeButterfly(false),
       fishAssets,
       particle, firefly, alert, fakeAlert, bobberStripe, targetRing, impactStar, dirArrow, reelCue,
       fishSleek, fishChunky, fishCatfish, fishEel, fishGiant, fishLegendary,
