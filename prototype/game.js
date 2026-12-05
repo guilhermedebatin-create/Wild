@@ -114,6 +114,10 @@ window.WildApp = window.WildApp || {};
     { id:'stone_guardian', name:'Guardião Abissal de Pedra', type:'LENDÁRIO', tier:'HARD', val:720, baseCm:215, baseKg:48.0, tex:tex.fishLegendary, caughtTex:tex.caughtLegendary, tint:[0.35,0.96,0.88], big:true, canFightJump:true, biteMin:2.00, biteMax:3.05, scale:[1.85,1.55], y:-1.04, speed:1.25, power:2.15, reqTech:'QUEDA_FUNDO', reqTechLv:4, time:'BOTH', zone:'golem_pool', golemOnly:true, specialMove:'HEAVY_DIVE', zoneHint:'Poço da Cachoeira (após despertar o Golem) • TECH 4 + Queda Funda' }
   ];
 
+  function getFishAsset(sp) {
+    return (sp && tex.fishAssets && tex.fishAssets[sp.id]) || null;
+  }
+
   const game = {
     isNight: false, ps1Filter: true, showSonar: false, coins: 0, bucket: [],
     rods: RODS, equippedRod: RODS[0],
@@ -574,6 +578,14 @@ window.WildApp = window.WildApp || {};
       const found = rec && rec.count > 0;
       const card = document.createElement('div');
       card.className = `rod-card ${!found ? 'bestiary-locked' : (sp.type === 'LENDÁRIO' ? 'bestiary-legend' : '')}`;
+      const fa = getFishAsset(sp);
+      if (fa) {
+        const ic = document.createElement('img');
+        ic.className = 'fish-list-icon pixelated';
+        ic.src = found ? fa.iconUrl : fa.silUrl;
+        ic.alt = found ? sp.name : '???';
+        card.appendChild(ic);
+      }
       const info = document.createElement('div');
       info.className = 'rod-info';
       const right = document.createElement('div');
@@ -1030,9 +1042,17 @@ window.WildApp = window.WildApp || {};
       const kCls = (game.fpAimKind && game.fpAimKind !== 'water') ? `fp-crosshair-${game.fpAimKind}` : '';
       fpCh.className = `fp-crosshair ${kCls}`;
     }
+    const catchIcon = document.getElementById('catchFishIcon');
     if (game.state === 'SHOWCASE' && game.showcase.sp && game.showcase.catchData) {
+      const fa = getFishAsset(game.showcase.sp);
+      if (catchIcon) {
+        if (fa) { catchIcon.src = fa.iconUrl; catchIcon.classList.remove('hidden'); }
+        else catchIcon.classList.add('hidden');
+      }
       document.getElementById('catchFishName').innerText = game.showcase.sp.name;
       document.getElementById('catchFishSize').innerText = `${game.showcase.catchData.cm} cm`;
+    } else if (catchIcon) {
+      catchIcon.classList.add('hidden');
     }
     const showFishHud = (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE');
     const showLeftMeters = showFishHud || game.state === 'FIGHTING';
@@ -1401,10 +1421,13 @@ window.WildApp = window.WildApp || {};
     document.getElementById('modalTitle').innerText = '⚙️ Oficina R-02';
     document.getElementById('modalBadge').innerText = `🪙 ${game.coins}`;
     const oDef = getCurrentOrderDef();
+    const orderSp = oDef.id === 'catfish_1' ? SPECIES.find(s => s.id === 'catfish') : (oDef.id === 'carp_1' ? SPECIES.find(s => s.id === 'carp') : null);
+    const orderFa = getFishAsset(orderSp);
+    const orderIconHtml = orderFa ? `<img src="${orderFa.iconUrl}" class="pixelated" style="width:18px;height:18px;vertical-align:middle;margin-right:4px" alt="" />` : '';
     document.getElementById('modalBody').innerHTML =
       `<div class="shop-counter-bar">` +
         `<span>"Engrenagens prontas, pescador. Escolha seu equipamento de fronteira:"</span>` +
-        `<span class="rod-meta">📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward})</span>` +
+        `<span class="rod-meta">${orderIconHtml}📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward})</span>` +
       `</div>`;
 
     const tabsEl = document.getElementById('modalTabs');
@@ -1574,7 +1597,10 @@ window.WildApp = window.WildApp || {};
           const card = document.createElement('div');
           card.className = `rod-card ${c.sp.type === 'LENDÁRIO' ? 'bestiary-legend' : ''}`;
           const val = Math.round(c.val * getValueMult());
+          const fa = getFishAsset(c.sp);
+          const icHtml = fa ? `<img class="fish-list-icon pixelated" src="${fa.iconUrl}" alt="" />` : '';
           card.innerHTML =
+            icHtml +
             `<div class="rod-info"><b>${c.sp.name}</b><span class="rod-meta">${c.cm} cm • ${c.kg} kg • ${c.grade}</span></div>` +
             `<div class="bestiary-stats">🪙 ${val}</div>`;
           list.appendChild(card);
@@ -3743,8 +3769,12 @@ window.WildApp = window.WildApp || {};
     drawMesh(meshes.shopIcon, tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.ry(iconYaw)), 1, 1);
 
     for (let i = 0; i < game.bucket.length && i < 6; i++) {
-      const bm = M.mul(M.tr(2.23 + (i % 3) * 0.11, 0.96, 0.5 + Math.floor(i / 3) * 0.1), M.mul(M.ry(0.6 * i), M.sc(0.32, 0.4, 1)));
-      drawMesh(meshes.fishQuad, game.bucket[i].tex, bm, 1, 1);
+      const cItem = game.bucket[i];
+      const fa = getFishAsset(cItem.sp);
+      const bx = 2.23 + (i % 3) * 0.11, by = 0.96, bz = 0.5 + Math.floor(i / 3) * 0.1;
+      const bYaw = Math.atan2(ex - bx, ez - bz);
+      const bm = M.mul(M.tr(bx, by, bz), M.mul(M.ry(bYaw), M.mul(M.rz(0.35 - 0.15 * (i % 2)), M.sc(0.34, 0.34, 1))));
+      drawMesh(meshes.fishCenter, fa ? fa.caught0 : cItem.sp.caughtTex, bm, 1, 1, 0, [0, 0], fa ? [1, 1, 1] : cItem.sp.tint);
     }
 
     const hPos = [game.player.x, game.player.y, game.player.z], billA = Math.atan2(ex - hPos[0], ez - hPos[2]);
@@ -3824,22 +3854,37 @@ window.WildApp = window.WildApp || {};
       if (bt.state === 'SWOOPING') {
         drawMesh(meshes.alert, tex.alert, M.mul(M.tr(bt.x, bt.y + 0.55, bt.z), M.ry(bYaw)), 1, 1);
       } else if (bt.state === 'ESCAPING' && bt.stolenFish) {
-        drawMesh(meshes.fishCenter, bt.stolenFish.sp.caughtTex, M.mul(M.tr(bt.x, bt.y - 0.24, bt.z), M.mul(M.ry(bYaw), M.sc(0.48, 0.48, 1))), 1, 1, 0, [0, 0], bt.stolenFish.sp.tint);
+        const sFa = getFishAsset(bt.stolenFish.sp);
+        const sTex = sFa ? (Math.floor(t * 9) % 2 === 0 ? sFa.caught0 : sFa.caught1) : bt.stolenFish.sp.caughtTex;
+        drawMesh(meshes.fishCenter, sTex, M.mul(M.tr(bt.x, bt.y - 0.24, bt.z), M.mul(M.ry(bYaw), M.sc(0.48, 0.48, 1))), 1, 1, 0, [0, 0], sFa ? [1, 1, 1] : bt.stolenFish.sp.tint);
       }
     }
 
     game.fishes.forEach(f => {
+      const fa = getFishAsset(f.sp);
+      const isFightingFish = (game.state === 'FIGHTING' && game.fight.fish === f);
       if (f.y > 0.0) {
-        const pitch = Math.cos(f.jumpT * Math.PI) * 0.75;
-        const jMat = M.mul(M.tr(f.x, f.y, f.z), M.mul(M.ry(f.dir > 0 ? 0 : Math.PI), M.mul(M.rz(pitch), M.sc(f.sp.scale[0], f.sp.scale[1], 1))));
-        drawMesh(meshes.fishCenter, f.sp.caughtTex, jMat, 1.0, 1, 0, [0, 0], f.sp.tint);
+        const fYaw = Math.atan2(ex - f.x, ez - f.z);
+        const pitch = Math.cos((f.jumpT || 0) * Math.PI) * 0.55;
+        const cTex = fa ? (Math.floor(t * 10) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
+        const jMat = M.mul(M.tr(f.x, f.y, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(pitch), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1), f.sp.scale[1], 1))));
+        drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? [1, 1, 1] : f.sp.tint);
+      } else if (isFightingFish) {
+        // Surface thrashing 2D-in-3D sprite during FIGHTING
+        const fYaw = Math.atan2(ex - f.x, ez - f.z);
+        const thrashRoll = Math.sin(t * 16) * 0.22;
+        const cTex = fa ? (Math.floor(t * 10) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
+        const fy = Math.max(-0.22, game.lure.y - 0.04);
+        const jMat = M.mul(M.tr(f.x, fy, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(thrashRoll), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1) * 0.85, f.sp.scale[1] * 0.85, 1))));
+        drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? [1, 1, 1] : f.sp.tint);
       } else {
         const wob = Math.sin(f.phase) * 0.08;
         const dFactor = Math.max(0.58, 1.0 + f.y * 0.32);
         const subTint = [dFactor * 0.92, dFactor * 0.98, Math.min(1, dFactor * 1.08)];
         const alphaF = f.isLegendary ? 0.92 * (f.fadeAlpha ?? 1) : 0.9;
+        const sTex = fa ? (Math.floor(f.phase * 1.6) % 2 === 0 ? fa.swim0 : fa.swim1) : f.sp.tex;
         const fm = M.mul(M.tr(f.x, f.y, f.z + wob), M.mul(M.ry(f.dir > 0 ? 0 : Math.PI), M.mul(M.rx(-Math.PI / 2), M.sc(f.sp.scale[0], f.sp.scale[1], 1))));
-        drawMesh(meshes.fishQuad, f.sp.tex, fm, alphaF, 1, 0, [0, 0], subTint);
+        drawMesh(meshes.fishQuad, sTex, fm, alphaF, 1, 0, [0, 0], subTint);
       }
     });
 
@@ -3932,6 +3977,9 @@ window.WildApp = window.WildApp || {};
 
     if (game.state === 'SHOWCASE' && game.showcase.sp) {
       const sp = game.showcase.sp;
+      const fa = getFishAsset(sp);
+      const sTex = fa ? (Math.floor(t * 7) % 2 === 0 ? fa.caught0 : fa.caught1) : sp.caughtTex;
+      const sTint = fa ? [1, 1, 1] : sp.tint;
       const smMult = game.showcase.catchData ? game.showcase.catchData.scaleMult : 1.0;
       if (fpMode) {
         const distF = sp.big ? 1.55 : 1.20;
@@ -3942,7 +3990,7 @@ window.WildApp = window.WildApp || {};
         const rotZ = sp.big ? Math.sin(t * 10) * 0.08 : (0.32 + Math.sin(t * 14) * 0.14);
         const sc = sp.big ? 0.72 : 0.85;
         const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(fYaw), M.mul(M.rz(rotZ), M.sc(sp.scale[0] * sc * smMult, sp.scale[1] * sc * smMult, 1))));
-        drawMesh(meshes.fishCenter, sp.caughtTex, fm, 1.0, 1, 0, [0, 0], sp.tint);
+        drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
       } else {
         const hx = hPos[0] + Math.cos(billA) * handOffset;
         const hy = hPos[1] + handHeight;
@@ -3954,7 +4002,7 @@ window.WildApp = window.WildApp || {};
         const rotZ = sp.big ? Math.sin(t * 10) * 0.08 : (0.42 + Math.sin(t * 14) * 0.14);
         const sc = sp.big ? 0.95 : 1.15;
         const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(sp.scale[0] * sc * smMult, sp.scale[1] * sc * smMult, 1))));
-        drawMesh(meshes.fishCenter, sp.caughtTex, fm, 1.0, 1, 0, [0, 0], sp.tint);
+        drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
       }
     }
 
@@ -4027,6 +4075,7 @@ window.WildApp = window.WildApp || {};
     [[4.6, -3.5], [7.8, 4.4], [4.4, 5.2]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.335, cz0, 0.85, 0.85, 0.45));
     game.fishes.forEach(f => {
       if (f.y > 0.0) drawShadow(f.x, 0.04, f.z, f.sp.scale[0] * 1.1, 0.7, 0.65);
+      else drawShadow(f.x, Math.max(-1.38, f.y - 0.14), f.z, f.sp.scale[0] * 1.12, 0.72, 0.34);
     });
 
     // Water + Shoreline Foam + Water Surface Sun/Moon Glints & Reflections
@@ -4099,12 +4148,13 @@ window.WildApp = window.WildApp || {};
     // 5. Golden Showcase Aura for Grande / Troféu / Lendário catches
     if (game.state === 'SHOWCASE' && game.showcase.catchData) {
       const cdA = game.showcase.catchData;
-      if (cdA.grade === 'Troféu 👑' || cdA.grade === 'Grande ★' || cdA.sp.type === 'LENDÁRIO') {
+      const spA = cdA.sp || game.showcase.sp;
+      if (spA && (cdA.grade === 'Troféu 👑' || cdA.grade === 'Grande ★' || spA.type === 'LENDÁRIO')) {
         const ax = fpMode ? (ex + cp.fx * 1.45) : (hPos[0] + Math.cos(billA) * handOffset);
         const ay = fpMode ? (ey + cp.fy * 1.45 - 0.06) : (hPos[1] + handHeight);
         const az = fpMode ? (ez + cp.fz * 1.45) : (hPos[2] - Math.sin(billA) * handOffset);
         const pulseA = 1.0 + Math.sin(t * 8) * 0.14;
-        const auraTint = cdA.sp.type === 'LENDÁRIO' ? [0.45, 0.98, 0.95] : [1.0, 0.86, 0.28];
+        const auraTint = spA.type === 'LENDÁRIO' ? [0.45, 0.98, 0.95] : [1.0, 0.86, 0.28];
         drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.8 * pulseA, 2.8 * pulseA, 0.58, auraTint);
       }
     }

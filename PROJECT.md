@@ -46,12 +46,11 @@ Every Survey feature assigned a milestone (none unassigned).
 
 | # | Name | Scope (Feature IDs) | Owned files | Dependencies | Status |
 |---|------|---------------------|-------------|-------------|--------|
-| 1 | M1: Debug Bridge + Movement, Collisions & Interaction | `F3-07` (bridge exposure only: `window.WildApp.game` / `window.WildApp.Debug` per contract), `MOV-01..05`, `COL-01..05`; verify/keep the pending `textures.js` helper refactor | `prototype/game.js` (+ `textures.js` refactor check) | none | PLANNED |
-| 2 | M2: Gameplay Loop Fluidity | `F3-03`, `F3-04`, `F3-05`, `F3-06` (cast → reel-in → rhythm → bite → fight → showcase → bird/modal → sell) | `prototype/game.js` | M1 | PLANNED |
-| 3 | M3: Hero Animation + Fishing Rod 2D-in-3D Art | `ANI-01`, `ANI-02`, `ANI-03`, `FEAT-ART-ROD-TEX`, `FEAT-ART-ROD-3D` (+ rod icons in Workshop) | `prototype/textures.js`, `prototype/world3d.js`, `prototype/game.js`, `prototype/shaders.js` (only if needed) | M2 | PLANNED |
-| 4 | M4: Fish Species 2D-in-3D Art + UI Icons | `FEAT-ART-FISH-TEX`, `FEAT-ART-FISH-3D`, `FEAT-ART-UI-ICONS` | `prototype/textures.js`, `prototype/game.js`, `index.html`, `prototype/styles.css` | M3 | PLANNED |
-| 5 | M5 (Final): Pass 100% E2E (Tiers 1-4) + Tier-5 adversarial hardening / full-loop agent playtest | all | all prototype files | M1-M4, `TEST_READY.md` | PLANNED |
-| E2E | E2E Testing Track (parallel) | Opaque-box Playwright suite from requirements | `tests/e2e/**`, `TEST_INFRA.md`, `TEST_READY.md` | bridge contract only | PLANNED |
+| 1 | M1: Debug Bridge + Movement, Collisions & Interaction | `F3-07` (bridge exposure only: `window.WildApp.game` / `window.WildApp.Debug` per contract), `MOV-01..05`, `COL-01..05`; verify/keep the pending `textures.js` helper refactor | `prototype/game.js` (+ `textures.js` refactor check) | none | COMPLETED |
+| 2 | M2: Gameplay Loop Fluidity | `F3-03`, `F3-04`, `F3-05`, `F3-06` (cast → reel-in → rhythm → bite → fight → showcase → bird/modal → sell) | `prototype/game.js` | M1 | COMPLETED |
+| 3 | M3: Hero Animation + Fishing Rod 2D-in-3D Art | `ANI-01`, `ANI-02`, `ANI-03`, `FEAT-ART-ROD-TEX`, `FEAT-ART-ROD-3D` (+ rod icons in Workshop) | `prototype/textures.js`, `prototype/world3d.js`, `prototype/game.js`, `prototype/shaders.js` (only if needed) | M2 | COMPLETED |
+| 4 | M4: Fish Species 2D-in-3D Art + UI Icons | `FEAT-ART-FISH-TEX`, `FEAT-ART-FISH-3D`, `FEAT-ART-UI-ICONS` | `prototype/textures.js`, `prototype/game.js`, `index.html`, `prototype/styles.css` | M3 | COMPLETED |
+| 5 | M5 (Final): Pass 100% E2E (Tiers 1-4) + Tier-5 adversarial hardening / full-loop agent playtest | all | all prototype files | M1-M4 | COMPLETED |
 
 ## Interface Contracts
 ### `prototype/textures.js` ↔ `prototype/game.js`

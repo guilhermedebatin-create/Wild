@@ -792,6 +792,212 @@ window.WildApp = window.WildApp || {};
       g.fillRect(13, 13, 6, 5);
     }, false);
 
+    function makeFishSpeciesAssets(spId) {
+      const specs = {
+        lambari:        { body:'sleek',     top:'#38bdf8', mid:'#bae6fd', bot:'#f8fafc', fin:'#0284c7', accent:'#ef4444', eye:'#fde047', pattern:'stripe', swim:'#06323a', em:0 },
+        trout:          { body:'sleek',     top:'#4d7c4f', mid:'#cbd5e1', bot:'#f8fafc', fin:'#fb7185', accent:'#ec4899', eye:'#fef08a', pattern:'rainbow', swim:'#052b2d', em:0 },
+        tilapia:        { body:'chunky',    top:'#4d5e3a', mid:'#849b68', bot:'#d9e2c8', fin:'#b91c1c', accent:'#364428', eye:'#fbbf24', pattern:'bars', swim:'#05241e', em:0 },
+        bass:           { body:'chunky',    top:'#166534', mid:'#4ade80', bot:'#ecfccb', fin:'#15803d', accent:'#143820', eye:'#f59e0b', pattern:'blotch', swim:'#042117', em:0 },
+        carp:           { body:'chunky',    top:'#b45309', mid:'#f59e0b', bot:'#fef3c7', fin:'#ef4444', accent:'#dc2626', eye:'#fef08a', pattern:'scales', swim:'#241b08', em:0 },
+        catfish:        { body:'catfish',   top:'#4a3525', mid:'#856144', bot:'#d6bfa6', fin:'#5c3d28', accent:'#facc15', eye:'#fef08a', pattern:'whiskers', swim:'#14120e', em:0 },
+        sand_trout:     { body:'chunky',    top:'#9a3412', mid:'#ea580c', bot:'#fed7aa', fin:'#7c2d12', accent:'#facc15', eye:'#22f7e0', pattern:'mineral', swim:'#29140c', em:0 },
+        dorado:         { body:'sleek',     top:'#b45309', mid:'#facc15', bot:'#fef9c3', fin:'#dc2626', accent:'#f97316', eye:'#fef08a', pattern:'gold', swim:'#261c07', em:0 },
+        rune_eel:       { body:'eel',       top:'#0f172a', mid:'#1e3a5f', bot:'#334155', fin:'#0891b2', accent:'#22f7e0', eye:'#cffafe', pattern:'runes', swim:'#04293a', em:1 },
+        pirarucu:       { body:'giant',     top:'#334155', mid:'#64748b', bot:'#cbd5e1', fin:'#991b1b', accent:'#ef4444', eye:'#fbbf24', pattern:'armor', swim:'#180c24', em:0 },
+        leviathan:      { body:'legendary', top:'#78350f', mid:'#eab308', bot:'#fef08a', fin:'#b91c1c', accent:'#22f7e0', eye:'#fef08a', pattern:'crest', swim:'#141a24', em:1 },
+        stone_guardian: { body:'legendary', top:'#4c4a46', mid:'#8c7a6b', bot:'#b8a898', fin:'#6e5233', accent:'#22f7e0', eye:'#cffafe', pattern:'golem', swim:'#0c1e24', em:1 }
+      };
+      const cfg = specs[spId] || specs.lambari;
+
+      const drawProfile = (g, frame, silOnly) => {
+        g.clearRect(0, 0, 64, 64);
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+        const wag = frame === 1 ? 2 : -1;
+        const finLift = frame === 1 ? -1 : 1;
+        const out = silOnly ? '#101c3d' : '#140b0e';
+
+        const drawBody = (x, y, w, h, cTop, cMid, cBot) => {
+          px(x - 2, y - 2, w + 4, h + 4, out);
+          if (silOnly) { px(x, y, w, h, '#1d3266'); px(x + 2, y + 2, w - 4, 2, '#2d4b94'); return; }
+          const tH = Math.max(2, Math.floor(h * 0.34));
+          const bH = Math.max(2, Math.floor(h * 0.28));
+          px(x, y, w, h, cMid);
+          px(x, y, w, tH, cTop);
+          px(x, y + h - bH, w, bH, cBot);
+          px(x + 2, y + tH, w - 4, 2, cTop);
+        };
+
+        if (cfg.body === 'eel') {
+          // Sinuous 4-segment serpent eel
+          const segs = [
+            [4, 26 + wag, 14, 8],
+            [16, 23 - wag, 15, 9],
+            [29, 27 + wag, 15, 9],
+            [42, 24 - Math.round(wag * 0.5), 16, 10]
+          ];
+          segs.forEach(([sx, sy, sw, sh]) => {
+            px(sx - 2, sy - 4, sw + 4, sh + 6, out);
+            if (!silOnly) px(sx + 2, sy - 3, sw - 4, 3, cfg.fin);
+          });
+          segs.forEach(([sx, sy, sw, sh]) => drawBody(sx, sy, sw, sh, cfg.top, cfg.mid, cfg.bot));
+          if (!silOnly) {
+            [9, 21, 34, 46].forEach((rx, idx) => {
+              px(rx, 27 + (idx % 2 ? -wag : wag), 4, 2, '#22f7e0');
+              px(rx + 1, 27 + (idx % 2 ? -wag : wag), 2, 1, '#cffafe');
+            });
+            px(52, 26 - Math.round(wag * 0.5), 3, 3, cfg.eye);
+          }
+          return;
+        }
+
+        if (cfg.body === 'catfish') {
+          // Broad flat-headed catfish with trailing whiskers
+          px(4, 24 + wag, 12, 15, out);
+          px(26, 17 + finLift, 10, 8, out);
+          px(18, 37, 10, 6, out);
+          drawBody(12, 24, 28, 15, cfg.top, cfg.mid, cfg.bot);
+          drawBody(38, 22, 18, 17, cfg.top, cfg.mid, cfg.bot);
+          if (!silOnly) {
+            px(5, 25 + wag, 9, 12, cfg.fin);
+            px(27, 18 + finLift, 8, 6, cfg.fin);
+            px(19, 38, 8, 4, cfg.fin);
+            // Barbels/whiskers
+            px(55, 33, 6, 2, '#140b0e'); px(56, 33, 5, 1, cfg.accent);
+            px(53, 36, 7, 2, '#140b0e'); px(54, 36, 6, 1, cfg.accent);
+            px(55, 28, 5, 2, '#140b0e'); px(56, 28, 4, 1, cfg.accent);
+            // Spots & eye
+            [18, 25, 32, 41].forEach((sx, i) => px(sx, 28 + (i % 2) * 3, 2, 2, cfg.top));
+            px(49, 25, 3, 3, '#140b0e'); px(50, 26, 2, 2, cfg.eye);
+          }
+          return;
+        }
+
+        const isSleek = cfg.body === 'sleek';
+        const isGiant = cfg.body === 'giant';
+        const isLegend = cfg.body === 'legendary';
+        const bx = isLegend ? 13 : (isGiant ? 12 : 14);
+        const bw = isLegend ? 41 : (isGiant ? 40 : (isSleek ? 36 : 34));
+        const by = isSleek ? 24 : (isLegend ? 21 : 20);
+        const bh = isSleek ? 14 : (isLegend ? 20 : (isGiant ? 21 : 20));
+
+        // Tail fin
+        px(bx - 11, by + 2 + wag, 11, bh - 4, out);
+        px(bx - 13, by - 1 + wag, 7, 6, out);
+        px(bx - 13, by + bh - 5 + wag, 7, 6, out);
+        // Dorsal & pectoral fins
+        px(bx + 8, by - 7 + finLift, Math.floor(bw * 0.48), 8, out);
+        px(bx + 12, by + bh - 2, 10, 6, out);
+
+        if (!silOnly) {
+          px(bx - 10, by + 3 + wag, 10, bh - 6, cfg.fin);
+          px(bx - 12, by + wag, 6, 4, cfg.accent);
+          px(bx - 12, by + bh - 4 + wag, 6, 4, cfg.accent);
+          px(bx + 9, by - 5 + finLift, Math.floor(bw * 0.44), 6, cfg.fin);
+          px(bx + 13, by + bh - 1, 8, 4, cfg.fin);
+        }
+
+        // Main body + tapered snout
+        drawBody(bx, by, bw, bh, cfg.top, cfg.mid, cfg.bot);
+        drawBody(bx + bw - 4, by + 3, 8, bh - 6, cfg.top, cfg.mid, cfg.bot);
+
+        if (!silOnly) {
+          // Species-distinctive Wild Arms 2 pixel patterns
+          if (cfg.pattern === 'stripe') {
+            px(bx + 6, by + 6, bw - 8, 2, cfg.accent);
+          } else if (cfg.pattern === 'rainbow') {
+            px(bx + 4, by + 6, bw - 6, 3, cfg.accent);
+            [8, 15, 22, 28].forEach(ox => px(bx + ox, by + 3, 2, 2, '#140b0e'));
+          } else if (cfg.pattern === 'bars') {
+            [6, 13, 20, 27].forEach(ox => px(bx + ox, by + 2, 3, bh - 6, cfg.accent));
+          } else if (cfg.pattern === 'blotch') {
+            [5, 11, 18, 24].forEach((ox, i) => px(bx + ox, by + 7 + (i % 2), 4, 4, cfg.accent));
+          } else if (cfg.pattern === 'scales' || cfg.pattern === 'gold') {
+            [6, 12, 18, 24, 30].forEach((ox, i) => {
+              px(bx + ox, by + 6 + (i % 2) * 3, 4, 3, '#fef9c3');
+              px(bx + ox + 1, by + 9 + (i % 2) * 3, 3, 2, cfg.accent);
+            });
+          } else if (cfg.pattern === 'mineral') {
+            px(bx + 6, by + 2, 10, 6, '#7c2d12'); px(bx + 18, by + 5, 11, 7, '#b45309');
+            px(bx + 10, by + 8, 6, 4, '#facc15');
+          } else if (cfg.pattern === 'armor') {
+            px(bx + 2, by + 3, 18, bh - 6, '#991b1b');
+            px(bx + 4, by + 5, 14, bh - 10, '#ef4444');
+            px(bx + 22, by + 2, 12, 7, '#475569');
+          } else if (cfg.pattern === 'crest') {
+            [6, 14, 22, 30].forEach(ox => {
+              px(bx + ox, by - 8 + finLift, 3, 5, '#fef08a');
+              px(bx + ox, by + 6, 4, 4, '#b45309');
+            });
+            px(bx + 16, by + 7, 5, 5, '#22f7e0');
+          } else if (cfg.pattern === 'golem') {
+            // Stone plates + glowing cyan Filgaia rune core
+            px(bx + 10, by + 2, 2, bh - 4, '#2b2e33');
+            px(bx + 24, by + 2, 2, bh - 4, '#2b2e33');
+            px(bx + 14, by + 5, 8, 8, '#0891b2');
+            px(bx + 16, by + 7, 4, 4, '#22f7e0');
+            px(bx + 17, by + 8, 2, 2, '#cffafe');
+            px(bx + 4, by + 7, 4, 3, '#22f7e0');
+          }
+          // Gill plate & eye
+          const ex = bx + bw - 3, ey = by + Math.floor(bh * 0.28);
+          px(bx + bw - 9, by + 4, 2, bh - 8, out);
+          px(ex, ey, 4, 4, '#140b0e');
+          px(ex + 1, ey + 1, 2, 2, cfg.eye);
+          px(ex + 1, ey + 1, 1, 1, '#ffffff');
+        }
+      };
+
+      const makeSwim = (frame) => makeTexRect(64, 64, (g) => {
+        g.clearRect(0, 0, 64, 64);
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+        const wag = frame === 1 ? 3 : -2;
+        if (cfg.body === 'eel') {
+          px(6, 28 + wag, 14, 7, cfg.swim);
+          px(18, 25 - wag, 15, 8, cfg.swim);
+          px(31, 29 + wag, 15, 8, cfg.swim);
+          px(44, 27 - Math.round(wag * 0.5), 14, 9, cfg.swim);
+          px(10, 30 + wag, 40, 2, '#22f7e0');
+        } else {
+          const w = (cfg.body === 'legendary' || cfg.body === 'giant') ? 38 : (cfg.body === 'sleek' ? 32 : 30);
+          const h = cfg.body === 'sleek' ? 12 : (cfg.body === 'catfish' ? 18 : 16);
+          const x = Math.round((64 - w) * 0.52), y = Math.round((64 - h) * 0.5);
+          px(x - 10, y + 3 + wag, 10, h - 6, cfg.swim);
+          px(x, y, w, h, cfg.swim);
+          px(x + 4, y - 3, w - 8, h + 6, cfg.swim);
+          px(x + w - 2, y + 3, 7, h - 6, cfg.swim);
+          if (cfg.body === 'catfish') {
+            px(x + w + 3, y + 1, 6, 2, cfg.swim);
+            px(x + w + 3, y + h - 3, 6, 2, cfg.swim);
+          }
+          if (spId === 'stone_guardian') {
+            px(x + 12, y + Math.floor(h / 2) - 2, 6, 4, '#22f7e0');
+          } else if (spId === 'leviathan') {
+            px(x + 14, y + Math.floor(h / 2) - 1, 8, 2, '#facc15');
+          } else if (spId === 'pirarucu') {
+            px(x + 6, y + Math.floor(h / 2) - 1, 10, 2, '#ef4444');
+          }
+        }
+      }, false, false);
+
+      const caught0Obj = makeTexWithUrl(64, (g) => drawProfile(g, 0, false), false);
+      const caught1 = makeTexRect(64, 64, (g) => drawProfile(g, 1, false), false, false);
+      const silUrl = makeTexWithUrl(64, (g) => drawProfile(g, 0, true), false).url;
+
+      return {
+        swim0: makeSwim(0),
+        swim1: makeSwim(1),
+        caught0: caught0Obj.tex,
+        caught1,
+        iconUrl: caught0Obj.url,
+        silUrl,
+        emissive: cfg.em
+      };
+    }
+
+    const fishAssets = {};
+    ['lambari', 'trout', 'tilapia', 'bass', 'carp', 'catfish', 'sand_trout', 'dorado', 'rune_eel', 'pirarucu', 'leviathan', 'stone_guardian']
+      .forEach(id => { fishAssets[id] = makeFishSpeciesAssets(id); });
+
     const heroCharge1 = makeHeroSprite('CHARGE1');
     const heroPull0 = makeHeroSprite('PULL0');
     const rods = {
@@ -826,6 +1032,7 @@ window.WildApp = window.WildApp || {};
       heroPull: heroPull0,
       heroShowcase: makeHeroSprite('SHOWCASE'),
       rods,
+      fishAssets,
       particle, firefly, alert, fakeAlert, bobberStripe, targetRing, impactStar, dirArrow, reelCue,
       fishSleek, fishChunky, fishCatfish, fishEel, fishGiant, fishLegendary,
       caughtSleek: makeBrightFishTex('sleek'),
