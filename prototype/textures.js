@@ -794,18 +794,21 @@ window.WildApp = window.WildApp || {};
 
     function makeFishSpeciesAssets(spId) {
       const specs = {
-        lambari:        { body:'sleek',     top:'#38bdf8', mid:'#bae6fd', bot:'#f8fafc', fin:'#0284c7', accent:'#ef4444', eye:'#fde047', pattern:'stripe', swim:'#06323a', em:0 },
-        trout:          { body:'sleek',     top:'#4d7c4f', mid:'#cbd5e1', bot:'#f8fafc', fin:'#fb7185', accent:'#ec4899', eye:'#fef08a', pattern:'rainbow', swim:'#052b2d', em:0 },
-        tilapia:        { body:'chunky',    top:'#4d5e3a', mid:'#849b68', bot:'#d9e2c8', fin:'#b91c1c', accent:'#364428', eye:'#fbbf24', pattern:'bars', swim:'#05241e', em:0 },
-        bass:           { body:'chunky',    top:'#166534', mid:'#4ade80', bot:'#ecfccb', fin:'#15803d', accent:'#143820', eye:'#f59e0b', pattern:'blotch', swim:'#042117', em:0 },
-        carp:           { body:'chunky',    top:'#b45309', mid:'#f59e0b', bot:'#fef3c7', fin:'#ef4444', accent:'#dc2626', eye:'#fef08a', pattern:'scales', swim:'#241b08', em:0 },
-        catfish:        { body:'catfish',   top:'#4a3525', mid:'#856144', bot:'#d6bfa6', fin:'#5c3d28', accent:'#facc15', eye:'#fef08a', pattern:'whiskers', swim:'#14120e', em:0 },
-        sand_trout:     { body:'chunky',    top:'#9a3412', mid:'#ea580c', bot:'#fed7aa', fin:'#7c2d12', accent:'#facc15', eye:'#22f7e0', pattern:'mineral', swim:'#29140c', em:0 },
-        dorado:         { body:'sleek',     top:'#b45309', mid:'#facc15', bot:'#fef9c3', fin:'#dc2626', accent:'#f97316', eye:'#fef08a', pattern:'gold', swim:'#261c07', em:0 },
-        rune_eel:       { body:'eel',       top:'#0f172a', mid:'#1e3a5f', bot:'#334155', fin:'#0891b2', accent:'#22f7e0', eye:'#cffafe', pattern:'runes', swim:'#04293a', em:1 },
-        pirarucu:       { body:'giant',     top:'#334155', mid:'#64748b', bot:'#cbd5e1', fin:'#991b1b', accent:'#ef4444', eye:'#fbbf24', pattern:'armor', swim:'#180c24', em:0 },
-        leviathan:      { body:'legendary', top:'#78350f', mid:'#eab308', bot:'#fef08a', fin:'#b91c1c', accent:'#22f7e0', eye:'#fef08a', pattern:'crest', swim:'#141a24', em:1 },
-        stone_guardian: { body:'legendary', top:'#4c4a46', mid:'#8c7a6b', bot:'#b8a898', fin:'#6e5233', accent:'#22f7e0', eye:'#cffafe', pattern:'golem', swim:'#0c1e24', em:1 }
+        lambari:         { body:'sleek',     top:'#38bdf8', mid:'#bae6fd', bot:'#f8fafc', fin:'#0284c7', accent:'#ef4444', eye:'#fde047', pattern:'stripe', swim:'#06323a', em:0 },
+        trout:           { body:'sleek',     top:'#4d7c4f', mid:'#cbd5e1', bot:'#f8fafc', fin:'#fb7185', accent:'#ec4899', eye:'#fef08a', pattern:'rainbow', swim:'#052b2d', em:0 },
+        tilapia:         { body:'chunky',    top:'#4d5e3a', mid:'#849b68', bot:'#d9e2c8', fin:'#b91c1c', accent:'#364428', eye:'#fbbf24', pattern:'bars', swim:'#05241e', em:0 },
+        bass:            { body:'chunky',    top:'#166534', mid:'#4ade80', bot:'#ecfccb', fin:'#15803d', accent:'#143820', eye:'#f59e0b', pattern:'blotch', swim:'#042117', em:0 },
+        carp:            { body:'chunky',    top:'#b45309', mid:'#f59e0b', bot:'#fef3c7', fin:'#ef4444', accent:'#dc2626', eye:'#fef08a', pattern:'scales', swim:'#241b08', em:0 },
+        catfish:         { body:'catfish',   top:'#4a3525', mid:'#856144', bot:'#d6bfa6', fin:'#5c3d28', accent:'#facc15', eye:'#fef08a', pattern:'whiskers', swim:'#14120e', em:0 },
+        sand_trout:      { body:'chunky',    top:'#9a3412', mid:'#ea580c', bot:'#fed7aa', fin:'#7c2d12', accent:'#facc15', eye:'#22f7e0', pattern:'mineral', swim:'#29140c', em:1 },
+        dorado:          { body:'sleek',     top:'#b45309', mid:'#facc15', bot:'#fef9c3', fin:'#dc2626', accent:'#f97316', eye:'#fef08a', pattern:'gold', swim:'#261c07', em:0 },
+        rune_eel:        { body:'eel',       top:'#0f172a', mid:'#1e3a5f', bot:'#334155', fin:'#0891b2', accent:'#22f7e0', eye:'#cffafe', pattern:'runes', swim:'#04293a', em:1 },
+        pirarucu:        { body:'giant',     top:'#334155', mid:'#64748b', bot:'#cbd5e1', fin:'#991b1b', accent:'#ef4444', eye:'#fbbf24', pattern:'armor', swim:'#180c24', em:1 },
+        ether_manta:     { body:'manta',     top:'#1e3a8a', mid:'#38bdf8', bot:'#e0f2fe', fin:'#0284c7', accent:'#22f7e0', eye:'#fef08a', pattern:'manta', swim:'#0a244d', em:1 },
+        bronze_nautilus: { body:'nautilus',  top:'#78350f', mid:'#b45309', bot:'#d6b37c', fin:'#3b7068', accent:'#22f7e0', eye:'#cffafe', pattern:'nautilus', swim:'#2b1e10', em:1 },
+        abyss_lantern:   { body:'lantern',   top:'#1e1b4b', mid:'#312e81', bot:'#475569', fin:'#4338ca', accent:'#22f7e0', eye:'#fde047', pattern:'lantern', swim:'#0f1029', em:1 },
+        leviathan:       { body:'legendary', top:'#78350f', mid:'#eab308', bot:'#fef08a', fin:'#b91c1c', accent:'#22f7e0', eye:'#fef08a', pattern:'crest', swim:'#141a24', em:1 },
+        stone_guardian:  { body:'legendary', top:'#4c4a46', mid:'#8c7a6b', bot:'#b8a898', fin:'#6e5233', accent:'#22f7e0', eye:'#cffafe', pattern:'golem', swim:'#0c1e24', em:1 }
       };
       const cfg = specs[spId] || specs.lambari;
 
@@ -826,6 +829,90 @@ window.WildApp = window.WildApp || {};
           px(x, y + h - bH, w, bH, cBot);
           px(x + 2, y + tH, w - 4, 2, cTop);
         };
+
+        if (cfg.body === 'manta') {
+          // Diamond-winged Ether Manta with sweeping wingtips, cephalic horns & rune whip tail
+          px(4, 30 + wag, 16, 4, out);
+          px(18, 22, 28, 20, out);
+          px(24, 12 + finLift, 16, 40 - finLift * 2, out);
+          px(45, 25, 9, 14, out);
+          px(52, 23, 5, 4, out); px(52, 37, 5, 4, out);
+          if (silOnly) {
+            px(5, 31 + wag, 14, 2, '#1d3266');
+            px(20, 24, 25, 16, '#1d3266');
+            px(26, 14 + finLift, 12, 36 - finLift * 2, '#2d4b94');
+            return;
+          }
+          px(5, 31 + wag, 14, 2, cfg.fin);
+          px(6, 31 + wag, 4, 2, cfg.accent);
+          px(20, 24, 26, 16, cfg.mid);
+          px(26, 14 + finLift, 12, 36 - finLift * 2, cfg.top);
+          px(28, 17 + finLift, 8, 30 - finLift * 2, cfg.mid);
+          px(46, 27, 7, 10, cfg.bot);
+          px(52, 24, 4, 2, cfg.accent); px(52, 38, 4, 2, cfg.accent);
+          px(28, 29, 10, 6, '#0891b2'); px(30, 30, 6, 4, cfg.accent); px(32, 31, 2, 2, '#cffafe');
+          px(48, 27, 3, 3, cfg.eye); px(48, 34, 3, 3, cfg.eye);
+          return;
+        }
+
+        if (cfg.body === 'nautilus') {
+          // Spiral Bronze Nautilus shell + steampunk verdigris plates & articulated tentacles
+          px(8, 13, 32, 34, out);
+          px(13, 9, 22, 42, out);
+          for (let ti = 0; ti < 4; ti++) px(36, 20 + ti * 7 + (ti % 2 ? wag : -wag), 22, 4, out);
+          if (silOnly) {
+            px(10, 15, 28, 30, '#1d3266');
+            px(15, 11, 18, 38, '#2d4b94');
+            for (let ti = 0; ti < 4; ti++) px(38, 21 + ti * 7 + (ti % 2 ? wag : -wag), 18, 2, '#1d3266');
+            return;
+          }
+          px(10, 15, 28, 30, cfg.mid);
+          px(15, 11, 18, 38, cfg.top);
+          px(16, 17, 16, 22, cfg.bot);
+          px(19, 21, 10, 14, cfg.mid);
+          px(21, 24, 6, 8, '#0891b2'); px(22, 26, 4, 4, cfg.accent);
+          px(12, 22, 4, 4, cfg.fin); px(24, 13, 4, 4, cfg.fin);
+          for (let ti = 0; ti < 4; ti++) {
+            const ty = 21 + ti * 7 + (ti % 2 ? wag : -wag);
+            px(37, ty, 19, 2, ti % 2 === 0 ? cfg.bot : '#9c7853');
+            px(52, ty, 4, 2, cfg.accent);
+          }
+          px(37, 23, 5, 5, '#140b0e'); px(38, 24, 3, 3, cfg.eye);
+          return;
+        }
+
+        if (cfg.body === 'lantern') {
+          // Humpbacked Abyssal Lanternfish + toothed jaw + arching rune angler lure ahead of snout!
+          px(6, 25 + wag, 11, 14, out);
+          px(15, 19, 30, 26, out);
+          px(22, 13 + finLift, 12, 8, out);
+          // Arching antenna & bulb
+          px(38, 12, 16, 4, out);
+          px(52, 14, 4, 11, out);
+          px(50, 23, 8, 8, out);
+          if (silOnly) {
+            px(7, 27 + wag, 9, 10, '#1d3266');
+            px(17, 21, 26, 22, '#1d3266');
+            px(39, 13, 14, 2, '#2d4b94');
+            px(51, 24, 6, 6, '#2d4b94');
+            return;
+          }
+          px(7, 27 + wag, 9, 10, cfg.fin);
+          px(17, 21, 26, 22, cfg.mid);
+          px(17, 21, 26, 8, cfg.top);
+          px(17, 37, 26, 6, cfg.bot);
+          px(23, 15 + finLift, 10, 6, cfg.fin);
+          // Fangs & glowing abyssal eye
+          px(41, 35, 6, 7, '#140b0e');
+          px(42, 35, 2, 3, '#f8fafc'); px(45, 37, 2, 3, '#f8fafc');
+          px(35, 25, 5, 5, '#140b0e'); px(36, 26, 3, 3, cfg.eye);
+          // Arching illicium + bright cyan-gold rune lure bulb
+          px(39, 13, 14, 2, '#67e8f9');
+          px(53, 15, 2, 9, '#67e8f9');
+          px(51, 24, 6, 6, cfg.accent); px(52, 25, 4, 4, '#fef08a');
+          [22, 28, 34].forEach(ox => px(ox, 31, 3, 3, cfg.accent));
+          return;
+        }
 
         if (cfg.body === 'eel') {
           const segs = [
@@ -1083,6 +1170,7 @@ window.WildApp = window.WildApp || {};
           px(x + 14, y + h + 1 + finSway, 8, 5, '#d97706');
           px(x + 7, y + 4, 9, 8, '#f97316');
           px(x + 18, y + 6, 8, 5, '#fde047');
+          px(x + 21, y + 7, 3, 3, '#67e8f9');
           return;
         }
 
@@ -1115,6 +1203,57 @@ window.WildApp = window.WildApp || {};
           px(x + 4, y + 5, 17, 11, '#b91c1c');
           px(x + 6, y + 7, 13, 7, '#f87171');
           px(x + 24, y + 6, 11, 8, '#64748b');
+          px(x + 28, y + 8, 4, 4, '#fca5a5');
+          return;
+        }
+
+        if (spId === 'ether_manta') {
+          // Wide diamond manta wings + rune whip tail
+          px(3, 30 + wag, 16, 4, edgeCol);
+          px(17, 20, 28, 24, edgeCol);
+          px(23, 8 - finSway, 16, 48 + finSway * 2, edgeCol);
+          px(43, 24, 12, 16, edgeCol);
+          px(4, 31 + wag, 15, 2, '#0284c7');
+          px(5, 31 + wag, 5, 2, '#22f7e0');
+          px(19, 22, 26, 20, '#1e3a8a');
+          px(25, 10 - finSway, 12, 44 + finSway * 2, '#2563eb');
+          px(28, 15 - finSway, 6, 34 + finSway * 2, '#38bdf8');
+          px(44, 26, 9, 12, '#38bdf8');
+          px(52, 24, 4, 3, '#22f7e0'); px(52, 37, 4, 3, '#22f7e0');
+          px(28, 29, 9, 6, '#22f7e0'); px(31, 30, 4, 4, '#cffafe');
+          return;
+        }
+
+        if (spId === 'bronze_nautilus') {
+          // Round spiral bronze shell + 4 undulating tentacles
+          px(9, 15, 30, 34, edgeCol);
+          px(14, 11, 20, 42, edgeCol);
+          [20, 27, 34, 41].forEach((ty, i) => px(37, ty + (i % 2 ? wag : -wag), 21, 4, edgeCol));
+          px(11, 17, 26, 30, '#8f5216');
+          px(16, 13, 16, 38, '#b46b22');
+          px(17, 19, 14, 24, '#d9964e');
+          px(20, 25, 8, 12, '#0891b2'); px(22, 27, 4, 8, '#22f7e0');
+          [21, 28, 35, 42].forEach((ty, i) => {
+            px(38, ty + (i % 2 ? wag : -wag), 18, 2, '#e7c89b');
+            px(52, ty + (i % 2 ? wag : -wag), 4, 2, '#22f7e0');
+          });
+          return;
+        }
+
+        if (spId === 'abyss_lantern') {
+          // Chubby indigo abyssal body + glowing lantern rune bobbing ahead of jaws
+          const x = 13, y = 20, w = 28, h = 24;
+          px(x - 10, y + 4 + wag, 11, 16, edgeCol);
+          px(x - 2, y - 2, w + 6, h + 4, edgeCol);
+          px(x + w, 29, 18, 6, edgeCol);
+          px(x - 9, y + 5 + wag, 9, 14, '#4338ca');
+          px(x, y, w, h, '#1e1b4b');
+          px(x + 4, y - 1, w - 8, h + 2, '#312e81');
+          px(x + 12, y - 6 - finSway, 7, 5, '#4f46e5');
+          px(x + 12, y + h + 1 + finSway, 7, 5, '#4f46e5');
+          [8, 16].forEach(ox => px(x + ox, y + 8, 4, 8, '#67e8f9'));
+          px(x + w + 1, 31, 11, 2, '#67e8f9');
+          px(x + w + 10, 28, 7, 8, '#22f7e0'); px(x + w + 12, 30, 3, 4, '#fef08a');
           return;
         }
 
@@ -1292,7 +1431,7 @@ window.WildApp = window.WildApp || {};
     }, false);
 
     const fishAssets = {};
-    ['lambari', 'trout', 'tilapia', 'bass', 'carp', 'catfish', 'sand_trout', 'dorado', 'rune_eel', 'pirarucu', 'leviathan', 'stone_guardian']
+    ['lambari', 'trout', 'tilapia', 'bass', 'carp', 'catfish', 'sand_trout', 'dorado', 'rune_eel', 'pirarucu', 'ether_manta', 'bronze_nautilus', 'abyss_lantern', 'leviathan', 'stone_guardian']
       .forEach(id => { fishAssets[id] = makeFishSpeciesAssets(id); });
 
     const heroCharge1 = makeHeroSprite('CHARGE1');

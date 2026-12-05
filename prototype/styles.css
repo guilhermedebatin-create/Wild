@@ -1554,3 +1554,108 @@ button {
   0%, 100% { box-shadow: 0 0 8px rgba(52, 211, 153, 0.35); }
   50% { box-shadow: 0 0 18px rgba(52, 211, 153, 0.85); }
 }
+
+/* Target Fish Focus, Interest Bar & Ordered Technique Steps */
+.target-fish-hud {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: rgba(6, 13, 34, 0.92);
+  border: 1px solid rgba(201, 143, 58, 0.55);
+}
+
+.target-fish-hud.hidden {
+  display: none;
+}
+
+.tf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.tf-tier-tag {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tf-tier-comum   { background: rgba(56, 189, 248, 0.25); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.6); }
+.tf-tier-raro    { background: rgba(245, 158, 11, 0.28); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.72); }
+.tf-tier-unico   { background: rgba(168, 85, 247, 0.30); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.78); }
+.tf-tier-lendario{ background: rgba(20, 184, 166, 0.34); color: #99f6e4; border: 1px solid rgba(45, 212, 191, 0.85); box-shadow: 0 0 6px rgba(45, 212, 191, 0.45); }
+
+.tf-name-txt {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 78px;
+}
+
+.tf-int-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tf-int-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  overflow: hidden;
+}
+
+.tf-int-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #34d399, #fde047);
+  transition: width 0.12s linear;
+}
+
+.tf-int-pct {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #67e8f9;
+  min-width: 24px;
+  text-align: right;
+}
+
+.tech-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tech-order-list.hidden {
+  display: none;
+}
+
+.tech-pill-curr {
+  border-color: #fde047;
+  background: rgba(161, 98, 7, 0.55);
+  color: #fef9c3;
+  box-shadow: 0 0 7px rgba(250, 204, 21, 0.52);
+}
+
+.tech-pill-done {
+  border-color: rgba(52, 211, 153, 0.78);
+  background: rgba(6, 95, 70, 0.48);
+  color: #a7f3d0;
+}
+
+.tech-pill-next {
+  opacity: 0.62;
+}

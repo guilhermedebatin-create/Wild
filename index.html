@@ -86,6 +86,16 @@
           <div class="hud-bottom-left">
             <div id="leftMetersDock" class="left-meters-dock hidden">
               <span id="techLevelBadge" class="tech-lv-badge tech-lv-0 vmeter-tech">TECH 0</span>
+              <div id="targetFishHud" class="target-fish-hud hidden">
+                <div class="tf-head">
+                  <span id="tfTierTag" class="tf-tier-tag tf-tier-comum">COMUM</span>
+                  <span id="tfNameTxt" class="tf-name-txt">Peixe</span>
+                </div>
+                <div class="tf-int-row">
+                  <div class="tf-int-track"><div id="tfIntFill" class="tf-int-fill" style="width: 0%"></div></div>
+                  <span id="tfIntPct" class="tf-int-pct">0%</span>
+                </div>
+              </div>
               <div class="left-meters-body">
                 <div class="left-meters-cols">
                   <div id="tensionCol" class="vmeter-col">
@@ -105,10 +115,13 @@
                 </div>
                 <div id="techStrip" class="tech-strip">
                   <div id="techSyncHint" class="tech-sync-hint">INICIE</div>
-                  <div id="techRowTwitch" class="tech-pill"><span>⚡</span><b>A↔D</b></div>
-                  <div id="techRowDouble" class="tech-pill"><span>⬆️</span><b>W→W</b></div>
-                  <div id="techRowDrop" class="tech-pill"><span>⬇️</span><b>S→S</b></div>
-                  <div id="techRowStopGo" class="tech-pill"><span>🌊</span><b>ESP</b></div>
+                  <div id="techGenericList" class="tech-order-list">
+                    <div id="techRowTwitch" class="tech-pill"><span>⚡</span><b>A↔D</b></div>
+                    <div id="techRowDouble" class="tech-pill"><span>⬆️</span><b>W→W</b></div>
+                    <div id="techRowDrop" class="tech-pill"><span>⬇️</span><b>S→S</b></div>
+                    <div id="techRowStopGo" class="tech-pill"><span>🌊</span><b>ESP</b></div>
+                  </div>
+                  <div id="techSeqList" class="tech-order-list hidden"></div>
                 </div>
               </div>
             </div>
