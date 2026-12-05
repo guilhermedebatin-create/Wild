@@ -785,11 +785,11 @@ window.WildApp = window.WildApp || {};
     const techStopGo = makeTex(32, (g, s) => {
       g.clearRect(0, 0, s, s);
       g.fillStyle = '#140b0e';
-      g.fillRect(4, 11, 24, 10); g.fillRect(9, 7, 14, 18);
+      g.fillRect(3, 12, 8, 8); g.fillRect(12, 16, 8, 10); g.fillRect(21, 12, 8, 8);
+      g.fillRect(7, 8, 18, 6);
       g.fillStyle = '#ffffff';
-      g.fillRect(6, 13, 20, 5); g.fillRect(11, 9, 10, 13);
-      g.fillStyle = '#140b0e';
-      g.fillRect(13, 13, 6, 5);
+      g.fillRect(5, 14, 4, 4); g.fillRect(14, 18, 4, 6); g.fillRect(23, 14, 4, 4);
+      g.fillRect(9, 10, 14, 3);
     }, false);
 
     function makeFishSpeciesAssets(spId) {

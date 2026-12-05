@@ -646,7 +646,7 @@ button {
   flex-direction: column;
   justify-content: space-between;
   gap: 3px;
-  width: 66px;
+  min-width: 136px;
 }
 
 .tech-sync-hint {
@@ -654,7 +654,7 @@ button {
   font-size: 8.5px;
   font-weight: 800;
   text-align: center;
-  padding: 2px 3px;
+  padding: 2px 4px;
   border-radius: 4px;
   background: var(--win-sub);
   border: 1px solid rgba(201, 143, 58, 0.52);
@@ -685,14 +685,73 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 2px 5px;
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 8.5px;
   border: 1px solid rgba(201, 143, 58, 0.35);
   background: var(--win-sub);
   color: var(--muted);
   transition: opacity 0.12s, border-color 0.12s, background 0.12s;
+}
+
+.tech-pill-name {
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 8.5px;
+  letter-spacing: 0.01em;
+}
+
+.tech-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tech-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+  transition: transform 0.12s, background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
+}
+
+.tech-key-hit {
+  background: rgba(16, 185, 129, 0.78);
+  border-color: #6ee7b7;
+  color: #ecfdf5;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.75);
+  transform: translateY(-0.5px);
+}
+
+.tech-key-next {
+  background: rgba(234, 179, 8, 0.35);
+  border-color: #fde047;
+  color: #fef08a;
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.6);
+  animation: keyNextPulse 1.05s ease-in-out infinite;
+}
+
+.tech-key-wait {
+  opacity: 0.55;
+}
+
+@keyframes keyNextPulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(250, 204, 21, 0.45); }
+  50% { box-shadow: 0 0 9px rgba(250, 204, 21, 0.95); }
 }
 
 .tech-pill-avail {
@@ -1600,7 +1659,7 @@ button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 78px;
+  max-width: 122px;
 }
 
 .tf-int-row {
@@ -1658,4 +1717,26 @@ button {
 
 .tech-pill-next {
   opacity: 0.62;
+}
+
+.bestiary-seq {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.bestiary-seq-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: #cbd5e1;
 }
