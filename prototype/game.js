@@ -1147,57 +1147,6 @@ window.WildApp = window.WildApp || {};
   }
 
   function updateTechHUD() {
-    const lv = game.tech.level;
-    const badge = document.getElementById('techLevelBadge');
-    if (badge) {
-      badge.innerText = lv === 4 ? 'TECH 4 ★' : `TECH ${lv}`;
-      badge.className = `tech-lv-badge tech-lv-${lv} vmeter-tech`;
-    }
-
-    const tf = game.targetFish && game.fishes.includes(game.targetFish) ? game.targetFish : null;
-    const tfHud = document.getElementById('targetFishHud');
-    const seqList = document.getElementById('techSeqList');
-    const queue = getActiveTechQueue();
-
-    if (tf && tfHud) {
-      tfHud.classList.remove('hidden');
-      const tMap = { COMUM: 'tf-tier-comum', RARO: 'tf-tier-raro', ÚNICO: 'tf-tier-unico', LENDÁRIO: 'tf-tier-lendario' };
-      const tierEl = document.getElementById('tfTierTag');
-      tierEl.innerText = tf.sp.type;
-      tierEl.className = `tf-tier-tag ${tMap[tf.sp.type] || 'tf-tier-comum'}`;
-      document.getElementById('tfNameTxt').innerText = tf.sp.name;
-      const intPct = Math.round(Math.max(0, Math.min(1, tf.interest || 0)) * 100);
-      document.getElementById('tfIntFill').style.width = `${intPct}%`;
-      document.getElementById('tfIntPct').innerText = `${intPct}%`;
-    } else if (tfHud) {
-      tfHud.classList.add('hidden');
-    }
-
-    // Left Queue Dock: ONLY technique names in execution order (1st = next required)
-    if (seqList) {
-      const sig = `${tf ? tf.sp.id : 'FREE'}|${queue.join(',')}`;
-      if (seqList.dataset.sig !== sig) {
-        const shifted = seqList.dataset.sig && seqList.dataset.sig !== sig;
-        seqList.dataset.sig = sig;
-        seqList.innerHTML = '';
-        if (queue.length === 0) {
-          const readyEl = document.createElement('div');
-          readyEl.className = 'tech-ready-pill tech-pill-slide';
-          readyEl.innerText = 'PRONTO!';
-          seqList.appendChild(readyEl);
-        } else {
-          queue.forEach((styleKey, offset) => {
-            const pillCfg = TECH_PILLS.find(p => p.key === styleKey) || TECH_PILLS[0];
-            const curr = offset === 0;
-            const el = document.createElement('div');
-            el.className = `tech-queue-item${curr ? ' tech-queue-curr' : ' tech-queue-next'}${shifted ? ' tech-pill-slide' : ''}`;
-            el.innerText = pillCfg.name;
-            seqList.appendChild(el);
-          });
-        }
-      }
-    }
-
     // Center Horizontal Combo Box: exact keys needed right now
     updateSincBarHUD();
   }
@@ -1455,8 +1404,7 @@ window.WildApp = window.WildApp || {};
       catchIcon.classList.add('hidden');
     }
     const showFishHud = (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE');
-    const showLeftMeters = showFishHud || game.state === 'FIGHTING';
-    document.getElementById('leftMetersDock').classList.toggle('hidden', !showLeftMeters);
+    document.getElementById('leftMetersDock').classList.toggle('hidden', game.state !== 'FIGHTING');
     document.getElementById('tensionCol').classList.toggle('vmeter-dim', game.state !== 'FIGHTING');
     if (game.state !== 'FIGHTING') {
       const tf = document.getElementById('tensionFill');
@@ -1464,7 +1412,6 @@ window.WildApp = window.WildApp || {};
       tf.className = 'vmeter-fill bg-emerald';
     }
     document.getElementById('sonarDock').classList.toggle('hidden', !(showFishHud && game.showSonar));
-    document.getElementById('techStrip').classList.toggle('hidden', game.state === 'FIGHTING');
     document.getElementById('btnQuickRecast').classList.toggle('hidden', !(game.rodEquipped && (game.state === 'FISHING' || game.state === 'FAKE_BITE')));
     updateSincBarHUD();
     if (showFishHud) updateDepthHUD();
