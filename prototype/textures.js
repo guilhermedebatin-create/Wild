@@ -2,10 +2,12 @@ window.WildApp = window.WildApp || {};
 
 (function () {
   function createTextures(gl) {
-    function makeTex(size, fn, repeat = true) {
+    function makeTexRect(w, h, fn, repeat = false, withUrl = false) {
       const c = document.createElement('canvas');
-      c.width = size; c.height = size;
-      fn(c.getContext('2d'), size);
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      fn(g, w, h);
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
@@ -13,7 +15,15 @@ window.WildApp = window.WildApp || {};
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      return t;
+      return withUrl ? { tex: t, url: c.toDataURL() } : t;
+    }
+
+    function makeTex(size, fn, repeat = true) {
+      return makeTexRect(size, size, (g, w) => fn(g, w), repeat, false);
+    }
+
+    function makeTexWithUrl(size, fn, repeat = false) {
+      return makeTexRect(size, size, (g, w) => fn(g, w), repeat, true);
     }
 
     const sand = makeTex(64, (g, s) => {
