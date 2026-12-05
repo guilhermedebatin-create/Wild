@@ -208,11 +208,26 @@ window.WildApp = window.WildApp || {};
       pushBox(pierD, 3.24, 1.38, rz, 0.62, 0.10, 0.10, 0.5);
       pushBox(pierD, 3.80, 1.68, rz, 0.62, 0.10, 0.10, 0.5);
     });
+    // North & South Lookouts (Mirantes z=-4.50 & z=4.10) connecting camp plateau to new waterfront fishing spots
+    [-4.50, 4.10].forEach(mz => {
+      pushBox(pierD, 2.05, 0.45, mz, 1.80, 0.18, 1.25, 0.5);
+      pushBox(pierD, 1.28, -0.44, mz - 0.50, 0.20, 2.20, 0.20, 0.5);
+      pushBox(pierD, 1.28, -0.44, mz + 0.50, 0.20, 2.20, 0.20, 0.5);
+      pushBox(pierD, 2.82, -0.44, mz - 0.50, 0.20, 2.20, 0.20, 0.5);
+      pushBox(pierD, 2.82, -0.44, mz + 0.50, 0.20, 2.20, 0.20, 0.5);
+      [
+        [3.07, 0.58, 0.22], [3.30, 0.74, 0.22], [3.53, 0.89, 0.22], [3.76, 1.05, 0.22], [3.98, 1.19, 0.22]
+      ].forEach(([sx, sy, sh]) => {
+        pushBox(pierD, sx, sy, mz, 0.24, sh, 1.20, 0.5);
+      });
+      pushBox(pierD, 3.00, 0.88, mz - 0.58, 0.09, 0.72, 0.09, 0.5);
+      pushBox(pierD, 3.00, 0.88, mz + 0.58, 0.09, 0.72, 0.09, 0.5);
+    });
     const pier = createMesh(pierD.pos, pierD.norm, pierD.uv, pierD.em);
 
     // Braided ropes around T-pier bollards & handrail lashings + shoreline base stones
     const pierRopeD = { pos:[], norm:[], uv:[], em:[] };
-    [[0.65, -2.35], [0.65, 2.35], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85]].forEach(([bx, bz]) => {
+    [[0.65, -2.35], [0.65, 2.35], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85], [1.28, -5.00], [1.28, -4.00], [1.28, 3.60], [1.28, 4.60]].forEach(([bx, bz]) => {
       pushBox(pierRopeD, bx, 0.61, bz, 0.29, 0.08, 0.29, 1.0);
       pushBox(pierRopeD, bx, 0.42, bz, 0.27, 0.07, 0.27, 1.0);
     });
@@ -310,6 +325,20 @@ window.WildApp = window.WildApp || {};
     pushBox(fireLogsD, 5.75, 1.50, 0.65, 0.54, 0.11, 0.16, 0.8);
     const campfireStone = createMesh(fireStoneD.pos, fireStoneD.norm, fireStoneD.uv, fireStoneD.em);
     const campfireLogs = createMesh(fireLogsD.pos, fireLogsD.norm, fireLogsD.uv, fireLogsD.em);
+
+    // Suspended Cooking Cauldron & Tripod over Campfire (5.75, 1.31, 0.65)
+    const tripodD = { pos:[], norm:[], uv:[], em:[] };
+    pushRotatedBox(tripodD, 5.75 - 0.25, 1.88, 0.65 - 0.22, 0.06, 1.25, 0.06, 0.20, 0, -0.22, 0.6);
+    pushRotatedBox(tripodD, 5.75 + 0.25, 1.88, 0.65 - 0.22, 0.06, 1.25, 0.06, 0.20, 0,  0.22, 0.6);
+    pushRotatedBox(tripodD, 5.75,        1.88, 0.65 + 0.28, 0.06, 1.25, 0.06, -0.24, 0, 0.0, 0.6);
+    pushBox(tripodD, 5.75, 2.38, 0.65, 0.16, 0.12, 0.16, 0.8);
+    pushBox(tripodD, 5.75, 2.15, 0.65, 0.04, 0.42, 0.04, 0.8);
+    const campfireTripod = createMesh(tripodD.pos, tripodD.norm, tripodD.uv, tripodD.em);
+
+    const potD = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(potD, 5.75, 1.68, 0.65, 0.24, 0.24, 0.28, 0.28, 0.28, 8, 0.2, 0.8);
+    pushPrism(potD, 5.75, 1.96, 0.65, 0.29, 0.29, 0.25, 0.25, 0.06, 8, 0.2, 0.8);
+    const campfirePot = createMesh(potD.pos, potD.norm, potD.uv, potD.em);
 
     // Wild ARMs 2 Golem/Automaton Shopkeeper (local space around 0,0,0, +Z forward)
     const roboBodyD = { pos:[], norm:[], uv:[], em:[] };
@@ -506,7 +535,20 @@ window.WildApp = window.WildApp || {};
     pushBox(abyssD, -15.2, -0.24, 0.5, 1.05, 0.24, 2.85, 0.6);
     pushBox(abyssD, -14.5, -0.44, 0.5, 0.95, 0.24, 2.65, 0.6);
     pushBox(abyssD, -13.8, -0.64, 0.5, 0.85, 0.24, 2.45, 0.6);
+    pushRotatedBox(abyssD, -15.35, 2.25, 0.5, 0.52, 0.48, 8.9, 0.04, 0.05, -0.08, 0.45);
     const abyssRuins = createMesh(abyssD.pos, abyssD.norm, abyssD.uv, abyssD.em);
+
+    // Luminous Ether Crystals scattered along Ruins Abyss & Golem Sanctuary
+    const crysD = { pos:[], norm:[], uv:[], em:[] };
+    [
+      [-14.2, 0.04, -3.4, 0.22, 0.85, 0.14], [-14.0, 0.04, -3.15, 0.14, 0.55, -0.22],
+      [-14.8, 0.04,  3.8, 0.24, 0.92, -0.16], [-14.5, 0.04,  3.55, 0.15, 0.58,  0.20],
+      [-11.8, -0.10, 1.8, 0.20, 0.72, 0.12],
+      [-5.2,  0.15, -6.2, 0.22, 0.80, -0.15], [-1.8, 0.15, -6.8, 0.20, 0.74, 0.18]
+    ].forEach(([cx, cy, cz, rad, h, tilt]) => {
+      pushPrism(crysD, cx, cy, cz, rad, rad * 0.9, 0.03, 0.03, h, 5, cx + cz + tilt, 0.8, 1.0);
+    });
+    const etherCrystals = createMesh(crysD.pos, crysD.norm, crysD.uv, crysD.em);
 
     // 5. Continuous Shoreline & Base Foam Ribbons
     const sFoamD = { pos:[], norm:[], uv:[], em:[] };
@@ -596,10 +638,28 @@ window.WildApp = window.WildApp || {};
     pushBox(guildPoleD, 8.85, 3.43, 1.15, 0.14, 0.14, 0.14, 1.0);
     const guildPole = createMesh(guildPoleD.pos, guildPoleD.norm, guildPoleD.uv, guildPoleD.em);
 
+    // Filgaia Windmill at camp south edge (6.85, 1.31, 4.85), rotating blades at (6.42, 4.15, 4.85)
+    const wmTowerD = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(wmTowerD, 6.85, 1.31, 4.85, 0.56, 0.56, 0.36, 0.36, 3.20, 6, 0.25, 0.5);
+    pushBox(wmTowerD, 6.85, 4.55, 4.85, 0.84, 0.20, 0.84, 0.7);
+    pushBox(wmTowerD, 6.52, 4.15, 4.85, 0.42, 0.16, 0.16, 0.8);
+    const windmillTower = createMesh(wmTowerD.pos, wmTowerD.norm, wmTowerD.uv, wmTowerD.em);
+
+    const wmBladesD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(wmBladesD, 0, 0, 0, 0.20, 0.20, 0.18, 0.8);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2;
+      const sx = Math.cos(ang), sy = Math.sin(ang);
+      pushRotatedBox(wmBladesD, sx * 0.75, sy * 0.75, 0.02, 1.45, 0.24, 0.04, 0, 0, ang, 0.8);
+    }
+    const windmillBlades = createMesh(wmBladesD.pos, wmBladesD.norm, wmBladesD.uv, wmBladesD.em);
+
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       cacti, trunks, leaves, water,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
+      campfireTripod, campfirePot,
+      windmillTower, windmillBlades, etherCrystals,
       flameQuad: pushQuad(0.88, 1.05, 1.0),
       robotBody, robotGlow, robotScarf,
       waterfallRuins, golemPit, golemDoorL, golemDoorR,
