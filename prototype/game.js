@@ -122,6 +122,7 @@ window.WildApp = window.WildApp || {};
     player: {
       x: 1.65, y: 0.54, z: 0.05, facing: 1,
       walkPhase: 0, lastStepIdx: 0, moving: false,
+      vx: 0, vz: 0, speed: 0, lean: 0, stuckTimer: 0, bestTargetD: Infinity,
       moveTarget: null, pendingInteract: null
     },
     upgrades: { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0 },
@@ -240,7 +241,8 @@ window.WildApp = window.WildApp || {};
   function getCameraPose(t = 0, sx = 0, sy = 0) {
     let ex, ey, ez, tx, ty, tz, fx, fy, fz;
     if (fpMode) {
-      const headBob = (!game.rodEquipped && game.player.moving) ? Math.sin(game.player.walkPhase * 2) * 0.045 : Math.sin(t * 1.8) * 0.012;
+      const spdNorm = !game.rodEquipped ? Math.min(1, (game.player.speed || 0) / 3.35) : 0;
+      const headBob = Math.sin(game.player.walkPhase * 2) * 0.042 * spdNorm + Math.sin(t * 1.8) * 0.012 * (1 - spdNorm);
       ex = game.player.x + sx;
       ey = game.player.y + 1.38 + headBob + sy;
       ez = game.player.z;
@@ -910,12 +912,18 @@ window.WildApp = window.WildApp || {};
     return 0.54 + ((x - 2.95) / 1.10) * 0.77;
   }
 
+  function isModalOpen() {
+    return !document.getElementById('modalOverlay').classList.contains('hidden');
+  }
+
   function getActiveInteract() {
     if (game.rodEquipped || game.state !== 'IDLE') return null;
     const dRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
-    if (dRobot < 2.9) return 'robot';
     const dFire = Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z);
-    if (dFire < 2.6) return 'campfire';
+    const okRobot = dRobot < 2.9, okFire = dFire < 2.6;
+    if (okRobot && okFire) return (dRobot - 0.3) <= dFire ? 'robot' : 'campfire';
+    if (okRobot) return 'robot';
+    if (okFire) return 'campfire';
     return null;
   }
 
@@ -1075,48 +1083,100 @@ window.WildApp = window.WildApp || {};
     return { x: Math.max(-16.0, Math.min(0.1, x)), z: Math.max(-9.2, Math.min(9.2, z)) };
   }
 
+  // Walkable areas: T-pier head, gangway/stairs and the camp plateau (union of rectangles).
+  const WALK_RECTS = [
+    { id: 'pier', minX: 0.72, maxX: 2.05, minZ: -2.18, maxZ: 2.18 },
+    { id: 'gangway', minX: 2.05, maxX: 4.15, minZ: -0.82, maxZ: 0.82 },
+    { id: 'camp', minX: 4.15, maxX: 9.7, minZ: -5.2, maxZ: 5.8 }
+  ];
+  const PLAYER_OBSTACLES = [
+    [BUCKET_POS.x, BUCKET_POS.z, 0.40],
+    [0.65, -2.35, 0.22], [0.65, 2.35, 0.22], [1.90, -2.35, 0.22], [1.90, 2.35, 0.22],
+    [CAMPFIRE_POS.x, CAMPFIRE_POS.z, 0.88],
+    [ROBOT_POS.x, ROBOT_POS.z, 0.72],
+    [8.75, -2.25, 1.55],
+    [8.65, -0.25, 0.48],
+    [4.6, -3.5, 0.45],
+    [7.8, 4.4, 0.45],
+    [4.4, 5.2, 0.45],
+    [6.2, -4.4, 0.65],
+    [9.6, 3.0, 0.65],
+    [7.2, 5.8, 0.65]
+  ];
+
+  function walkRegionOf(x) { return x < 2.05 ? 0 : (x < 4.15 ? 1 : 2); }
+
+  function projectToWalkable(x, z) {
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < WALK_RECTS.length; i++) {
+      const r = WALK_RECTS[i];
+      const px = Math.max(r.minX, Math.min(r.maxX, x));
+      const pz = Math.max(r.minZ, Math.min(r.maxZ, z));
+      const d = (px - x) * (px - x) + (pz - z) * (pz - z);
+      if (d < bestD) { bestD = d; best = { x: px, z: pz }; }
+    }
+    return best;
+  }
+
+  function isWalkable(x, z) {
+    for (let i = 0; i < WALK_RECTS.length; i++) {
+      const r = WALK_RECTS[i];
+      if (x >= r.minX - 1e-4 && x <= r.maxX + 1e-4 && z >= r.minZ - 1e-4 && z <= r.maxZ + 1e-4) return true;
+    }
+    return false;
+  }
+
   function clampPlayerPos(nx, nz) {
+    const px = game.player.x, pz = game.player.z;
     let x = nx, z = nz;
-    if (game.player.x >= 4.15 && Math.abs(z) > 0.85) x = Math.max(4.15, x);
-    if (x < 4.15) {
-      x = Math.max(0.72, Math.min(4.15, x));
-      if (x < 2.05) z = Math.max(-2.15, Math.min(2.15, z));
-      else z = Math.max(-0.82, Math.min(0.82, z));
-    } else {
-      x = Math.max(4.15, Math.min(9.7, x));
-      z = Math.max(-5.2, Math.min(5.8, z));
-    }
-    const obstacles = [
-      [2.35, 0.55, 0.45],
-      [CAMPFIRE_POS.x, CAMPFIRE_POS.z, 0.88],
-      [ROBOT_POS.x, ROBOT_POS.z, 0.72],
-      [8.75, -2.25, 1.55],
-      [8.65, -0.25, 0.48],
-      [4.6, -3.5, 0.45],
-      [7.8, 4.4, 0.45],
-      [4.4, 5.2, 0.45],
-      [6.2, -4.4, 0.65],
-      [9.6, 3.0, 0.65],
-      [7.2, 5.8, 0.65]
-    ];
-    for (let i = 0; i < obstacles.length; i++) {
-      const [ox, oz, rad] = obstacles[i];
-      const dx = x - ox, dz = z - oz;
-      const dist = Math.hypot(dx, dz);
-      if (dist < rad) {
-        const inv = dist > 0.001 ? 1 / dist : 1;
-        x = ox + (dist > 0.001 ? dx * inv : 0) * rad;
-        z = oz + (dist > 0.001 ? dz * inv : 1) * rad;
+    const stepX = nx - px;
+    // Beveled funnels: slide sideways into the narrow gangway instead of snagging on its corners.
+    const funnel = (edgeX, movingIn) => {
+      const az = Math.abs(z);
+      if (movingIn && az > 0.82 && az < 1.12 && Math.abs(x - edgeX) < 0.18) {
+        const push = Math.max(0.012, Math.abs(stepX) * 1.15);
+        z = Math.sign(z) * Math.max(0.80, az - push);
       }
-    }
-    if (x < 4.15) {
-      x = Math.max(0.72, Math.min(4.15, x));
-      z = Math.max(-0.82, Math.min(0.82, z));
-    } else {
-      x = Math.max(4.15, Math.min(9.7, x));
-      z = Math.max(-5.2, Math.min(5.8, z));
+    };
+    funnel(2.05, stepX > 0 && px <= 2.06);
+    funnel(4.15, stepX < 0 && px >= 4.14);
+
+    let p = projectToWalkable(x, z);
+    x = p.x; z = p.z;
+
+    const mvx = nx - px, mvz = nz - pz, mvLen = Math.hypot(mvx, mvz);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < PLAYER_OBSTACLES.length; i++) {
+        const [ox, oz, rad] = PLAYER_OBSTACLES[i];
+        const dx = x - ox, dz = z - oz;
+        const dist = Math.hypot(dx, dz);
+        if (dist >= rad) continue;
+        const nxn = dist > 0.001 ? dx / dist : 0, nzn = dist > 0.001 ? dz / dist : -1;
+        const sx0 = ox + nxn * rad, sz0 = oz + nzn * rad;
+        const tx = -nzn, tz = nxn;
+        const tDot = tx * mvx + tz * mvz;
+        let sgn = tDot >= 0 ? 1 : -1;
+        // Prefer the tangent side whose clearance past the obstacle stays comfortably inside walkable ground.
+        const clear = s => isWalkable(ox + tx * s * (rad + 0.12), oz + tz * s * (rad + 0.12)) && isWalkable(sx0 + tx * s * 0.35, sz0 + tz * s * 0.35);
+        if (!clear(sgn) && clear(-sgn)) sgn = -sgn;
+        // Only glide on genuine step-sized motions (not teleports); cap glide to step size.
+        const glide = (pass === 0 && mvLen <= 0.5) ? Math.min(0.25, Math.max(Math.abs(tDot), mvLen * 0.72)) : 0;
+        x = sx0 + tx * sgn * glide; z = sz0 + tz * sgn * glide;
+      }
+      p = projectToWalkable(x, z);
+      x = p.x; z = p.z;
     }
     return { x, z };
+  }
+
+  // Click-to-move routing through the gangway throats so paths never snag on pier corners.
+  function getSteerTarget(tx, tz) {
+    const pr = walkRegionOf(game.player.x), tr = walkRegionOf(tx);
+    if (pr === tr) return { x: tx, z: tz };
+    if (pr === 2 && tr < 2) return { x: 4.0, z: Math.max(-0.55, Math.min(0.55, game.player.z * 0.2)) };
+    if (pr === 0 && tr > 0) return { x: 2.2, z: Math.max(-0.55, Math.min(0.55, game.player.z * 0.2)) };
+    if (pr === 1 && tr === 0) return Math.abs(game.player.z) <= 0.82 ? { x: 1.9, z: Math.max(-0.75, Math.min(0.75, tz)) } : { x: tx, z: tz };
+    return { x: tx, z: tz };
   }
 
   function getCamRay(clientX, clientY) {
@@ -1157,31 +1217,46 @@ window.WildApp = window.WildApp || {};
 
   function raycastExploration(clientX, clientY) {
     const ray = getCamRay(clientX, clientY);
-    if (raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95) !== null) {
+    const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95);
+    const tFire = raySphere(ray, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.35, CAMPFIRE_POS.z, 0.85);
+    if (tRobot !== null && (tFire === null || tRobot <= tFire)) {
       return { hitType: 'robot', x: ROBOT_POS.x - 1.05, z: ROBOT_POS.z + 0.45 };
     }
-    if (raySphere(ray, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.35, CAMPFIRE_POS.z, 0.85) !== null) {
+    if (tFire !== null) {
       return { hitType: 'campfire', x: CAMPFIRE_POS.x - 1.15, z: CAMPFIRE_POS.z };
     }
-    if (ray.dy < -0.04) {
+    let best = null, bestT = Infinity;
+    const consider = (tHit, hit) => { if (tHit > 0 && tHit < 65 && tHit < bestT) { bestT = tHit; best = hit; } };
+    if (Math.abs(ray.dy) > 1e-4) {
       const tPlat = (1.31 - ray.ey) / ray.dy;
-      if (tPlat > 0 && tPlat < 65) {
+      if (tPlat > 0 && tPlat < 65 && ray.dy < -0.02) {
         const px = ray.ex + tPlat * ray.dx, pz = ray.ez + tPlat * ray.dz;
         if (px >= 4.05 && px <= 10.2 && pz >= -5.6 && pz <= 6.2) {
-          return { hitType: 'walk', x: px, y: 1.31, z: pz };
+          consider(tPlat, { hitType: 'walk', x: px, y: 1.31, z: pz });
         }
       }
       const tPier = (0.54 - ray.ey) / ray.dy;
-      if (tPier > 0 && tPier < 65) {
+      if (tPier > 0 && tPier < 65 && ray.dy < -0.02) {
         const px = ray.ex + tPier * ray.dx, pz = ray.ez + tPier * ray.dz;
         const onTHead = px >= 0.45 && px <= 2.10 && pz >= -2.5 && pz <= 2.5;
-        const onGangway = px >= 2.0 && px <= 4.10 && pz >= -1.05 && pz <= 1.05;
+        const onGangway = px >= 2.0 && px <= 2.98 && pz >= -1.05 && pz <= 1.05;
         if (onTHead || onGangway) {
-          return { hitType: 'walk', x: px, y: getTerrainY(px), z: pz };
+          consider(tPier, { hitType: 'walk', x: px, y: getTerrainY(px), z: pz });
         }
       }
     }
-    return null;
+    // Sloped stair plane y = 0.54 + 0.7 * (x - 2.95) for x in [2.95, 4.05]
+    const stairDenom = ray.dy - 0.7 * ray.dx;
+    if (Math.abs(stairDenom) > 1e-4) {
+      const tStair = (0.54 - ray.ey + 0.7 * (ray.ex - 2.95)) / stairDenom;
+      if (tStair > 0 && tStair < 65) {
+        const px = ray.ex + tStair * ray.dx, pz = ray.ez + tStair * ray.dz;
+        if (px >= 2.95 && px <= 4.05 && Math.abs(pz) <= 1.05) {
+          consider(tStair, { hitType: 'walk', x: px, y: getTerrainY(px), z: pz });
+        }
+      }
+    }
+    return best;
   }
 
   function drawRobotPortrait() {
@@ -1572,9 +1647,18 @@ window.WildApp = window.WildApp || {};
       game.player.moveTarget = null;
       game.player.pendingInteract = null;
       game.player.moving = false;
+      game.player.vx = 0; game.player.vz = 0; game.player.speed = 0;
       game.player.facing = 1;
       Audio.playRodToggle(true);
       flashVignette('#fbbf24', 0.25);
+      if (fpMode) {
+        fpYaw = 1.38; fpPitch = -0.30;
+      } else {
+        game.savedCam = (lastThirdPreset === 1)
+          ? { yaw: -0.45, pitch: 0.45, dist: 14.2, target: [-3.6, 1.3, -2.6] }
+          : { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
+        game.camRestoreTimer = 1.15;
+      }
       if (game.player.x > 4.2) {
         showBanner('🎣 Vara equipada! Aproxime-se do píer para pescar.', 1.5);
       } else {
@@ -2064,14 +2148,27 @@ window.WildApp = window.WildApp || {};
     Audio.initAudio(() => game.isNight); canvas.setPointerCapture(e.pointerId);
     game.camRestoreTimer = 0;
     downPos = { x: e.clientX, y: e.clientY, moved: false };
-    if (!fpMode && e.button === 0 && game.rodEquipped && game.state === 'IDLE') {
+    if (!isModalOpen() && !fpMode && e.button === 0 && game.rodEquipped && game.state === 'IDLE' && game.player.x <= 4.2) {
       const hit = raycastWater(e.clientX, e.clientY);
-      if (hit) { game.aim.x = hit.x; game.aim.z = hit.z; waterHold = true; pressAction(); return; }
+      if (hit) { game.aim.x = hit.x; game.aim.z = hit.z; waterHold = true; lx = e.clientX; ly = e.clientY; pressAction(); return; }
     }
     dragging = true; lx = e.clientX; ly = e.clientY;
   });
   canvas.addEventListener('pointermove', e => {
-    if (waterHold) return;
+    if (waterHold) {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) {
+        if (game.state === 'CHARGING') {
+          game.state = 'IDLE';
+          Audio.updateCastChargeAudio(false, 0, 'YELLOW');
+          updateHUD();
+        }
+        waterHold = false;
+        dragging = true;
+        downPos.moved = true;
+        lx = e.clientX; ly = e.clientY;
+      }
+      return;
+    }
     if (!dragging) {
       if (!fpMode && game.rodEquipped && game.state === 'IDLE') {
         const hover = raycastWater(e.clientX, e.clientY);
@@ -2079,7 +2176,7 @@ window.WildApp = window.WildApp || {};
       }
       return;
     }
-    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) downPos.moved = true;
+    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) downPos.moved = true;
     if (fpMode) {
       fpYaw -= (e.clientX - lx) * 0.0065;
       fpPitch = Math.max(-1.02, Math.min(0.68, fpPitch - (e.clientY - ly) * 0.0055));
@@ -2093,9 +2190,13 @@ window.WildApp = window.WildApp || {};
     const wasClick = dragging && !downPos.moved && e.button === 0;
     dragging = false;
     if (waterHold) { waterHold = false; releaseAction(); return; }
-    if (wasClick && !game.rodEquipped && game.state === 'IDLE') {
+    if (!wasClick || isModalOpen()) return;
+    if (game.state === 'BITE') { pressAction(); return; }
+    if (game.state === 'SHOWCASE' && (game.showcase.elapsed || 0) > 0.45) { pressAction(); return; }
+    if (game.state === 'IDLE') {
       const hit = raycastExploration(e.clientX, e.clientY);
       if (hit) {
+        if (game.rodEquipped) toggleRodMode();
         if (hit.hitType === 'robot' && Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) < 2.9) {
           triggerInteraction('robot');
         } else if (hit.hitType === 'campfire' && Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z) < 2.6) {
@@ -2106,6 +2207,15 @@ window.WildApp = window.WildApp || {};
           game.player.pendingInteract = hit.hitType === 'walk' ? null : hit.hitType;
           game.walkRing = { x: cl.x, y: getTerrainY(cl.x) + 0.04, z: cl.z, timer: 0.65 };
           Audio.playUiBlip(540);
+        }
+        return;
+      }
+      if (!game.rodEquipped && game.player.x <= 4.15) {
+        const wHit = raycastWater(e.clientX, e.clientY);
+        if (wHit) {
+          game.aim.x = wHit.x; game.aim.z = wHit.z;
+          toggleRodMode();
+          updateAimReqPower(); updateAimZoneHUD();
         }
       }
     }
@@ -2215,65 +2325,106 @@ window.WildApp = window.WildApp || {};
   }
 
   function updatePlayerMovement(dt) {
-    if (game.rodEquipped || game.state !== 'IDLE' || !document.getElementById('modalOverlay').classList.contains('hidden')) {
-      game.player.moving = false;
+    const pl = game.player;
+    const modalOpen = isModalOpen();
+    let inX = 0, inZ = 0;
+    if (!modalOpen) {
+      if (keys['KeyW'] || keys['ArrowUp']) inZ -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) inZ += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
+      if (padActive) { inX += game.rodTilt; inZ += game.padY; }
+    }
+    // Rod equipped away from the water: trying to walk holsters the rod automatically (no soft-lock).
+    if (game.rodEquipped && game.state === 'IDLE' && !modalOpen && pl.x > 4.2 && Math.hypot(inX, inZ) > 0.12) {
+      toggleRodMode();
+    }
+    if (game.rodEquipped || game.state !== 'IDLE' || modalOpen) {
+      pl.vx = 0; pl.vz = 0; pl.speed = 0;
+      pl.moving = false;
       return;
     }
-    let inX = 0, inZ = 0;
-    if (keys['KeyW'] || keys['ArrowUp']) inZ -= 1;
-    if (keys['KeyS'] || keys['ArrowDown']) inZ += 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
-    if (padActive) { inX += game.rodTilt; inZ += game.padY; }
 
-    let vx = 0, vz = 0;
-    const fX = -Math.sin(fpMode ? fpYaw : camYaw), fZ = -Math.cos(fpMode ? fpYaw : camYaw);
-    const rX = Math.cos(fpMode ? fpYaw : camYaw), rZ = -Math.sin(fpMode ? fpYaw : camYaw);
+    const yawRef = fpMode ? fpYaw : camYaw;
+    const fX = -Math.sin(yawRef), fZ = -Math.cos(yawRef);
+    const rX = Math.cos(yawRef), rZ = -Math.sin(yawRef);
+    const MAX_SPD = 3.35;
+    let wantX = 0, wantZ = 0, wantMag = 0;
 
-    if (Math.hypot(inX, inZ) > 0.12) {
-      game.player.moveTarget = null;
-      game.player.pendingInteract = null;
-      vx = rX * inX - fX * inZ;
-      vz = rZ * inX - fZ * inZ;
-      const vl = Math.hypot(vx, vz) || 1; vx /= vl; vz /= vl;
-    } else if (game.player.moveTarget) {
-      const dx = game.player.moveTarget.x - game.player.x;
-      const dz = game.player.moveTarget.z - game.player.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.22) {
-        game.player.moveTarget = null;
-        const pend = game.player.pendingInteract;
-        game.player.pendingInteract = null;
+    const inMag = Math.hypot(inX, inZ);
+    if (inMag > 0.12) {
+      pl.moveTarget = null;
+      pl.pendingInteract = null;
+      let dx = rX * inX - fX * inZ, dz = rZ * inX - fZ * inZ;
+      const dl = Math.hypot(dx, dz) || 1;
+      wantX = dx / dl; wantZ = dz / dl;
+      wantMag = Math.min(1, inMag); // keeps analog pad magnitude (slow walk on light drag)
+    } else if (pl.moveTarget) {
+      const tgt = pl.moveTarget;
+      const dFinal = Math.hypot(tgt.x - pl.x, tgt.z - pl.z);
+      if (dFinal < 0.16) {
+        pl.moveTarget = null;
+        const pend = pl.pendingInteract;
+        pl.pendingInteract = null;
         if (pend) triggerInteraction(pend);
       } else {
-        vx = dx / d; vz = dz / d;
+        const st = getSteerTarget(tgt.x, tgt.z);
+        const dx = st.x - pl.x, dz = st.z - pl.z;
+        const d = Math.hypot(dx, dz) || 1;
+        wantX = dx / d; wantZ = dz / d;
+        wantMag = Math.min(1, 0.35 + dFinal / 0.9); // ease into the destination
+        // Stuck detection: if no progress for a short while, give up gracefully.
+        if (dFinal < (pl.bestTargetD ?? Infinity) - 0.03) { pl.bestTargetD = dFinal; pl.stuckTimer = 0; }
+        else {
+          pl.stuckTimer = (pl.stuckTimer || 0) + dt;
+          if (pl.stuckTimer > 0.6) { pl.moveTarget = null; pl.pendingInteract = null; pl.stuckTimer = 0; }
+        }
       }
     }
+    if (!pl.moveTarget) { pl.bestTargetD = Infinity; }
+
+    // Acceleration / deceleration for weighty but responsive movement.
+    const tvx = wantX * wantMag * MAX_SPD, tvz = wantZ * wantMag * MAX_SPD;
+    const accel = wantMag > 0 ? 18.0 : 14.0;
+    const kv = 1 - Math.exp(-accel * dt);
+    pl.vx = (pl.vx || 0) + (tvx - (pl.vx || 0)) * kv;
+    pl.vz = (pl.vz || 0) + (tvz - (pl.vz || 0)) * kv;
+    let spd = Math.hypot(pl.vx, pl.vz);
+    if (wantMag === 0 && spd < 0.06) { pl.vx = 0; pl.vz = 0; spd = 0; }
 
     const prevNear = getActiveInteract();
-    if (Math.hypot(vx, vz) > 0.01) {
-      const spd = 3.35;
-      const cl = clampPlayerPos(game.player.x + vx * spd * dt, game.player.z + vz * spd * dt);
-      game.player.x = cl.x; game.player.z = cl.z;
-      game.player.y = getTerrainY(cl.x);
-      game.player.moving = true;
+    if (spd > 0.01) {
+      const ox = pl.x, oz = pl.z;
+      const cl = clampPlayerPos(pl.x + pl.vx * dt, pl.z + pl.vz * dt);
+      pl.x = cl.x; pl.z = cl.z;
+      pl.y = getTerrainY(cl.x);
+      // Effective speed after collisions (so sliding into walls doesn't animate a full sprint).
+      const realSpd = Math.hypot(pl.x - ox, pl.z - oz) / Math.max(dt, 1e-4);
+      pl.speed = realSpd;
+      pl.moving = realSpd > 0.25;
 
-      const dotR = vx * rX + vz * rZ;
-      if (dotR > 0.05) game.player.facing = -1;
-      else if (dotR < -0.05) game.player.facing = 1;
+      // Facing flip with hysteresis based on screen-right component of velocity.
+      const dotR = (pl.vx * rX + pl.vz * rZ) / Math.max(spd, 0.001);
+      if (dotR > 0.22) pl.facing = -1;
+      else if (dotR < -0.22) pl.facing = 1;
+      pl.lean += ((pl.moving ? -dotR * Math.min(1, realSpd / MAX_SPD) * 0.10 : 0) - (pl.lean || 0)) * Math.min(1, dt * 10);
 
-      game.player.walkPhase += dt * 11;
-      const stepIdx = Math.floor(game.player.walkPhase / Math.PI);
-      if (stepIdx !== game.player.lastStepIdx) {
-        game.player.lastStepIdx = stepIdx;
-        const onWood = game.player.x < 4.08;
-        Audio.playFootstep(onWood);
-        if (!onWood) {
-          spawnSplashBurst(game.player.x, game.player.y, game.player.z, 3, [0.85, 0.56, 0.36], 0.9);
+      if (pl.moving) {
+        pl.walkPhase += dt * (5.5 + 5.5 * Math.min(1, realSpd / MAX_SPD));
+        const stepIdx = Math.floor(pl.walkPhase / Math.PI);
+        if (stepIdx !== pl.lastStepIdx) {
+          pl.lastStepIdx = stepIdx;
+          const onWood = pl.x < 4.08;
+          Audio.playFootstep(onWood);
+          if (!onWood) {
+            spawnSplashBurst(pl.x, pl.y, pl.z, 3, [0.85, 0.56, 0.36], 0.9);
+          }
         }
       }
     } else {
-      game.player.moving = false;
+      pl.speed = 0;
+      pl.moving = false;
+      pl.lean = (pl.lean || 0) * Math.max(0, 1 - dt * 10);
     }
 
     const nowNear = getActiveInteract();
@@ -2747,15 +2898,22 @@ window.WildApp = window.WildApp || {};
       }
     });
 
-    if (game.rodEquipped && game.state === 'IDLE' && game.player.x <= 4.2 && document.getElementById('modalOverlay').classList.contains('hidden')) {
+    if (game.rodEquipped && game.state === 'IDLE' && game.player.x <= 4.2 && !isModalOpen()) {
       let ax = 0, az = 0;
       if (keys['KeyW'] || keys['ArrowUp']) az -= 1;
       if (keys['KeyS'] || keys['ArrowDown']) az += 1;
       if (keys['KeyA'] || keys['ArrowLeft']) ax -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) ax += 1;
       if (padActive) { ax += game.rodTilt; az += game.padY; }
-      if (ax !== 0 || az !== 0) {
-        const c = clampToRiver(game.aim.x + ax * 3.4 * dt, game.aim.z + az * 3.4 * dt);
+      if (Math.hypot(ax, az) > 0.08) {
+        const yawRef = fpMode ? fpYaw : camYaw;
+        const fX = -Math.sin(yawRef), fZ = -Math.cos(yawRef);
+        const rX = Math.cos(yawRef), rZ = -Math.sin(yawRef);
+        const wx = rX * ax - fX * az;
+        const wz = rZ * ax - fZ * az;
+        const wl = Math.hypot(wx, wz) || 1;
+        const mag = Math.min(1, Math.hypot(ax, az));
+        const c = clampToRiver(game.aim.x + (wx / wl) * mag * 3.4 * dt, game.aim.z + (wz / wl) * mag * 3.4 * dt);
         game.aim.x = c.x; game.aim.z = c.z; updateAimReqPower(); updateAimZoneHUD();
       }
     }
@@ -3839,6 +3997,17 @@ window.WildApp = window.WildApp || {};
 
     requestAnimationFrame(loop);
   }
+
+  window.WildApp.game = game;
+  window.WildApp.Debug = {
+    game, SPECIES, RODS, LURES, UPGRADES,
+    ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS,
+    pressAction, releaseAction, triggerTech, triggerStopAndGoTap,
+    toggleRodMode, openRobotShop, goToBase, resetSaveProgress,
+    clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
+    getCamState: () => ({ camYaw, camPitch, camDist, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
+    setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x); return c; }
+  };
 
   loadProgress();
   spawnFishes();
