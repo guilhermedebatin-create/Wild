@@ -1724,11 +1724,13 @@ window.WildApp = window.WildApp || {};
       game.savedCam = { yaw: camYaw, pitch: camPitch, dist: camDist, target: [...camTarget] };
       game.camRestoreTimer = 0;
       game.state = 'FIGHTING';
-      const lureOriginX = game.player.x - 1.2;
+      const lureOriginX = Math.min(-0.05, game.player.x - 1.2);
       const dx = game.lure.x - lureOriginX, dz = game.lure.z - game.player.z;
       const wDist = Math.hypot(dx, dz) || 1;
       game.fight.dirX = dx / wDist; game.fight.dirZ = dz / wDist; game.fight.sideOffset = 0;
-      game.fight.dist = Math.max(3.2, wDist / 0.35);
+      game.fight.dist = Math.max(3.5, wDist * 1.15);
+      game.fight.startDist = game.fight.dist;
+      game.fight.startWDist = wDist;
       game.fight.tension = 18;
       game.fight.fishDir = Math.random() < 0.5 ? -1 : 1;
       game.fight.dirTimer = 2.6;
@@ -1762,27 +1764,32 @@ window.WildApp = window.WildApp || {};
       if (game.state === 'FISHING' && !game.reeling) {
         game.tech.reelDownAt = performance.now() * 0.001;
       }
-      if (game.state === 'FIGHTING' && game.fight.isJumping && !game.fight.jumpCritUsed && game.fight.airT >= 0.08 && game.fight.airT <= 0.85) {
-        game.fight.jumpCritUsed = true;
-        game.fight.dist = Math.max(0.5, game.fight.dist - 2.8);
-        game.fight.tension = Math.max(5, game.fight.tension - 14);
-        game.fight.fishDir = 0;
-        game.fight.dirTimer = 2.4;
-        game.strikeTimer = 0.35; game.shakeTimer = 0.22; game.shakePower = 0.14;
-        game.hitstopTimer = 0.065;
-        game.hookStar = { x: game.lure.x, y: Math.max(0.45, game.lure.y), z: game.lure.z, timer: 0.5 };
-        flashVignette('#facc15', 0.35);
-        triggerImpactFlash('gold', 0.38);
-        spawnSplashBurst(game.lure.x, Math.max(0.15, game.lure.y), game.lure.z, 14, [1.0, 0.92, 0.35], 3.0);
-        Audio.playCritStrike();
-        showBanner('⚡ PUXÃO CRÍTICO! -2.8m!', 1.15);
-      }
+      if (game.state === 'FIGHTING') tryJumpCrit();
       game.reeling = true;
     } else if (game.state === 'SHOWCASE' && (game.showcase.elapsed || 0) > 0.45) {
       game.state = 'IDLE';
       game.camRestoreTimer = 1.2;
       updateHUD();
     }
+  }
+
+  function tryJumpCrit() {
+    if (game.state !== 'FIGHTING' || !game.fight.isJumping || game.fight.jumpCritUsed) return false;
+    if (game.fight.airT < 0.08 || game.fight.airT > 0.85) return false;
+    game.fight.jumpCritUsed = true;
+    game.fight.dist = Math.max(0.5, game.fight.dist - 2.8);
+    game.fight.tension = Math.max(5, game.fight.tension - 14);
+    game.fight.fishDir = 0;
+    game.fight.dirTimer = 2.4;
+    game.strikeTimer = 0.35; game.shakeTimer = 0.22; game.shakePower = 0.14;
+    game.hitstopTimer = 0.065;
+    game.hookStar = { x: game.lure.x, y: Math.max(0.45, game.lure.y), z: game.lure.z, timer: 0.5 };
+    flashVignette('#facc15', 0.35);
+    triggerImpactFlash('gold', 0.38);
+    spawnSplashBurst(game.lure.x, Math.max(0.15, game.lure.y), game.lure.z, 14, [1.0, 0.92, 0.35], 3.0);
+    Audio.playCritStrike();
+    showBanner('⚡ PUXÃO CRÍTICO! -2.8m!', 1.15);
+    return true;
   }
 
   function releaseAction() {
@@ -1900,12 +1907,19 @@ window.WildApp = window.WildApp || {};
       if (game.tech.level === 0) { game.tech.lastScoredStyle = null; game.tech.sameStyleCount = 0; }
       Audio.playTechBeat(game.tech.level, 'SPAM');
     } else if (!matchedStyle) {
-      game.tech.streak = 0;
+      if (prevLv >= 1) {
+        // Switching to a new technique style in the green beat preserves streak and grants bridge progress.
+        game.tech.score = Math.min(4.65, game.tech.score + 0.36);
+        game.tech.level = Math.min(4, Math.floor(game.tech.score));
+        game.tech.feedback = '🔄 Estilo trocado no ritmo! Complete o par';
+      } else {
+        game.tech.streak = 0;
+        game.tech.feedback = '🔄 Novo padrão — repita no ritmo!';
+      }
       game.tech.lastDir = dir;
       game.tech.lastInputAt = nowS;
       game.tech.elapsed = 0;
-      game.tech.graceTimer = tw.grace;
-      game.tech.feedback = '🔄 Novo padrão — repita no ritmo!';
+      game.tech.graceTimer = getTechWindow(game.tech.level).grace;
       game.tech.feedbackKind = 'good';
       game.tech.feedbackTimer = 1.15;
       Audio.playTechBeat(game.tech.level, 'GOOD');
@@ -2090,6 +2104,9 @@ window.WildApp = window.WildApp || {};
     if (game.rodEquipped && game.state === 'FISHING' && !lastSwipe && Math.hypot(dx, dy) > 18) {
       lastSwipe = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'UP' : 'DOWN') : (dx < 0 ? 'LEFT' : 'RIGHT');
       triggerTech(lastSwipe);
+    } else if (game.rodEquipped && game.state === 'FIGHTING' && !lastSwipe && dy < -18 && Math.abs(dy) > Math.abs(dx)) {
+      lastSwipe = 'UP';
+      tryJumpCrit();
     }
   });
   const endPad = () => { if (!padActive) return; padActive = false; setKnob(0, 0); };
@@ -2100,7 +2117,7 @@ window.WildApp = window.WildApp || {};
   window.addEventListener('keydown', e => {
     if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
-    const modalOpen = !document.getElementById('modalOverlay').classList.contains('hidden');
+    const modalOpen = isModalOpen();
     if (modalOpen) {
       if (e.code === 'Escape') { Audio.playUiBlip(540); closeModal(); }
       return;
@@ -2133,6 +2150,9 @@ window.WildApp = window.WildApp || {};
       return;
     }
     if (e.code === 'Space') pressAction();
+    if (game.rodEquipped && game.state === 'FIGHTING' && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
+      tryJumpCrit();
+    }
     if (game.rodEquipped && game.state === 'FISHING') {
       if (e.code === 'KeyW' || e.code === 'ArrowUp') triggerTech('UP');
       if (e.code === 'KeyS' || e.code === 'ArrowDown') triggerTech('DOWN');
@@ -2192,6 +2212,7 @@ window.WildApp = window.WildApp || {};
     if (waterHold) { waterHold = false; releaseAction(); return; }
     if (!wasClick || isModalOpen()) return;
     if (game.state === 'BITE') { pressAction(); return; }
+    if (game.state === 'FIGHTING') { tryJumpCrit(); return; }
     if (game.state === 'SHOWCASE' && (game.showcase.elapsed || 0) > 0.45) { pressAction(); return; }
     if (game.state === 'IDLE') {
       const hit = raycastExploration(e.clientX, e.clientY);
@@ -2432,7 +2453,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function updateLegendarySystem(dt) {
-    if (game.state === 'FIGHTING' || game.state === 'MODAL' || game.state === 'SHOWCASE') return;
+    if (game.state === 'FIGHTING' || game.state === 'SHOWCASE' || isModalOpen()) return;
     const lf = game.fishes.find(f => f.isLegendary);
     if (lf) {
       lf.fadeAlpha = Math.min(1, (lf.fadeAlpha ?? 0.2) + dt * 0.8);
@@ -2556,6 +2577,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function updateBirdThief(dt) {
+    if (isModalOpen()) return;
     const bt = game.birdThief;
     const distPB = Math.hypot(game.player.x - BUCKET_POS.x, game.player.z - BUCKET_POS.z);
     if (bt.state === 'IDLE') {
@@ -2743,7 +2765,7 @@ window.WildApp = window.WildApp || {};
     game.particles = game.particles.filter(p => p.life > 0 && p.y > -0.1);
     game.birds.forEach(b => b.angle += b.speed * dt);
 
-    if (game.state !== 'MODAL') {
+    if (!isModalOpen()) {
       updateWeatherSystem(dt);
       updateLegendarySystem(dt);
       updateHotspotSystem(dt);
@@ -2759,9 +2781,19 @@ window.WildApp = window.WildApp || {};
       }
     }
 
+    const hasHigherTechChase = game.state === 'FISHING' && game.tech.level >= 2 && game.fishes.some(of => (of.sp.reqTechLv || 1) >= 2 && of.wasChasing);
     game.fishes.forEach(f => {
       f.phase += dt * (f.techOk && game.state === 'FISHING' ? 7 : 4);
       if (game.state === 'FIGHTING' && game.fight.fish === f) return;
+      if (game.state === 'FAKE_BITE' && game.fakeBite.fish === f) {
+        f.techOk = true;
+        const dx = game.lure.x - f.x, dz = game.lure.z - f.z;
+        f.dir = dx >= 0 ? 1 : -1;
+        f.x += dx * Math.min(1, 5.0 * dt);
+        f.z += dz * Math.min(1, 5.0 * dt);
+        f.y += (Math.max(-1.15, Math.min(-0.18, game.lure.y)) - f.y) * Math.min(1, 4.0 * dt);
+        return;
+      }
       if (f.jumping) {
         f.jumpT += dt / f.jumpDur;
         f.x += f.dir * 1.35 * dt;
@@ -2814,7 +2846,8 @@ window.WildApp = window.WildApp || {};
             f.dir = dx >= 0 ? 1 : -1;
             const depthBonus = dyLure < 0.25 ? 1.35 : 1.0;
             const styleBonus = (f.sp.reqTech && game.techCombo.activeTimer > 0 && game.techCombo.activeTech === f.sp.reqTech) ? 1.3 : 1.0;
-            f.interest = Math.min(1, (f.interest || 0) + dt * (0.32 + game.tech.level * 0.14) * depthBonus * styleBonus);
+            const tierPriority = game.tech.level >= 2 ? (reqLv >= 3 ? 1.55 : (reqLv === 2 ? 1.28 : (hasHigherTechChase ? 0.45 : 1.0))) : 1.0;
+            f.interest = Math.min(1, (f.interest || 0) + dt * (0.32 + game.tech.level * 0.14) * depthBonus * styleBonus * tierPriority);
 
             if (dist >= 0.36) {
               f.x += (dx / dist) * f.sp.speed * 1.05 * spdMult * dt;
@@ -2950,7 +2983,7 @@ window.WildApp = window.WildApp || {};
       } else if (game.lure.y <= 0.0) {
         const frac = prevY > 0 ? Math.max(0, Math.min(1, prevY / (prevY - game.lure.y))) : 1;
         const hitCl = clampToRiver(prevX + (game.lure.x - prevX) * frac, prevZ + (game.lure.z - prevZ) * frac);
-        game.lure.x = hitCl.x; game.lure.z = hitCl.z;
+        game.lure.x = Math.min(-0.05, hitCl.x); game.lure.z = hitCl.z;
         game.lure.y = -0.05; game.lure.vx = 0; game.lure.vy = 0; game.lure.vz = 0; game.lure.splash = 1.0;
         spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1);
         Audio.playSplash(false);
@@ -3014,7 +3047,7 @@ window.WildApp = window.WildApp || {};
       game.lure.vx *= wDrag;
       game.lure.vz *= wDrag;
       const clL = clampToRiver(game.lure.x, game.lure.z);
-      game.lure.x = Math.min(game.player.x - 1.15, clL.x);
+      game.lure.x = Math.min(-0.05, Math.min(game.player.x - 1.15, clL.x));
       game.lure.z = clL.z;
 
       const hSpd = Math.hypot(game.lure.vx, game.lure.vz);
@@ -3031,7 +3064,7 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      const targetShoreX = game.player.x - 1.2, targetShoreZ = game.player.z;
+      const targetShoreX = Math.min(-0.05, game.player.x - 1.2), targetShoreZ = game.player.z;
       const dx = targetShoreX - game.lure.x, dz = targetShoreZ - game.lure.z, distShore = Math.hypot(dx, dz) || 1;
       const lr = game.equippedLure;
       if (game.reeling) {
@@ -3066,6 +3099,7 @@ window.WildApp = window.WildApp || {};
       }
     } else if (game.state === 'FAKE_BITE') {
       updateDepthHUD();
+      if (game.tech.lastInputAt > 0) game.tech.lastInputAt += dt;
       game.fakeBite.timer -= dt;
       if (game.fakeBite.timer <= 0) {
         game.fakeBite.cooldown = 0.25;
@@ -3074,6 +3108,7 @@ window.WildApp = window.WildApp || {};
       }
     } else if (game.state === 'BITE') {
       updateDepthHUD();
+      if (game.tech.lastInputAt > 0) game.tech.lastInputAt += dt;
       game.fight.biteTimer -= dt;
       const bPct = Math.max(0, Math.min(100, (game.fight.biteTimer / (game.fight.biteMax || 1.5)) * 100));
       document.getElementById('biteFill').style.width = `${bPct.toFixed(0)}%`;
@@ -3252,9 +3287,9 @@ window.WildApp = window.WildApp || {};
       Audio.updateLineTensionAudio(true, game.fight.tension, isStraining || game.fight.tension > 75, isRelieving);
 
       game.fight.tension = Math.max(0, Math.min(100, game.fight.tension));
-      game.fight.dist = Math.max(0, Math.min(56, game.fight.dist));
-      const wd = game.fight.dist * 0.35;
-      const lureOriginX = game.player.x - 1.2;
+      game.fight.dist = Math.max(0, Math.min(35, game.fight.dist));
+      const wd = game.fight.startDist > 0.01 ? game.fight.startWDist * (game.fight.dist / game.fight.startDist) : game.fight.dist;
+      const lureOriginX = Math.min(-0.05, game.player.x - 1.2);
       game.lure.x = lureOriginX + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
       game.lure.z = game.player.z + game.fight.dirZ * wd + (game.fight.dirX) * game.fight.sideOffset;
 
