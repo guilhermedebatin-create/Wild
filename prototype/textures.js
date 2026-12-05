@@ -117,56 +117,104 @@ window.WildApp = window.WildApp || {};
     function makeHeroSprite(pose) {
       return makeTex(64, (g, s) => {
         g.clearRect(0, 0, s, s);
-        const isBob = pose === 'IDLE1';
-        const isCharge = pose === 'CHARGE';
+        const isIdle1 = pose === 'IDLE1';
+        const isIdle2 = pose === 'IDLE2';
+        const isWalk = pose.startsWith('WALK');
+        const walkIdx = isWalk ? parseInt(pose.slice(4), 10) : 0;
+        const isAim = pose === 'AIM';
+        const isCharge0 = pose === 'CHARGE0';
+        const isCharge1 = pose === 'CHARGE1' || pose === 'CHARGE';
+        const isCharge = isCharge0 || isCharge1;
+        const isCastSwing = pose === 'CAST_SWING';
         const isStrike = pose === 'STRIKE';
-        const isPull = pose === 'PULL';
-        const isWalk0 = pose === 'WALK0';
-        const isWalk1 = pose === 'WALK1';
-        const isWalk = isWalk0 || isWalk1;
-        const bob = isBob || isWalk1 ? 1 : (isPull ? 2 : 0);
-        const lean = isCharge ? 4 : (isStrike ? -5 : (isPull ? 3 : 0));
-        const wind = (isBob || isStrike || isWalk1) ? -1 : 1;
+        const isTwitchL = pose === 'TWITCH_L';
+        const isTwitchR = pose === 'TWITCH_R';
+        const isReel = pose === 'REEL';
+        const isPull0 = pose === 'PULL0' || pose === 'PULL';
+        const isPull1 = pose === 'PULL1';
+        const isPull = isPull0 || isPull1;
+        const isShowcase = pose === 'SHOWCASE';
+
+        let bob = 0;
+        if (isIdle1 || isWalk && (walkIdx === 1 || walkIdx === 3)) bob = 1;
+        else if (isCharge0 || isReel) bob = 1;
+        else if (isPull0) bob = 2;
+        else if (isPull1) bob = 3;
+        else if (isCastSwing) bob = -1;
+
+        let lean = 0;
+        if (isCharge0) lean = 2;
+        else if (isCharge1) lean = 5;
+        else if (isAim || isCastSwing) lean = -3;
+        else if (isStrike) lean = -5;
+        else if (isTwitchL) lean = -2;
+        else if (isTwitchR) lean = 2;
+        else if (isReel) lean = 1;
+        else if (isPull0) lean = 3;
+        else if (isPull1) lean = 5;
+        else if (isShowcase) lean = -1;
+
+        const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1) ? -1 : 1;
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
 
-        if (isStrike) {
-          px(4, 14, 10, 2, '#fef08a');
-          px(2, 20, 8, 2, '#ffffff');
-          px(6, 28, 9, 2, '#38bdf8');
+        // Action speed lines ONLY on cast swing / hook strike (never on SHOWCASE)
+        if (isStrike || isCastSwing) {
+          px(3, 14, 9, 2, isStrike ? '#fef08a' : '#bae6fd');
+          px(2, 21, 7, 2, '#ffffff');
+          px(5, 29, 8, 2, '#38bdf8');
         }
 
-        const fStep = isWalk0 ? -4 : (isWalk1 ? 3 : 0);
-        const bStep = isWalk0 ? 3 : (isWalk1 ? -3 : 0);
-        px(19 + (isStrike ? -2 : fStep), 51, 9, 11, '#140b0e');
-        px(33 + (isPull ? 2 : bStep), 50, 10, 12, '#140b0e');
+        // 4-frame stride steps or brace stance
+        let fStep = 0, bStep = 0;
+        if (isWalk) {
+          if (walkIdx === 0) { fStep = -5; bStep = 4; }
+          else if (walkIdx === 1) { fStep = -1; bStep = 1; }
+          else if (walkIdx === 2) { fStep = 4; bStep = -4; }
+          else { fStep = 1; bStep = -1; }
+        } else if (isStrike || isCastSwing) {
+          fStep = -3; bStep = 2;
+        } else if (isPull) {
+          fStep = -2; bStep = isPull1 ? 4 : 2;
+        } else if (isCharge1) {
+          fStep = 1; bStep = 3;
+        }
+
+        // Crisp #140b0e PS1 pixel outline silhouette
+        px(19 + fStep, 51, 9, 11, '#140b0e');
+        px(33 + bStep, 50, 10, 12, '#140b0e');
         px(21 + Math.round(lean * 0.4), 38, 17, 15, '#140b0e');
         px(33 + lean, 32, 16, 15, '#140b0e');
         px(22 + lean, 21 + bob, 19, 18, '#140b0e');
-        if (isCharge) px(34 + lean, 16 + bob, 10, 10, '#140b0e');
-        else if (isStrike) px(8, 19 + bob, 15, 7, '#140b0e');
-        else if (isWalk) px(17 + (isWalk0 ? -2 : 2), 25 + bob, 10, 6, '#140b0e');
-        else px(12 + lean, 24 + bob, 12, 7, '#140b0e');
+        if (isCharge) px(34 + lean, 15 + bob, 11, 11, '#140b0e');
+        else if (isStrike || isCastSwing) px(8, 18 + bob, 15, 7, '#140b0e');
+        else if (isShowcase) px(9, 20 + bob, 14, 7, '#140b0e');
+        else if (isWalk) px(17 + Math.round(fStep * 0.5), 25 + bob, 10, 6, '#140b0e');
+        else px(11 + lean, 23 + bob, 13, 8, '#140b0e');
         px(34 + lean, 18 + bob, 18, 7, '#140b0e');
         px(44 + lean, 21 + bob + wind, 10, 5, '#140b0e');
         px(21 + lean, 10 + bob, 14, 12, '#140b0e');
         px(16 + lean, 6 + bob, 23, 6, '#140b0e');
         px(21 + lean, 3 + bob, 14, 5, '#140b0e');
 
-        const fBootX = 20 + (isStrike ? -2 : fStep);
-        const bBootX = 34 + (isPull ? 2 : bStep);
+        // Frontier leather boots
+        const fBootX = 20 + fStep;
+        const bBootX = 34 + bStep;
         px(fBootX, 52, 7, 9, '#5c2c16'); px(fBootX, 52, 3, 7, '#7d3e20'); px(fBootX, 59, 7, 2, '#2a140a');
         px(bBootX, 51, 8, 10, '#4a2311'); px(bBootX + 1, 51, 3, 7, '#6b341a'); px(bBootX, 59, 8, 2, '#2a140a');
 
+        // Denim trousers
         const legX = Math.round(lean * 0.4);
         px(22 + legX + Math.round(fStep * 0.5), 39, 6, 13, '#25334a'); px(23 + legX + Math.round(fStep * 0.5), 39, 2, 11, '#364969');
         px(31 + legX + Math.round(bStep * 0.5), 39, 6, 12, '#1c2638'); px(33 + legX + Math.round(bStep * 0.5), 39, 2, 10, '#2b3b54');
 
-        const tailLen = (isStrike || isPull) ? 14 : (isBob || isWalk ? 13 : 11);
+        // Flowing Filgaia duster coat tail
+        const tailLen = (isStrike || isCastSwing || isPull) ? 14 : (isIdle1 || isWalk ? 13 : 11);
         px(34 + lean, 33 + bob, tailLen, 12, '#1e3a5f');
         px(35 + lean, 34 + bob, 6, 10, '#294d7d');
         px(34 + lean, 43 + bob, tailLen, 2, '#eab308');
         px(33 + lean, 36 + bob, 3, 8, '#991b1b');
 
+        // Vest, shirt & brass shoulder buckle
         px(23 + lean, 22 + bob, 14, 13, '#1e3a5f');
         px(25 + lean, 22 + bob, 5, 11, '#f3ead8');
         px(24 + lean, 24 + bob, 12, 3, '#78350f');
@@ -174,29 +222,48 @@ window.WildApp = window.WildApp || {};
         px(34 + lean, 21 + bob, 6, 5, '#b91c1c');
         px(35 + lean, 21 + bob, 4, 2, '#fbbf24');
 
+        // Utility belt & reel holster
         px(22 + lean, 34 + bob, 15, 3, '#6b3416');
         px(24 + lean, 34 + bob, 4, 3, '#facc15');
         px(33 + lean, 35 + bob, 5, 6, '#854d0e');
         px(34 + lean, 36 + bob, 3, 2, '#fde047');
 
+        // Arm & hand per pose
         if (isCharge) {
-          px(35 + lean, 18 + bob, 7, 7, '#294d7d');
-          px(39 + lean, 16 + bob, 4, 4, '#451a03');
-          px(40 + lean, 15 + bob, 3, 2, '#facc15');
-        } else if (isStrike) {
-          px(11, 20 + bob, 11, 4, '#294d7d');
-          px(9, 20 + bob, 4, 4, '#451a03');
-          px(9, 19 + bob, 3, 2, '#facc15');
+          const lift = isCharge1 ? -2 : 0;
+          px(35 + lean, 18 + bob + lift, 7, 7, '#294d7d');
+          px(39 + lean, 16 + bob + lift, 4, 4, '#451a03');
+          px(40 + lean, 15 + bob + lift, 3, 2, '#facc15');
+        } else if (isStrike || isCastSwing) {
+          px(11, 19 + bob, 11, 4, '#294d7d');
+          px(9, 19 + bob, 4, 4, '#451a03');
+          px(9, 18 + bob, 3, 2, '#facc15');
+        } else if (isShowcase) {
+          px(12, 22 + bob, 10, 4, '#294d7d');
+          px(10, 21 + bob, 4, 4, '#f4c7a1');
+          px(11, 20 + bob, 3, 2, '#facc15');
         } else if (isWalk) {
-          const ax = 19 + (isWalk0 ? -2 : 2);
+          const ax = 19 + Math.round(fStep * 0.5);
           px(ax, 26 + bob, 7, 4, '#294d7d');
           px(ax - 1, 28 + bob, 4, 4, '#f4c7a1');
+        } else if (isTwitchL) {
+          px(13 + lean, 23 + bob, 10, 4, '#294d7d');
+          px(11 + lean, 22 + bob, 4, 4, '#451a03');
+        } else if (isTwitchR) {
+          px(17 + lean, 27 + bob, 9, 4, '#294d7d');
+          px(15 + lean, 27 + bob, 4, 4, '#451a03');
+        } else if (isReel) {
+          px(15 + lean, 24 + bob, 9, 4, '#294d7d');
+          px(13 + lean, 24 + bob, 4, 4, '#451a03');
+          px(14 + lean, 26 + bob, 4, 3, '#facc15');
         } else {
-          px(15 + lean, 25 + bob, 9, 4, '#294d7d');
-          px(13 + lean, 25 + bob, 4, 4, '#451a03');
-          px(13 + lean, 24 + bob, 3, 2, '#facc15');
+          const ay = isAim ? 23 : 25;
+          px(15 + lean, ay + bob, 9, 4, '#294d7d');
+          px(13 + lean, ay + bob, 4, 4, '#451a03');
+          px(13 + lean, (ay - 1) + bob, 3, 2, '#facc15');
         }
 
+        // Crimson frontier scarf
         px(23 + lean, 19 + bob, 12, 3, '#dc2626');
         px(25 + lean, 20 + bob, 8, 2, '#ef4444');
         px(35 + lean, 19 + bob, 14, 4, '#b91c1c');
@@ -204,20 +271,140 @@ window.WildApp = window.WildApp || {};
         px(45 + lean, 21 + bob + wind, 8, 3, '#991b1b');
         px(46 + lean, 21 + bob + wind, 6, 1, '#ef4444');
 
+        // Face, anime hair & blink on IDLE2
         px(22 + lean, 11 + bob, 11, 8, '#f4c7a1');
         px(28 + lean, 12 + bob, 5, 7, '#d49a73');
-        px(23 + lean, 14 + bob, 2, 2, '#1e1b4b');
-        px(24 + lean, 14 + bob, 1, 1, '#ffffff');
+        if (isIdle2) {
+          px(23 + lean, 15 + bob, 2, 1, '#1e1b4b');
+        } else {
+          px(23 + lean, 14 + bob, 2, 2, '#1e1b4b');
+          px(24 + lean, 14 + bob, 1, 1, '#ffffff');
+        }
+        if (isShowcase) px(23 + lean, 17 + bob, 2, 1, '#991b1b');
         px(20 + lean, 10 + bob, 4, 4, '#c2591b');
         px(24 + lean, 10 + bob, 10, 3, '#d97724');
         px(31 + lean, 12 + bob, 4, 6, '#9a4012');
 
-        px(17 + lean, 7 + bob, 21, 3, '#5c2c16');
-        px(18 + lean, 7 + bob, 18, 1, '#854222');
-        px(22 + lean, 4 + bob, 12, 4, '#4a2210');
-        px(22 + lean, 6 + bob, 12, 2, '#dc2626');
-        px(23 + lean, 6 + bob, 3, 2, '#facc15');
+        // Wide-brim Wild Arms cowboy hat
+        const hatTilt = isShowcase ? -1 : 0;
+        px(17 + lean, 7 + bob + hatTilt, 21, 3, '#5c2c16');
+        px(18 + lean, 7 + bob + hatTilt, 18, 1, '#854222');
+        px(22 + lean, 4 + bob + hatTilt, 12, 4, '#4a2210');
+        px(22 + lean, 6 + bob + hatTilt, 12, 2, '#dc2626');
+        px(23 + lean, 6 + bob + hatTilt, 3, 2, '#facc15');
       }, false);
+    }
+
+    function makeRodAssets(rodId) {
+      const pal = {
+        bamboo: {
+          dark: '#5c3309', mid: '#c28836', hi: '#f6d27a', grip: '#4a2511', gripHi: '#7c4322',
+          ring: '#eab308', accent: '#78350f', spool: '#d97706', tipGlow: '#fde68a'
+        },
+        filgaia: {
+          dark: '#162944', mid: '#3b82c4', hi: '#93c5fd', grip: '#5c2c16', gripHi: '#854222',
+          ring: '#cbd5e1', accent: '#dc2626', spool: '#94a3b8', tipGlow: '#bae6fd'
+        },
+        steam: {
+          dark: '#3b1506', mid: '#b45309', hi: '#fb923c', grip: '#27272a', gripHi: '#52525b',
+          ring: '#f59e0b', accent: '#ef4444', spool: '#d97706', tipGlow: '#fdba74'
+        },
+        rune: {
+          dark: '#0f172a', mid: '#334155', hi: '#94a3b8', grip: '#452b16', gripHi: '#8f6b40',
+          ring: '#22f7e0', accent: '#0891b2', spool: '#22f7e0', tipGlow: '#a5f3fc'
+        }
+      }[rodId];
+
+      const shaft = makeTexRect(64, 16, (g) => {
+        g.clearRect(0, 0, 64, 16);
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+        // #140b0e outline tapering from butt (left) to tip (right)
+        px(0, 3, 18, 9, '#140b0e');
+        px(18, 4, 24, 7, '#140b0e');
+        px(42, 5, 22, 5, '#140b0e');
+        // Handle grip
+        px(1, 4, 14, 7, pal.grip);
+        px(2, 4, 12, 2, pal.gripHi);
+        px(14, 4, 3, 7, pal.ring); // brass/rune collar
+        // Tapered rod body
+        px(17, 5, 25, 5, pal.mid);
+        px(17, 5, 25, 2, pal.hi);
+        px(42, 6, 20, 3, pal.mid);
+        px(42, 6, 20, 1, pal.hi);
+        // Material-specific details
+        if (rodId === 'bamboo') {
+          [24, 34, 46, 55].forEach(nx => { px(nx, 4, 2, 7, pal.dark); px(nx + 1, 5, 1, 3, pal.hi); });
+        } else if (rodId === 'filgaia') {
+          px(18, 5, 3, 5, pal.accent); px(30, 5, 2, 5, pal.ring); px(43, 6, 2, 3, pal.accent);
+        } else if (rodId === 'steam') {
+          px(18, 3, 6, 9, pal.dark); px(19, 4, 4, 7, pal.ring);
+          px(26, 5, 2, 5, pal.accent); px(35, 5, 3, 5, pal.dark);
+          px(20, 5, 2, 2, '#fef08a');
+        } else if (rodId === 'rune') {
+          [20, 28, 36, 44, 52].forEach(rx => { px(rx, 6, 4, 2, '#22f7e0'); px(rx + 1, 6, 2, 1, '#cffafe'); });
+          px(60, 5, 4, 5, '#22f7e0');
+        }
+        // Underside line guide rings
+        [22, 33, 44, 54, 61].forEach((gx, idx) => {
+          const gy = idx < 2 ? 10 : 9;
+          px(gx, gy, 3, 4, '#140b0e');
+          px(gx + 1, gy + 1, 1, 2, pal.ring);
+        });
+      }, false, false);
+
+      const makeReel = (phase) => makeTexRect(48, 48, (g) => {
+        g.clearRect(0, 0, 48, 48);
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+        // Diagonal grip handle
+        px(8, 28, 18, 12, '#140b0e');
+        px(10, 30, 14, 8, pal.grip);
+        px(11, 30, 11, 3, pal.gripHi);
+        px(23, 24, 8, 8, pal.ring);
+        // Reel body housing
+        px(19, 10, 18, 18, '#140b0e');
+        px(21, 12, 14, 14, pal.dark);
+        px(23, 14, 10, 10, pal.spool);
+        px(25, 16, 6, 6, pal.hi);
+        // Spinning crank / rune ring
+        if (phase === 0) {
+          px(27, 6, 4, 9, '#140b0e'); px(28, 7, 2, 7, pal.ring);
+          px(26, 5, 6, 3, pal.hi);
+        } else {
+          px(33, 17, 9, 4, '#140b0e'); px(34, 18, 7, 2, pal.ring);
+          px(40, 16, 3, 6, pal.hi);
+        }
+        if (rodId === 'steam') {
+          px(13, 14, 7, 7, '#140b0e'); px(14, 15, 5, 5, '#fef08a'); px(16, 16, 2, 2, '#ef4444');
+        } else if (rodId === 'rune') {
+          px(25, 16, 6, 6, phase === 0 ? '#22f7e0' : '#cffafe');
+        }
+      }, false, false);
+
+      const iconUrl = makeTexWithUrl(48, (g) => {
+        g.clearRect(0, 0, 48, 48);
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+        // Diagonal pixel-art rod from bottom-left to top-right
+        for (let i = 0; i < 36; i++) {
+          const x = 6 + i, y = 40 - i;
+          const th = i < 10 ? 4 : (i < 24 ? 3 : 2);
+          px(x - 1, y - 1, th + 2, th + 2, '#140b0e');
+        }
+        for (let i = 0; i < 36; i++) {
+          const x = 6 + i, y = 40 - i;
+          const th = i < 10 ? 4 : (i < 24 ? 3 : 2);
+          const col = i < 9 ? pal.grip : (i % 6 === 0 && rodId === 'rune' ? '#22f7e0' : pal.mid);
+          px(x, y, th, th, col);
+          if (i >= 9) px(x, y, 1, 1, pal.hi);
+        }
+        // Reel wheel at hilt
+        px(13, 28, 9, 9, '#140b0e'); px(14, 29, 7, 7, pal.ring); px(16, 31, 3, 3, pal.hi);
+        // Tip accent & bobber line
+        px(41, 4, 4, 4, pal.tipGlow);
+        px(43, 8, 1, 12, '#cbd5e1');
+        px(42, 20, 3, 3, pal.accent);
+      }, false).url;
+
+      return { shaft, reel0: makeReel(0), reel1: makeReel(1), iconUrl };
     }
 
     const particle = makeTex(16, (g, s) => {
@@ -605,17 +792,40 @@ window.WildApp = window.WildApp || {};
       g.fillRect(13, 13, 6, 5);
     }, false);
 
+    const heroCharge1 = makeHeroSprite('CHARGE1');
+    const heroPull0 = makeHeroSprite('PULL0');
+    const rods = {
+      bamboo: makeRodAssets('bamboo'),
+      filgaia: makeRodAssets('filgaia'),
+      steam: makeRodAssets('steam'),
+      rune: makeRodAssets('rune')
+    };
+
     return {
       sand, ground, runes, wood, water, waterfall, foam, cactus, pine, rust, bucket, lantern,
       mossRock, skyDay, skyNight, distantHaze, lightShaft, rope,
       techTwitch, techDouble, techDrop, techStopGo,
       heroIdle0: makeHeroSprite('IDLE0'),
       heroIdle1: makeHeroSprite('IDLE1'),
-      heroCharge: makeHeroSprite('CHARGE'),
-      heroStrike: makeHeroSprite('STRIKE'),
-      heroPull: makeHeroSprite('PULL'),
+      heroIdle2: makeHeroSprite('IDLE2'),
       heroWalk0: makeHeroSprite('WALK0'),
       heroWalk1: makeHeroSprite('WALK1'),
+      heroWalk2: makeHeroSprite('WALK2'),
+      heroWalk3: makeHeroSprite('WALK3'),
+      heroAim: makeHeroSprite('AIM'),
+      heroCharge0: makeHeroSprite('CHARGE0'),
+      heroCharge1,
+      heroCharge: heroCharge1,
+      heroCastSwing: makeHeroSprite('CAST_SWING'),
+      heroStrike: makeHeroSprite('STRIKE'),
+      heroTwitchL: makeHeroSprite('TWITCH_L'),
+      heroTwitchR: makeHeroSprite('TWITCH_R'),
+      heroReel: makeHeroSprite('REEL'),
+      heroPull0,
+      heroPull1: makeHeroSprite('PULL1'),
+      heroPull: heroPull0,
+      heroShowcase: makeHeroSprite('SHOWCASE'),
+      rods,
       particle, firefly, alert, fakeAlert, bobberStripe, targetRing, impactStar, dirArrow, reelCue,
       fishSleek, fishChunky, fishCatfish, fishEel, fishGiant, fishLegendary,
       caughtSleek: makeBrightFishTex('sleek'),

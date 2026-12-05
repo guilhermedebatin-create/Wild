@@ -1320,6 +1320,13 @@ window.WildApp = window.WildApp || {};
       const isEq = game.equippedRod.id === rod.id;
       const card = document.createElement('div');
       card.className = `rod-card ${isEq ? 'rod-card-active' : ''}`;
+      if (tex.rods && tex.rods[rod.id]) {
+        const ic = document.createElement('img');
+        ic.className = 'rod-card-icon pixelated';
+        ic.src = tex.rods[rod.id].iconUrl;
+        ic.alt = rod.short;
+        card.appendChild(ic);
+      }
       const info = document.createElement('div');
       info.className = 'rod-info';
       const tensPct = Math.round((1 - rod.tensionMult) * 100);
@@ -2305,43 +2312,106 @@ window.WildApp = window.WildApp || {};
     gl.drawArrays(gl.TRIANGLES, 0, m.count);
   }
 
-  function drawRodLine(hx, hy, hz, tx, ty, tz, bend = 0.25, taut = false, rodTint = [1, 1, 1], lineVib = 0, lineTint = [1, 1, 1]) {
+  function drawRodLine(hx, hy, hz, tx, ty, tz, bend = 0.25, taut = false, rodTint = [1, 1, 1], lineVib = 0, lineTint = [1, 1, 1], camEye = [0, 2, 5], tNow = 0) {
+    const rodAsset = (tex.rods && tex.rods[game.equippedRod.id]) || null;
+    const isRune = game.equippedRod.id === 'rune';
+    const segs = 8;
     const verts = [];
+    const uvs = [];
+    const ems = [];
+
     const cx = (hx + tx) * 0.5, cy = Math.max(hy, ty) + bend, cz = (hz + tz) * 0.5;
     const evalRod = (u) => {
       const iu = 1 - u;
       return [iu*iu*hx + 2*iu*u*cx + u*u*tx, iu*iu*hy + 2*iu*u*cy + u*u*ty, iu*iu*hz + 2*iu*u*cz + u*u*tz];
     };
-    const segs = 6;
+    const evalTan = (u) => {
+      const dx = 2 * (1 - u) * (cx - hx) + 2 * u * (tx - cx);
+      const dy = 2 * (1 - u) * (cy - hy) + 2 * u * (ty - cy);
+      const dz = 2 * (1 - u) * (cz - hz) + 2 * u * (tz - cz);
+      const l = Math.hypot(dx, dy, dz) || 1;
+      return [dx / l, dy / l, dz / l];
+    };
+    const sideOf = (p, tan) => {
+      const vx = camEye[0] - p[0], vy = camEye[1] - p[1], vz = camEye[2] - p[2];
+      let sx = vy * tan[2] - vz * tan[1];
+      let sy = vz * tan[0] - vx * tan[2];
+      let sz = vx * tan[1] - vy * tan[0];
+      const sl = Math.hypot(sx, sy, sz) || 1;
+      return [sx / sl, sy / sl, sz / sl];
+    };
+
+    const baseW = fpMode ? 0.062 : 0.092;
+    const tipW = fpMode ? 0.018 : 0.028;
+    const emVal = isRune ? 1.0 : 0.0;
     for (let i = 0; i < segs; i++) {
-      const p0 = evalRod(i / segs), p1 = evalRod((i + 1) / segs);
-      const w0 = 0.024 * (1 - (i / segs) * 0.6), w1 = 0.024 * (1 - ((i + 1) / segs) * 0.6);
-      verts.push(p0[0],p0[1]-w0,p0[2], p0[0],p0[1]+w0,p0[2], p1[0],p1[1]+w1,p1[2], p0[0],p0[1]-w0,p0[2], p1[0],p1[1]+w1,p1[2], p1[0],p1[1]-w1,p1[2]);
+      const u0 = i / segs, u1 = (i + 1) / segs;
+      const p0 = evalRod(u0), p1 = evalRod(u1);
+      const s0 = sideOf(p0, evalTan(u0)), s1 = sideOf(p1, evalTan(u1));
+      const w0 = baseW * (1 - u0) + tipW * u0;
+      const w1 = baseW * (1 - u1) + tipW * u1;
+
+      const a = [p0[0] - s0[0] * w0, p0[1] - s0[1] * w0, p0[2] - s0[2] * w0];
+      const b = [p0[0] + s0[0] * w0, p0[1] + s0[1] * w0, p0[2] + s0[2] * w0];
+      const c = [p1[0] + s1[0] * w1, p1[1] + s1[1] * w1, p1[2] + s1[2] * w1];
+      const d = [p1[0] - s1[0] * w1, p1[1] - s1[1] * w1, p1[2] - s1[2] * w1];
+
+      verts.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2], a[0],a[1],a[2], c[0],c[1],c[2], d[0],d[1],d[2]);
+      uvs.push(u0, 1, u0, 0, u1, 0, u0, 1, u1, 0, u1, 1);
+      for (let k = 0; k < 6; k++) ems.push(emVal);
     }
+
     const lx = game.lure.x, ly = game.lure.y, lz = game.lure.z, sag = taut ? 0.0 : -0.22;
-    for (let i = 0; i < 4; i++) {
-      const u0 = i / 4, u1 = (i + 1) / 4;
+    const lineSegs = 6;
+    for (let i = 0; i < lineSegs; i++) {
+      const u0 = i / lineSegs, u1 = (i + 1) / lineSegs;
       const s0 = Math.sin(u0 * Math.PI) * sag + (lineVib > 0 ? Math.sin(u0 * Math.PI) * (Math.random() - 0.5) * lineVib : 0);
       const s1 = Math.sin(u1 * Math.PI) * sag + (lineVib > 0 ? Math.sin(u1 * Math.PI) * (Math.random() - 0.5) * lineVib : 0);
       const v0 = lineVib > 0 ? (Math.random() - 0.5) * lineVib : 0;
       const v1 = lineVib > 0 ? (Math.random() - 0.5) * lineVib : 0;
       verts.push(tx+(lx-tx)*u0, ty+(ly-ty)*u0+s0, tz+(lz-tz)*u0+v0, tx+(lx-tx)*u1, ty+(ly-ty)*u1+s1, tz+(lz-tz)*u1+v1);
+      uvs.push(0.5, 0.5, 0.5, 0.5);
+      ems.push(0, 0);
     }
+
     gl.bindBuffer(gl.ARRAY_BUFFER, meshes.dynLine.vboPos);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshes.dynLine.vboUv);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uvs), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshes.dynLine.vboEm);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ems), gl.DYNAMIC_DRAW);
+
     gl.uniformMatrix4fv(loc.uModel, false, M.id());
-    gl.uniform1f(loc.uAlpha, 1); gl.uniform1f(loc.uAlphaTest, 0); gl.uniform1f(loc.uWaveAmp, 0);
+    gl.uniform1f(loc.uAlpha, 1);
+    gl.uniform1f(loc.uAlphaTest, rodAsset ? 1 : 0);
+    gl.uniform1f(loc.uWaveAmp, 0);
     gl.uniform2f(loc.uUvOffset, 0, 0);
     gl.uniform1f(loc.uWaterMode, 0);
-    gl.uniform3f(loc.uTintColor, rodTint[0], rodTint[1], rodTint[2]);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.lantern);
+    if (rodAsset) gl.uniform3f(loc.uTintColor, 1, 1, 1);
+    else gl.uniform3f(loc.uTintColor, rodTint[0], rodTint[1], rodTint[2]);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, rodAsset ? rodAsset.shaft : tex.lantern);
     const bind = (b, l, s) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 0, 0); };
     bind(meshes.dynLine.vboPos, loc.aPos, 3); bind(meshes.dynLine.vboNorm, loc.aNormal, 3);
     bind(meshes.dynLine.vboUv, loc.aUv, 2); bind(meshes.dynLine.vboEm, loc.aEmissive, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, 36);
+    gl.drawArrays(gl.TRIANGLES, 0, segs * 6);
+
     if (game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE') {
+      gl.uniform1f(loc.uAlphaTest, 0);
+      gl.bindTexture(gl.TEXTURE_2D, tex.lantern);
       gl.uniform3f(loc.uTintColor, lineTint[0], lineTint[1], lineTint[2]);
-      gl.drawArrays(gl.LINES, 36, 8);
+      gl.drawArrays(gl.LINES, segs * 6, lineSegs * 2);
+    }
+
+    // 2D-in-3D hilt & spinning reel billboard quad
+    if (rodAsset && meshes.rodReelQuad) {
+      const reelSpinning = game.reeling || game.state === 'CASTING' || (game.state === 'FIGHTING' && game.fight.fishDir !== 0);
+      const reelTex = (reelSpinning && Math.floor(tNow * 14) % 2 === 1) ? rodAsset.reel1 : rodAsset.reel0;
+      const hiltP = evalRod(0.14);
+      const rYaw = Math.atan2(camEye[0] - hiltP[0], camEye[2] - hiltP[2]);
+      const rSc = fpMode ? 0.56 : 0.72;
+      const rMat = M.mul(M.tr(hiltP[0], hiltP[1], hiltP[2]), M.mul(M.ry(rYaw), M.sc(rSc, rSc, 1)));
+      drawMesh(meshes.rodReelQuad, reelTex, rMat, 1, 1, 0, [0, 0], [1, 1, 1]);
     }
   }
 
@@ -3678,20 +3748,58 @@ window.WildApp = window.WildApp || {};
     }
 
     const hPos = [game.player.x, game.player.y, game.player.z], billA = Math.atan2(ex - hPos[0], ez - hPos[2]);
-    let heroTex = (Math.floor(t * 2.5) % 2 === 0) ? tex.heroIdle0 : tex.heroIdle1;
+    const blinkCycle = (t % 3.6) > 3.45;
+    let heroTex = blinkCycle ? tex.heroIdle2 : ((Math.floor(t * 2.4) % 2 === 0) ? tex.heroIdle0 : tex.heroIdle1);
     let handOffset = -0.36, handHeight = 0.94;
+    let qScaleX = 1.0, qScaleY = 1.0, qRoll = 0.0;
     if (!game.rodEquipped && game.player.moving) {
-      heroTex = (Math.floor(game.player.walkPhase / Math.PI) % 2 === 0) ? tex.heroWalk0 : tex.heroWalk1;
-    } else if (game.strikeTimer > 0 || game.state === 'SHOWCASE') {
+      const wIdx = Math.floor((game.player.walkPhase / Math.PI) * 2) % 4;
+      heroTex = [tex.heroWalk0, tex.heroWalk1, tex.heroWalk2, tex.heroWalk3][wIdx] || tex.heroWalk0;
+      const spdN = Math.min(1, (game.player.speed || 0) / 3.35);
+      qScaleY = 1.0 + Math.abs(Math.sin(game.player.walkPhase)) * 0.045 * spdN;
+      qScaleX = 1.0 - Math.abs(Math.sin(game.player.walkPhase)) * 0.03 * spdN;
+      qRoll = (game.player.lean || 0);
+    } else if (game.state === 'SHOWCASE') {
+      heroTex = tex.heroShowcase; handOffset = -0.44; handHeight = 1.02;
+      qScaleY = 1.03 + Math.sin(t * 4) * 0.015;
+    } else if (game.state === 'CASTING') {
+      heroTex = tex.heroCastSwing; handOffset = -0.45; handHeight = 1.08;
+      qScaleX = 1.06; qScaleY = 0.96; qRoll = 0.06;
+    } else if (game.strikeTimer > 0) {
       heroTex = tex.heroStrike; handOffset = -0.45; handHeight = 1.08;
+      qScaleX = 1.08; qScaleY = 0.95; qRoll = -0.07;
     } else if (game.state === 'CHARGING') {
-      heroTex = tex.heroCharge; handOffset = 0.22; handHeight = 1.18;
+      heroTex = game.castPower > 0.45 ? tex.heroCharge1 : tex.heroCharge0;
+      handOffset = 0.22; handHeight = 1.18;
+      qScaleY = 0.95 - game.castPower * 0.05;
+      qScaleX = 1.04 + game.castPower * 0.04;
+      qRoll = -0.05 * game.castPower;
     } else if (game.state === 'FIGHTING') {
-      heroTex = tex.heroPull; handOffset = -0.28; handHeight = 0.90;
+      const tNorm = game.fight.tension / 100;
+      heroTex = tNorm > 0.45 ? ((Math.floor(t * 7) % 2 === 0) ? tex.heroPull0 : tex.heroPull1) : (game.reeling ? tex.heroReel : tex.heroPull0);
+      handOffset = -0.28; handHeight = 0.90;
+      qScaleY = 0.96 - tNorm * 0.04;
+      qScaleX = 1.04 + tNorm * 0.04;
+      qRoll = -(0.04 + tNorm * 0.09) + game.rodTilt * 0.05;
+    } else if (game.rodEquipped && game.state === 'FISHING') {
+      if (game.reeling) { heroTex = tex.heroReel; handOffset = -0.34; handHeight = 0.95; }
+      else if (game.rodTilt < -0.28) { heroTex = tex.heroTwitchL; handOffset = -0.40; handHeight = 1.00; qRoll = 0.04; }
+      else if (game.rodTilt > 0.28) { heroTex = tex.heroTwitchR; handOffset = -0.30; handHeight = 0.88; qRoll = -0.04; }
+      else { heroTex = tex.heroAim; handOffset = -0.36; handHeight = 0.98; }
+    } else if (game.rodEquipped && game.state === 'IDLE') {
+      heroTex = tex.heroAim;
+      qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
+    } else {
+      qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
     }
     const heroScaleX = game.rodEquipped ? 1 : game.player.facing;
     if (!fpMode) {
-      drawMesh(meshes.hero, heroTex, M.mul(M.tr(hPos[0], hPos[1], hPos[2]), M.mul(M.ry(billA), M.sc(heroScaleX, 1, 1))), 1, 1);
+      drawMesh(
+        meshes.hero,
+        heroTex,
+        M.mul(M.tr(hPos[0], hPos[1], hPos[2]), M.mul(M.ry(billA), M.mul(M.rz(qRoll), M.sc(heroScaleX * qScaleX, qScaleY, 1)))),
+        1, 1
+      );
     }
 
     if (!game.isNight) {
@@ -3762,15 +3870,46 @@ window.WildApp = window.WildApp || {};
         tipZ = cp.ez + cp.fz * fwdLen + cp.uz * upOff + cp.rz * sideOff;
       } else {
         hx = hPos[0] + Math.cos(billA) * handOffset; hy = hPos[1] + handHeight; hz = hPos[2] - Math.sin(billA) * handOffset;
-        const aimAngle = Math.atan2(game.aim.z - hPos[2], game.aim.x - hPos[0]);
-        tipX = (hPos[0] - 1.6) + game.rodTilt * 0.55;
-        tipY = hPos[1] + 1.56 - (game.state === 'FIGHTING' ? game.fight.tension * 0.008 : 0);
-        tipZ = hPos[2] + Math.sin(aimAngle) * 0.55;
-        if (game.state === 'CHARGING') { tipX = hPos[0] + 0.95 + game.castPower * 0.6; tipY = hPos[1] + 1.96 + game.castPower * 0.4; tipZ = hPos[2] - Math.sin(aimAngle) * 0.4; rodBend = 0.35; }
-        else if (game.state === 'SHOWCASE') {
+        const tgtX = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.x : game.lure.x;
+        const tgtZ = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.z : game.lure.z;
+        const aimAngle = Math.atan2(tgtZ - hPos[2], tgtX - hPos[0]);
+        const fwdX = Math.cos(aimAngle), fwdZ = Math.sin(aimAngle);
+        const latX = -fwdZ, latZ = fwdX;
+        const rodLen = 1.65;
+        tipX = hx + fwdX * rodLen + latX * (game.rodTilt * 0.78);
+        tipY = hPos[1] + 1.58 - (game.state === 'FIGHTING' ? game.fight.tension * 0.008 : 0);
+        tipZ = hz + fwdZ * rodLen + latZ * (game.rodTilt * 0.78);
+        if (game.state === 'CHARGING') {
+          tipX = hPos[0] + 0.95 + game.castPower * 0.6;
+          tipY = hPos[1] + 1.96 + game.castPower * 0.4;
+          tipZ = hPos[2] - fwdZ * 0.4;
+          rodBend = 0.35;
+        } else if (game.state === 'SHOWCASE') {
           tipX = hPos[0] + 0.55; tipY = hPos[1] + 1.85; tipZ = hPos[2] - 0.15; rodBend = 0.12;
-        } else if (game.strikeTimer > 0) { tipX = hPos[0] - 1.95; tipY = hPos[1] + 1.91; tipZ = game.lure.z * 0.15; rodBend = 0.45; }
-        else if (game.state === 'FIGHTING' || game.state === 'FISHING') { tipZ = game.lure.z * 0.18; rodBend = game.state === 'FIGHTING' ? (0.3 + (game.fight.tension / 100) * 0.55) : 0.22; }
+        } else if (game.strikeTimer > 0) {
+          tipX = hx + fwdX * 1.92 + latX * (game.rodTilt * 0.45);
+          tipY = hPos[1] + 1.94;
+          tipZ = hz + fwdZ * 1.92 + latZ * (game.rodTilt * 0.45);
+          rodBend = 0.45;
+        } else if (game.state === 'FIGHTING' || game.state === 'FISHING') {
+          rodBend = game.state === 'FIGHTING' ? (0.3 + (game.fight.tension / 100) * 0.55) : 0.22;
+        }
+      }
+
+      // Thematic 2D-in-3D rod particles (Steam puffs & Rune motes)
+      if (game.equippedRod.id === 'steam' && Math.random() < 0.09) {
+        game.particles.push({
+          x: hx + (tipX - hx) * 0.25, y: hy + 0.08, z: hz + (tipZ - hz) * 0.25,
+          vx: (Math.random() - 0.5) * 0.25, vy: 0.7 + Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.25,
+          life: 0.45, maxLife: 0.45, mist: true, tint: [0.92, 0.95, 0.98]
+        });
+      } else if (game.equippedRod.id === 'rune' && Math.random() < 0.12) {
+        const u = 0.35 + Math.random() * 0.65;
+        game.particles.push({
+          x: hx + (tipX - hx) * u, y: hy + (tipY - hy) * u + rodBend * 0.4, z: hz + (tipZ - hz) * u,
+          vx: (Math.random() - 0.5) * 0.18, vy: 0.45 + Math.random() * 0.25, vz: (Math.random() - 0.5) * 0.18,
+          life: 0.52, maxLife: 0.52, ember: true, tint: [0.22, 0.98, 0.92]
+        });
       }
 
       let lineVib = 0, lineTint = [1, 1, 1];
@@ -3788,7 +3927,7 @@ window.WildApp = window.WildApp || {};
         else if (tens > 45) lineTint = [1.0, 0.85, 0.35];
         else if (game.fight.fishDir !== 0 && Math.sign(game.rodTilt) === game.fight.fishDir && !game.reeling) lineTint = [0.25, 1.0, 0.95];
       }
-      drawRodLine(hx, hy, hz, tipX, tipY, tipZ, rodBend, game.state === 'FIGHTING', game.equippedRod.tint, lineVib, lineTint);
+      drawRodLine(hx, hy, hz, tipX, tipY, tipZ, rodBend, game.state === 'FIGHTING', game.equippedRod.tint, lineVib, lineTint, [ex, ey, ez], t);
     }
 
     if (game.state === 'SHOWCASE' && game.showcase.sp) {
