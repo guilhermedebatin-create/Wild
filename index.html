@@ -85,56 +85,53 @@
         <!-- Bottom Touch Controls -->
         <div class="hud-bottom">
           <div class="hud-bottom-left">
-            <div id="leftMetersDock" class="left-meters-dock hidden">
-              <span id="techLevelBadge" class="tech-lv-badge tech-lv-0 vmeter-tech">TECH 0</span>
-              <div id="targetFishHud" class="target-fish-hud hidden">
-                <div class="tf-head">
-                  <span id="tfTierTag" class="tf-tier-tag tf-tier-comum">COMUM</span>
-                  <span id="tfNameTxt" class="tf-name-txt">Peixe</span>
+            <div class="hud-left-panels">
+              <div id="techQueueDock" class="tech-queue-dock hidden">
+                <div class="tech-queue-title">PRÓXIMA TÉCNICA</div>
+                <div id="targetFishHud" class="target-fish-hud hidden">
+                  <div class="tf-head">
+                    <span id="tfTierTag" class="tf-tier-tag tf-tier-comum">COMUM</span>
+                    <span id="tfNameTxt" class="tf-name-txt">Peixe</span>
+                  </div>
+                  <div class="tf-int-row">
+                    <div class="tf-int-track"><div id="tfIntFill" class="tf-int-fill" style="width: 0%"></div></div>
+                    <span id="tfIntPct" class="tf-int-pct">0%</span>
+                  </div>
                 </div>
-                <div class="tf-int-row">
-                  <div class="tf-int-track"><div id="tfIntFill" class="tf-int-fill" style="width: 0%"></div></div>
-                  <span id="tfIntPct" class="tf-int-pct">0%</span>
-                </div>
+                <div id="techSeqList" class="tech-order-list"></div>
               </div>
-              <div class="left-meters-body">
-                <div class="left-meters-cols">
-                  <div id="tensionCol" class="vmeter-col">
-                    <div class="vmeter-track">
-                      <div id="tensionFill" class="vmeter-fill bg-emerald" style="height: 0%"></div>
-                    </div>
-                    <span class="vmeter-lbl text-amber">TENS</span>
-                  </div>
-                  <div id="syncCol" class="vmeter-col hidden">
-                    <div class="vmeter-track rhythm-track-v">
-                      <div class="rhythm-spam-v"></div>
-                      <div id="rhythmSweet" class="rhythm-sweet-v"></div>
-                      <div id="rhythmCursor" class="rhythm-cursor-v" style="bottom: 0%"></div>
-                    </div>
-                    <span class="vmeter-lbl text-cyan">SINC</span>
-                  </div>
-                </div>
-                <div id="techStrip" class="tech-strip">
-                  <div id="techSyncHint" class="tech-sync-hint">🎯 DIRETO</div>
-                  <div id="techGenericList" class="tech-order-list">
-                    <div id="techRowTwitch" class="tech-pill">
-                      <span class="tech-pill-name">⚡ Twitch</span>
-                      <span class="tech-keys"><kbd class="tech-key">A</kbd><kbd class="tech-key">D</kbd></span>
-                    </div>
-                    <div id="techRowDouble" class="tech-pill">
-                      <span class="tech-pill-name">⬆️ Pulo</span>
-                      <span class="tech-keys"><kbd class="tech-key">W</kbd><kbd class="tech-key">W</kbd></span>
-                    </div>
-                    <div id="techRowDrop" class="tech-pill">
-                      <span class="tech-pill-name">⬇️ Queda</span>
-                      <span class="tech-keys"><kbd class="tech-key">S</kbd><kbd class="tech-key">S</kbd></span>
-                    </div>
-                    <div id="techRowOnda" class="tech-pill">
-                      <span class="tech-pill-name">🌀 Onda</span>
-                      <span class="tech-keys"><kbd class="tech-key">A</kbd><kbd class="tech-key">S</kbd><kbd class="tech-key">D</kbd></span>
+              <div id="leftMetersDock" class="left-meters-dock hidden">
+                <span id="techLevelBadge" class="tech-lv-badge tech-lv-0 vmeter-tech">TECH 0</span>
+                <div class="left-meters-body">
+                  <div class="left-meters-cols">
+                    <div id="tensionCol" class="vmeter-col">
+                      <div class="vmeter-track">
+                        <div id="tensionFill" class="vmeter-fill bg-emerald" style="height: 0%"></div>
+                      </div>
+                      <span class="vmeter-lbl text-amber">TENS</span>
                     </div>
                   </div>
-                  <div id="techSeqList" class="tech-order-list hidden"></div>
+                  <div id="techStrip" class="tech-strip">
+                    <div class="tech-combo-title">COMBINAÇÕES</div>
+                    <div id="techGenericList" class="tech-order-list">
+                      <div id="techRowTwitch" class="tech-pill">
+                        <span class="tech-pill-name">Twitch</span>
+                        <span class="tech-keys"><kbd class="tech-key">A</kbd><span class="tech-key-arr">→</span><kbd class="tech-key">D</kbd></span>
+                      </div>
+                      <div id="techRowDouble" class="tech-pill">
+                        <span class="tech-pill-name">Pulo Duplo</span>
+                        <span class="tech-keys"><kbd class="tech-key">W</kbd><span class="tech-key-arr">→</span><kbd class="tech-key">W</kbd></span>
+                      </div>
+                      <div id="techRowDrop" class="tech-pill">
+                        <span class="tech-pill-name">Queda Fundo</span>
+                        <span class="tech-keys"><kbd class="tech-key">S</kbd><span class="tech-key-arr">→</span><kbd class="tech-key">S</kbd></span>
+                      </div>
+                      <div id="techRowOnda" class="tech-pill">
+                        <span class="tech-pill-name">Onda Tripla</span>
+                        <span class="tech-keys"><kbd class="tech-key">A</kbd><span class="tech-key-arr">→</span><kbd class="tech-key">S</kbd><span class="tech-key-arr">→</span><kbd class="tech-key">D</kbd></span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -151,6 +148,16 @@
           </div>
 
           <div class="hud-mid-actions">
+            <div id="sincBarWrap" class="sinc-bar-wrap hidden">
+              <div class="sinc-bar-head">
+                <span class="sinc-bar-title">SINC</span>
+                <span id="sincBarKey" class="sinc-bar-key">SEGURE A TECLA</span>
+                <span id="sincBarState" class="sinc-bar-state">0%</span>
+              </div>
+              <div class="sinc-bar-track">
+                <div id="sincBarFill" class="sinc-bar-fill" style="width: 0%"></div>
+              </div>
+            </div>
             <button id="interactPrompt" class="interact-prompt hidden">🤖 [E] Ark (Oficina)</button>
             <button id="btnQuickRecast" class="hud-mode-btn hidden">↩️ Relançar (R)</button>
             <button id="hudToggleRod" class="hud-mode-btn">🎒 Guardar Vara</button>
@@ -215,7 +222,7 @@
       <span>
         <b>Controles:</b> <code>Q</code> ou <b>Guardar Vara</b> = explorar acampamento (<code>WASD</code> / clicar no chão) •
         <code>E</code> ou clique em <b>Ark/Fogueira</b> = oficina de upgrades e fogueira •
-        Pesca: <code>Espaço</code>/<b>água</b> = arremessar &amp; recolher • <b>Técnicas:</b> <code>W</code><code>A</code><code>S</code><code>D</code> direto (1ª no topo) • <code>V</code> = 1ª/3ª Pessoa • <code>R</code> = relançar • <code>L</code> / <code>1-4</code> = isca • <code>B</code> = Bestiário • <code>M</code> = Menu
+        Pesca: <code>Espaço</code>/<b>água</b> = arremessar &amp; recolher • <b>Técnicas:</b> segure <code>W</code><code>A</code><code>S</code><code>D</code> conforme a <b>SINC</b> • <code>V</code> = 1ª/3ª Pessoa • <code>R</code> = relançar • <code>L</code> / <code>1-4</code> = isca • <code>B</code> = Bestiário • <code>M</code> = Menu
       </span>
     </footer>
   </div>
