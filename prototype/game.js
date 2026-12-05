@@ -182,11 +182,13 @@ window.WildApp = window.WildApp || {};
     bestiary: {},
     targetFish: null,
     targetSeqIdx: 0,
-    techCombo: { seq: [], timer: 0, activeTech: null, activeTimer: 0 },
+    techCombo: { seq: [], timer: 0, activeTech: null, activeTimer: 0, synergyTimer: 0 },
     tech: {
       score: 0, level: 0, lastInputAt: 0, elapsed: 0, graceTimer: 0,
       reelDownAt: 0, style: null, lastDir: null, lastScoredStyle: null, lastDoneStyle: null, sameStyleCount: 0, streak: 0,
       stepBuf: [],
+      stepTimer: 0, stepTimerMax: 3.2,
+      hadMistake: false, perfectSeqBonus: false, lastSynergyCrit: false, synergyCount: 0,
       unfocusedQueue: ['TWITCHING', 'PULO_DUPLO', 'QUEDA_FUNDO', 'ONDA_TRIPLA'],
       sincState: 'idle', sincStateTimer: 0, sincKeyLabel: '',
       feedback: 'Técnicas: pressione W / A / S / D em sequência',
@@ -411,14 +413,28 @@ window.WildApp = window.WildApp || {};
     game.impactFlashTimer = dur;
   }
 
+  const TECH_STEP_TIMEOUT_HIGH = 2.4;
+  const TECH_STEP_TIMEOUT_NORMAL = 3.2;
+
+  function hasLureTechSynergy(styleKey) {
+    return Boolean(styleKey && game.equippedLure && Array.isArray(game.equippedLure.bonusStyles) && game.equippedLure.bonusStyles.includes(styleKey));
+  }
+
+  function getTechStepTimeout() {
+    const tf = game.targetFish && game.fishes.includes(game.targetFish) ? game.targetFish : null;
+    return (tf && (tf.sp.type === 'LENDÁRIO' || tf.sp.type === 'ÚNICO')) ? TECH_STEP_TIMEOUT_HIGH : TECH_STEP_TIMEOUT_NORMAL;
+  }
+
   function resetTechState() {
     game.targetFish = null;
     game.targetSeqIdx = 0;
-    game.techCombo = { seq: [], timer: 0, activeTech: null, activeTimer: 0 };
+    game.techCombo = { seq: [], timer: 0, activeTech: null, activeTimer: 0, synergyTimer: 0 };
     game.tech = {
       score: 0, level: 0, lastInputAt: 0, elapsed: 0, graceTimer: 0,
       reelDownAt: 0, style: null, lastDir: null, lastScoredStyle: null, lastDoneStyle: null, sameStyleCount: 0, streak: 0,
       stepBuf: [],
+      stepTimer: 0, stepTimerMax: TECH_STEP_TIMEOUT_NORMAL,
+      hadMistake: false, perfectSeqBonus: false, lastSynergyCrit: false, synergyCount: 0,
       unfocusedQueue: ['TWITCHING', 'PULO_DUPLO', 'QUEDA_FUNDO', 'ONDA_TRIPLA'],
       sincState: 'idle', sincStateTimer: 0, sincKeyLabel: '',
       feedback: 'Técnicas: pressione W / A / S / D em sequência',
@@ -1041,6 +1057,10 @@ window.WildApp = window.WildApp || {};
       game.targetFish = chosen;
       game.targetSeqIdx = 0;
       game.tech.stepBuf = [];
+      game.tech.stepTimer = 0;
+      game.tech.hadMistake = false;
+      game.tech.perfectSeqBonus = false;
+      chosen.perfectSeq = false;
       game.tech.sincState = 'idle';
       game.tech.sincStateTimer = 0;
       chosen.interest = Math.max(chosen.interest || 0, 0.16);
@@ -1103,7 +1123,9 @@ window.WildApp = window.WildApp || {};
   function updateSincBarHUD() {
     const wrap = document.getElementById('sincBarWrap');
     const fill = document.getElementById('sincBarFill');
+    const timerFill = document.getElementById('sincTimerFill');
     const titleEl = document.getElementById('sincBarTitle');
+    const pipsEl = document.getElementById('sincSeqPips');
     const keyEl = document.getElementById('sincBarKey');
     const stEl = document.getElementById('sincBarState');
     if (!wrap || !fill || !keyEl || !stEl) return;
@@ -1112,13 +1134,32 @@ window.WildApp = window.WildApp || {};
     wrap.classList.toggle('hidden', !show);
     if (!show) return;
 
+    const tf = game.targetFish && game.fishes.includes(game.targetFish) ? game.targetFish : null;
+    if (pipsEl) {
+      if (tf && Array.isArray(tf.sp.techOrder)) {
+        pipsEl.innerHTML = tf.sp.techOrder.map((_, idx) => {
+          if (idx < game.targetSeqIdx) return '<span class="sinc-pip sinc-pip-done">◆</span>';
+          if (idx === game.targetSeqIdx) return '<span class="sinc-pip sinc-pip-curr">◆</span>';
+          return '<span class="sinc-pip">◇</span>';
+        }).join('');
+      } else {
+        const lv = Math.min(4, Math.max(0, game.tech.level || 0));
+        pipsEl.innerHTML = [0, 1, 2, 3].map(idx => {
+          if (idx < lv) return '<span class="sinc-pip sinc-pip-done">◆</span>';
+          if (idx === lv) return '<span class="sinc-pip sinc-pip-curr">◆</span>';
+          return '<span class="sinc-pip">◇</span>';
+        }).join('');
+      }
+    }
+
     const queue = getActiveTechQueue();
     const activeStyle = queue[0] || null;
 
     if (game.tech.sincState === 'done' && game.tech.sincStateTimer > 0) {
       const donePill = TECH_PILLS.find(p => p.key === game.tech.lastDoneStyle) || TECH_PILLS[0];
-      wrap.className = 'sinc-bar-wrap sinc-bar-done';
+      wrap.className = game.tech.lastSynergyCrit ? 'sinc-bar-wrap sinc-bar-done sinc-bar-synergy' : 'sinc-bar-wrap sinc-bar-done';
       fill.style.width = '100%';
+      if (timerFill) timerFill.style.width = '0%';
       if (titleEl) titleEl.innerText = donePill.name.toUpperCase();
       keyEl.innerHTML = `<span class="tech-keys">${donePill.keys.map((k, ki) => `${ki > 0 ? '<span class="tech-key-arr">→</span>' : ''}<kbd class="tech-key tech-key-hit">${k}</kbd>`).join('')}</span>`;
       stEl.innerText = 'OK!';
@@ -1126,11 +1167,12 @@ window.WildApp = window.WildApp || {};
     }
 
     if (!activeStyle) {
-      wrap.className = 'sinc-bar-wrap sinc-bar-done';
+      wrap.className = 'sinc-bar-wrap sinc-bar-done sinc-bar-synergy';
       fill.style.width = '100%';
+      if (timerFill) timerFill.style.width = '0%';
       if (titleEl) titleEl.innerText = 'COMBO';
       keyEl.innerText = 'PRONTO!';
-      stEl.innerText = 'OK';
+      stEl.innerText = game.tech.perfectSeqBonus ? '★OK' : 'OK';
       return;
     }
 
@@ -1139,8 +1181,16 @@ window.WildApp = window.WildApp || {};
     const doneSteps = Math.min(totalSteps, (game.tech.stepBuf || []).length);
     const pct = Math.round((doneSteps / totalSteps) * 100);
     const isWarn = game.tech.sincState === 'warn' && game.tech.sincStateTimer > 0;
-    wrap.className = isWarn ? 'sinc-bar-wrap sinc-bar-warn' : (doneSteps > 0 ? 'sinc-bar-wrap sinc-bar-active' : 'sinc-bar-wrap');
+    const isSynergy = hasLureTechSynergy(activeStyle);
+    wrap.className = (isWarn ? 'sinc-bar-wrap sinc-bar-warn' : (doneSteps > 0 ? 'sinc-bar-wrap sinc-bar-active' : 'sinc-bar-wrap'))
+      + (isSynergy ? ' sinc-bar-synergy' : '');
     fill.style.width = `${isWarn ? 100 : pct}%`;
+    if (timerFill) {
+      const tPct = (!isWarn && doneSteps > 0 && game.tech.stepTimer > 0 && game.tech.stepTimerMax > 0)
+        ? Math.max(0, Math.min(100, Math.round((game.tech.stepTimer / game.tech.stepTimerMax) * 100)))
+        : 0;
+      timerFill.style.width = `${tPct}%`;
+    }
     if (titleEl) titleEl.innerText = currPill.name.toUpperCase();
     keyEl.innerHTML = renderTechKeysHtml(currPill, true, game.tech.stepBuf, null);
     stEl.innerText = isWarn ? '!' : `${doneSteps}/${totalSteps}`;
@@ -1157,6 +1207,9 @@ window.WildApp = window.WildApp || {};
       game.targetFish = null;
       game.targetSeqIdx = 0;
       game.tech.stepBuf = [];
+      game.tech.stepTimer = 0;
+      game.tech.hadMistake = false;
+      game.tech.perfectSeqBonus = false;
       game.tech.sincState = 'idle';
       game.tech.sincStateTimer = 0;
     }
@@ -2268,6 +2321,7 @@ window.WildApp = window.WildApp || {};
       updateHUD();
     } else if (game.state === 'BITE') {
       const f = game.fight.fish;
+      const hadPerfectSeq = Boolean(f && f.perfectSeq);
       game.savedCam = { yaw: camYaw, pitch: camPitch, dist: camDist, target: [...camTarget] };
       game.camRestoreTimer = 0;
       game.state = 'FIGHTING';
@@ -2275,10 +2329,10 @@ window.WildApp = window.WildApp || {};
       const dx = game.lure.x - lureOriginX, dz = game.lure.z - game.player.z;
       const wDist = Math.hypot(dx, dz) || 1;
       game.fight.dirX = dx / wDist; game.fight.dirZ = dz / wDist; game.fight.sideOffset = 0;
-      game.fight.dist = Math.max(4.4, wDist * 1.25);
+      game.fight.dist = Math.max(3.6, wDist * 1.25 * (hadPerfectSeq ? 0.85 : 1.0));
       game.fight.startDist = game.fight.dist;
       game.fight.startWDist = wDist;
-      game.fight.tension = 20;
+      game.fight.tension = hadPerfectSeq ? 12 : 20;
       game.fight.fishDir = Math.random() < 0.5 ? -1 : 1;
       game.fight.dirTimer = 2.2;
       game.fight.hookSlowTimer = 1.15;
@@ -2305,7 +2359,7 @@ window.WildApp = window.WildApp || {};
       Audio.playHookSound();
       Audio.setBattleMusic(true, f.sp.tier === 'HARD', f.sp.type === 'LENDÁRIO');
       resetTechState();
-      showBanner(`🔥 FISGOU: ${f.sp.name.toUpperCase()}!`);
+      showBanner(hadPerfectSeq ? `🌟 FISGADA PERFEITA: ${f.sp.name.toUpperCase()} (-15% dist)!` : `🔥 FISGOU: ${f.sp.name.toUpperCase()}!`);
       updateHUD();
     } else if (game.state === 'FISHING' || game.state === 'FIGHTING') {
       if (game.state === 'FISHING' && !game.reeling) {
@@ -2436,7 +2490,7 @@ window.WildApp = window.WildApp || {};
     ONDA_TRIPLA: { title: 'ONDA TRIPLA', color: '#5eead4', flash: 'rune',     vig: '#a855f7' }
   };
 
-  function spawnTechFloatText(styleKey, wx, wy, wz) {
+  function spawnTechFloatText(styleKey, wx, wy, wz, isCrit = false) {
     const layer = document.getElementById('techFloatLayer');
     if (!layer) return;
     game.techFloatingTexts.forEach(prev => {
@@ -2449,9 +2503,15 @@ window.WildApp = window.WildApp || {};
     }
     const meta = TECH_SPECIAL_META[styleKey] || { title: 'TÉCNICA', color: '#67e8f9' };
     const el = document.createElement('div');
-    el.className = 'tech-float-label';
-    el.innerText = meta.title;
-    el.style.color = meta.color;
+    if (isCrit) {
+      el.className = 'tech-float-label tech-float-crit';
+      el.innerText = `⚡ ${meta.title} • CRÍTICO!`;
+      el.style.color = '#fde047';
+    } else {
+      el.className = 'tech-float-label';
+      el.innerText = meta.title;
+      el.style.color = meta.color;
+    }
     layer.appendChild(el);
     game.techFloatingTexts.push({
       el,
@@ -2501,13 +2561,16 @@ window.WildApp = window.WildApp || {};
     game.techFloatingTexts = alive;
   }
 
-  function triggerTechSpecialFx(styleKey, progRatio = 1) {
+  function triggerTechSpecialFx(styleKey, progRatio = 1, isCrit = false) {
     const meta = TECH_SPECIAL_META[styleKey] || TECH_SPECIAL_META.TWITCHING;
     const lx = game.lure.x, ly = Math.max(0.18, game.lure.y + 0.34), lz = game.lure.z;
-    spawnTechFloatText(styleKey, lx, ly, lz);
+    spawnTechFloatText(styleKey, lx, ly, lz, isCrit);
     Audio.playTechSpecial(styleKey);
     triggerImpactFlash(meta.flash, styleKey === 'ONDA_TRIPLA' ? 0.44 : 0.36);
-    flashVignette(meta.vig, 0.26);
+    flashVignette(isCrit ? '#fde047' : meta.vig, 0.26);
+    if (isCrit) {
+      spawnSplashBurst(lx, Math.max(0.12, game.lure.y + 0.16), lz, 10, [1.0, 0.92, 0.32], 2.9, 'star');
+    }
 
     if (styleKey === 'TWITCHING') {
       game.shakeTimer = Math.max(game.shakeTimer, 0.13);
@@ -2635,6 +2698,9 @@ window.WildApp = window.WildApp || {};
 
       if (!stepRes.ok) {
         game.tech.stepBuf = [];
+        game.tech.stepTimer = 0;
+        game.tech.hadMistake = true;
+        tf.perfectSeq = false;
         game.tech.sincState = 'warn';
         game.tech.sincStateTimer = 0.55;
         game.tech.sincKeyLabel = 'ERRO';
@@ -2645,6 +2711,8 @@ window.WildApp = window.WildApp || {};
         showBanner(`⚠️ ${tf.sp.name} — ${reqPill.name} (${reqPill.label}): pressione [${stepRes.expectedKey}]!`, 1.05);
       } else if (!stepRes.done) {
         game.tech.stepBuf = stepRes.nextBuf;
+        game.tech.stepTimerMax = getTechStepTimeout();
+        game.tech.stepTimer = game.tech.stepTimerMax;
         game.tech.sincState = 'active';
         game.tech.sincStateTimer = 0;
         game.tech.sincKeyLabel = '';
@@ -2657,19 +2725,28 @@ window.WildApp = window.WildApp || {};
         Audio.playTechBeat(Math.max(1, game.tech.level), 'GOOD');
       } else {
         game.tech.stepBuf = [];
+        game.tech.stepTimer = 0;
+        const isSynergy = hasLureTechSynergy(reqStyle);
+        game.tech.lastSynergyCrit = isSynergy;
+        if (isSynergy) {
+          game.tech.synergyCount = (game.tech.synergyCount || 0) + 1;
+          game.techCombo.synergyTimer = 3.2;
+        }
         game.tech.lastDoneStyle = reqStyle;
         game.tech.sincState = 'done';
         game.tech.sincStateTimer = 0.42;
         game.tech.sincKeyLabel = reqPill.name.toUpperCase();
         game.targetSeqIdx = Math.min(seq.length, game.targetSeqIdx + 1);
         const prog = game.targetSeqIdx / seq.length;
-        tf.interest = Math.min(1.0, Math.max(tf.interest || 0, 0.16 + prog * 0.84));
+        tf.interest = Math.min(1.0, Math.max(tf.interest || 0, 0.16 + prog * 0.84) + (isSynergy ? 0.18 : 0));
         tf.wasChasing = true;
         tf.techOk = true;
         const dxT = game.lure.x - tf.x, dzT = game.lure.z - tf.z, dT = Math.hypot(dxT, dzT) || 1;
         if (dT > 0.36) {
-          tf.x += (dxT / dT) * Math.min(0.24, dT * 0.35);
-          tf.z += (dzT / dT) * Math.min(0.24, dT * 0.35);
+          const pullFrac = isSynergy ? 0.50 : 0.35;
+          const pullCap = isSynergy ? 0.36 : 0.24;
+          tf.x += (dxT / dT) * Math.min(pullCap, dT * pullFrac);
+          tf.z += (dzT / dT) * Math.min(pullCap, dT * pullFrac);
         }
         game.tech.lastScoredStyle = reqStyle;
         game.tech.sameStyleCount = 1;
@@ -2683,14 +2760,23 @@ window.WildApp = window.WildApp || {};
         game.techCombo.activeTimer = 2.8;
         game.techCombo.seq = [];
 
-        triggerTechSpecialFx(reqStyle, prog);
+        triggerTechSpecialFx(reqStyle, prog, isSynergy);
 
         if (game.targetSeqIdx >= seq.length) {
           tf.interest = 1.0;
-          game.tech.feedback = '🔥 ORDEM COMPLETA!';
-          showBanner(`✨ Ordem completa! ${tf.sp.name} está mordendo a isca!`, 1.25);
+          if (!game.tech.hadMistake) {
+            tf.perfectSeq = true;
+            tf.fakesLeft = 0;
+            game.tech.perfectSeqBonus = true;
+            game.tech.feedback = '🌟 SEQUÊNCIA PERFEITA!';
+            showBanner(`🌟 SEQUÊNCIA PERFEITA! ${tf.sp.name} com +20% 🪙/XP & -15% Distância!`, 1.45);
+          } else {
+            tf.perfectSeq = false;
+            game.tech.feedback = '🔥 ORDEM COMPLETA!';
+            showBanner(`✨ Ordem completa! ${tf.sp.name} está mordendo a isca!`, 1.25);
+          }
         } else {
-          game.tech.feedback = `✨ ${reqPill.name} executada!`;
+          game.tech.feedback = isSynergy ? `⚡ ${reqPill.name} CRÍTICO!` : `✨ ${reqPill.name} executada!`;
         }
         game.tech.feedbackKind = 'perfect';
         game.tech.feedbackTimer = 1.25;
@@ -2709,6 +2795,8 @@ window.WildApp = window.WildApp || {};
 
       if (!stepRes.ok) {
         game.tech.stepBuf = [];
+        game.tech.stepTimer = 0;
+        game.tech.hadMistake = true;
         game.tech.sincState = 'warn';
         game.tech.sincStateTimer = 0.55;
         game.tech.sincKeyLabel = 'ERRO';
@@ -2719,6 +2807,8 @@ window.WildApp = window.WildApp || {};
         showBanner(`⚠️ ${reqPill.name} (${reqPill.label}): pressione [${stepRes.expectedKey}]!`, 1.0);
       } else if (!stepRes.done) {
         game.tech.stepBuf = stepRes.nextBuf;
+        game.tech.stepTimerMax = getTechStepTimeout();
+        game.tech.stepTimer = game.tech.stepTimerMax;
         game.tech.sincState = 'active';
         game.tech.sincStateTimer = 0;
         game.tech.sincKeyLabel = '';
@@ -2728,6 +2818,13 @@ window.WildApp = window.WildApp || {};
         Audio.playTechBeat(game.tech.level, 'GOOD');
       } else {
         game.tech.stepBuf = [];
+        game.tech.stepTimer = 0;
+        const isSynergy = hasLureTechSynergy(reqStyle);
+        game.tech.lastSynergyCrit = isSynergy;
+        if (isSynergy) {
+          game.tech.synergyCount = (game.tech.synergyCount || 0) + 1;
+          game.techCombo.synergyTimer = 3.2;
+        }
         game.tech.lastDoneStyle = reqStyle;
         game.tech.sincState = 'done';
         game.tech.sincStateTimer = 0.42;
@@ -2739,15 +2836,16 @@ window.WildApp = window.WildApp || {};
         game.tech.sameStyleCount = 1;
         game.tech.streak = (game.tech.streak || 0) + 1;
         const lureBonus = lr.bonusStyles.includes(reqStyle) ? lr.techBonus : (lr.id === 'rune' ? 0.10 : 0);
+        const synBonus = isSynergy ? 0.25 : 0;
         const gain = prevLv === 0 ? 1.04 : Math.max(1.02, 0.78 + lureBonus + Math.min(0.26, game.tech.streak * 0.08));
-        game.tech.score = Math.min(4.65, Math.floor(game.tech.score) + gain);
+        game.tech.score = Math.min(4.65, Math.floor(game.tech.score) + gain + synBonus);
         game.tech.level = Math.min(4, Math.floor(game.tech.score));
         game.tech.style = reqStyle;
         game.techCombo.activeTech = reqStyle;
         game.techCombo.activeTimer = 2.8;
         game.techCombo.seq = [];
-        triggerTechSpecialFx(reqStyle, game.tech.level / 4);
-        game.tech.feedback = `✨ ${reqPill.name} executada!`;
+        triggerTechSpecialFx(reqStyle, game.tech.level / 4, isSynergy);
+        game.tech.feedback = isSynergy ? `⚡ ${reqPill.name} CRÍTICO!` : `✨ ${reqPill.name} executada!`;
         game.tech.feedbackKind = 'perfect';
         game.tech.feedbackTimer = 1.25;
       }
@@ -3628,6 +3726,10 @@ window.WildApp = window.WildApp || {};
           game.targetFish = null;
           game.targetSeqIdx = 0;
           game.tech.stepBuf = [];
+          game.tech.stepTimer = 0;
+          game.tech.hadMistake = false;
+          game.tech.perfectSeqBonus = false;
+          curTf.perfectSeq = false;
           game.tech.sincState = 'idle';
           game.tech.sincStateTimer = 0;
           Audio.playFishLoseInterest();
@@ -3939,7 +4041,24 @@ window.WildApp = window.WildApp || {};
         game.techCombo.activeTimer = Math.max(0, game.techCombo.activeTimer - dt);
         if (game.techCombo.activeTimer <= 0) game.techCombo.activeTech = null;
       }
+      if (game.techCombo.synergyTimer > 0) {
+        game.techCombo.synergyTimer = Math.max(0, game.techCombo.synergyTimer - dt);
+      }
 
+      if (game.tech.stepBuf.length > 0 && game.tech.stepTimer > 0) {
+        game.tech.stepTimer = Math.max(0, game.tech.stepTimer - rawDt);
+        if (game.tech.stepTimer <= 0) {
+          game.tech.stepBuf = [];
+          game.tech.hadMistake = true;
+          if (game.targetFish) game.targetFish.perfectSeq = false;
+          game.tech.sincState = 'warn';
+          game.tech.sincStateTimer = 0.55;
+          game.tech.sincKeyLabel = 'TEMPO!';
+          Audio.playTechBeat(game.tech.level, 'REPEAT');
+          showBanner('⏱️ Tempo do combo esgotou! Repita a técnica atual.', 1.0);
+        }
+        updateSincBarHUD();
+      }
       if (game.tech.sincStateTimer > 0) {
         game.tech.sincStateTimer = Math.max(0, game.tech.sincStateTimer - rawDt);
         if (game.tech.sincStateTimer <= 0) {
@@ -4277,6 +4396,11 @@ window.WildApp = window.WildApp || {};
         Audio.setBattleMusic(false);
         Audio.updateLineTensionAudio(false, 0, false, false);
         const catchData = rollFishCatch(f.sp, game.perfectCast, game.inHotspot);
+        const wasPerfectSeq = Boolean(f.perfectSeq);
+        if (wasPerfectSeq) {
+          catchData.val = Math.round(catchData.val * 1.20);
+          catchData.perfectSeq = true;
+        }
         const wasPerfect = game.perfectCast;
         game.perfectCast = false;
         game.inHotspot = false;
@@ -4284,7 +4408,8 @@ window.WildApp = window.WildApp || {};
         const baseXp = f.sp.tier === 'HARD' ? 75 : (f.sp.tier === 'MEDIUM' ? 45 : 25);
         const gradeXp = catchData.grade === 'Troféu 👑' ? 35 : (catchData.grade === 'Grande ★' ? 15 : 0);
         const typeXp = f.sp.type === 'LENDÁRIO' ? 65 : (f.sp.type === 'ÚNICO' ? 28 : (f.sp.type === 'RARO' ? 12 : 0));
-        const xpGain = baseXp + gradeXp + typeXp + (wasPerfect ? 10 : 0) + (rec.isNew ? 40 : 0) + (rec.isRecord ? 15 : 0);
+        let xpGain = baseXp + gradeXp + typeXp + (wasPerfect ? 10 : 0) + (rec.isNew ? 40 : 0) + (rec.isRecord ? 15 : 0);
+        if (wasPerfectSeq) xpGain = Math.round(xpGain * 1.20);
         grantXp(xpGain, 'catch');
         game.state = 'SHOWCASE'; game.reeling = false; game.showcase = { sp: f.sp, catchData, rec, xpGain, timer: 2.8, elapsed: 0 };
         flashVignette('#fbbf24', 0.4);
