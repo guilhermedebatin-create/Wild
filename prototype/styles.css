@@ -60,7 +60,6 @@ body {
 .fight-box,
 .cast-wrap,
 .catch-side-card,
-.tech-queue-dock,
 .left-meters-dock,
 .sinc-bar-wrap,
 .sonar-dock,
@@ -569,27 +568,7 @@ button {
   gap: 8px;
 }
 
-.hud-left-panels {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  margin-left: 6px;
-}
-
-.tech-queue-dock {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  pointer-events: none;
-  min-width: 108px;
-  max-width: 126px;
-}
-
-.tech-queue-title,
-.tech-combo-title {
+.tech-queue-title {
   font-family: var(--font-mono);
   font-size: 8px;
   font-weight: 900;
@@ -608,7 +587,8 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding: 6px 9px 5px;
+  padding: 6px 8px 5px;
+  margin-left: 6px;
   border-radius: 6px;
   pointer-events: none;
 }
@@ -692,7 +672,8 @@ button {
   flex-direction: column;
   justify-content: flex-start;
   gap: 4px;
-  min-width: 152px;
+  min-width: 112px;
+  max-width: 132px;
 }
 
 .tech-pill {
@@ -1804,9 +1785,9 @@ button {
 .sinc-bar-wrap {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  width: 196px;
-  padding: 5px 9px 6px;
+  gap: 4px;
+  width: 214px;
+  padding: 6px 10px 7px;
   border-radius: 6px;
   pointer-events: none;
   margin-bottom: 2px;
@@ -1824,15 +1805,30 @@ button {
 
 .sinc-bar-title {
   color: #67e8f9;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 .sinc-bar-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   color: #f8fafc;
   letter-spacing: 0.03em;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sinc-bar-key .tech-key {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 9.5px;
+}
+
+.sinc-bar-key .tech-key-arr {
+  font-size: 9.5px;
+  color: #94a3b8;
 }
 
 .sinc-bar-state {

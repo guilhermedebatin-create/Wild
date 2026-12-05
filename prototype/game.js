@@ -185,12 +185,11 @@ window.WildApp = window.WildApp || {};
     techCombo: { seq: [], timer: 0, activeTech: null, activeTimer: 0 },
     tech: {
       score: 0, level: 0, lastInputAt: 0, elapsed: 0, graceTimer: 0,
-      reelDownAt: 0, style: null, lastDir: null, lastScoredStyle: null, sameStyleCount: 0, streak: 0,
+      reelDownAt: 0, style: null, lastDir: null, lastScoredStyle: null, lastDoneStyle: null, sameStyleCount: 0, streak: 0,
       stepBuf: [],
       unfocusedQueue: ['TWITCHING', 'PULO_DUPLO', 'QUEDA_FUNDO', 'ONDA_TRIPLA'],
-      holdingDir: null, holdElapsed: 0, holdDuration: 0.28, holdCompleted: false,
       sincState: 'idle', sincStateTimer: 0, sincKeyLabel: '',
-      feedback: 'Técnicas: segure W / A / S / D conforme a SINC',
+      feedback: 'Técnicas: pressione W / A / S / D em sequência',
       feedbackKind: 'idle', feedbackTimer: 0, sparkTimer: 0
     },
     fakeBite: { fish: null, timer: 0, cooldown: 0 },
@@ -412,27 +411,17 @@ window.WildApp = window.WildApp || {};
     game.impactFlashTimer = dur;
   }
 
-  const TECH_HOLD_DURATION = 0.28;
-
-  function resetTechHoldState() {
-    game.tech.holdingDir = null;
-    game.tech.holdElapsed = 0;
-    game.tech.holdDuration = TECH_HOLD_DURATION;
-    game.tech.holdCompleted = false;
-  }
-
   function resetTechState() {
     game.targetFish = null;
     game.targetSeqIdx = 0;
     game.techCombo = { seq: [], timer: 0, activeTech: null, activeTimer: 0 };
     game.tech = {
       score: 0, level: 0, lastInputAt: 0, elapsed: 0, graceTimer: 0,
-      reelDownAt: 0, style: null, lastDir: null, lastScoredStyle: null, sameStyleCount: 0, streak: 0,
+      reelDownAt: 0, style: null, lastDir: null, lastScoredStyle: null, lastDoneStyle: null, sameStyleCount: 0, streak: 0,
       stepBuf: [],
       unfocusedQueue: ['TWITCHING', 'PULO_DUPLO', 'QUEDA_FUNDO', 'ONDA_TRIPLA'],
-      holdingDir: null, holdElapsed: 0, holdDuration: TECH_HOLD_DURATION, holdCompleted: false,
       sincState: 'idle', sincStateTimer: 0, sincKeyLabel: '',
-      feedback: 'Técnicas: segure W / A / S / D conforme a SINC',
+      feedback: 'Técnicas: pressione W / A / S / D em sequência',
       feedbackKind: 'idle', feedbackTimer: 0, sparkTimer: 0
     };
   }
@@ -1052,7 +1041,8 @@ window.WildApp = window.WildApp || {};
       game.targetFish = chosen;
       game.targetSeqIdx = 0;
       game.tech.stepBuf = [];
-      resetTechHoldState();
+      game.tech.sincState = 'idle';
+      game.tech.sincStateTimer = 0;
       chosen.interest = Math.max(chosen.interest || 0, 0.16);
       chosen.wasChasing = true;
       chosen.techOk = true;
@@ -1113,6 +1103,7 @@ window.WildApp = window.WildApp || {};
   function updateSincBarHUD() {
     const wrap = document.getElementById('sincBarWrap');
     const fill = document.getElementById('sincBarFill');
+    const titleEl = document.getElementById('sincBarTitle');
     const keyEl = document.getElementById('sincBarKey');
     const stEl = document.getElementById('sincBarState');
     if (!wrap || !fill || !keyEl || !stEl) return;
@@ -1121,29 +1112,38 @@ window.WildApp = window.WildApp || {};
     wrap.classList.toggle('hidden', !show);
     if (!show) return;
 
-    const dur = Math.max(0.05, game.tech.holdDuration || TECH_HOLD_DURATION);
-    if (game.tech.sincState === 'holding' && game.tech.holdingDir) {
-      const pct = Math.max(0, Math.min(100, Math.round((game.tech.holdElapsed / dur) * 100)));
-      wrap.className = 'sinc-bar-wrap sinc-bar-active';
-      fill.style.width = `${pct}%`;
-      keyEl.innerText = `SEGURE [${DIR_TO_KEY[game.tech.holdingDir] || '?'}]`;
-      stEl.innerText = `${pct}%`;
-    } else if (game.tech.sincState === 'done' && game.tech.sincStateTimer > 0) {
+    const queue = getActiveTechQueue();
+    const activeStyle = queue[0] || null;
+
+    if (game.tech.sincState === 'done' && game.tech.sincStateTimer > 0) {
+      const donePill = TECH_PILLS.find(p => p.key === game.tech.lastDoneStyle) || TECH_PILLS[0];
       wrap.className = 'sinc-bar-wrap sinc-bar-done';
       fill.style.width = '100%';
-      keyEl.innerText = game.tech.sincKeyLabel ? `[${game.tech.sincKeyLabel}] OK!` : 'CONCLUÍDO!';
-      stEl.innerText = 'OK';
-    } else if (game.tech.sincState === 'warn' && game.tech.sincStateTimer > 0) {
-      wrap.className = 'sinc-bar-wrap sinc-bar-warn';
-      fill.style.width = '100%';
-      keyEl.innerText = game.tech.sincKeyLabel || 'SEGURE MAIS!';
-      stEl.innerText = '!';
-    } else {
-      wrap.className = 'sinc-bar-wrap';
-      fill.style.width = '0%';
-      keyEl.innerText = 'SEGURE A TECLA';
-      stEl.innerText = '0%';
+      if (titleEl) titleEl.innerText = donePill.name.toUpperCase();
+      keyEl.innerHTML = `<span class="tech-keys">${donePill.keys.map((k, ki) => `${ki > 0 ? '<span class="tech-key-arr">→</span>' : ''}<kbd class="tech-key tech-key-hit">${k}</kbd>`).join('')}</span>`;
+      stEl.innerText = 'OK!';
+      return;
     }
+
+    if (!activeStyle) {
+      wrap.className = 'sinc-bar-wrap sinc-bar-done';
+      fill.style.width = '100%';
+      if (titleEl) titleEl.innerText = 'COMBO';
+      keyEl.innerText = 'PRONTO!';
+      stEl.innerText = 'OK';
+      return;
+    }
+
+    const currPill = TECH_PILLS.find(p => p.key === activeStyle) || TECH_PILLS[0];
+    const totalSteps = currPill.keys.length;
+    const doneSteps = Math.min(totalSteps, (game.tech.stepBuf || []).length);
+    const pct = Math.round((doneSteps / totalSteps) * 100);
+    const isWarn = game.tech.sincState === 'warn' && game.tech.sincStateTimer > 0;
+    wrap.className = isWarn ? 'sinc-bar-wrap sinc-bar-warn' : (doneSteps > 0 ? 'sinc-bar-wrap sinc-bar-active' : 'sinc-bar-wrap');
+    fill.style.width = `${isWarn ? 100 : pct}%`;
+    if (titleEl) titleEl.innerText = currPill.name.toUpperCase();
+    keyEl.innerHTML = renderTechKeysHtml(currPill, true, game.tech.stepBuf, null);
+    stEl.innerText = isWarn ? '!' : `${doneSteps}/${totalSteps}`;
   }
 
   function updateTechHUD() {
@@ -1158,7 +1158,6 @@ window.WildApp = window.WildApp || {};
     const tfHud = document.getElementById('targetFishHud');
     const seqList = document.getElementById('techSeqList');
     const queue = getActiveTechQueue();
-    const activeStyle = queue[0] || null;
 
     if (tf && tfHud) {
       tfHud.classList.remove('hidden');
@@ -1174,7 +1173,7 @@ window.WildApp = window.WildApp || {};
       tfHud.classList.add('hidden');
     }
 
-    // 1. Left Queue Dock: ONLY technique names in execution order (1st = next required)
+    // Left Queue Dock: ONLY technique names in execution order (1st = next required)
     if (seqList) {
       const sig = `${tf ? tf.sp.id : 'FREE'}|${queue.join(',')}`;
       if (seqList.dataset.sig !== sig) {
@@ -1199,25 +1198,19 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    // 2. Key Combinations Panel: Always shows technique name + exact ordered keys
-    TECH_PILLS.forEach(p => {
-      const el = document.getElementById(p.id);
-      if (!el) return;
-      const isCurrent = (p.key === activeStyle);
-      const isLastDone = game.techCombo.activeTech === p.key && game.techCombo.activeTimer > 1.2;
-      el.className = `tech-pill${isCurrent ? ' tech-pill-curr' : (isLastDone ? ' tech-pill-done' : '')}`;
-      el.innerHTML =
-        `<span class="tech-pill-name">${p.name}</span>` +
-        renderTechKeysHtml(p, isCurrent, isCurrent ? game.tech.stepBuf : null, isCurrent ? game.tech.holdingDir : null);
-    });
-
-    // 3. Center Horizontal SINC Bar: Hold duration only
+    // Center Horizontal Combo Box: exact keys needed right now
     updateSincBarHUD();
   }
 
   function scareFish(f) {
     if (!f) return;
-    if (game.targetFish === f) { game.targetFish = null; game.targetSeqIdx = 0; game.tech.stepBuf = []; resetTechHoldState(); }
+    if (game.targetFish === f) {
+      game.targetFish = null;
+      game.targetSeqIdx = 0;
+      game.tech.stepBuf = [];
+      game.tech.sincState = 'idle';
+      game.tech.sincStateTimer = 0;
+    }
     const dx = f.x - game.lure.x, dz = f.z - game.lure.z;
     const len = Math.hypot(dx, dz) || 1;
     f.fleeDx = Math.abs(dx / len) > 0.2 ? dx / len : -1;
@@ -1463,8 +1456,6 @@ window.WildApp = window.WildApp || {};
     }
     const showFishHud = (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE');
     const showLeftMeters = showFishHud || game.state === 'FIGHTING';
-    const queueDock = document.getElementById('techQueueDock');
-    if (queueDock) queueDock.classList.toggle('hidden', !(game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE'));
     document.getElementById('leftMetersDock').classList.toggle('hidden', !showLeftMeters);
     document.getElementById('tensionCol').classList.toggle('vmeter-dim', game.state !== 'FIGHTING');
     if (game.state !== 'FIGHTING') {
@@ -2672,58 +2663,6 @@ window.WildApp = window.WildApp || {};
     }
   }
 
-  function startTechKeyHold(dir) {
-    if (!game.rodEquipped || game.state !== 'FISHING') return false;
-    if (!['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(dir)) return false;
-    const queue = getActiveTechQueue();
-    if (!queue.length) return false;
-    const reqStyle = queue[0];
-    const reqPill = TECH_PILLS.find(p => p.key === reqStyle) || TECH_PILLS[0];
-    const check = advanceStepBuffer(game.tech.stepBuf, dir, reqStyle);
-    if (!check.ok) {
-      game.tech.stepBuf = [];
-      resetTechHoldState();
-      game.tech.sincState = 'warn';
-      game.tech.sincStateTimer = 0.65;
-      game.tech.sincKeyLabel = 'TECLA INCORRETA';
-      game.tech.feedback = `⚠️ Esperava [${check.expectedKey}] em ${reqPill.name}!`;
-      game.tech.feedbackKind = 'warn';
-      game.tech.feedbackTimer = 1.15;
-      Audio.playTechBeat(game.tech.level, 'REPEAT');
-      showBanner(`⚠️ Próxima: ${reqPill.name} (${reqPill.label}) — segure [${check.expectedKey}]!`, 1.05);
-      updateTechHUD();
-      return false;
-    }
-    game.tech.holdingDir = dir;
-    game.tech.holdElapsed = 0;
-    game.tech.holdDuration = TECH_HOLD_DURATION;
-    game.tech.holdCompleted = false;
-    game.tech.sincState = 'holding';
-    game.tech.sincStateTimer = 0;
-    game.tech.sincKeyLabel = DIR_TO_KEY[dir] || '';
-    applyTechLureImpulse(dir);
-    updateTechHUD();
-    return true;
-  }
-
-  function endTechKeyHold(dir) {
-    if (game.tech.holdingDir !== dir) return;
-    if (!game.tech.holdCompleted) {
-      resetTechHoldState();
-      game.tech.sincState = 'warn';
-      game.tech.sincStateTimer = 0.70;
-      game.tech.sincKeyLabel = 'SEGURE MAIS!';
-      game.tech.feedback = '⚠️ Soltou cedo! Segure até completar a SINC';
-      game.tech.feedbackKind = 'warn';
-      game.tech.feedbackTimer = 0.95;
-      Audio.playTechBeat(game.tech.level, 'SPAM');
-      updateTechHUD();
-    } else {
-      resetTechHoldState();
-      updateTechHUD();
-    }
-  }
-
   function registerTechInput(dir) {
     if (!['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(dir)) return;
     const nowS = performance.now() * 0.001;
@@ -2750,15 +2689,18 @@ window.WildApp = window.WildApp || {};
       if (!stepRes.ok) {
         game.tech.stepBuf = [];
         game.tech.sincState = 'warn';
-        game.tech.sincStateTimer = 0.65;
-        game.tech.sincKeyLabel = 'TECLA INCORRETA';
+        game.tech.sincStateTimer = 0.55;
+        game.tech.sincKeyLabel = 'ERRO';
         game.tech.feedback = `⚠️ Esperava [${stepRes.expectedKey}] em ${reqPill.name}!`;
         game.tech.feedbackKind = 'warn';
         game.tech.feedbackTimer = 1.15;
         Audio.playTechBeat(prevLv, 'REPEAT');
-        showBanner(`⚠️ ${tf.sp.name} — ${reqPill.name} (${reqPill.label}): segure [${stepRes.expectedKey}]!`, 1.05);
+        showBanner(`⚠️ ${tf.sp.name} — ${reqPill.name} (${reqPill.label}): pressione [${stepRes.expectedKey}]!`, 1.05);
       } else if (!stepRes.done) {
         game.tech.stepBuf = stepRes.nextBuf;
+        game.tech.sincState = 'active';
+        game.tech.sincStateTimer = 0;
+        game.tech.sincKeyLabel = '';
         tf.interest = Math.min(0.95, Math.max(tf.interest || 0, 0.16) + 0.07);
         tf.wasChasing = true;
         tf.techOk = true;
@@ -2768,6 +2710,10 @@ window.WildApp = window.WildApp || {};
         Audio.playTechBeat(Math.max(1, game.tech.level), 'GOOD');
       } else {
         game.tech.stepBuf = [];
+        game.tech.lastDoneStyle = reqStyle;
+        game.tech.sincState = 'done';
+        game.tech.sincStateTimer = 0.42;
+        game.tech.sincKeyLabel = reqPill.name.toUpperCase();
         game.targetSeqIdx = Math.min(seq.length, game.targetSeqIdx + 1);
         const prog = game.targetSeqIdx / seq.length;
         tf.interest = Math.min(1.0, Math.max(tf.interest || 0, 0.16 + prog * 0.84));
@@ -2817,21 +2763,28 @@ window.WildApp = window.WildApp || {};
       if (!stepRes.ok) {
         game.tech.stepBuf = [];
         game.tech.sincState = 'warn';
-        game.tech.sincStateTimer = 0.65;
-        game.tech.sincKeyLabel = 'TECLA INCORRETA';
+        game.tech.sincStateTimer = 0.55;
+        game.tech.sincKeyLabel = 'ERRO';
         game.tech.feedback = `⚠️ Esperava [${stepRes.expectedKey}] em ${reqPill.name}!`;
         game.tech.feedbackKind = 'warn';
         game.tech.feedbackTimer = 1.1;
         Audio.playTechBeat(prevLv, 'REPEAT');
-        showBanner(`⚠️ ${reqPill.name} (${reqPill.label}): segure [${stepRes.expectedKey}]!`, 1.0);
+        showBanner(`⚠️ ${reqPill.name} (${reqPill.label}): pressione [${stepRes.expectedKey}]!`, 1.0);
       } else if (!stepRes.done) {
         game.tech.stepBuf = stepRes.nextBuf;
+        game.tech.sincState = 'active';
+        game.tech.sincStateTimer = 0;
+        game.tech.sincKeyLabel = '';
         game.tech.feedback = `🎯 [${DIR_TO_KEY[dir]}] ok — continue!`;
         game.tech.feedbackKind = 'good';
         game.tech.feedbackTimer = 1.05;
         Audio.playTechBeat(game.tech.level, 'GOOD');
       } else {
         game.tech.stepBuf = [];
+        game.tech.lastDoneStyle = reqStyle;
+        game.tech.sincState = 'done';
+        game.tech.sincStateTimer = 0.42;
+        game.tech.sincKeyLabel = reqPill.name.toUpperCase();
         if (Array.isArray(game.tech.unfocusedQueue) && game.tech.unfocusedQueue.length > 1) {
           game.tech.unfocusedQueue.push(game.tech.unfocusedQueue.shift());
         }
@@ -2876,13 +2829,6 @@ window.WildApp = window.WildApp || {};
     const nowS = performance.now() * 0.001;
     const hasPrev = game.tech.lastInputAt > 0;
     if (hasPrev && (nowS - game.tech.lastInputAt) < TECH_INPUT_COOLDOWN) return;
-    game.tech.holdingDir = null;
-    game.tech.holdElapsed = TECH_HOLD_DURATION;
-    game.tech.holdDuration = TECH_HOLD_DURATION;
-    game.tech.holdCompleted = true;
-    game.tech.sincState = 'done';
-    game.tech.sincStateTimer = 0.40;
-    game.tech.sincKeyLabel = DIR_TO_KEY[dir] || '';
     applyTechLureImpulse(dir);
     registerTechInput(dir);
   }
@@ -2966,24 +2912,19 @@ window.WildApp = window.WildApp || {};
       tryJumpCrit();
     }
     if (game.rodEquipped && game.state === 'FISHING') {
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') startTechKeyHold('UP');
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') startTechKeyHold('DOWN');
-      if (e.code === 'KeyA' || e.code === 'ArrowLeft') startTechKeyHold('LEFT');
-      if (e.code === 'KeyD' || e.code === 'ArrowRight') startTechKeyHold('RIGHT');
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') triggerTech('UP');
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') triggerTech('DOWN');
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') triggerTech('LEFT');
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') triggerTech('RIGHT');
     }
   });
   window.addEventListener('keyup', e => {
     keys[e.code] = false;
     if (e.code === 'Space') releaseAction();
-    if (e.code === 'KeyW' || e.code === 'ArrowUp') endTechKeyHold('UP');
-    if (e.code === 'KeyS' || e.code === 'ArrowDown') endTechKeyHold('DOWN');
-    if (e.code === 'KeyA' || e.code === 'ArrowLeft') endTechKeyHold('LEFT');
-    if (e.code === 'KeyD' || e.code === 'ArrowRight') endTechKeyHold('RIGHT');
   });
   window.addEventListener('blur', () => {
     Object.keys(keys).forEach(k => { keys[k] = false; });
     game.reeling = false;
-    if (game.tech.holdingDir) endTechKeyHold(game.tech.holdingDir);
   });
 
   let dragging = false, waterHold = false, lx = 0, ly = 0, downPos = { x: 0, y: 0, moved: false };
@@ -3740,7 +3681,8 @@ window.WildApp = window.WildApp || {};
           game.targetFish = null;
           game.targetSeqIdx = 0;
           game.tech.stepBuf = [];
-          resetTechHoldState();
+          game.tech.sincState = 'idle';
+          game.tech.sincStateTimer = 0;
           Audio.playFishLoseInterest();
           showBanner(`💨 ${curTf.sp.name} perdeu o interesse (isca afastou > ${maxLeash.toFixed(1)}m)!`, 1.35);
           updateTechHUD();
@@ -4051,22 +3993,10 @@ window.WildApp = window.WildApp || {};
         if (game.techCombo.activeTimer <= 0) game.techCombo.activeTech = null;
       }
 
-      if (game.tech.holdingDir && !game.tech.holdCompleted) {
-        game.tech.holdElapsed += rawDt;
-        if (game.tech.holdElapsed >= (game.tech.holdDuration || TECH_HOLD_DURATION)) {
-          game.tech.holdElapsed = game.tech.holdDuration || TECH_HOLD_DURATION;
-          game.tech.holdCompleted = true;
-          game.tech.sincState = 'done';
-          game.tech.sincStateTimer = 0.45;
-          registerTechInput(game.tech.holdingDir);
-        } else {
-          updateSincBarHUD();
-        }
-      }
       if (game.tech.sincStateTimer > 0) {
         game.tech.sincStateTimer = Math.max(0, game.tech.sincStateTimer - rawDt);
-        if (game.tech.sincStateTimer <= 0 && !game.tech.holdingDir) {
-          game.tech.sincState = 'idle';
+        if (game.tech.sincStateTimer <= 0) {
+          game.tech.sincState = game.tech.stepBuf.length ? 'active' : 'idle';
           game.tech.sincKeyLabel = '';
         }
         updateSincBarHUD();
@@ -4082,7 +4012,7 @@ window.WildApp = window.WildApp || {};
       if (game.tech.feedbackTimer > 0) {
         game.tech.feedbackTimer = Math.max(0, game.tech.feedbackTimer - dt);
         if (game.tech.feedbackTimer <= 0) {
-          game.tech.feedback = 'Técnicas: segure W / A / S / D conforme a SINC';
+          game.tech.feedback = 'Técnicas: pressione W / A / S / D em sequência';
           game.tech.feedbackKind = 'idle';
         }
       }
@@ -5403,7 +5333,7 @@ window.WildApp = window.WildApp || {};
     game, SPECIES, RODS, LURES, UPGRADES,
     RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS,
-    pressAction, releaseAction, triggerTech, startTechKeyHold, endTechKeyHold, TECH_HOLD_DURATION, acquireFishFocus,
+    pressAction, releaseAction, triggerTech, acquireFishFocus,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress,
     initTitleScreen, startGameFromTitle, switchTitleScene,
     grantXp, getRankInfo, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
