@@ -80,8 +80,8 @@ window.WildApp = window.WildApp || {};
     { key:'valueLv', name:'Conservador Térmico', max:3, prices:[130, 260, 450], descFn: lv => `Venda dos peixes: +${lv*20}% → +${(lv+1)*20}% moedas` }
   ];
 
-  const MAX_ACTIVE_FISH = 8;
-  const NORMAL_FISH_CAP = 7;
+  const MAX_ACTIVE_FISH = 11;
+  const NORMAL_FISH_CAP = 10;
 
   const ORDER_POOL = [
     { id: 'any_3', title: 'Abastecer a Forja', desc: 'Capture 3 peixes quaisquer', target: 3, reward: 65, check: () => true },
@@ -94,9 +94,9 @@ window.WildApp = window.WildApp || {};
   ];
 
   const TIER_CFG = {
-    EASY:   { calmChance: 0.56, reelRate: 5.4, penReel: 13, penIdle: 5 },
-    MEDIUM: { calmChance: 0.46, reelRate: 4.2, penReel: 19, penIdle: 9 },
-    HARD:   { calmChance: 0.34, reelRate: 3.0, penReel: 28, penIdle: 14 }
+    EASY:   { calmChance: 0.48, reelRate: 4.10, penReel: 16, penIdle: 6, dragPull: 0.56 },
+    MEDIUM: { calmChance: 0.39, reelRate: 3.15, penReel: 23, penIdle: 11, dragPull: 0.72 },
+    HARD:   { calmChance: 0.28, reelRate: 2.25, penReel: 32, penIdle: 16, dragPull: 0.90 }
   };
 
   const SPECIES = [
@@ -134,8 +134,9 @@ window.WildApp = window.WildApp || {};
     state: 'IDLE',
     perfectCast: false,
     inHotspot: false,
-    hotspot: { active: false, x: -3.4, z: 0.6, timer: 18, pulseTimer: 0 },
-    legendary: { cooldown: 16 + Math.random() * 12, rippleTimer: 0 },
+    hotspot: { active: false, x: -3.4, z: 0.6, timer: 12, pulseTimer: 0 },
+    legendary: { cooldown: 11 + Math.random() * 8, rippleTimer: 0 },
+    respawnTimer: 0,
     weather: { type: 'CLEAR', timer: 55 + Math.random() * 35, dropTimer: 0 },
     order: { id: 'any_3', prog: 0, done: false },
     bestiary: {},
@@ -239,7 +240,7 @@ window.WildApp = window.WildApp || {};
     camRestoreTimer: 0
   };
 
-  let camYaw = 0.44, camPitch = 0.38, camDist = 12.6, camTarget = [-2.2, 0.9, -0.8], camPreset = 0;
+  let camYaw = 0.44, camPitch = 0.38, camDist = 12.6, camTarget = [-2.2, 0.9, -0.8], camPreset = 0, camFov = 50;
   let fpMode = false, lastThirdPreset = 0, fpYaw = 1.38, fpPitch = -0.30;
 
   function lerpAngle(a, b, k) {
@@ -384,7 +385,7 @@ window.WildApp = window.WildApp || {};
     }
     if (!lure.owned) {
       Audio.playErrorBeep();
-      showBanner(`🔒 Compre ${lure.name} (🪙 ${lure.price}) no Golem-Mercador!`, 1.35);
+      showBanner(`🔒 Compre ${lure.name} (🪙 ${lure.price}) na Oficina do Ark!`, 1.35);
       return;
     }
     game.equippedLure = lure;
@@ -887,34 +888,60 @@ window.WildApp = window.WildApp || {};
     }
   }
 
+  function pickSpawnPoint(visibleBias = false) {
+    const minX = visibleBias ? Math.max(NORMAL_ZONE.minX, -12.8) : NORMAL_ZONE.minX;
+    const maxX = visibleBias ? Math.min(NORMAL_ZONE.maxX, -1.1) : NORMAL_ZONE.maxX;
+    const minZ = visibleBias ? Math.max(NORMAL_ZONE.minZ, -6.8) : NORMAL_ZONE.minZ;
+    const maxZ = visibleBias ? Math.min(NORMAL_ZONE.maxZ, 6.8) : NORMAL_ZONE.maxZ;
+    let bestX = minX + Math.random() * (maxX - minX);
+    let bestZ = minZ + Math.random() * (maxZ - minZ);
+    let bestMinD = -1;
+    for (let attempt = 0; attempt < 14; attempt++) {
+      const cx = minX + Math.random() * (maxX - minX);
+      const cz = minZ + Math.random() * (maxZ - minZ);
+      let minD = 99;
+      for (let fi = 0; fi < game.fishes.length; fi++) {
+        const d = Math.hypot(cx - game.fishes[fi].x, cz - game.fishes[fi].z);
+        if (d < minD) minD = d;
+      }
+      if (minD > bestMinD) { bestMinD = minD; bestX = cx; bestZ = cz; }
+      if (minD >= 2.6) break;
+    }
+    return { x: bestX, z: bestZ };
+  }
+
   function spawnFishes(keepLegendary = false) {
     const kept = keepLegendary ? game.fishes.filter(f => f.isLegendary) : [];
     game.fishes = kept;
     const pool = SPECIES.filter(s => s.type !== 'LENDÁRIO' && (s.time === 'BOTH' || (game.isNight ? s.time === 'NIGHT' : s.time === 'DAY')));
     while (game.fishes.filter(f => !f.isLegendary).length < NORMAL_FISH_CAP && game.fishes.length < MAX_ACTIVE_FISH) {
       const sp = pool[Math.floor(Math.random() * pool.length)];
-      let bestX = NORMAL_ZONE.minX + Math.random() * (NORMAL_ZONE.maxX - NORMAL_ZONE.minX);
-      let bestZ = NORMAL_ZONE.minZ + Math.random() * (NORMAL_ZONE.maxZ - NORMAL_ZONE.minZ);
-      let bestMinD = -1;
-      for (let attempt = 0; attempt < 14; attempt++) {
-        const cx = NORMAL_ZONE.minX + Math.random() * (NORMAL_ZONE.maxX - NORMAL_ZONE.minX);
-        const cz = NORMAL_ZONE.minZ + Math.random() * (NORMAL_ZONE.maxZ - NORMAL_ZONE.minZ);
-        let minD = 99;
-        for (let fi = 0; fi < game.fishes.length; fi++) {
-          const d = Math.hypot(cx - game.fishes[fi].x, cz - game.fishes[fi].z);
-          if (d < minD) minD = d;
-        }
-        if (minD > bestMinD) { bestMinD = minD; bestX = cx; bestZ = cz; }
-        if (minD >= 2.8) break;
-      }
+      const pt = pickSpawnPoint(false);
       game.fishes.push({
-        sp, x: bestX, y: sp.y, z: bestZ,
+        sp, x: pt.x, y: sp.y, z: pt.z,
         dir: Math.random() < 0.5 ? 1 : -1,
         isLegendary: false,
         techOk: false,
         interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6
       });
     }
+  }
+
+  function replenishOneFish(visibleBias = true) {
+    const normalCount = game.fishes.filter(f => !f.isLegendary).length;
+    if (normalCount >= NORMAL_FISH_CAP || game.fishes.length >= MAX_ACTIVE_FISH) return false;
+    const pool = SPECIES.filter(s => s.type !== 'LENDÁRIO' && (s.time === 'BOTH' || (game.isNight ? s.time === 'NIGHT' : s.time === 'DAY')));
+    const sp = pool[Math.floor(Math.random() * pool.length)];
+    const pt = pickSpawnPoint(visibleBias);
+    game.fishes.push({
+      sp, x: pt.x, y: sp.y, z: pt.z,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      isLegendary: false,
+      techOk: false,
+      interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6
+    });
+    game.extraRings.push({ x: pt.x, z: pt.z, life: 0.75, decay: 1.1, tint: [0.68, 0.96, 1.0] });
+    return true;
   }
 
   function showBanner(txt) {
@@ -1021,7 +1048,7 @@ window.WildApp = window.WildApp || {};
 
     const near = getActiveInteract();
     if (near === 'robot') {
-      interactPrompt.innerText = '🤖 [E] Golem-Mercador (Upgrades)';
+      interactPrompt.innerText = '🤖 [E] Ark (Oficina & Upgrades)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'campfire') {
       interactPrompt.innerText = '🔥 [E] Fogueira (Vender & Dia/Noite)';
@@ -1439,7 +1466,7 @@ window.WildApp = window.WildApp || {};
     document.getElementById('modalCard').classList.add('modal-card-lg');
     drawRobotPortrait();
     document.getElementById('modalPortrait').classList.remove('hidden');
-    document.getElementById('modalTitle').innerText = '⚙️ Oficina R-02';
+    document.getElementById('modalTitle').innerText = '⚙️ Oficina do Ark';
     document.getElementById('modalBadge').innerText = `🪙 ${game.coins}`;
     const oDef = getCurrentOrderDef();
     const orderSp = oDef.id === 'catfish_1' ? SPECIES.find(s => s.id === 'catfish') : (oDef.id === 'carp_1' ? SPECIES.find(s => s.id === 'carp') : null);
@@ -1447,7 +1474,7 @@ window.WildApp = window.WildApp || {};
     const orderIconHtml = orderFa ? `<img src="${orderFa.iconUrl}" class="pixelated" style="width:18px;height:18px;vertical-align:middle;margin-right:4px" alt="" />` : '';
     document.getElementById('modalBody').innerHTML =
       `<div class="shop-counter-bar">` +
-        `<span>"Engrenagens prontas, pescador. Escolha seu equipamento de fronteira:"</span>` +
+        `<span>"Caldeiras aquecidas! Aqui é o Ark — escolha seu equipamento de fronteira:"</span>` +
         `<span class="rod-meta">${orderIconHtml}📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward})</span>` +
       `</div>`;
 
@@ -1609,7 +1636,7 @@ window.WildApp = window.WildApp || {};
         `</div>` +
         `<div class="status-order-box ${game.order.done ? 'status-order-ready' : ''}">` +
           (game.order.done
-            ? `🎁 <b>Encomenda Pronta (${oDef.title})!</b> Resgate <b>+🪙${oDef.reward}</b> no Golem-Mercador R-02.`
+            ? `🎁 <b>Encomenda Pronta (${oDef.title})!</b> Resgate <b>+🪙${oDef.reward}</b> com o <b>Ark</b>.`
             : `📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (Recompensa: 🪙${oDef.reward})`) +
         `</div>`;
 
@@ -1756,7 +1783,7 @@ window.WildApp = window.WildApp || {};
       }
       if (game.bucket.length >= getBucketMax()) {
         Audio.playErrorBeep();
-        showSimpleModal('🪣 Balde Cheio!', 'AVISO', `Seu balde atingiu ${getBucketMax()}/${getBucketMax()} peixes. Venda na <b>Fogueira</b> ou com o <b>Golem-Mercador</b>!`, [
+        showSimpleModal('🪣 Balde Cheio!', 'AVISO', `Seu balde atingiu ${getBucketMax()}/${getBucketMax()} peixes. Venda na <b>Fogueira</b> ou com o <b>Ark</b>!`, [
           { label: 'Fechar', fn: closeModal },
           { label: '🏕️ Vender & Dia/Noite', primary: true, fn: () => { closeModal(); goToBase(); } }
         ]);
@@ -1791,13 +1818,13 @@ window.WildApp = window.WildApp || {};
       const dx = game.lure.x - lureOriginX, dz = game.lure.z - game.player.z;
       const wDist = Math.hypot(dx, dz) || 1;
       game.fight.dirX = dx / wDist; game.fight.dirZ = dz / wDist; game.fight.sideOffset = 0;
-      game.fight.dist = Math.max(3.5, wDist * 1.15);
+      game.fight.dist = Math.max(4.4, wDist * 1.25);
       game.fight.startDist = game.fight.dist;
       game.fight.startWDist = wDist;
-      game.fight.tension = 18;
+      game.fight.tension = 20;
       game.fight.fishDir = Math.random() < 0.5 ? -1 : 1;
-      game.fight.dirTimer = 2.6;
-      game.fight.hookSlowTimer = 1.25;
+      game.fight.dirTimer = 2.2;
+      game.fight.hookSlowTimer = 1.15;
       game.fight.graceTimer = Math.max(1.35, getGraceDur() + 0.45);
       game.fight.wakeTimer = 0;
       game.fight.isJumping = false;
@@ -2620,7 +2647,7 @@ window.WildApp = window.WildApp || {};
         }
         if (lf.stayTimer <= 0) {
           game.fishes = game.fishes.filter(f => f !== lf);
-          game.legendary.cooldown = (game.isNight ? 22 : 30) + Math.random() * 20;
+          game.legendary.cooldown = (game.isNight ? 15 : 21) + Math.random() * 14;
           game.extraRings.push({ x: lf.x, z: lf.z, life: 1.0, decay: 0.75, tint: [0.22, 0.78, 0.88] });
           showBanner('🌫️ A sombra ancestral mergulhou nas profundezas...', 1.8);
         }
@@ -2648,7 +2675,7 @@ window.WildApp = window.WildApp || {};
       const sz = zn.minZ + Math.random() * (zn.maxZ - zn.minZ);
       game.fishes.push({
         sp, x: sx, y: sp.y, z: sz, dir: Math.random() < 0.5 ? 1 : -1,
-        isLegendary: true, fadeAlpha: 0.05, stayTimer: 40 + Math.random() * 15,
+        isLegendary: true, fadeAlpha: 0.05, stayTimer: 44 + Math.random() * 16,
         techOk: false, interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6
       });
       game.legendary.rippleTimer = 3.5;
@@ -2670,7 +2697,7 @@ window.WildApp = window.WildApp || {};
         hs.active = true;
         hs.x = -11.0 + Math.random() * 9.4;
         hs.z = -3.4 + Math.random() * 10.6;
-        hs.timer = 38 + Math.random() * 12;
+        hs.timer = 26 + Math.random() * 10;
         hs.pulseTimer = 0;
         game.extraRings.push({ x: hs.x, z: hs.z, life: 0.9, tint: [0.65, 0.98, 1.0] });
       }
@@ -2889,7 +2916,7 @@ window.WildApp = window.WildApp || {};
 
     updatePlayerMovement(dt);
 
-    // Golem-Mercador R-02 reactive animations (greet, cheer, shoulder steam puffs)
+    // Ark reactive animations (greet, cheer, shoulder steam valve puffs + hiss SFX)
     const ra = game.robotAnim;
     const distRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
     if (!isModalOpen()) {
@@ -2905,15 +2932,33 @@ window.WildApp = window.WildApp || {};
     if (ra.cheerT > 0) ra.cheerT = Math.max(0, ra.cheerT - dt);
     ra.steamTimer -= dt;
     if (ra.steamTimer <= 0) {
-      ra.steamTimer = ra.cheerT > 0 ? 0.45 : (2.2 + Math.random() * 1.1);
-      game.particles.push({
-        x: ROBOT_POS.x - 0.18 + (Math.random() - 0.5) * 0.14,
-        y: ROBOT_POS.y + 1.54,
-        z: ROBOT_POS.z - 0.14 + (Math.random() - 0.5) * 0.14,
-        vx: (Math.random() - 0.5) * 0.25, vy: 0.72 + Math.random() * 0.32, vz: (Math.random() - 0.5) * 0.25,
-        life: 0.85, maxLife: 0.85, mist: true,
-        tint: ra.cheerT > 0 ? [1.0, 0.94, 0.65] : [0.86, 0.94, 0.98]
-      });
+      ra.steamTimer = ra.cheerT > 0 ? 0.65 : (3.0 + Math.random() * 1.6);
+      Audio.playArkSteam(distRobot);
+      const puffCount = ra.cheerT > 0 ? 4 : 3;
+      for (let pi = 0; pi < puffCount; pi++) {
+        game.particles.push({
+          x: ROBOT_POS.x - 0.18 + (Math.random() - 0.5) * 0.16,
+          y: ROBOT_POS.y + 1.54 + pi * 0.05,
+          z: ROBOT_POS.z - 0.14 + (Math.random() - 0.5) * 0.16,
+          vx: (Math.random() - 0.5) * 0.42, vy: 0.85 + Math.random() * 0.45, vz: (Math.random() - 0.5) * 0.42,
+          life: 0.95 + Math.random() * 0.25, maxLife: 1.2, mist: true,
+          tint: ra.cheerT > 0 ? [1.0, 0.94, 0.68] : [0.90, 0.96, 1.0]
+        });
+      }
+    }
+
+    // Fast active fish replenishment when below NORMAL_FISH_CAP
+    if (!isModalOpen() && game.state !== 'FIGHTING' && game.state !== 'SHOWCASE') {
+      const normalCnt = game.fishes.filter(f => !f.isLegendary).length;
+      if (normalCnt < NORMAL_FISH_CAP) {
+        game.respawnTimer -= dt;
+        if (game.respawnTimer <= 0) {
+          game.respawnTimer = 1.25;
+          replenishOneFish(true);
+        }
+      } else {
+        game.respawnTimer = 0.8;
+      }
     }
 
     // Campfire embers & crackle ambience
@@ -3318,7 +3363,7 @@ window.WildApp = window.WildApp || {};
       if (game.fight.dirTimer <= 0) {
         const r = Math.random();
         game.fight.fishDir = r < tier.calmChance ? 0 : (r < tier.calmChance + (1 - tier.calmChance) * 0.5 ? -1 : 1);
-        game.fight.dirTimer = 2.6 + Math.random() * 1.9;
+        game.fight.dirTimer = 2.1 + Math.random() * 1.5;
         if (game.fight.fishDir === 0) {
           game.fight.dirTimer += game.fight.calmBonus;
           game.fight.calmBonus = 0;
@@ -3413,8 +3458,9 @@ window.WildApp = window.WildApp || {};
         reelBtn.className = jumpWindow ? 'reel-btn reel-btn-crit' : 'reel-btn reel-btn-pull';
         rIconEl.innerText = jumpWindow ? '⚡' : '🟢'; rLblEl.innerText = jumpWindow ? 'CRÍTICO!' : 'PUXAR!';
         if (game.reeling) {
-          game.fight.dist -= tier.reelRate * reelMult * fdt;
-          game.fight.tension += 6 * tensMult * fdt;
+          const powerResist = Math.max(0.75, 1.0 - Math.max(0, (f.sp.power || 1.0) - 0.85) * 0.14);
+          game.fight.dist -= tier.reelRate * reelMult * powerResist * fdt;
+          game.fight.tension += 8.2 * tensMult * fdt;
           Audio.playReelTick(Math.max(0, 1 - game.fight.dist / 25));
         } else { game.fight.tension -= 24 * fdt; }
       } else {
@@ -3441,8 +3487,9 @@ window.WildApp = window.WildApp || {};
             isStraining = true;
             hint.innerText = `⚠️ SOLTE • ${arr}`; hint.className = 'fish-dir-warn';
             const pen = game.reeling ? tier.penReel : tier.penIdle;
+            const dragPull = (tier.dragPull || 0.65) * (game.reeling ? 1.15 : 0.85);
             game.fight.tension += pen * tensMult * fdt;
-            game.fight.dist += 0.45 * fdt;
+            game.fight.dist += dragPull * fdt;
             Audio.playDragClick(game.fight.tension);
             if (game.reeling) Audio.playTensionWarn();
           }
@@ -3466,6 +3513,7 @@ window.WildApp = window.WildApp || {};
 
       if (game.fight.tension > 75) Audio.playTensionWarn();
       if (game.fight.tension >= 80) Audio.playTensionHeartbeat(game.fight.tension);
+      Audio.setBattleTension(game.fight.tension / 100);
       Audio.updateLineTensionAudio(true, game.fight.tension, isStraining || game.fight.tension > 75, isRelieving);
 
       game.fight.tension = Math.max(0, Math.min(100, game.fight.tension));
@@ -3523,10 +3571,10 @@ window.WildApp = window.WildApp || {};
         Audio.playVictoryFanfare();
         game.bucket.push(catchData);
         game.fishes = game.fishes.filter(x => x !== f);
-        if (f.isLegendary) game.legendary.cooldown = 34 + Math.random() * 20;
+        if (f.isLegendary) game.legendary.cooldown = 22 + Math.random() * 14;
         advanceOrderProgress(catchData);
         saveProgress();
-        setTimeout(() => { spawnFishes(true); }, 400);
+        setTimeout(() => { replenishOneFish(true); replenishOneFish(true); }, 550);
         updateHUD();
       } else if (game.fight.tension >= 100) {
         Audio.setBattleMusic(false);
@@ -3659,13 +3707,16 @@ window.WildApp = window.WildApp || {};
       } else if (game.state === 'FIGHTING') {
         const isLegFight = !!(game.fight.fish && game.fight.fish.sp.type === 'LENDÁRIO');
         const sep = Math.hypot(game.player.x - game.lure.x, game.player.z - game.lure.z);
-        const dtX = (game.player.x + game.lure.x) * 0.5, dtZ = (game.player.z + game.lure.z) * 0.5;
-        const desiredDist = isLegFight
-          ? Math.max(4.0, Math.min(7.2, 3.1 + sep * 0.68))
-          : Math.max(4.6, Math.min(8.4, 3.6 + sep * 0.78));
-        const targetY = game.player.y + (isLegFight ? 0.08 : 0.18);
-        const targetPitch = isLegFight ? 0.18 : 0.26;
-        const camK = isLegFight ? Math.min(1, k * 1.15) : k;
+        const dtX = game.player.x * 0.44 + game.lure.x * 0.56;
+        const dtZ = game.player.z * 0.44 + game.lure.z * 0.56;
+        const zoomDrama = Math.max(0, (game.fight.tension - 55) / 45) * 0.48 + (game.fight.isJumping ? 0.35 : 0);
+        const baseDist = isLegFight
+          ? Math.max(2.9, Math.min(5.6, 2.55 + sep * 0.52))
+          : Math.max(3.2, Math.min(6.2, 2.75 + sep * 0.56));
+        const desiredDist = Math.max(2.7, baseDist - zoomDrama);
+        const targetY = game.player.y + (isLegFight ? 0.05 : 0.12);
+        const targetPitch = isLegFight ? 0.15 : 0.19;
+        const camK = isLegFight ? Math.min(1, k * 1.25) : Math.min(1, k * 1.15);
         camTarget[0] += (dtX - camTarget[0]) * camK;
         camTarget[1] += (targetY - camTarget[1]) * camK;
         camTarget[2] += (dtZ - camTarget[2]) * camK;
@@ -3693,6 +3744,11 @@ window.WildApp = window.WildApp || {};
         camYaw += (game.savedCam.yaw - camYaw) * k;
       }
     }
+
+    const desiredFov = (game.state === 'FIGHTING')
+      ? ((game.fight.isJumping || game.fight.tension > 70) ? 40.5 : 43.0)
+      : 50.0;
+    camFov += (desiredFov - camFov) * Math.min(1, rawDt * 4.5);
 
     const isRain = game.weather.type === 'RAIN';
     if (game.isNight) {
@@ -3727,7 +3783,7 @@ window.WildApp = window.WildApp || {};
     const ex = cp.ex, ey = cp.ey, ez = cp.ez;
     gl.uniform3f(loc.uCamPos, ex, ey, ez);
     gl.uniformMatrix4fv(loc.uView, false, M.look([cp.ex, cp.ey, cp.ez], [cp.tx, cp.ty, cp.tz], [0, 1, 0]));
-    gl.uniformMatrix4fv(loc.uProj, false, M.persp(50, canvas.width / canvas.height, 0.2, 115.0));
+    gl.uniformMatrix4fv(loc.uProj, false, M.persp(camFov, canvas.width / canvas.height, 0.2, 115.0));
 
     if (fpMode && game.rodEquipped && (game.state === 'IDLE' || game.state === 'CHARGING')) {
       let nextKind = 'off';
@@ -4369,7 +4425,7 @@ window.WildApp = window.WildApp || {};
     pressAction, releaseAction, triggerTech, triggerStopAndGoTap,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress,
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
-    getCamState: () => ({ camYaw, camPitch, camDist, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
+    getCamState: () => ({ camYaw, camPitch, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x); return c; }
   };
 

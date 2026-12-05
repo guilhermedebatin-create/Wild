@@ -28,6 +28,7 @@ window.WildApp = window.WildApp || {};
   let battleStep = 0;
   let battleIsBoss = false;
   let battleIsLegendary = false;
+  let battleTension = 0;
   let noiseBuf = null;
   let lastRumble = 0;
 
@@ -636,31 +637,71 @@ window.WildApp = window.WildApp || {};
     if (!audioOn || !audioCtx) return;
     try {
       const now = audioCtx.currentTime;
+      const nb = getNoiseBuf();
       if (onWood) {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(135 + Math.random() * 15, now);
-        osc.frequency.exponentialRampToValueAtTime(75, now + 0.055);
-        g.gain.setValueAtTime(0.06, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-        osc.connect(g); g.connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 0.065);
+        // Hollow wooden pier thump + sharp deck knock + subtle wood grain
+        const thump = audioCtx.createOscillator();
+        const tg = audioCtx.createGain();
+        thump.type = 'triangle';
+        thump.frequency.setValueAtTime(148 + Math.random() * 24, now);
+        thump.frequency.exponentialRampToValueAtTime(64, now + 0.072);
+        tg.gain.setValueAtTime(0.095, now);
+        tg.gain.exponentialRampToValueAtTime(0.001, now + 0.078);
+        thump.connect(tg); tg.connect(audioCtx.destination);
+        thump.start(now); thump.stop(now + 0.082);
+
+        const knock = audioCtx.createOscillator();
+        const kg = audioCtx.createGain();
+        knock.type = 'sine';
+        knock.frequency.setValueAtTime(360 + Math.random() * 55, now);
+        knock.frequency.exponentialRampToValueAtTime(195, now + 0.032);
+        kg.gain.setValueAtTime(0.055, now);
+        kg.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+        knock.connect(kg); kg.connect(audioCtx.destination);
+        knock.start(now); knock.stop(now + 0.04);
+
+        if (nb) {
+          const src = audioCtx.createBufferSource();
+          src.buffer = nb;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = 820 + Math.random() * 140; bp.Q.value = 2.2;
+          const ng = audioCtx.createGain();
+          ng.gain.setValueAtTime(0.038, now);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+          src.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+          src.start(now); src.stop(now + 0.04);
+        }
       } else {
-        const dur = 0.05;
+        // Dry desert sand/gravel crunch + soft dusty heel strike
+        const dur = 0.082;
         const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
         const d = buf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+        for (let i = 0; i < d.length; i++) {
+          const k = i / d.length;
+          const grain = (Math.sin(k * Math.PI) * 0.8 + (k < 0.35 ? 0.55 : 0.25));
+          d[i] = (Math.random() * 2 - 1) * (1 - k) * grain;
+        }
         const src = audioCtx.createBufferSource();
         src.buffer = buf;
         const bp = audioCtx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = 1050 + Math.random() * 150;
+        bp.frequency.value = 1750 + Math.random() * 420;
+        bp.Q.value = 1.1;
         const g = audioCtx.createGain();
-        g.gain.setValueAtTime(0.045, now);
+        g.gain.setValueAtTime(0.088, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + dur);
         src.connect(bp); bp.connect(g); g.connect(audioCtx.destination);
         src.start(now);
+
+        const heel = audioCtx.createOscillator();
+        const hg = audioCtx.createGain();
+        heel.type = 'sine';
+        heel.frequency.setValueAtTime(88 + Math.random() * 14, now);
+        heel.frequency.exponentialRampToValueAtTime(44, now + 0.045);
+        hg.gain.setValueAtTime(0.042, now);
+        hg.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        heel.connect(hg); hg.connect(audioCtx.destination);
+        heel.start(now); heel.stop(now + 0.055);
       }
     } catch (e) {}
   }
@@ -735,6 +776,46 @@ window.WildApp = window.WildApp || {};
         osc.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
         osc.start(t0); osc.stop(t0 + 0.085);
       });
+    } catch (e) {}
+  }
+
+  function playArkSteam(dist = 4.0) {
+    if (!audioOn || !audioCtx || dist > 16) return;
+    try {
+      const now = audioCtx.currentTime;
+      const att = Math.max(0.06, Math.min(1.0, 1 - dist / 16));
+      // Metallic valve latch click
+      const vOsc = audioCtx.createOscillator();
+      const vg = audioCtx.createGain();
+      vOsc.type = 'triangle';
+      vOsc.frequency.setValueAtTime(1480, now);
+      vOsc.frequency.exponentialRampToValueAtTime(680, now + 0.028);
+      vg.gain.setValueAtTime(0.032 * att, now);
+      vg.gain.exponentialRampToValueAtTime(0.0005, now + 0.032);
+      vOsc.connect(vg); vg.connect(audioCtx.destination);
+      vOsc.start(now); vOsc.stop(now + 0.036);
+
+      // Steampunk pressurized steam hiss burst
+      const dur = 0.42;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        const k = i / d.length;
+        const burst = Math.exp(-k * 5.2) + 0.35 * Math.exp(-Math.pow((k - 0.35) * 4.5, 2));
+        d[i] = (Math.random() * 2 - 1) * burst;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 950;
+      const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2900, now);
+      bp.frequency.exponentialRampToValueAtTime(1150, now + dur);
+      bp.Q.value = 1.25;
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.075 * att, now);
+      ng.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      src.connect(hp); hp.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+      src.start(now + 0.015);
     } catch (e) {}
   }
 
@@ -924,37 +1005,55 @@ window.WildApp = window.WildApp || {};
     [220.00, 277.18, 392.00]
   ];
 
+  const WA_TENSION_ARP = [587.33, 698.46, 880.00, 1046.50, 880.00, 698.46, 587.33, 466.16];
+
+  function setBattleTension(tNorm = 0) {
+    battleTension = Math.max(0, Math.min(1, tNorm || 0));
+  }
+
   function tickBattleStep() {
     if (!battleMusicOn || !audioOn || !audioCtx || audioCtx.state !== 'running') return;
     const s = battleStep % 64;
     const m = s % 16;
+    const highTens = battleTension > 0.52 || battleIsBoss || battleIsLegendary;
+    const critTens = battleTension > 0.72 || battleIsLegendary;
 
     if (WA_BASS[s]) {
-      playBattleBass(WA_BASS[s], 0.14);
-      if (battleIsLegendary && (m === 0 || m === 4 || m === 8 || m === 12)) {
-        playBattleBass(WA_BASS[s] * 0.5, 0.24);
+      playBattleBass(WA_BASS[s], highTens ? 0.16 : 0.14);
+      if ((highTens && (m === 0 || m === 4 || m === 8 || m === 12)) || battleIsLegendary) {
+        playBattleBass(WA_BASS[s] * 0.5, 0.22);
       }
+    } else if (critTens && m % 4 === 2) {
+      // Driving off-beat bass chug during peak tension
+      const root = WA_BASS[Math.floor(s / 16) * 16] || 73.42;
+      playBattleBass(root * 1.5, 0.08);
     }
+
     if (WA_LEAD[s]) {
       const longNote = (m === 0 || m === 12);
-      playBattleLead(WA_LEAD[s], longNote ? 0.34 : 0.19, battleIsBoss || battleIsLegendary);
-      if ((battleIsBoss || battleIsLegendary) && (m === 0 || m === 4)) {
-        playBattleLead(WA_LEAD[s] * 1.5, 0.22, true);
+      playBattleLead(WA_LEAD[s], longNote ? 0.34 : 0.19, highTens);
+      if (highTens && (m === 0 || m === 4 || (critTens && m === 8))) {
+        playBattleLead(WA_LEAD[s] * 1.5, 0.20, true);
       }
       if (battleIsLegendary && (m === 0 || m === 8)) {
         playBattleLead(WA_LEAD[s] * 0.75, 0.28, true);
       }
+    } else if (critTens && (s % 2 === 1)) {
+      // Urgent trembling high synth arp when line tension > 72% or legendary
+      playBattleLead(WA_TENSION_ARP[s % 8], 0.075, true);
     }
+
     if (m === 2 || m === 6 || m === 10 || m === 14) {
       playBattleGuitar(WA_CHORDS[Math.floor(s / 16)], 0.11);
     }
 
     if (s >= 60) {
       playBattleDrum('S');
+      if (highTens) playBattleDrum('K');
     } else {
-      if (m === 0 || m === 3 || m === 8 || m === 11) playBattleDrum('K');
-      if (m === 4 || m === 12) playBattleDrum('S');
-      if (m % 2 === 1 || battleIsBoss || battleIsLegendary) playBattleDrum('H');
+      if (m === 0 || m === 3 || m === 8 || m === 11 || (highTens && m === 6)) playBattleDrum('K');
+      if (m === 4 || m === 12 || (critTens && m === 14)) playBattleDrum('S');
+      if (m % 2 === 1 || highTens) playBattleDrum('H');
     }
     battleStep = (battleStep + 1) % 64;
   }
@@ -966,14 +1065,16 @@ window.WildApp = window.WildApp || {};
       battleMusicOn = true;
       battleIsBoss = isBoss;
       battleIsLegendary = isLegendary;
+      battleTension = isLegendary ? 0.65 : (isBoss ? 0.45 : 0.25);
       battleStep = 0;
-      if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.05 : 0.0;
+      if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.045 : 0.0;
       tickBattleStep();
-      battleTimer = setInterval(tickBattleStep, isLegendary ? 84 : (isBoss ? 90 : 96));
+      battleTimer = setInterval(tickBattleStep, isLegendary ? 72 : (isBoss ? 78 : 84));
     } else {
       battleMusicOn = false;
       battleIsBoss = false;
       battleIsLegendary = false;
+      battleTension = 0;
       if (battleTimer) { clearInterval(battleTimer); battleTimer = null; }
       if (waterfallGain) waterfallGain.gain.value = audioOn ? 0.105 : 0.0;
     }
@@ -1402,6 +1503,7 @@ window.WildApp = window.WildApp || {};
   window.WildApp.Audio = {
     initAudio,
     setBattleMusic,
+    setBattleTension,
     setWeatherAudio,
     playVictoryFanfare,
     playLeverActivate,
@@ -1437,6 +1539,7 @@ window.WildApp = window.WildApp || {};
     playErrorBeep,
     playRobotTalk,
     playRobotReaction,
+    playArkSteam,
     playUpgradeBuy,
     playCampfireCrackle,
     toggleAudio
