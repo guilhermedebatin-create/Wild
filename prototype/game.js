@@ -89,8 +89,34 @@ window.WildApp = window.WildApp || {};
     { id: 'catfish_1', title: 'Peixe de Fundo', desc: 'Capture 1 Bagre de Canal', target: 1, reward: 110, check: cd => cd.sp.id === 'catfish' },
     { id: 'carp_1', title: 'Escamas Douradas', desc: 'Capture 1 Carpa Dourada', target: 1, reward: 105, check: cd => cd.sp.id === 'carp' },
     { id: 'night_2', title: 'Pesca Noturna', desc: 'Capture 2 peixes durante a Noite', target: 2, reward: 130, check: (cd, isNight) => isNight },
-    { id: 'imag_1', title: 'Criatura de Filgaia', desc: 'Capture 1 espécie IMAGINÁRIA ou LENDÁRIA', target: 1, reward: 165, check: cd => cd.sp.type === 'IMAGINÁRIO' || cd.sp.type === 'LENDÁRIO' },
-    { id: 'bass_2', title: 'Predadores do Canal', desc: 'Capture 2 Black Bass ou Dourados', target: 2, reward: 120, check: cd => cd.sp.id === 'bass' || cd.sp.id === 'dorado' }
+    { id: 'imag_1', title: 'Criatura de Filgaia', desc: 'Capture 1 espécie IMAGINÁRIA ou LENDÁRIA', target: 1, reward: 165, xp: 100, check: cd => cd.sp.type === 'IMAGINÁRIO' || cd.sp.type === 'LENDÁRIO' },
+    { id: 'bass_2', title: 'Predadores do Canal', desc: 'Capture 2 Black Bass ou Dourados', target: 2, reward: 120, xp: 75, check: cd => cd.sp.id === 'bass' || cd.sp.id === 'dorado' }
+  ];
+
+  const RANKS = [
+    { lv: 1, xp: 0,    name: 'Aprendiz do Cânion',    short: 'Aprendiz',     coins: 0,   perk: 'Explore o cânion e acumule XP a cada captura.' },
+    { lv: 2, xp: 120,  name: 'Rastreador do Rio',     short: 'Rastreador',   coins: 50,  perk: 'Sonar liberado no HUD + 10% raio de atração.' },
+    { lv: 3, xp: 320,  name: 'Caçador de Fronteira',  short: 'Caçador',      coins: 80,  perk: '+10% valor de venda & -10% desconto no Ark.' },
+    { lv: 4, xp: 650,  name: 'Mestre das Técnicas',   short: 'Tático',       coins: 120, perk: '+15% recolhimento & janela verde de ritmo +0.08s.' },
+    { lv: 5, xp: 1150, name: 'Guardião de Filgaia',   short: 'Guardião',     coins: 180, perk: '+20% chance de Troféu 👑 & Grande ★.' },
+    { lv: 6, xp: 1900, name: 'Lenda ARMS das Águas',  short: 'Mestre ARMS',  coins: 300, perk: 'Patente Máxima: +25% bônus total e prestígio máximo!' }
+  ];
+
+  const STORY_CONTRACTS = [
+    { id: 'c1_canal',    cap: 1, title: 'Batismo no Cânion',      desc: 'Capture 3 peixes para calibrar o radar do Ark',       target: 3, reward: 75,  xp: 50,  check: () => true },
+    { id: 'c2_tecnica',  cap: 2, title: 'O Ritmo das Águas',      desc: 'Pesque 2 peixes de Meia-Água/Fundo (Carpa ou Bagre)', target: 2, reward: 125, xp: 75,  check: cd => cd.sp.id === 'carp' || cd.sp.id === 'catfish' || cd.sp.id === 'pike' },
+    { id: 'c3_noite',    cap: 3, title: 'Turno Noturno',          desc: 'Descanse na Fogueira e capture 2 peixes à Noite',     target: 2, reward: 150, xp: 90,  check: (cd, isNight) => isNight },
+    { id: 'c4_grande',   cap: 4, title: 'Escamas de Campeão',     desc: 'Capture 1 espécime Grande ★ ou Troféu 👑',            target: 1, reward: 185, xp: 110, check: cd => cd.grade === 'Grande ★' || cd.grade === 'Troféu 👑' },
+    { id: 'c5_golem',    cap: 5, title: 'Segredo da Cachoeira',   desc: 'Acerte com a isca a alavanca antiga na cachoeira',    target: 1, reward: 240, xp: 140, check: () => false },
+    { id: 'c6_guardiao', cap: 6, title: 'Desafio das Profundezas',desc: 'Capture 1 espécie IMAGINÁRIA ou LENDÁRIA',            target: 1, reward: 420, xp: 240, check: cd => cd.sp.type === 'IMAGINÁRIO' || cd.sp.type === 'LENDÁRIO' }
+  ];
+
+  const BESTIARY_MILESTONES = [
+    { id: 'sp_3',  kind: 'species', req: 3,  title: 'Catalogador',   coins: 90,  xp: 50 },
+    { id: 'sp_6',  kind: 'species', req: 6,  title: 'Ictiologista',  coins: 180, xp: 95 },
+    { id: 'sp_9',  kind: 'species', req: 9,  title: 'Explorador',    coins: 300, xp: 150 },
+    { id: 'sp_12', kind: 'species', req: 12, title: 'Enciclopédia',  coins: 600, xp: 280 },
+    { id: 'tr_4',  kind: 'trophies', req: 4, title: '4 Troféus 👑',  coins: 260, xp: 140 }
   ];
 
   const TIER_CFG = {
@@ -138,7 +164,11 @@ window.WildApp = window.WildApp || {};
     legendary: { cooldown: 11 + Math.random() * 8, rippleTimer: 0 },
     respawnTimer: 0,
     weather: { type: 'CLEAR', timer: 55 + Math.random() * 35, dropTimer: 0 },
-    order: { id: 'any_3', prog: 0, done: false },
+    xp: 0,
+    rankLv: 1,
+    storyStep: 0,
+    claimedMilestones: [],
+    order: { id: 'c1_canal', prog: 0, done: false },
     bestiary: {},
     techCombo: { seq: [], timer: 0, activeTech: null, activeTimer: 0 },
     tech: {
@@ -299,13 +329,60 @@ window.WildApp = window.WildApp || {};
     updateHUD();
   }
 
+  function getRankInfo(xp = game.xp) {
+    let cur = RANKS[0];
+    for (let i = 0; i < RANKS.length; i++) {
+      if (xp >= RANKS[i].xp) cur = RANKS[i];
+    }
+    const next = RANKS.find(r => r.lv === cur.lv + 1) || null;
+    const prog = next ? Math.min(1, Math.max(0, (xp - cur.xp) / (next.xp - cur.xp))) : 1;
+    return { cur, next, prog };
+  }
+
+  function grantXp(amount, sourceLabel = '') {
+    if (!amount || amount <= 0) return 0;
+    const prevLv = game.rankLv || getRankInfo().cur.lv;
+    game.xp = Math.max(0, Math.floor((game.xp || 0) + amount));
+    const info = getRankInfo(game.xp);
+    game.rankLv = info.cur.lv;
+    if (info.cur.lv > prevLv) {
+      let bonusCoins = 0;
+      for (let lv = prevLv + 1; lv <= info.cur.lv; lv++) {
+        const rk = RANKS.find(r => r.lv === lv);
+        if (rk) bonusCoins += rk.coins;
+        if (lv === 2) game.showSonar = true;
+      }
+      if (bonusCoins > 0) game.coins += bonusCoins;
+      Audio.playVictoryFanfare();
+      flashVignette('#facc15', 0.48);
+      triggerImpactFlash('gold', 0.45);
+      spawnSplashBurst(game.player.x, game.player.y + 1.0, game.player.z, 16, [1.0, 0.90, 0.32], 3.0, 'star');
+      showBanner(`⭐ NOVA PATENTE: Nv.${info.cur.lv} ${info.cur.name}!${bonusCoins ? ` (+🪙${bonusCoins})` : ''}`, 3.4);
+    }
+    return amount;
+  }
+
+  function getShopPrice(basePrice) {
+    const disc = (game.rankLv >= 6 ? 0.85 : (game.rankLv >= 3 ? 0.90 : 1.0));
+    return Math.max(10, Math.round(basePrice * disc));
+  }
+
   function getBucketMax() { return [5, 8, 12, 16, 20][game.upgrades.bucketLv] || 5; }
-  function getReelMult() { return game.equippedRod.reelMult * (1 + game.upgrades.reelLv * 0.15); }
+  function getReelMult() {
+    const rankBonus = game.rankLv >= 6 ? 1.25 : (game.rankLv >= 4 ? 1.15 : 1.0);
+    return game.equippedRod.reelMult * (1 + game.upgrades.reelLv * 0.15) * rankBonus;
+  }
   function getTensionMult() { return game.equippedRod.tensionMult * Math.pow(0.88, game.upgrades.lineLv); }
   function getGraceDur() { return 0.75 + game.upgrades.lineLv * 0.15; }
-  function getAttractRadius() { return 2.6 + game.upgrades.lureLv * 0.85; }
+  function getAttractRadius() {
+    const rankBonus = game.rankLv >= 2 ? 1.10 : 1.0;
+    return (2.6 + game.upgrades.lureLv * 0.85) * rankBonus;
+  }
   function getBiteMult() { return 1 + game.upgrades.lureLv * 0.20; }
-  function getValueMult() { return 1 + game.upgrades.valueLv * 0.20; }
+  function getValueMult() {
+    const rankBonus = game.rankLv >= 6 ? 0.20 : (game.rankLv >= 3 ? 0.10 : 0);
+    return 1 + game.upgrades.valueLv * 0.20 + rankBonus;
+  }
 
   function flashVignette(color, sec = 0.28) {
     game.vignetteFlash = { color, timer: sec };
@@ -338,7 +415,8 @@ window.WildApp = window.WildApp || {};
     ];
     const base = table[Math.min(4, Math.max(0, lv))];
     const lr = game.equippedLure;
-    const extra = lr.id === 'rune' ? 0.10 : 0;
+    const rankExtra = game.rankLv >= 4 ? 0.08 : 0;
+    const extra = (lr.id === 'rune' ? 0.10 : 0) + rankExtra;
     return {
       min: Math.max(base.spam + 0.05, base.min - extra * 0.5),
       max: Math.min(BOF_BAR_MAX - 0.05, base.max + extra * 0.5),
@@ -410,6 +488,12 @@ window.WildApp = window.WildApp || {};
     spawnSplashBurst(LEVER_POS.x, LEVER_POS.y + 0.45, LEVER_POS.z, 12, [0.22, 0.98, 0.92], 2.5);
     Audio.playLeverActivate();
     showBanner('⚙️ Mecanismo antigo ativado!', 1.5);
+    if (game.order && game.order.id === 'c5_golem' && !game.order.done) {
+      game.order.prog = 1;
+      game.order.done = true;
+      setTimeout(() => showBanner('📜 Contrato "Segredo da Cachoeira" pronto! Resgate com o Ark!', 2.2), 1600);
+    }
+    saveProgress();
     updateHUD();
   }
 
@@ -418,6 +502,10 @@ window.WildApp = window.WildApp || {};
       if (typeof localStorage === 'undefined') return;
       const data = {
         coins: game.coins,
+        xp: game.xp,
+        rankLv: game.rankLv,
+        storyStep: game.storyStep,
+        claimedMilestones: game.claimedMilestones,
         isNight: game.isNight,
         showSonar: !!game.showSonar,
         upgrades: game.upgrades,
@@ -445,8 +533,17 @@ window.WildApp = window.WildApp || {};
       const data = JSON.parse(raw);
       if (!data || typeof data !== 'object') return;
       if (typeof data.coins === 'number') game.coins = Math.max(0, Math.floor(data.coins));
+      if (typeof data.xp === 'number') game.xp = Math.max(0, Math.floor(data.xp));
+      game.rankLv = getRankInfo(game.xp).cur.lv;
+      if (typeof data.storyStep === 'number') {
+        game.storyStep = Math.max(0, Math.min(STORY_CONTRACTS.length, Math.floor(data.storyStep)));
+      }
+      if (Array.isArray(data.claimedMilestones)) {
+        game.claimedMilestones = data.claimedMilestones.filter(id => BESTIARY_MILESTONES.some(m => m.id === id));
+      }
       if (typeof data.isNight === 'boolean') game.isNight = data.isNight;
       if (typeof data.showSonar === 'boolean') game.showSonar = data.showSonar;
+      if (game.rankLv >= 2 && data.showSonar === undefined) game.showSonar = true;
       if (data.upgrades && typeof data.upgrades === 'object') {
         Object.keys(game.upgrades).forEach(k => {
           if (typeof data.upgrades[k] === 'number') game.upgrades[k] = data.upgrades[k];
@@ -475,12 +572,17 @@ window.WildApp = window.WildApp || {};
       if (data.bestiary && typeof data.bestiary === 'object') {
         game.bestiary = data.bestiary;
       }
-      if (data.order && typeof data.order === 'object' && ORDER_POOL.some(o => o.id === data.order.id)) {
+      const allOrders = [...STORY_CONTRACTS, ...ORDER_POOL];
+      if (data.order && typeof data.order === 'object' && allOrders.some(o => o.id === data.order.id)) {
         game.order = {
           id: data.order.id,
           prog: Math.max(0, Math.floor(data.order.prog || 0)),
           done: !!data.order.done
         };
+      }
+      if (game.order.id === 'c5_golem' && game.golemEvent.phase === 'AWAKENED') {
+        game.order.prog = 1;
+        game.order.done = true;
       }
       if (Array.isArray(data.bucket)) {
         game.bucket = data.bucket.map(b => {
@@ -499,6 +601,10 @@ window.WildApp = window.WildApp || {};
   function resetSaveProgress() {
     try { if (typeof localStorage !== 'undefined') localStorage.removeItem(SAVE_KEY); } catch (e) {}
     game.coins = 0;
+    game.xp = 0;
+    game.rankLv = 1;
+    game.storyStep = 0;
+    game.claimedMilestones = [];
     game.bucket = [];
     game.isNight = false;
     game.upgrades = { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0 };
@@ -507,9 +613,9 @@ window.WildApp = window.WildApp || {};
     game.lures.forEach(l => { l.owned = (l.id === 'popper' || l.id === 'minnow'); });
     game.equippedLure = game.lures[1];
     game.bestiary = {};
-    game.order = { id: 'any_3', prog: 0, done: false };
+    game.order = { id: STORY_CONTRACTS[0].id, prog: 0, done: false };
     game.golemEvent = { phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0, runeGlow: 0.15, dustTimer: 0 };
-    game.legendary = { cooldown: 16 + Math.random() * 12, rippleTimer: 0 };
+    game.legendary = { cooldown: 11 + Math.random() * 8, rippleTimer: 0 };
     game.inHotspot = false;
     spawnFishes(false);
     updateAimReqPower();
@@ -519,7 +625,9 @@ window.WildApp = window.WildApp || {};
   }
 
   function getCurrentOrderDef() {
-    return ORDER_POOL.find(o => o.id === game.order.id) || ORDER_POOL[0];
+    return STORY_CONTRACTS.find(o => o.id === game.order.id)
+      || ORDER_POOL.find(o => o.id === game.order.id)
+      || STORY_CONTRACTS[0];
   }
 
   function advanceOrderProgress(cd) {
@@ -528,7 +636,7 @@ window.WildApp = window.WildApp || {};
       game.order.prog = Math.min(def.target, game.order.prog + 1);
       if (game.order.prog >= def.target) {
         game.order.done = true;
-        showBanner('📜 Encomenda do Golem pronta! Resgate na loja!', 2.0);
+        showBanner(`📜 ${def.cap ? `Contrato Cap.${def.cap}` : 'Encomenda'} pronto! Resgate com o Ark!`, 2.2);
       }
     }
   }
@@ -538,14 +646,31 @@ window.WildApp = window.WildApp || {};
     if (!game.order.done) return;
     game.coins += def.reward;
     Audio.playUpgradeBuy();
+    Audio.playRobotReaction('cheer');
+    game.robotAnim.cheerT = 1.5;
     flashVignette('#facc15', 0.35);
-    spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [1.0, 0.9, 0.35], 2.5);
-    const others = ORDER_POOL.filter(o => o.id !== def.id);
-    const next = others[Math.floor(Math.random() * others.length)] || ORDER_POOL[0];
-    game.order = { id: next.id, prog: 0, done: false };
+    spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [1.0, 0.9, 0.35], 2.5, 'star');
+    const xpGain = def.xp || 60;
+    grantXp(xpGain, 'contract');
+
+    if (def.cap && game.storyStep < STORY_CONTRACTS.length) {
+      game.storyStep = Math.max(game.storyStep + 1, def.cap);
+      if (game.storyStep < STORY_CONTRACTS.length) {
+        const nextC = STORY_CONTRACTS[game.storyStep];
+        const preDone = nextC.id === 'c5_golem' && game.golemEvent.phase === 'AWAKENED';
+        game.order = { id: nextC.id, prog: preDone ? 1 : 0, done: preDone };
+      } else {
+        const nextO = ORDER_POOL[0];
+        game.order = { id: nextO.id, prog: 0, done: false };
+      }
+    } else {
+      const others = ORDER_POOL.filter(o => o.id !== def.id);
+      const next = others[Math.floor(Math.random() * others.length)] || ORDER_POOL[0];
+      game.order = { id: next.id, prog: 0, done: false };
+    }
     saveProgress();
     updateHUD();
-    showBanner(`🎁 Encomenda entregue! +🪙 ${def.reward}`, 1.6);
+    showBanner(`🎁 ${def.cap ? `Contrato Cap.${def.cap}` : 'Encomenda'} entregue! +🪙${def.reward} • +${xpGain} XP`, 2.0);
   }
 
   function recordBestiary(cd) {
@@ -562,19 +687,57 @@ window.WildApp = window.WildApp || {};
     return { isNew, isRecord };
   }
 
+  function getBestiaryCounts() {
+    const entries = Object.values(game.bestiary);
+    return {
+      species: entries.filter(e => e && e.count > 0).length,
+      totalCatches: entries.reduce((s, e) => s + (e ? e.count : 0), 0),
+      trophies: entries.filter(e => e && e.trophy).length
+    };
+  }
+
+  function checkBestiaryMilestones() {
+    const counts = getBestiaryCounts();
+    let unlockedNow = [];
+    BESTIARY_MILESTONES.forEach(m => {
+      if (game.claimedMilestones.includes(m.id)) return;
+      const curVal = m.kind === 'trophies' ? counts.trophies : counts.species;
+      if (curVal >= m.req) {
+        game.claimedMilestones.push(m.id);
+        game.coins += m.coins;
+        grantXp(m.xp, 'milestone');
+        unlockedNow.push(m);
+      }
+    });
+    if (unlockedNow.length > 0) {
+      const last = unlockedNow[unlockedNow.length - 1];
+      Audio.playUpgradeBuy();
+      flashVignette('#34d399', 0.42);
+      setTimeout(() => showBanner(`📖 Marco do Bestiário: ${last.title}! +🪙${last.coins} • +${last.xp} XP`, 2.6), 900);
+    }
+    return unlockedNow;
+  }
+
   function openBestiaryModal() {
     Audio.playUiBlip();
     document.getElementById('modalCard').classList.add('modal-card-lg');
-    const entries = Object.values(game.bestiary);
-    const disc = entries.filter(e => e && e.count > 0).length;
-    const totalCatches = entries.reduce((s, e) => s + (e ? e.count : 0), 0);
-    const trophies = entries.filter(e => e && e.trophy).length;
+    const counts = getBestiaryCounts();
+    const disc = counts.species;
+    const totalCatches = counts.totalCatches;
+    const trophies = counts.trophies;
 
     document.getElementById('modalPortrait').classList.add('hidden');
     document.getElementById('modalTabs').classList.add('hidden');
     document.getElementById('modalTitle').innerText = '📖 Bestiário de Filgaia';
     document.getElementById('modalBadge').innerText = `${disc}/${SPECIES.length}`;
-    document.getElementById('modalBody').innerHTML = `Espécies descobertas: <b>${disc}/${SPECIES.length}</b> • Capturas: <b>${totalCatches}</b> • Troféus 👑: <b>${trophies}</b>`;
+    const msChips = BESTIARY_MILESTONES.map(m => {
+      const done = game.claimedMilestones.includes(m.id);
+      const cur = m.kind === 'trophies' ? trophies : disc;
+      return `<span class="milestone-chip ${done ? 'milestone-done' : ''}">${done ? '✓ ' : ''}${m.title} (${Math.min(cur, m.req)}/${m.req}) +🪙${m.coins}</span>`;
+    }).join('');
+    document.getElementById('modalBody').innerHTML =
+      `<div>Espécies descobertas: <b>${disc}/${SPECIES.length}</b> • Capturas: <b>${totalCatches}</b> • Troféus 👑: <b>${trophies}</b></div>` +
+      `<div class="milestone-strip">${msChips}</div>`;
 
     const list = document.getElementById('modalList');
     list.innerHTML = '';
@@ -636,7 +799,8 @@ window.WildApp = window.WildApp || {};
   }
 
   function rollFishCatch(sp, isPerfect, inHotspot = false) {
-    const r = Math.min(1, Math.random() + (inHotspot ? 0.07 : 0));
+    const rankLuck = game.rankLv >= 5 ? 0.06 : 0;
+    const r = Math.min(1, Math.random() + (inHotspot ? 0.07 : 0) + rankLuck);
     const factor = Math.max(0.72, Math.min(1.48, 0.75 + r * 0.56 + (isPerfect ? 0.14 : 0)));
     let grade = 'Normal', badge = sp.type, valMult = 1.0, scaleMult = 1.0;
     if (factor < 0.90) { grade = 'Pequeno'; badge = 'PEQUENO'; valMult = 0.85; scaleMult = 0.85; }
@@ -1023,6 +1187,11 @@ window.WildApp = window.WildApp || {};
     document.getElementById('timeBadge').innerText = game.isNight ? '🌙 Noite' : '☀️ Dia';
     const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva' };
     document.getElementById('weatherBadge').innerText = wMap[game.weather.type] || '🌤️ Limpo';
+    const rk = getRankInfo(game.xp);
+    const rankEl = document.getElementById('rankBadge');
+    if (rankEl) {
+      rankEl.innerText = `⭐ Nv.${rk.cur.lv} • ${rk.cur.short}${rk.next ? ` (${game.xp}/${rk.next.xp} XP)` : ' ★MÁX'}`;
+    }
     const menuAlert = game.order.done || game.bucket.length >= getBucketMax();
     const statusMenuBtn = document.getElementById('btnStatusMenu');
     statusMenuBtn.className = `hud-menu-btn ${menuAlert ? 'hud-menu-btn-alert' : ''}`;
@@ -1083,7 +1252,8 @@ window.WildApp = window.WildApp || {};
         else catchIcon.classList.add('hidden');
       }
       document.getElementById('catchFishName').innerText = game.showcase.sp.name;
-      document.getElementById('catchFishSize').innerText = `${game.showcase.catchData.cm} cm`;
+      const xpTag = game.showcase.xpGain ? ` • +${game.showcase.xpGain} XP` : '';
+      document.getElementById('catchFishSize').innerText = `${game.showcase.catchData.cm} cm${xpTag}`;
     } else if (catchIcon) {
       catchIcon.classList.add('hidden');
     }
@@ -1392,11 +1562,12 @@ window.WildApp = window.WildApp || {};
         btn.className = 'btn-primary'; btn.innerText = 'Equipar';
         btn.onclick = () => { Audio.playUiBlip(820); game.equippedRod = rod; updateAimReqPower(); updateHUD(); saveProgress(); onRefresh(); };
       } else {
-        btn.className = game.coins >= rod.price ? 'btn-primary' : 'btn-tool';
-        btn.innerText = `🪙 ${rod.price}`;
+        const pPrice = getShopPrice(rod.price);
+        btn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
+        btn.innerText = `🪙 ${pPrice}`;
         btn.onclick = () => {
-          if (game.coins >= rod.price) {
-            game.coins -= rod.price; rod.owned = true; game.equippedRod = rod;
+          if (game.coins >= pPrice) {
+            game.coins -= pPrice; rod.owned = true; game.equippedRod = rod;
             Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
             game.robotAnim.cheerT = 1.4;
             flashVignette('#facc15', 0.3);
@@ -1404,7 +1575,7 @@ window.WildApp = window.WildApp || {};
             updateAimReqPower(); updateHUD(); saveProgress(); onRefresh();
           } else {
             Audio.playErrorBeep();
-            showBanner(`🪙 Precisa de ${rod.price} moedas!`, 1.3);
+            showBanner(`🪙 Precisa de ${pPrice} moedas!`, 1.3);
           }
         };
       }
@@ -1436,11 +1607,12 @@ window.WildApp = window.WildApp || {};
         btn.className = 'btn-primary'; btn.innerText = 'Equipar';
         btn.onclick = () => { Audio.playUiBlip(820); game.equippedLure = lure; updateHUD(); saveProgress(); onRefresh(); };
       } else {
-        btn.className = game.coins >= lure.price ? 'btn-primary' : 'btn-tool';
-        btn.innerText = `🪙 ${lure.price}`;
+        const pPrice = getShopPrice(lure.price);
+        btn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
+        btn.innerText = `🪙 ${pPrice}`;
         btn.onclick = () => {
-          if (game.coins >= lure.price) {
-            game.coins -= lure.price; lure.owned = true; game.equippedLure = lure;
+          if (game.coins >= pPrice) {
+            game.coins -= pPrice; lure.owned = true; game.equippedLure = lure;
             Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
             game.robotAnim.cheerT = 1.4;
             flashVignette('#facc15', 0.3);
@@ -1448,7 +1620,7 @@ window.WildApp = window.WildApp || {};
             updateHUD(); saveProgress(); onRefresh();
           } else {
             Audio.playErrorBeep();
-            showBanner(`🪙 Precisa de ${lure.price} moedas!`, 1.3);
+            showBanner(`🪙 Precisa de ${pPrice} moedas!`, 1.3);
           }
         };
       }
@@ -1472,10 +1644,12 @@ window.WildApp = window.WildApp || {};
     const orderSp = oDef.id === 'catfish_1' ? SPECIES.find(s => s.id === 'catfish') : (oDef.id === 'carp_1' ? SPECIES.find(s => s.id === 'carp') : null);
     const orderFa = getFishAsset(orderSp);
     const orderIconHtml = orderFa ? `<img src="${orderFa.iconUrl}" class="pixelated" style="width:18px;height:18px;vertical-align:middle;margin-right:4px" alt="" />` : '';
+    const capTag = oDef.cap ? `Contrato Cap.${oDef.cap}/${STORY_CONTRACTS.length}` : 'Encomenda';
+    const discNote = game.rankLv >= 3 ? ` (Desconto Nv.${game.rankLv} ativo!)` : '';
     document.getElementById('modalBody').innerHTML =
       `<div class="shop-counter-bar">` +
-        `<span>"Caldeiras aquecidas! Aqui é o Ark — escolha seu equipamento de fronteira:"</span>` +
-        `<span class="rod-meta">${orderIconHtml}📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward})</span>` +
+        `<span>"Caldeiras aquecidas! Aqui é o Ark — escolha seu equipamento de fronteira:${discNote}"</span>` +
+        `<span class="rod-meta">${orderIconHtml}📜 <b>${capTag} — ${oDef.title}:</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward} • +${oDef.xp || 60} XP)</span>` +
       `</div>`;
 
     const tabsEl = document.getElementById('modalTabs');
@@ -1501,7 +1675,7 @@ window.WildApp = window.WildApp || {};
       UPGRADES.forEach(upg => {
         const lv = game.upgrades[upg.key] || 0;
         const isMax = lv >= upg.max;
-        const price = isMax ? 0 : upg.prices[lv];
+        const price = isMax ? 0 : getShopPrice(upg.prices[lv]);
         const card = document.createElement('div');
         card.className = `rod-card ${isMax ? 'rod-card-active' : ''}`;
         const info = document.createElement('div');
@@ -1543,7 +1717,7 @@ window.WildApp = window.WildApp || {};
     if (game.order.done) {
       const claimBtn = document.createElement('button');
       claimBtn.className = 'btn-primary';
-      claimBtn.innerText = `🎁 Resgatar +🪙 ${oDef.reward}`;
+      claimBtn.innerText = `🎁 Resgatar +🪙${oDef.reward} (+${oDef.xp || 60} XP)`;
       claimBtn.onclick = () => { claimOrderReward(); openRobotShop(tab, true); };
       act.appendChild(claimBtn);
     }
@@ -1624,10 +1798,20 @@ window.WildApp = window.WildApp || {};
       const bMax = getBucketMax();
       const sellVal = Math.round(game.bucket.reduce((s, f) => s + f.val, 0) * getValueMult());
       const oDef = getCurrentOrderDef();
+      const rk = getRankInfo(game.xp);
+      const capTag = oDef.cap ? `Contrato Cap.${oDef.cap}/${STORY_CONTRACTS.length}` : 'Encomenda';
       const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva' };
       const wLbl = wMap[game.weather.type] || '🌤️ Limpo';
 
       document.getElementById('modalBody').innerHTML =
+        `<div class="rank-card">` +
+          `<div class="rank-card-head">` +
+            `<b>⭐ Patente Nv.${rk.cur.lv} — ${rk.cur.name}</b>` +
+            `<span class="rod-meta">${rk.next ? `${game.xp}/${rk.next.xp} XP` : `${game.xp} XP (MÁX ★)`}</span>` +
+          `</div>` +
+          `<div class="xp-bar-wrap"><div class="xp-bar-fill" style="width:${Math.round(rk.prog * 100)}%"></div></div>` +
+          `<span class="rod-meta">🎁 <b>Benefício:</b> ${rk.cur.perk}</span>` +
+        `</div>` +
         `<div class="status-grid">` +
           `<div class="status-tile"><span class="status-tile-lbl">🪙 Moedas</span><span class="status-tile-val text-amber">${game.coins}</span></div>` +
           `<div class="status-tile"><span class="status-tile-lbl">🪣 Balde</span><span class="status-tile-val text-emerald">${game.bucket.length}/${bMax} ${sellVal > 0 ? `(+🪙${sellVal})` : ''}</span></div>` +
@@ -1636,8 +1820,8 @@ window.WildApp = window.WildApp || {};
         `</div>` +
         `<div class="status-order-box ${game.order.done ? 'status-order-ready' : ''}">` +
           (game.order.done
-            ? `🎁 <b>Encomenda Pronta (${oDef.title})!</b> Resgate <b>+🪙${oDef.reward}</b> com o <b>Ark</b>.`
-            : `📜 <b>Encomenda (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (Recompensa: 🪙${oDef.reward})`) +
+            ? `🎁 <b>${capTag} Pronto (${oDef.title})!</b> Resgate <b>+🪙${oDef.reward} • +${oDef.xp || 60} XP</b> com o <b>Ark</b>.`
+            : `📜 <b>${capTag} (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward} • +${oDef.xp || 60} XP)`) +
         `</div>`;
 
       if (game.bucket.length === 0) {
@@ -2387,6 +2571,14 @@ window.WildApp = window.WildApp || {};
     if (game.state === 'IDLE') openStatusModal();
     else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para abrir o Menu!', 1.2); }
   });
+  const rankBadgeEl = document.getElementById('rankBadge');
+  if (rankBadgeEl) {
+    rankBadgeEl.addEventListener('click', e => {
+      e.stopPropagation(); Audio.initAudio(() => game.isNight);
+      if (game.state === 'IDLE') openStatusModal('status');
+      else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para ver a Patente!', 1.2); }
+    });
+  }
   interactPrompt.addEventListener('click', e => {
     e.stopPropagation(); Audio.initAudio(() => game.isNight);
     const near = getActiveInteract();
@@ -3558,10 +3750,16 @@ window.WildApp = window.WildApp || {};
         Audio.setBattleMusic(false);
         Audio.updateLineTensionAudio(false, 0, false, false);
         const catchData = rollFishCatch(f.sp, game.perfectCast, game.inHotspot);
+        const wasPerfect = game.perfectCast;
         game.perfectCast = false;
         game.inHotspot = false;
         const rec = recordBestiary(catchData);
-        game.state = 'SHOWCASE'; game.reeling = false; game.showcase = { sp: f.sp, catchData, rec, timer: 2.8, elapsed: 0 };
+        const baseXp = f.sp.tier === 'HARD' ? 75 : (f.sp.tier === 'MEDIUM' ? 45 : 25);
+        const gradeXp = catchData.grade === 'Troféu 👑' ? 35 : (catchData.grade === 'Grande ★' ? 15 : 0);
+        const typeXp = f.sp.type === 'LENDÁRIO' ? 65 : (f.sp.type === 'IMAGINÁRIO' ? 20 : 0);
+        const xpGain = baseXp + gradeXp + typeXp + (wasPerfect ? 10 : 0) + (rec.isNew ? 40 : 0) + (rec.isRecord ? 15 : 0);
+        grantXp(xpGain, 'catch');
+        game.state = 'SHOWCASE'; game.reeling = false; game.showcase = { sp: f.sp, catchData, rec, xpGain, timer: 2.8, elapsed: 0 };
         flashVignette('#fbbf24', 0.4);
         if (catchData.grade === 'Troféu 👑' || f.sp.type === 'LENDÁRIO') triggerImpactFlash('gold', 0.50);
         spawnSplashBurst(game.lure.x, 0.08, game.lure.z, 12, [0.85, 0.96, 1.0], 2.5, 'drop');
@@ -3573,6 +3771,7 @@ window.WildApp = window.WildApp || {};
         game.fishes = game.fishes.filter(x => x !== f);
         if (f.isLegendary) game.legendary.cooldown = 22 + Math.random() * 14;
         advanceOrderProgress(catchData);
+        checkBestiaryMilestones();
         saveProgress();
         setTimeout(() => { replenishOneFish(true); replenishOneFish(true); }, 550);
         updateHUD();
@@ -4421,9 +4620,11 @@ window.WildApp = window.WildApp || {};
   window.WildApp.game = game;
   window.WildApp.Debug = {
     game, SPECIES, RODS, LURES, UPGRADES,
+    RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS,
     pressAction, releaseAction, triggerTech, triggerStopAndGoTap,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress,
+    grantXp, getRankInfo, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones,
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
     getCamState: () => ({ camYaw, camPitch, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x); return c; }
