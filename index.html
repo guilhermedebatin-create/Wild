@@ -29,6 +29,7 @@
       <canvas id="glCanvas" width="320" height="180" class="gl-canvas pixelated"></canvas>
       <div id="feedbackVignette" class="feedback-vignette"></div>
       <div id="impactFlash" class="impact-flash"></div>
+      <div id="techFloatLayer" class="tech-float-layer"></div>
       <div id="crtOverlay" class="crt-overlay"></div>
 
       <!-- HUD Overlay -->
@@ -104,7 +105,7 @@
                     </div>
                     <span class="vmeter-lbl text-amber">TENS</span>
                   </div>
-                  <div id="syncCol" class="vmeter-col">
+                  <div id="syncCol" class="vmeter-col hidden">
                     <div class="vmeter-track rhythm-track-v">
                       <div class="rhythm-spam-v"></div>
                       <div id="rhythmSweet" class="rhythm-sweet-v"></div>
@@ -114,7 +115,7 @@
                   </div>
                 </div>
                 <div id="techStrip" class="tech-strip">
-                  <div id="techSyncHint" class="tech-sync-hint">INICIE</div>
+                  <div id="techSyncHint" class="tech-sync-hint">🎯 DIRETO</div>
                   <div id="techGenericList" class="tech-order-list">
                     <div id="techRowTwitch" class="tech-pill">
                       <span class="tech-pill-name">⚡ Twitch</span>
@@ -214,7 +215,7 @@
       <span>
         <b>Controles:</b> <code>Q</code> ou <b>Guardar Vara</b> = explorar acampamento (<code>WASD</code> / clicar no chão) •
         <code>E</code> ou clique em <b>Ark/Fogueira</b> = oficina de upgrades e fogueira •
-        Pesca: <code>Espaço</code>/<b>água</b> = arremessar &amp; recolher • <b>Técnicas:</b> <code>W</code><code>A</code><code>S</code><code>D</code> no ritmo <b>SINC</b> • <code>V</code> = 1ª/3ª Pessoa • <code>R</code> = relançar • <code>L</code> / <code>1-4</code> = isca • <code>B</code> = Bestiário • <code>M</code> = Menu
+        Pesca: <code>Espaço</code>/<b>água</b> = arremessar &amp; recolher • <b>Técnicas:</b> <code>W</code><code>A</code><code>S</code><code>D</code> direto (1ª no topo) • <code>V</code> = 1ª/3ª Pessoa • <code>R</code> = relançar • <code>L</code> / <code>1-4</code> = isca • <code>B</code> = Bestiário • <code>M</code> = Menu
       </span>
     </footer>
   </div>

@@ -232,6 +232,54 @@ button {
   background: repeating-conic-gradient(from 4deg, rgba(103, 232, 249, 0.72) 0deg 4deg, transparent 4deg 14deg);
 }
 
+.impact-flash-electric {
+  background:
+    repeating-conic-gradient(from 8deg, rgba(56, 239, 255, 0.82) 0deg 3deg, rgba(253, 224, 71, 0.45) 3deg 5deg, transparent 5deg 16deg);
+}
+
+.impact-flash-sky {
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(224, 242, 254, 0.85) 0%, rgba(125, 211, 252, 0.48) 45%, transparent 78%);
+}
+
+.impact-flash-abyss {
+  background:
+    radial-gradient(circle at 50% 82%, rgba(30, 64, 175, 0.82) 0%, rgba(14, 116, 144, 0.52) 48%, rgba(2, 6, 23, 0.72) 100%);
+}
+
+.impact-flash-rune {
+  background:
+    repeating-conic-gradient(from 0deg, rgba(45, 212, 191, 0.72) 0deg 5deg, rgba(192, 132, 252, 0.58) 5deg 9deg, transparent 9deg 18deg);
+}
+
+.tech-float-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 16;
+}
+
+.tech-float-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: center center;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(5, 11, 28, 0.78);
+  border: 1.5px solid currentColor;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 10px currentColor;
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.7);
+  will-change: transform, opacity;
+}
+
 .crt-overlay {
   position: absolute;
   inset: 0;
@@ -644,8 +692,8 @@ button {
 .tech-strip {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 3px;
+  justify-content: flex-start;
+  gap: 4px;
   min-width: 136px;
 }
 
@@ -1717,6 +1765,32 @@ button {
 
 .tech-pill-next {
   opacity: 0.62;
+}
+
+.vmeter-col.hidden {
+  display: none;
+}
+
+.tech-pill-slide {
+  animation: techSlideUp 0.22s ease-out;
+}
+
+@keyframes techSlideUp {
+  0% { transform: translateY(7px); opacity: 0.45; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.tech-ready-pill {
+  padding: 4px 7px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  text-align: center;
+  color: #fef08a;
+  background: rgba(16, 185, 129, 0.35);
+  border: 1px solid #6ee7b7;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.65);
 }
 
 .bestiary-seq {

@@ -547,6 +547,81 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playTechSpecial(styleKey) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      if (styleKey === 'TWITCHING') {
+        // Electric lightning snap: dual jagged crackle + high spark tail
+        [0, 0.045].forEach((off, idx) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(idx === 0 ? 1180 : 1480, now + off);
+          osc.frequency.exponentialRampToValueAtTime(420, now + off + 0.075);
+          g.gain.setValueAtTime(0.055, now + off);
+          g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.085);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(now + off); osc.stop(now + off + 0.09);
+        });
+        playPluck(1568, 0.11, 0.035);
+      } else if (styleKey === 'PULO_DUPLO') {
+        // Double upward leap: ascending dual bounce + airy splash
+        [0, 0.07].forEach((off, idx) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'triangle';
+          const f0 = idx === 0 ? 420 : 620;
+          osc.frequency.setValueAtTime(f0, now + off);
+          osc.frequency.exponentialRampToValueAtTime(f0 * 1.9, now + off + 0.11);
+          g.gain.setValueAtTime(0.06, now + off);
+          g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.12);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(now + off); osc.stop(now + off + 0.13);
+        });
+        setTimeout(() => playSplash(false), 75);
+      } else if (styleKey === 'QUEDA_FUNDO') {
+        // Deep abyssal drop boom + resonant underwater thud
+        const osc = audioCtx.createOscillator();
+        const lp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(44, now + 0.28);
+        lp.type = 'lowpass'; lp.frequency.value = 340;
+        g.gain.setValueAtTime(0.11, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
+        osc.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.32);
+
+        const sub = audioCtx.createOscillator();
+        const sg = audioCtx.createGain();
+        sub.type = 'triangle';
+        sub.frequency.setValueAtTime(110, now + 0.05);
+        sub.frequency.exponentialRampToValueAtTime(52, now + 0.26);
+        sg.gain.setValueAtTime(0.065, now + 0.05);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        sub.connect(sg); sg.connect(audioCtx.destination);
+        sub.start(now + 0.05); sub.stop(now + 0.29);
+      } else if (styleKey === 'ONDA_TRIPLA') {
+        // Crystalline 3-note Wild ARMs rune chord arpeggio + swirling shimmer
+        const notes = [523.25, 659.25, 987.77, 1318.51];
+        notes.forEach((freq, idx) => {
+          const t0 = now + idx * 0.045;
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.04, t0 + 0.22);
+          g.gain.setValueAtTime(0.055, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(t0); osc.stop(t0 + 0.25);
+        });
+      }
+    } catch (e) {}
+  }
+
   function playFishLoseInterest() {
     if (!audioOn || !audioCtx) return;
     try {
@@ -1719,6 +1794,7 @@ window.WildApp = window.WildApp || {};
     playCounterSuccess,
     playTechBeat,
     playTechLevelUp,
+    playTechSpecial,
     playFishLoseInterest,
     playLegendaryStir,
     playBirdWarn,
