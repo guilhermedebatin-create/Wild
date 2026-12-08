@@ -224,6 +224,7 @@ window.WildApp = window.WildApp || {};
       fish: null, dist: 10, tension: 20, fishDir: 0, dirTimer: 0, graceTimer: 0,
       biteTimer: 0, biteMax: 1.5, wakeTimer: 0, dirX: -1, dirZ: 0, sideOffset: 0,
       sideVel: 0, burstTimer: 0, diveDepth: 0,
+      round: 1, totalRounds: 1, roundTargetDist: 0.4, swapsInRound: 0, reqSwapsInRound: 1, catchRoll: null,
       isJumping: false, airT: 0, airDur: 0.95, jumpTimer: 2.5, lastOkTilt: false,
       jumpCritUsed: false, calmBonus: 0, hookSlowTimer: 0,
       jumpsLeft: 0, chainJumpTimer: 0, heavyDive: false, diveTimer: 0, diveCooldown: 4.5,
@@ -413,6 +414,68 @@ window.WildApp = window.WildApp || {};
     return game.equippedRod.tensionMult * Math.pow(0.88, game.upgrades.lineLv) * buffMult;
   }
   function getGraceDur() { return 0.75 + game.upgrades.lineLv * 0.15; }
+  function getRarityIndex(sp) {
+    if (!sp) return 0;
+    if (sp.type === 'LENDÁRIO') return 3;
+    if (sp.type === 'ÚNICO') return 2;
+    if (sp.type === 'RARO') return 1;
+    return 0;
+  }
+  function getFishSizeFactor(sp, catchRoll) {
+    const gradeScale = catchRoll ? (catchRoll.scaleMult || 1.0) : 1.0;
+    const bodyScale = Math.pow(Math.max(0.6, ((sp && sp.baseCm) || 35) / 40), 0.22);
+    return gradeScale * bodyScale;
+  }
+  function computeBattleRounds(sp, wDist, catchRoll) {
+    const rIdx = getRarityIndex(sp);
+    const rarityBase = [1.0, 1.45, 1.95, 2.45][rIdx] || 1.0;
+    const distScale = Math.pow(Math.max(0.45, (wDist || 4.0) / 4.2), 0.72);
+    const sizeScale = getFishSizeFactor(sp, catchRoll);
+    return Math.max(2, Math.round(rarityBase * (0.65 + 0.55 * distScale) * sizeScale));
+  }
+  function getReactionWindow(sp, catchRoll) {
+    const rIdx = getRarityIndex(sp);
+    const base = [0.58, 0.45, 0.35, 0.27][rIdx] || 0.50;
+    const spd = (sp && sp.speed) || 1.0;
+    const sizeScale = getFishSizeFactor(sp, catchRoll);
+    const raw = base / ((0.85 + 0.15 * spd) * Math.pow(sizeScale, 0.35)) + game.upgrades.lineLv * 0.04;
+    return Math.max(0.22, Math.min(0.68, raw));
+  }
+  function getDirChangeInterval(sp, catchRoll, round = 1) {
+    const rIdx = getRarityIndex(sp);
+    const spd = (sp && sp.speed) || 1.0;
+    const sizeScale = getFishSizeFactor(sp, catchRoll);
+    const roundHeat = 1 + Math.max(0, round - 1) * 0.10;
+    const agi = spd * (1 + rIdx * 0.22) * (0.90 + 0.12 * sizeScale) * roundHeat;
+    return Math.max(0.62, (1.35 + Math.random() * 0.90) / agi);
+  }
+  function getRoundTargetDist() {
+    const tot = Math.max(1, game.fight.totalRounds || 1);
+    const r = Math.min(tot, game.fight.round || 1);
+    if (r >= tot) return 0.4;
+    const startD = Math.max(3.6, game.fight.startDist || game.fight.dist || 8.0);
+    return Math.max(0.55, +(startD * (1 - r / tot)).toFixed(2));
+  }
+  function advanceBattleRound(f, clampToTarget = true) {
+    const tot = Math.max(1, game.fight.totalRounds || 1);
+    if (game.fight.round >= tot) return false;
+    const reachedDist = getRoundTargetDist();
+    if (clampToTarget) game.fight.dist = reachedDist;
+    game.fight.round += 1;
+    game.fight.swapsInRound = 0;
+    game.fight.roundTargetDist = getRoundTargetDist();
+    game.fight.tension = Math.max(8, game.fight.tension - 12);
+    game.fight.fishDir = Math.random() < 0.5 ? -1 : 1;
+    game.fight.dirTimer = getDirChangeInterval(f && f.sp, game.fight.catchRoll, game.fight.round);
+    game.fight.graceTimer = getReactionWindow(f && f.sp, game.fight.catchRoll) * 1.15;
+    game.fight.burstTimer = 0.65;
+    game.fight.lastOkTilt = false;
+    Audio.playCounterSuccess();
+    spawnSplashBurst(game.lure.x, 0.08, game.lure.z, 10, [0.45, 0.98, 0.85], 2.5);
+    spawnBattleFloatText(`⚔️ BATALHA ${game.fight.round}/${tot}!`, game.lure.x, 0.44, game.lure.z, '#fde047', true);
+    showBanner(`⚔️ Batalha ${game.fight.round - 1}/${tot} vencida! Peixe aproximou para ${game.fight.dist.toFixed(1)}m!`, 1.4);
+    return true;
+  }
   function getAttractRadius() {
     const rankBonus = game.rankLv >= 2 ? 1.10 : 1.0;
     const weatherBonus = game.weather.type === 'ETHER_RAIN' ? 1.25 : 1.0;
@@ -2494,16 +2557,23 @@ window.WildApp = window.WildApp || {};
       const lureOriginX = Math.min(-0.05, game.player.x - 1.2);
       const dx = game.lure.x - lureOriginX, dz = game.lure.z - game.player.z;
       const wDist = Math.hypot(dx, dz) || 1;
+      const catchRoll = rollFishCatch(f.sp, game.perfectCast, game.inHotspot);
+      game.fight.catchRoll = catchRoll;
       game.fight.dirX = dx / wDist; game.fight.dirZ = dz / wDist; game.fight.sideOffset = 0;
       game.fight.sideVel = 0; game.fight.burstTimer = 0.50; game.fight.diveDepth = 0;
       game.fight.dist = Math.max(3.6, wDist * 1.25 * (hadPerfectSeq ? 0.85 : 1.0));
       game.fight.startDist = game.fight.dist;
       game.fight.startWDist = wDist;
+      game.fight.totalRounds = computeBattleRounds(f.sp, wDist, catchRoll);
+      game.fight.round = 1;
+      game.fight.swapsInRound = 0;
+      game.fight.reqSwapsInRound = 1 + Math.min(3, Math.floor(getRarityIndex(f.sp) * 0.8 + getFishSizeFactor(f.sp, catchRoll) * 0.6));
+      game.fight.roundTargetDist = getRoundTargetDist();
       game.fight.tension = hadPerfectSeq ? 12 : 20;
       game.fight.fishDir = Math.random() < 0.5 ? -1 : 1;
-      game.fight.dirTimer = 2.2;
+      game.fight.dirTimer = getDirChangeInterval(f.sp, catchRoll, 1);
       game.fight.hookSlowTimer = 1.15;
-      game.fight.graceTimer = Math.max(1.35, getGraceDur() + 0.45);
+      game.fight.graceTimer = Math.max(0.45, getReactionWindow(f.sp, catchRoll) + 0.20);
       game.fight.wakeTimer = 0;
       game.fight.isJumping = false;
       game.fight.airT = 0;
@@ -2532,7 +2602,7 @@ window.WildApp = window.WildApp || {};
       Audio.playHookSound();
       Audio.setBattleMusic(true, f.sp.tier === 'HARD', f.sp.type === 'LENDÁRIO');
       resetTechState();
-      showBanner(hadPerfectSeq ? `🌟 FISGADA PERFEITA: ${f.sp.name.toUpperCase()} (-15% dist)!` : `🔥 FISGOU: ${f.sp.name.toUpperCase()}!`);
+      showBanner(hadPerfectSeq ? `🌟 FISGADA PERFEITA: ${f.sp.name.toUpperCase()} (-15% dist • ${game.fight.totalRounds} batalhas)!` : `🔥 FISGOU: ${f.sp.name.toUpperCase()} (${game.fight.totalRounds} batalhas)!`);
       updateHUD();
     } else if (game.state === 'FISHING' || game.state === 'FIGHTING') {
       if (game.state === 'FISHING' && !game.reeling) {
@@ -2565,6 +2635,9 @@ window.WildApp = window.WildApp || {};
     spawnBattleFloatText('⚡ CRÍTICO! -2.8m!', game.lure.x, Math.max(0.55, game.lure.y + 0.25), game.lure.z, '#fde047', true);
     Audio.playCritStrike();
     showBanner('⚡ PUXÃO CRÍTICO! -2.8m!', 1.15);
+    if (game.fight.round < (game.fight.totalRounds || 1) && game.fight.dist <= getRoundTargetDist()) {
+      advanceBattleRound(game.fight.fish, false);
+    }
     return true;
   }
 
@@ -4426,15 +4499,24 @@ window.WildApp = window.WildApp || {};
       if (!game.fight.heavyDive && !game.fight.runicShock && !game.fight.armorBrace) {
         game.fight.dirTimer -= fdt;
         if (game.fight.dirTimer <= 0) {
-          const r = Math.random();
-          game.fight.fishDir = r < tier.calmChance ? 0 : (r < tier.calmChance + (1 - tier.calmChance) * 0.5 ? -1 : 1);
-          game.fight.dirTimer = 2.1 + Math.random() * 1.5;
+          const prevDir = game.fight.fishDir;
+          if (prevDir !== 0) game.fight.swapsInRound = (game.fight.swapsInRound || 0) + 1;
+          const forceSwap = prevDir !== 0 && (game.fight.swapsInRound || 0) < (game.fight.reqSwapsInRound || 1);
+          const effCalm = tier.calmChance * Math.max(0.58, 1 - getRarityIndex(f.sp) * 0.10);
+          if (forceSwap && Math.random() < 0.75) {
+            game.fight.fishDir = -prevDir;
+          } else {
+            const r = Math.random();
+            game.fight.fishDir = r < effCalm ? 0 : (r < effCalm + (1 - effCalm) * 0.5 ? -1 : 1);
+          }
           if (game.fight.fishDir === 0) {
-            game.fight.dirTimer += game.fight.calmBonus;
+            game.fight.swapsInRound = 0;
+            game.fight.dirTimer = 1.9 + Math.random() * 1.1 + game.fight.calmBonus;
             game.fight.calmBonus = 0;
           } else {
+            game.fight.dirTimer = getDirChangeInterval(f.sp, game.fight.catchRoll, game.fight.round);
             game.fight.burstTimer = 0.55;
-            game.fight.graceTimer = getGraceDur();
+            game.fight.graceTimer = getReactionWindow(f.sp, game.fight.catchRoll);
             spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 8, [0.85, 0.98, 1.0], 2.4);
             Audio.playSplash(false);
           }
@@ -4509,7 +4591,9 @@ window.WildApp = window.WildApp || {};
       }
 
       const hint = document.getElementById('fishDirHint'), rIconEl = document.getElementById('reelIcon'), rLblEl = document.getElementById('reelLabel');
-      const okTilt = game.fight.fishDir !== 0 && Math.sign(game.rodTilt) === game.fight.fishDir && Math.abs(game.rodTilt) > 0.3;
+      const okTilt = game.fight.fishDir !== 0 && Math.sign(game.rodTilt) === game.fight.fishDir && Math.abs(game.rodTilt) > 0.38;
+      const wrongTilt = game.fight.fishDir !== 0 && Math.sign(game.rodTilt) === -game.fight.fishDir && Math.abs(game.rodTilt) > 0.35;
+      if (wrongTilt && game.fight.graceTimer > 0) game.fight.graceTimer = 0;
       const isRelieving = okTilt && !game.reeling;
       const jumpWindow = game.fight.isJumping && !game.fight.jumpCritUsed && game.fight.airT >= 0.08 && game.fight.airT <= 0.85;
       let isStraining = false;
@@ -4571,6 +4655,9 @@ window.WildApp = window.WildApp || {};
             flashVignette('#22d3ee', 0.28);
             spawnBattleFloatText('⚡ REVERSO! -1.8m!', game.lure.x, 0.42, game.lure.z, '#22d3ee', true);
             showBanner('⚡ SOBRECARGA REVERSA! -1.8m!', 1.3);
+            if (game.fight.round < (game.fight.totalRounds || 1) && game.fight.dist <= getRoundTargetDist()) {
+              advanceBattleRound(f, false);
+            }
           } else {
             showBanner('⚡ A descarga dissipou!', 1.1);
           }
@@ -4594,6 +4681,9 @@ window.WildApp = window.WildApp || {};
           spawnSplashBurst(game.lure.x, 0.12, game.lure.z, 12, [1.0, 0.90, 0.35], 2.8, 'star');
           spawnBattleFloatText('💥 COURAÇA! -2.2m!', game.lure.x, 0.42, game.lure.z, '#fde047', true);
           showBanner('💥 COURAÇA QUEBRADA! -2.2m!', 1.4);
+          if (game.fight.round < (game.fight.totalRounds || 1) && game.fight.dist <= getRoundTargetDist()) {
+            advanceBattleRound(f, false);
+          }
         } else {
           if (game.reeling) {
             isStraining = true;
@@ -4617,6 +4707,7 @@ window.WildApp = window.WildApp || {};
         reelBtn.className = jumpWindow ? 'reel-btn reel-btn-crit' : 'reel-btn reel-btn-pull';
         rIconEl.innerText = jumpWindow ? '⚡' : '🟢'; rLblEl.innerText = jumpWindow ? 'CRÍTICO!' : 'PUXAR!';
         if (game.reeling) {
+          const prevDist = game.fight.dist;
           const powerResist = Math.max(0.75, 1.0 - Math.max(0, (f.sp.power || 1.0) - 0.85) * 0.14);
           game.fight.dist -= tier.reelRate * reelMult * powerResist * fdt;
           game.fight.tension += 8.2 * tensMult * fdt;
@@ -4626,6 +4717,10 @@ window.WildApp = window.WildApp || {};
             game.fight.wakeTimer = 0.11;
             game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.48, tint: [0.85, 0.98, 1.0] });
             spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 2, [0.9, 0.98, 1.0], 1.5, 'drop');
+          }
+          const rTarget = getRoundTargetDist();
+          if (prevDist > 0.45 && game.fight.round < (game.fight.totalRounds || 1) && game.fight.dist <= rTarget) {
+            advanceBattleRound(f, true);
           }
         } else { game.fight.tension -= 24 * fdt; }
       } else {
@@ -4651,10 +4746,14 @@ window.WildApp = window.WildApp || {};
             Audio.playDragClick(game.fight.tension);
           } else {
             isStraining = true;
-            hint.innerText = `⚠️ SOLTE • ${arr}`; hint.className = 'fish-dir-warn';
-            const pen = game.reeling ? tier.penReel : tier.penIdle;
-            const dragPull = (tier.dragPull || 0.65) * (game.reeling ? 1.15 : 0.85);
-            game.fight.tension += pen * tensMult * fdt;
+            hint.innerText = wrongTilt ? `❌ LADO ERRADO! ${arr}` : `⚠️ SOLTE • ${arr}`;
+            hint.className = 'fish-dir-warn';
+            const rIdx = getRarityIndex(f.sp);
+            const sizeScale = getFishSizeFactor(f.sp, game.fight.catchRoll);
+            const basePen = game.reeling ? (tier.penReel * 1.45) : (tier.penIdle * 1.85);
+            const raritySizeMult = (1 + rIdx * 0.24) * Math.pow(sizeScale, 0.65) * (wrongTilt ? 1.38 : 1.0);
+            const dragPull = (tier.dragPull || 0.65) * (game.reeling ? 1.25 : 0.90) * Math.pow(sizeScale, 0.4);
+            game.fight.tension += basePen * raritySizeMult * tensMult * fdt;
             game.fight.dist += dragPull * fdt;
             Audio.playDragClick(game.fight.tension);
             if (game.reeling) Audio.playTensionWarn();
@@ -4706,7 +4805,7 @@ window.WildApp = window.WildApp || {};
       Audio.updateLineTensionAudio(true, game.fight.tension, isStraining || game.fight.tension > 75, isRelieving);
 
       game.fight.tension = Math.max(0, Math.min(100, game.fight.tension));
-      game.fight.dist = Math.max(0, Math.min(35, game.fight.dist));
+      game.fight.dist = Math.max(0, Math.min(Math.max(35, (game.fight.startDist || 12) + 8), game.fight.dist));
       const wd = game.fight.startDist > 0.01 ? game.fight.startWDist * (game.fight.dist / game.fight.startDist) : game.fight.dist;
       const lureOriginX = Math.min(-0.05, game.player.x - 1.2);
       const rawLureX = lureOriginX + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
@@ -4741,7 +4840,7 @@ window.WildApp = window.WildApp || {};
 
       f.x = game.lure.x; f.z = game.lure.z; f.dir = pullDir || f.dir || -1;
 
-      document.getElementById('hudDistance').innerText = `${game.fight.dist.toFixed(1)}m`;
+      document.getElementById('hudDistance').innerText = `${game.fight.dist.toFixed(1)}m (${game.fight.round || 1}/${game.fight.totalRounds || 1})`;
       const tf = document.getElementById('tensionFill');
       tf.style.height = `${game.fight.tension}%`;
       tf.className = game.fight.tension > 75 ? 'vmeter-fill bg-rose' : (game.fight.tension > 45 ? 'vmeter-fill bg-amber' : 'vmeter-fill bg-emerald');
@@ -4749,7 +4848,8 @@ window.WildApp = window.WildApp || {};
       if (game.fight.dist <= 0.4) {
         Audio.setBattleMusic(false);
         Audio.updateLineTensionAudio(false, 0, false, false);
-        const catchData = rollFishCatch(f.sp, game.perfectCast, game.inHotspot);
+        const catchData = game.fight.catchRoll || rollFishCatch(f.sp, game.perfectCast, game.inHotspot);
+        game.fight.catchRoll = null;
         const wasPerfectSeq = Boolean(f.perfectSeq);
         if (wasPerfectSeq) {
           catchData.val = Math.round(catchData.val * 1.20);
@@ -4784,6 +4884,7 @@ window.WildApp = window.WildApp || {};
       } else if (game.fight.tension >= 100) {
         Audio.setBattleMusic(false);
         Audio.updateLineTensionAudio(false, 0, false, false);
+        game.fight.catchRoll = null;
         game.perfectCast = false;
         game.shakeTimer = 0.25; game.shakePower = 0.16;
         flashVignette('#f43f5e', 0.45);
@@ -5851,6 +5952,7 @@ window.WildApp = window.WildApp || {};
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS,
     pressAction, releaseAction, triggerTech, acquireFishFocus,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress, cookCampfireRecipe, setWeather,
+    computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist,
     initTitleScreen, startGameFromTitle, switchTitleScene,
     grantXp, getRankInfo, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
