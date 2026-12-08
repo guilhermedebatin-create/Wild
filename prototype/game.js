@@ -223,6 +223,7 @@ window.WildApp = window.WildApp || {};
     fight: {
       fish: null, dist: 10, tension: 20, fishDir: 0, dirTimer: 0, graceTimer: 0,
       biteTimer: 0, biteMax: 1.5, wakeTimer: 0, dirX: -1, dirZ: 0, sideOffset: 0,
+      sideVel: 0, burstTimer: 0, diveDepth: 0,
       isJumping: false, airT: 0, airDur: 0.95, jumpTimer: 2.5, lastOkTilt: false,
       jumpCritUsed: false, calmBonus: 0, hookSlowTimer: 0,
       jumpsLeft: 0, chainJumpTimer: 0, heavyDive: false, diveTimer: 0, diveCooldown: 4.5,
@@ -2494,6 +2495,7 @@ window.WildApp = window.WildApp || {};
       const dx = game.lure.x - lureOriginX, dz = game.lure.z - game.player.z;
       const wDist = Math.hypot(dx, dz) || 1;
       game.fight.dirX = dx / wDist; game.fight.dirZ = dz / wDist; game.fight.sideOffset = 0;
+      game.fight.sideVel = 0; game.fight.burstTimer = 0.50; game.fight.diveDepth = 0;
       game.fight.dist = Math.max(3.6, wDist * 1.25 * (hadPerfectSeq ? 0.85 : 1.0));
       game.fight.startDist = game.fight.dist;
       game.fight.startWDist = wDist;
@@ -2549,6 +2551,7 @@ window.WildApp = window.WildApp || {};
     if (game.state !== 'FIGHTING' || !game.fight.isJumping || game.fight.jumpCritUsed) return false;
     if (game.fight.airT < 0.08 || game.fight.airT > 0.85) return false;
     game.fight.jumpCritUsed = true;
+    game.fight.diveDepth = 0;
     game.fight.dist = Math.max(0.5, game.fight.dist - 2.8);
     game.fight.tension = Math.max(5, game.fight.tension - 14);
     game.fight.fishDir = 0;
@@ -2559,6 +2562,7 @@ window.WildApp = window.WildApp || {};
     flashVignette('#facc15', 0.35);
     triggerImpactFlash('gold', 0.38);
     spawnSplashBurst(game.lure.x, Math.max(0.15, game.lure.y), game.lure.z, 14, [1.0, 0.92, 0.35], 3.0);
+    spawnBattleFloatText('⚡ CRÍTICO! -2.8m!', game.lure.x, Math.max(0.55, game.lure.y + 0.25), game.lure.z, '#fde047', true);
     Audio.playCritStrike();
     showBanner('⚡ PUXÃO CRÍTICO! -2.8m!', 1.15);
     return true;
@@ -2690,6 +2694,31 @@ window.WildApp = window.WildApp || {};
       offsetY: 0,
       timer: 1.15,
       maxTimer: 1.15
+    });
+  }
+
+  function spawnBattleFloatText(text, wx, wy, wz, color = '#67e8f9', isCrit = false) {
+    const layer = document.getElementById('techFloatLayer');
+    if (!layer) return;
+    game.techFloatingTexts.forEach(prev => {
+      prev.offsetY = (prev.offsetY || 0) - 24;
+      prev.timer = Math.min(prev.timer, 0.50);
+    });
+    while (game.techFloatingTexts.length >= 2) {
+      const oldest = game.techFloatingTexts.shift();
+      if (oldest && oldest.el && oldest.el.parentNode) oldest.el.parentNode.removeChild(oldest.el);
+    }
+    const el = document.createElement('div');
+    el.className = isCrit ? 'tech-float-label tech-float-crit' : 'tech-float-label';
+    el.innerText = text;
+    el.style.color = color;
+    layer.appendChild(el);
+    game.techFloatingTexts.push({
+      el,
+      wx, wy, wz,
+      offsetY: 0,
+      timer: 0.95,
+      maxTimer: 0.95
     });
   }
 
@@ -4404,8 +4433,9 @@ window.WildApp = window.WildApp || {};
             game.fight.dirTimer += game.fight.calmBonus;
             game.fight.calmBonus = 0;
           } else {
+            game.fight.burstTimer = 0.55;
             game.fight.graceTimer = getGraceDur();
-            spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 6);
+            spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 8, [0.85, 0.98, 1.0], 2.4);
             Audio.playSplash(false);
           }
         }
@@ -4468,6 +4498,7 @@ window.WildApp = window.WildApp || {};
             game.fight.armorBrace = true;
             game.fight.braceTimer = 2.2;
             game.fight.braceDir = Math.random() < 0.5 ? -1 : 1;
+            game.fight.burstTimer = 0.55;
             game.fight.specialCooldown = 5.4 + Math.random() * 2.0;
             game.fight.fishDir = 0;
             Audio.playStoneRumble(0.45);
@@ -4538,6 +4569,7 @@ window.WildApp = window.WildApp || {};
             Audio.playCounterSuccess();
             triggerImpactFlash('cyan', 0.30);
             flashVignette('#22d3ee', 0.28);
+            spawnBattleFloatText('⚡ REVERSO! -1.8m!', game.lure.x, 0.42, game.lure.z, '#22d3ee', true);
             showBanner('⚡ SOBRECARGA REVERSA! -1.8m!', 1.3);
           } else {
             showBanner('⚡ A descarga dissipou!', 1.1);
@@ -4560,6 +4592,7 @@ window.WildApp = window.WildApp || {};
           triggerImpactFlash('gold', 0.34);
           flashVignette('#fde047', 0.30);
           spawnSplashBurst(game.lure.x, 0.12, game.lure.z, 12, [1.0, 0.90, 0.35], 2.8, 'star');
+          spawnBattleFloatText('💥 COURAÇA! -2.2m!', game.lure.x, 0.42, game.lure.z, '#fde047', true);
           showBanner('💥 COURAÇA QUEBRADA! -2.2m!', 1.4);
         } else {
           if (game.reeling) {
@@ -4588,6 +4621,12 @@ window.WildApp = window.WildApp || {};
           game.fight.dist -= tier.reelRate * reelMult * powerResist * fdt;
           game.fight.tension += 8.2 * tensMult * fdt;
           Audio.playReelTick(Math.max(0, 1 - game.fight.dist / 25));
+          game.fight.wakeTimer -= fdt;
+          if (game.fight.wakeTimer <= 0) {
+            game.fight.wakeTimer = 0.11;
+            game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.48, tint: [0.85, 0.98, 1.0] });
+            spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 2, [0.9, 0.98, 1.0], 1.5, 'drop');
+          }
         } else { game.fight.tension -= 24 * fdt; }
       } else {
         reelBtn.className = jumpWindow ? 'reel-btn reel-btn-crit' : 'reel-btn reel-btn-wait';
@@ -4597,6 +4636,7 @@ window.WildApp = window.WildApp || {};
           if (!game.fight.lastOkTilt) {
             Audio.playCounterSuccess();
             flashVignette('#22d3ee', 0.2);
+            spawnBattleFloatText('✓ ALÍVIO!', game.lure.x, 0.36, game.lure.z, '#5eead4', false);
           }
           game.fight.lastOkTilt = true;
           hint.innerText = `✓ Aliviando (${arr})`; hint.className = 'fish-dir-hint';
@@ -4620,21 +4660,44 @@ window.WildApp = window.WildApp || {};
             if (game.reeling) Audio.playTensionWarn();
           }
         }
-        game.fight.sideOffset = Math.max(-1.1, Math.min(1.1, game.fight.sideOffset + game.fight.fishDir * 0.50 * fdt));
+      }
+
+      const pullDir = game.fight.armorBrace ? game.fight.braceDir : game.fight.fishDir;
+      game.fight.burstTimer = Math.max(0, (game.fight.burstTimer || 0) - fdt);
+      if (pullDir !== 0 && !game.fight.heavyDive && !game.fight.runicShock) {
+        const burstMult = game.fight.burstTimer > 0 ? 1.55 : 1.0;
+        const targetVel = pullDir * (1.55 + (f.sp.speed || 1.0) * 0.35) * burstMult * (isRelieving ? 0.68 : 1.0);
+        game.fight.sideVel = (game.fight.sideVel || 0) + (targetVel - (game.fight.sideVel || 0)) * Math.min(1, fdt * 9.5);
+        const swimWeave = Math.sin(t * 8.5) * 0.28;
+        game.fight.sideOffset = Math.max(-2.4, Math.min(2.4, game.fight.sideOffset + (game.fight.sideVel + swimWeave) * fdt));
         game.fight.wakeTimer -= fdt;
         if (game.fight.wakeTimer <= 0) {
-          const isHeavyBurst = f.sp.big || f.sp.type === 'LENDÁRIO';
-          game.fight.wakeTimer = isHeavyBurst ? 0.08 : 0.12;
-          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: isHeavyBurst ? 0.72 : 0.58, tint: isHeavyBurst ? [0.75, 0.98, 1.0] : [0.95, 1.0, 1.0] });
+          const isHeavyBurst = f.sp.big || f.sp.type === 'LENDÁRIO' || game.fight.burstTimer > 0;
+          game.fight.wakeTimer = isHeavyBurst ? 0.07 : 0.11;
+          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: isHeavyBurst ? 0.72 : 0.58, tint: game.fight.armorBrace ? [1.0, 0.88, 0.32] : (isHeavyBurst ? [0.75, 0.98, 1.0] : [0.95, 1.0, 1.0]) });
           const sprayCnt = isHeavyBurst ? 3 : 2;
           for (let si = 0; si < sprayCnt; si++) {
+            const latSpread = (si === 0 ? -1 : 1) * (0.4 + Math.random() * 0.6);
             game.particles.push({
               x: game.lure.x + (Math.random() - 0.5) * 0.2, y: 0.08, z: game.lure.z + (Math.random() - 0.5) * 0.2,
-              vx: -game.fight.fishDir * (1.3 + Math.random() * 1.1), vy: 1.5 + Math.random() * 1.0, vz: (Math.random() - 0.5) * 1.0,
-              life: 0.42, maxLife: 0.45, tint: [0.9, 0.98, 1.0]
+              vx: -pullDir * (1.5 + Math.random() * 1.1), vy: 1.5 + Math.random() * 1.0, vz: latSpread,
+              life: 0.42, maxLife: 0.45, drop: true, tint: game.fight.armorBrace ? [1.0, 0.90, 0.45] : [0.9, 0.98, 1.0]
             });
           }
         }
+      } else {
+        game.fight.sideVel = (game.fight.sideVel || 0) * Math.max(0, 1 - fdt * 6.0);
+        if (game.reeling && !game.fight.heavyDive && !game.fight.runicShock) {
+          game.fight.sideOffset *= Math.max(0, 1 - 1.65 * fdt);
+        } else {
+          game.fight.sideOffset = Math.max(-2.4, Math.min(2.4, game.fight.sideOffset + Math.sin(t * 3.4) * 0.32 * fdt));
+        }
+      }
+
+      if (game.fight.heavyDive) {
+        game.fight.diveDepth = Math.min(0.92, (game.fight.diveDepth || 0) + 2.4 * fdt);
+      } else {
+        game.fight.diveDepth = Math.max(0, (game.fight.diveDepth || 0) - 2.6 * fdt);
       }
 
       if (game.fight.tension > 75) Audio.playTensionWarn();
@@ -4646,15 +4709,18 @@ window.WildApp = window.WildApp || {};
       game.fight.dist = Math.max(0, Math.min(35, game.fight.dist));
       const wd = game.fight.startDist > 0.01 ? game.fight.startWDist * (game.fight.dist / game.fight.startDist) : game.fight.dist;
       const lureOriginX = Math.min(-0.05, game.player.x - 1.2);
-      game.lure.x = lureOriginX + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
-      game.lure.z = game.player.z + game.fight.dirZ * wd + (game.fight.dirX) * game.fight.sideOffset;
+      const rawLureX = lureOriginX + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
+      const rawLureZ = game.player.z + game.fight.dirZ * wd + (game.fight.dirX) * game.fight.sideOffset;
+      const clLure = clampToRiver(rawLureX, rawLureZ);
+      game.lure.x = clLure.x;
+      game.lure.z = clLure.z;
 
       if (game.fight.isJumping) {
         game.fight.airT += fdt / game.fight.airDur;
         if (game.fight.airT >= 1.0) {
           game.fight.isJumping = false;
           game.lure.y = -0.15;
-          f.y = f.sp.y;
+          f.y = f.sp.y - (game.fight.diveDepth || 0) * 0.65;
           if (game.fight.jumpsLeft > 0) {
             game.fight.jumpsLeft = 0;
             game.fight.chainJumpTimer = 0.32;
@@ -4670,10 +4736,10 @@ window.WildApp = window.WildApp || {};
         }
       } else {
         game.lure.y = -0.15 + Math.sin(t * 18) * 0.05;
-        f.y = f.sp.y;
+        f.y = f.sp.y - (game.fight.diveDepth || 0) * 0.65;
       }
 
-      f.x = game.lure.x; f.z = game.lure.z; f.dir = game.fight.fishDir || -1;
+      f.x = game.lure.x; f.z = game.lure.z; f.dir = pullDir || f.dir || -1;
 
       document.getElementById('hudDistance').innerText = `${game.fight.dist.toFixed(1)}m`;
       const tf = document.getElementById('tensionFill');
@@ -5196,11 +5262,22 @@ window.WildApp = window.WildApp || {};
       qRoll = -0.05 * game.castPower;
     } else if (game.state === 'FIGHTING') {
       const tNorm = game.fight.tension / 100;
-      heroTex = tNorm > 0.45 ? ((Math.floor(t * 7) % 2 === 0) ? tex.heroPull0 : tex.heroPull1) : (game.reeling ? tex.heroReel : tex.heroPull0);
-      handOffset = -0.28; handHeight = 0.90;
+      if (game.rodTilt < -0.28) {
+        heroTex = tex.heroTwitchL; handOffset = -0.40; handHeight = 1.00;
+        qRoll = 0.05 + tNorm * 0.04;
+        game.player.fightPose = 'TWITCH_L';
+      } else if (game.rodTilt > 0.28) {
+        heroTex = tex.heroTwitchR; handOffset = -0.30; handHeight = 0.88;
+        qRoll = -0.05 - tNorm * 0.04;
+        game.player.fightPose = 'TWITCH_R';
+      } else {
+        heroTex = tNorm > 0.45 ? ((Math.floor(t * 7) % 2 === 0) ? tex.heroPull0 : tex.heroPull1) : (game.reeling ? tex.heroReel : tex.heroPull0);
+        handOffset = -0.28; handHeight = 0.90;
+        qRoll = -(0.04 + tNorm * 0.09) + game.rodTilt * 0.05;
+        game.player.fightPose = 'PULL';
+      }
       qScaleY = 0.96 - tNorm * 0.04;
       qScaleX = 1.04 + tNorm * 0.04;
-      qRoll = -(0.04 + tNorm * 0.09) + game.rodTilt * 0.05;
     } else if (game.rodEquipped && game.state === 'FISHING') {
       if (game.reeling) { heroTex = tex.heroReel; handOffset = -0.34; handHeight = 0.95; }
       else if (game.rodTilt < -0.28) { heroTex = tex.heroTwitchL; handOffset = -0.40; handHeight = 1.00; qRoll = 0.04; }
@@ -5268,13 +5345,30 @@ window.WildApp = window.WildApp || {};
         const jMat = M.mul(M.tr(f.x, f.y, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(pitch), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1), f.sp.scale[1], 1))));
         drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? [1, 1, 1] : f.sp.tint);
       } else if (isFightingFish) {
-        // Surface thrashing 2D-in-3D sprite during FIGHTING
-        const fYaw = Math.atan2(ex - f.x, ez - f.z);
-        const thrashRoll = Math.sin(t * 16) * 0.22;
-        const cTex = fa ? (Math.floor(t * 10) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
-        const fy = Math.max(-0.22, game.lure.y - 0.04);
-        const jMat = M.mul(M.tr(f.x, fy, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(thrashRoll), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1) * 0.85, f.sp.scale[1] * 0.85, 1))));
-        drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? [1, 1, 1] : f.sp.tint);
+        // Dynamic 2D-in-3D fighting animation (surface banking, runic jitter, & abyssal dive)
+        const pullDir = game.fight.armorBrace ? game.fight.braceDir : game.fight.fishDir;
+        if ((game.fight.diveDepth || 0) > 0.35) {
+          const diveY = -0.22 - (game.fight.diveDepth || 0) * 0.72;
+          const fYaw = Math.atan2(ex - f.x, ez - f.z);
+          const divePitch = -0.38 + Math.sin(t * 14) * 0.12;
+          const cTex = fa ? (Math.floor(t * 12) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
+          const dMat = M.mul(M.tr(f.x, diveY, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(divePitch), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1) * 0.82, f.sp.scale[1] * 0.82, 1))));
+          drawMesh(meshes.fishCenter, cTex, dMat, 0.88, 1, 0, [0, 0], [0.52, 0.82, 1.0]);
+        } else {
+          const jx = game.fight.runicShock ? Math.sin(t * 48) * 0.05 : 0;
+          const jz = game.fight.runicShock ? Math.cos(t * 53) * 0.05 : 0;
+          const fYaw = Math.atan2(ex - (f.x + jx), ez - (f.z + jz));
+          const thrashFreq = pullDir !== 0 ? 22 : (game.reeling ? 18 : 13);
+          const bankAngle = pullDir !== 0 ? (-pullDir * 0.26) : (game.reeling ? 0.22 : 0);
+          const thrashRoll = bankAngle + Math.sin(t * thrashFreq) * (pullDir !== 0 ? 0.26 : 0.16);
+          const cTex = fa ? (Math.floor(t * (pullDir !== 0 ? 14 : 10)) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
+          const fy = Math.max(-0.22, game.lure.y - 0.04);
+          const fightTint = game.fight.runicShock
+            ? [0.55, 1.35, 1.50]
+            : (game.fight.armorBrace ? [1.35, 1.15, 0.45] : (fa ? [1, 1, 1] : f.sp.tint));
+          const jMat = M.mul(M.tr(f.x + jx, fy, f.z + jz), M.mul(M.ry(fYaw), M.mul(M.rz(thrashRoll), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1) * 0.88, f.sp.scale[1] * 0.88, 1))));
+          drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fightTint);
+        }
       } else {
         const wob = Math.sin(f.phase) * 0.08;
         const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
@@ -5309,10 +5403,11 @@ window.WildApp = window.WildApp || {};
         } else if (game.strikeTimer > 0) {
           fwdLen = 1.95; upOff = 0.68; sideOff = game.rodTilt * 0.45; rodBend = 0.38;
         } else if (game.state === 'FIGHTING') {
+          const pullF = game.fight.armorBrace ? game.fight.braceDir : game.fight.fishDir;
           fwdLen = 2.05;
-          upOff = 0.24 - (game.fight.tension / 100) * 0.48;
-          sideOff = game.rodTilt * 0.85;
-          rodBend = 0.26 + (game.fight.tension / 100) * 0.52;
+          upOff = 0.24 - (game.fight.tension / 100) * 0.50;
+          sideOff = game.rodTilt * 0.85 + pullF * 0.22;
+          rodBend = 0.30 + (game.fight.tension / 100) * 0.56 + Math.abs(pullF) * 0.08;
         }
         tipX = cp.ex + cp.fx * fwdLen + cp.ux * upOff + cp.rx * sideOff;
         tipY = cp.ey + cp.fy * fwdLen + cp.uy * upOff + cp.ry * sideOff;
@@ -5325,9 +5420,11 @@ window.WildApp = window.WildApp || {};
         const fwdX = Math.cos(aimAngle), fwdZ = Math.sin(aimAngle);
         const latX = -fwdZ, latZ = fwdX;
         const rodLen = 1.65;
-        tipX = hx + fwdX * rodLen + latX * (game.rodTilt * 0.78);
-        tipY = hPos[1] + 1.58 - (game.state === 'FIGHTING' ? game.fight.tension * 0.008 : 0);
-        tipZ = hz + fwdZ * rodLen + latZ * (game.rodTilt * 0.78);
+        const pullF = game.state === 'FIGHTING' ? (game.fight.armorBrace ? game.fight.braceDir : game.fight.fishDir) : 0;
+        const tipLatOff = game.rodTilt * 0.82 + pullF * 0.26;
+        tipX = hx + fwdX * rodLen + latX * tipLatOff;
+        tipY = hPos[1] + 1.58 - (game.state === 'FIGHTING' ? game.fight.tension * 0.009 : 0);
+        tipZ = hz + fwdZ * rodLen + latZ * tipLatOff;
         if (game.state === 'CHARGING') {
           tipX = hPos[0] + 0.95 + game.castPower * 0.6;
           tipY = hPos[1] + 1.96 + game.castPower * 0.4;
@@ -5341,7 +5438,7 @@ window.WildApp = window.WildApp || {};
           tipZ = hz + fwdZ * 1.92 + latZ * (game.rodTilt * 0.45);
           rodBend = 0.45;
         } else if (game.state === 'FIGHTING' || game.state === 'FISHING') {
-          rodBend = game.state === 'FIGHTING' ? (0.3 + (game.fight.tension / 100) * 0.55) : 0.22;
+          rodBend = game.state === 'FIGHTING' ? (0.32 + (game.fight.tension / 100) * 0.58 + Math.abs(pullF) * 0.08) : 0.22;
         }
       }
 
@@ -5370,6 +5467,17 @@ window.WildApp = window.WildApp || {};
           tipX += Math.sin(t * 58) * jAmp;
           tipY += Math.cos(t * 71) * jAmp;
           tipZ += Math.sin(t * 49) * jAmp;
+        }
+        if (tens > 65 && Math.random() < 0.28) {
+          const mx = (tipX + game.lure.x) * 0.5 + (Math.random() - 0.5) * 0.15;
+          const my = (tipY + game.lure.y) * 0.5 + (Math.random() - 0.5) * 0.12;
+          const mz = (tipZ + game.lure.z) * 0.5 + (Math.random() - 0.5) * 0.15;
+          game.particles.push({
+            x: mx, y: my, z: mz,
+            vx: (Math.random() - 0.5) * 1.1, vy: 0.9 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 1.1,
+            life: 0.32, maxLife: 0.35, star: tens > 78, drop: tens <= 78,
+            tint: tens > 78 ? [1.0, 0.35, 0.25] : [1.0, 0.90, 0.40]
+          });
         }
         lineVib = (tens / 100) * 0.045;
         if (tens > 75) lineTint = (Math.floor(t * 14) % 2 === 0) ? [1.0, 0.25, 0.25] : [1.0, 0.78, 0.25];
@@ -5454,11 +5562,29 @@ window.WildApp = window.WildApp || {};
     }
     if (game.state === 'FIGHTING') {
       const ax = game.lure.x, ay = Math.max(0.58, game.lure.y + 0.55) + Math.sin(t * 9) * 0.06, az = game.lure.z, pulse = 0.95 + Math.sin(t * 12) * 0.16;
-      if (game.fight.fishDir !== 0) {
+      const cueYaw = Math.atan2(ex - ax, ez - az);
+      if (game.fight.isJumping) {
+        const jumpWin = !game.fight.jumpCritUsed && game.fight.airT >= 0.08 && game.fight.airT <= 0.85;
+        if (jumpWin) {
+          drawMesh(meshes.alert, tex.alert, M.mul(M.tr(ax, game.lure.y + 0.65, az), M.mul(M.ry(cueYaw), M.sc(pulse * 1.15, pulse * 1.15, 1))), 1, 1, 0, [0, 0], [1.0, 0.92, 0.25]);
+        }
+      } else if (game.fight.armorBrace) {
+        const hitBrace = Math.sign(game.rodTilt) === game.fight.braceDir && Math.abs(game.rodTilt) > 0.3;
+        drawMesh(meshes.dirArrow, tex.dirArrow, M.mul(M.tr(ax, ay, az), M.mul(M.ry(cueYaw), M.sc(game.fight.braceDir * pulse * 1.18, pulse * 1.18, 1))), 1, 1, 0, [0, 0], hitBrace ? [0.25, 1.0, 0.95] : [1.0, 0.84, 0.20]);
+      } else if (game.fight.runicShock || game.fight.heavyDive) {
+        const warnTint = game.fight.runicShock ? [0.25, 0.98, 1.0] : [1.0, 0.32, 0.25];
+        drawMesh(meshes.alert, tex.alert, M.mul(M.tr(ax, ay + 0.08, az), M.mul(M.ry(cueYaw), M.sc(pulse * 1.15, pulse * 1.15, 1))), 1, 1, 0, [0, 0], warnTint);
+      } else if (game.fight.fishDir !== 0) {
         const okTilt = Math.sign(game.rodTilt) === game.fight.fishDir && Math.abs(game.rodTilt) > 0.3 && !game.reeling;
-        drawMesh(meshes.dirArrow, tex.dirArrow, M.mul(M.tr(ax, ay, az), M.mul(M.ry(Math.atan2(ex - ax, ez - az)), M.sc(game.fight.fishDir * pulse, pulse, 1))), 1, 1, 0, [0, 0], okTilt ? [0.2, 1.0, 0.92] : [1.0, 0.52, 0.12]);
+        const inReact = game.fight.hookSlowTimer > 0 || game.fight.graceTimer > 0;
+        const dAx = ax + (-game.fight.dirZ) * game.fight.fishDir * 0.22;
+        const dAz = az + (game.fight.dirX) * game.fight.fishDir * 0.22;
+        const arrTint = okTilt
+          ? [0.2, 1.0, 0.92]
+          : (inReact ? [1.0, 0.55, 0.12] : ((Math.floor(t * 10) % 2 === 0) ? [1.0, 0.24, 0.20] : [1.0, 0.52, 0.20]));
+        drawMesh(meshes.dirArrow, tex.dirArrow, M.mul(M.tr(dAx, ay, dAz), M.mul(M.ry(Math.atan2(ex - dAx, ez - dAz)), M.sc(game.fight.fishDir * pulse, pulse, 1))), 1, 1, 0, [0, 0], arrTint);
       } else {
-        drawMesh(meshes.dirArrow, tex.reelCue, M.mul(M.tr(ax, ay, az), M.mul(M.ry(Math.atan2(ex - ax, ez - az)), M.sc(pulse * 1.1, pulse * 1.1, 1))), 1, 1, 0, [0, 0], [0.22, 1.0, 0.45]);
+        drawMesh(meshes.dirArrow, tex.reelCue, M.mul(M.tr(ax, ay, az), M.mul(M.ry(cueYaw), M.sc(pulse * 1.1, pulse * 1.1, 1))), 1, 1, 0, [0, 0], [0.22, 1.0, 0.45]);
       }
     }
 
@@ -5670,6 +5796,22 @@ window.WildApp = window.WildApp || {};
             drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(tfFocus.x, 0.054, tfFocus.z), M.mul(M.rx(-Math.PI / 2), M.sc(maxLeashDraw * 0.92, maxLeashDraw * 0.92, 1))), warnPulse, 0, 0, [0, 0], [1.0, 0.42, 0.24]);
           }
         }
+      }
+    }
+    if (game.state === 'FIGHTING') {
+      if (game.fight.isJumping) {
+        const jumpWin = !game.fight.jumpCritUsed && game.fight.airT >= 0.08 && game.fight.airT <= 0.85;
+        const ringSc = 0.72 + (1 - Math.min(1, game.fight.airT)) * 0.58;
+        const jRingYaw = Math.atan2(ex - game.lure.x, ez - game.lure.z);
+        const jRingTint = game.fight.jumpCritUsed ? [0.25, 1.0, 0.55] : (jumpWin ? [1.0, 0.92, 0.25] : [0.75, 0.92, 1.0]);
+        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(game.lure.x, Math.max(0.25, game.lure.y + 0.04), game.lure.z), M.mul(M.ry(jRingYaw), M.sc(ringSc, ringSc, 1))), jumpWin ? 0.90 : 0.65, 0, 0, [0, 0], jRingTint);
+      } else if (game.fight.armorBrace) {
+        const bSc = 0.92 + Math.sin(t * 10) * 0.14;
+        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(game.lure.x, 0.06, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(bSc, bSc, 1))), 0.82, 0, 0, [0, 0], [1.0, 0.84, 0.20]);
+      } else if (game.fight.runicShock || game.fight.heavyDive) {
+        const wSc = 0.95 + Math.sin(t * 14) * 0.18;
+        const wTint = game.fight.runicShock ? [0.25, 0.98, 1.0] : [1.0, 0.32, 0.25];
+        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(game.lure.x, 0.06, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(wSc, wSc, 1))), 0.85, 0, 0, [0, 0], wTint);
       }
     }
 
