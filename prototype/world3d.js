@@ -81,6 +81,27 @@ window.WildApp = window.WildApp || {};
       return createMesh([-hw,-hh,0, hw,-hh,0, hw,hh,0, -hw,-hh,0, hw,hh,0, -hw,hh,0], [0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1], [0,1,1,1,1,0,0,1,1,0,0,0], [em,em,em,em,em,em]);
     }
 
+    function pushHeroVolume(w, h) {
+      const hw = w / 2;
+      const pos = [], norm = [], uv = [], em = [];
+      const zSlices = [-0.078, -0.042, -0.008];
+      zSlices.forEach((z, idx) => {
+        const scale = idx === 1 ? 1.015 : 1.0;
+        const xL = -hw * scale, xR = hw * scale, yT = h * scale;
+        const nz = idx === 0 ? -0.68 : 0.85;
+        const nrm = (nx, ny) => {
+          const l = Math.hypot(nx, ny, nz) || 1;
+          return [nx / l, ny / l, nz / l];
+        };
+        const nBL = nrm(-0.44, -0.10), nBR = nrm(0.44, -0.10), nTR = nrm(0.44, 0.34), nTL = nrm(-0.44, 0.34);
+        pos.push(xL, 0, z, xR, 0, z, xR, yT, z, xL, 0, z, xR, yT, z, xL, yT, z);
+        norm.push(...nBL, ...nBR, ...nTR, ...nBL, ...nTR, ...nTL);
+        uv.push(0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0);
+        em.push(0, 0, 0, 0, 0, 0);
+      });
+      return createMesh(pos, norm, uv, em);
+    }
+
     function pushTri(a, p0, p1, p2, uv0, uv1, uv2, em = 0) {
       const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
       const vx = p2[0]-p0[0], vy = p2[1]-p0[1], vz = p2[2]-p0[2];
@@ -221,9 +242,9 @@ window.WildApp = window.WildApp || {};
     const foam = pushCenteredQuad(3.4, 2.6);
 
     const runeD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(runeD, -6.8, 0.7, -5.8, 1.1, 4.0, 1.1, 0.6, 1.0);
-    pushBox(runeD, -6.8, 2.75, -5.8, 1.45, 0.35, 1.45, 0.5, 0.0);
-    pushBox(runeD, -0.8, 0.2, -7.4, 1.1, 3.2, 1.1, 0.6, 1.0);
+    pushBox(runeD, -11.4, 0.7, -7.2, 1.1, 4.0, 1.1, 0.6, 1.0);
+    pushBox(runeD, -11.4, 2.75, -7.2, 1.45, 0.35, 1.45, 0.5, 0.0);
+    pushBox(runeD, -7.7, 0.2, -9.1, 1.1, 3.2, 1.1, 0.6, 1.0);
     pushBox(runeD, -14.6, 0.1, 3.2, 1.0, 2.6, 1.0, 0.6, 1.0);
     const runes = createMesh(runeD.pos, runeD.norm, runeD.uv, runeD.em);
 
@@ -272,6 +293,22 @@ window.WildApp = window.WildApp || {};
       pushBox(pierD, 3.00, 0.88, mz - 0.58, 0.09, 0.72, 0.09, 0.5);
       pushBox(pierD, 3.00, 0.88, mz + 0.58, 0.09, 0.72, 0.09, 0.5);
     });
+    // Coastal boardwalks connecting T-pier to North & South lookouts + South boat mooring deck
+    pushBox(pierD, 1.60, 0.45, -3.225, 0.96, 0.16, 1.48, 0.5);
+    pushBox(pierD, 1.60, 0.45, 3.05, 0.96, 0.16, 1.25, 0.5);
+    pushBox(pierD, 1.50, 0.45, 5.25, 1.15, 0.16, 1.20, 0.5);
+    pushBox(pierD, 0.88, 0.28, 5.35, 0.36, 0.14, 0.86, 0.5);
+    [[1.20, -3.22], [2.00, -3.22], [1.20, 3.05], [2.00, 3.05], [1.02, 5.72], [1.98, 5.72]].forEach(([bx, bz]) => {
+      pushBox(pierD, bx, -0.44, bz, 0.20, 2.20, 0.20, 0.5);
+    });
+    pushBox(pierD, 1.02, 0.78, 5.72, 0.22, 0.32, 0.22, 0.6);
+    for (let bz = -3.80; bz <= -2.65; bz += 0.38) {
+      pushRotatedBox(pierD, 1.60, 0.54, bz, 0.90, 0.025, 0.28, 0, Math.sin(bz * 9) * 0.02, 0, 0.65);
+    }
+    for (let bz = 2.65; bz <= 5.65; bz += 0.38) {
+      if (bz > 3.50 && bz < 4.65) continue;
+      pushRotatedBox(pierD, 1.56, 0.54, bz, 0.96, 0.025, 0.28, 0, Math.sin(bz * 8) * 0.02, 0, 0.65);
+    }
     // East Camp Frontier Gate & Wooden Fences at x = 11.35, y = 1.31 (flanking Frontier Trail pass z = 0.25)
     pushBox(pierD, 11.35, 2.51, -0.95, 0.26, 2.40, 0.26, 0.5);
     pushBox(pierD, 11.35, 2.51, 1.45, 0.26, 2.40, 0.26, 0.5);
@@ -289,12 +326,13 @@ window.WildApp = window.WildApp || {};
     pushBox(pierD, 11.35, 1.72, 4.8, 0.09, 0.09, 4.4, 0.5);
     const pier = createMesh(pierD.pos, pierD.norm, pierD.uv, pierD.em);
 
-    // Braided ropes around T-pier bollards, Frontier Gate lashings & shoreline base stones
+    // Braided ropes around T-pier bollards, South mooring bollard, Frontier Gate lashings & shoreline stones
     const pierRopeD = { pos:[], norm:[], uv:[], em:[] };
-    [[0.65, -2.35], [0.65, 2.35], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85], [1.28, -5.00], [1.28, -4.00], [1.28, 3.60], [1.28, 4.60]].forEach(([bx, bz]) => {
+    [[0.65, -2.35], [0.65, 2.35], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85], [1.28, -5.00], [1.28, -4.00], [1.28, 3.60], [1.28, 4.60], [1.02, 5.72]].forEach(([bx, bz]) => {
       pushBox(pierRopeD, bx, 0.61, bz, 0.29, 0.08, 0.29, 1.0);
       pushBox(pierRopeD, bx, 0.42, bz, 0.27, 0.07, 0.27, 1.0);
     });
+    pushRotatedBox(pierRopeD, 0.58, 0.36, 5.56, 0.86, 0.05, 0.05, 0.0, 0.25, -0.34, 1.0);
     pushBox(pierRopeD, 11.35, 3.55, -0.95, 0.30, 0.12, 0.30, 1.0);
     pushBox(pierRopeD, 11.35, 3.55, 1.45, 0.30, 0.12, 0.30, 1.0);
     pushRotatedBox(pierRopeD, 1.35, 0.56, 2.25, 0.55, 0.05, 0.22, 0, 0.45, 0, 1.0);
@@ -317,8 +355,42 @@ window.WildApp = window.WildApp || {};
 
     const bucketD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(bucketD, 2.35, 0.76, 0.55, 0.52, 0.44, 0.52, 0.8);
-    pushBox(bucketD, 8.65, 1.56, -0.25, 0.55, 0.50, 0.55, 0.8);
+    pushBox(bucketD, 9.65, 1.56, -1.65, 0.55, 0.50, 0.55, 0.8);
     const bucket = createMesh(bucketD.pos, bucketD.norm, bucketD.uv, bucketD.em);
+
+    // Interactive South Pier Wooden Boat (local space around 0,0,0, placed at BOAT_POS with bob/roll/pitch)
+    const boatHullD = { pos:[], norm:[], uv:[], em:[] };
+    const boatTrimD = { pos:[], norm:[], uv:[], em:[] };
+    const boatOarsD = { pos:[], norm:[], uv:[], em:[] };
+    const boatLanternD = { pos:[], norm:[], uv:[], em:[] };
+    // Keel & plank floor
+    pushBox(boatHullD, 0, 0.03, 0.05, 0.96, 0.08, 1.48, 0.6);
+    pushPrism(boatHullD, 0, 0.01, -0.78, 0.46, 0.24, 0.24, 0.10, 0.28, 4, Math.PI * 0.25, 0.6);
+    // Flared hull sides, stern & bow prow
+    pushRotatedBox(boatHullD, -0.49, 0.16, 0.02, 0.09, 0.26, 1.54, 0, 0, 0.12, 0.6);
+    pushRotatedBox(boatHullD,  0.49, 0.16, 0.02, 0.09, 0.26, 1.54, 0, 0, -0.12, 0.6);
+    pushBox(boatHullD, 0, 0.16, 0.76, 1.00, 0.26, 0.10, 0.6);
+    pushRotatedBox(boatHullD, -0.25, 0.19, -0.78, 0.09, 0.26, 0.54, 0, -0.58, 0.08, 0.6);
+    pushRotatedBox(boatHullD,  0.25, 0.19, -0.78, 0.09, 0.26, 0.54, 0,  0.58, -0.08, 0.6);
+    // Bench seats & floorboards
+    pushBox(boatHullD, 0, 0.17, -0.06, 0.88, 0.06, 0.26, 0.6);
+    pushBox(boatHullD, 0, 0.18, 0.48, 0.86, 0.06, 0.24, 0.6);
+    // Brass bow trim, oarlocks & lantern post
+    pushBox(boatTrimD, 0, 0.31, -0.95, 0.14, 0.10, 0.18, 0.9);
+    pushBox(boatTrimD, -0.51, 0.30, 0.06, 0.08, 0.08, 0.10, 0.9);
+    pushBox(boatTrimD,  0.51, 0.30, 0.06, 0.08, 0.08, 0.10, 0.9);
+    pushBox(boatTrimD, -0.24, 0.44, -0.72, 0.07, 0.44, 0.07, 0.8);
+    pushBox(boatTrimD, -0.24, 0.66, -0.66, 0.06, 0.05, 0.16, 0.8);
+    // Two resting wooden oars & bow lantern orb
+    pushRotatedBox(boatOarsD, -0.44, 0.24, 0.12, 0.05, 0.05, 1.32, 0.05, -0.10, 0, 0.7);
+    pushRotatedBox(boatOarsD, -0.44, 0.24, 0.68, 0.13, 0.03, 0.34, 0.05, -0.10, 0, 0.7);
+    pushRotatedBox(boatOarsD,  0.44, 0.24, 0.12, 0.05, 0.05, 1.32, 0.05,  0.10, 0, 0.7);
+    pushRotatedBox(boatOarsD,  0.44, 0.24, 0.68, 0.13, 0.03, 0.34, 0.05,  0.10, 0, 0.7);
+    pushBox(boatLanternD, -0.24, 0.56, -0.60, 0.16, 0.19, 0.16, 1.0, 1.0);
+    const boatHull = createMesh(boatHullD.pos, boatHullD.norm, boatHullD.uv, boatHullD.em);
+    const boatTrim = createMesh(boatTrimD.pos, boatTrimD.norm, boatTrimD.uv, boatTrimD.em);
+    const boatOars = createMesh(boatOarsD.pos, boatOarsD.norm, boatOarsD.uv, boatOarsD.em);
+    const boatLantern = createMesh(boatLanternD.pos, boatLanternD.norm, boatLanternD.uv, boatLanternD.em);
 
     const rustD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(rustD, 3.2, 4.3, -10.4, 12.0, 0.22, 0.32, 0.5);
@@ -337,9 +409,9 @@ window.WildApp = window.WildApp || {};
       pushBox(cactiD, x + 0.24 * s, y + 0.55 * s, z, 0.26 * s, 0.16 * s, 0.16 * s, 1.0);
       pushBox(cactiD, x + 0.32 * s, y + 0.78 * s, z, 0.16 * s, 0.42 * s, 0.16 * s, 1.0);
     };
-    addCactus(4.6, 1.31, -3.5, 1.0);
-    addCactus(7.8, 1.31, 4.4, 1.2);
-    addCactus(4.4, 1.31, 5.2, 0.9);
+    addCactus(4.8, 1.31, -5.8, 1.0);
+    addCactus(10.2, 1.31, 5.2, 1.15);
+    addCactus(5.0, 1.31, 6.4, 0.95);
     addCactus(-6.4, 3.41, -10.2, 1.1);
     addCactus(6.5, 4.21, -11.0, 1.15);
     addCactus(12.6, 1.31, -3.8, 1.05);
@@ -357,9 +429,9 @@ window.WildApp = window.WildApp || {};
       pushPrism(leafD, x, y + 1.32 * s, z, 0.58 * s, 0.58 * s, 0.03 * s, 0.03 * s, 0.78 * s, 5, 0.75, 0.65);
       pushPrism(leafD, x, y + 1.82 * s, z, 0.38 * s, 0.38 * s, 0.02 * s, 0.02 * s, 0.64 * s, 5, 1.35, 0.65);
     };
-    addTree(6.2, 1.31, -4.4, 1.15);
-    addTree(9.6, 1.31, 3.0, 1.0);
-    addTree(7.2, 1.31, 5.8, 1.1);
+    addTree(5.8, 1.31, -6.6, 1.15);
+    addTree(10.6, 1.31, 1.8, 1.0);
+    addTree(9.6, 1.31, 6.8, 1.1);
     addTree(-9.0, 3.41, -11.2, 1.25);
     addTree(2.8, 4.21, -11.8, 1.15);
     addTree(8.2, 4.21, -11.5, 1.2);
@@ -372,12 +444,12 @@ window.WildApp = window.WildApp || {};
     const trunks = createMesh(trunkD.pos, trunkD.norm, trunkD.uv, trunkD.em);
     const leaves = createMesh(leafD.pos, leafD.norm, leafD.uv, leafD.em);
 
-    // Tent at (8.75, 1.31, -2.25) rotated toward campfire/pier (-0.77 rad)
+    // Tent at (10.05, 1.31, -4.75) rotated toward campfire/pier (-0.72 rad)
     const tentD = { pos:[], norm:[], uv:[], em:[] };
     const tentIntD = { pos:[], norm:[], uv:[], em:[] };
     const tentPoleD = { pos:[], norm:[], uv:[], em:[] };
-    const tYaw = -0.77, tCos = Math.cos(tYaw), tSin = Math.sin(tYaw);
-    const tPt = (lx, ly, lz) => [8.75 + lx * tCos + lz * tSin, 1.31 + ly, -2.25 - lx * tSin + lz * tCos];
+    const tYaw = -0.72, tCos = Math.cos(tYaw), tSin = Math.sin(tYaw);
+    const tPt = (lx, ly, lz) => [10.05 + lx * tCos + lz * tSin, 1.31 + ly, -4.75 - lx * tSin + lz * tCos];
     const tW = 1.25, tH = 1.85, tL = 1.35;
     const fl = tPt(-tW, 0, tL), fr = tPt(tW, 0, tL), ft = tPt(0, tH, tL);
     const bl = tPt(-tW, 0, -tL), br = tPt(tW, 0, -tL), bt = tPt(0, tH, -tL);
@@ -396,32 +468,32 @@ window.WildApp = window.WildApp || {};
     const tentInterior = createMesh(tentIntD.pos, tentIntD.norm, tentIntD.uv, tentIntD.em);
     const tentPoles = createMesh(tentPoleD.pos, tentPoleD.norm, tentPoleD.uv, tentPoleD.em);
 
-    // Campfire at (5.75, 1.31, 0.65)
+    // Campfire at (6.10, 1.31, 0.35)
     const fireStoneD = { pos:[], norm:[], uv:[], em:[] };
     const fireLogsD = { pos:[], norm:[], uv:[], em:[] };
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      pushBox(fireStoneD, 5.75 + Math.cos(a) * 0.54, 1.40, 0.65 + Math.sin(a) * 0.54, 0.26, 0.18, 0.24, 1.0);
+      pushBox(fireStoneD, 6.10 + Math.cos(a) * 0.54, 1.40, 0.35 + Math.sin(a) * 0.54, 0.26, 0.18, 0.24, 1.0);
     }
-    pushBox(fireStoneD, 5.75, 1.33, 0.65, 0.85, 0.06, 0.85, 1.0);
-    pushBox(fireLogsD, 5.75, 1.44, 0.65, 0.78, 0.12, 0.14, 0.8);
-    pushBox(fireLogsD, 5.75, 1.46, 0.65, 0.14, 0.12, 0.78, 0.8);
-    pushBox(fireLogsD, 5.75, 1.50, 0.65, 0.54, 0.11, 0.16, 0.8);
+    pushBox(fireStoneD, 6.10, 1.33, 0.35, 0.85, 0.06, 0.85, 1.0);
+    pushBox(fireLogsD, 6.10, 1.44, 0.35, 0.78, 0.12, 0.14, 0.8);
+    pushBox(fireLogsD, 6.10, 1.46, 0.35, 0.14, 0.12, 0.78, 0.8);
+    pushBox(fireLogsD, 6.10, 1.50, 0.35, 0.54, 0.11, 0.16, 0.8);
     const campfireStone = createMesh(fireStoneD.pos, fireStoneD.norm, fireStoneD.uv, fireStoneD.em);
     const campfireLogs = createMesh(fireLogsD.pos, fireLogsD.norm, fireLogsD.uv, fireLogsD.em);
 
-    // Suspended Cooking Cauldron & Tripod over Campfire (5.75, 1.31, 0.65)
+    // Suspended Cooking Cauldron & Tripod over Campfire (6.10, 1.31, 0.35)
     const tripodD = { pos:[], norm:[], uv:[], em:[] };
-    pushRotatedBox(tripodD, 5.75 - 0.25, 1.88, 0.65 - 0.22, 0.06, 1.25, 0.06, 0.20, 0, -0.22, 0.6);
-    pushRotatedBox(tripodD, 5.75 + 0.25, 1.88, 0.65 - 0.22, 0.06, 1.25, 0.06, 0.20, 0,  0.22, 0.6);
-    pushRotatedBox(tripodD, 5.75,        1.88, 0.65 + 0.28, 0.06, 1.25, 0.06, -0.24, 0, 0.0, 0.6);
-    pushBox(tripodD, 5.75, 2.38, 0.65, 0.16, 0.12, 0.16, 0.8);
-    pushBox(tripodD, 5.75, 2.15, 0.65, 0.04, 0.42, 0.04, 0.8);
+    pushRotatedBox(tripodD, 6.10 - 0.25, 1.88, 0.35 - 0.22, 0.06, 1.25, 0.06, 0.20, 0, -0.22, 0.6);
+    pushRotatedBox(tripodD, 6.10 + 0.25, 1.88, 0.35 - 0.22, 0.06, 1.25, 0.06, 0.20, 0,  0.22, 0.6);
+    pushRotatedBox(tripodD, 6.10,        1.88, 0.35 + 0.28, 0.06, 1.25, 0.06, -0.24, 0, 0.0, 0.6);
+    pushBox(tripodD, 6.10, 2.38, 0.35, 0.16, 0.12, 0.16, 0.8);
+    pushBox(tripodD, 6.10, 2.15, 0.35, 0.04, 0.42, 0.04, 0.8);
     const campfireTripod = createMesh(tripodD.pos, tripodD.norm, tripodD.uv, tripodD.em);
 
     const potD = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(potD, 5.75, 1.68, 0.65, 0.24, 0.24, 0.28, 0.28, 0.28, 8, 0.2, 0.8);
-    pushPrism(potD, 5.75, 1.96, 0.65, 0.29, 0.29, 0.25, 0.25, 0.06, 8, 0.2, 0.8);
+    pushPrism(potD, 6.10, 1.68, 0.35, 0.24, 0.24, 0.28, 0.28, 0.28, 8, 0.2, 0.8);
+    pushPrism(potD, 6.10, 1.96, 0.35, 0.29, 0.29, 0.25, 0.25, 0.06, 8, 0.2, 0.8);
     const campfirePot = createMesh(potD.pos, potD.norm, potD.uv, potD.em);
 
     // Wild ARMs 2 Golem/Automaton Shopkeeper (local space around 0,0,0, +Z forward)
@@ -475,24 +547,24 @@ window.WildApp = window.WildApp || {};
     const bobberD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(bobberD, 0, 0, 0, 0.16, 0.22, 0.16, 1.0, 1.0);
 
-    // Waterfall Ancient Ruins & Sunken Golem Vault Rim around (-4.3, -7.3)
+    // NW Golem Sanctuary Ruins & Sunken Vault Rim around (-9.6, -7.8) leaving waterfall open
     const wfRuinsD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(wfRuinsD, -5.65, 1.4, -8.55, 0.85, 4.4, 0.85, 0.45);
-    pushBox(wfRuinsD, -2.95, 1.15, -8.55, 0.85, 3.9, 0.85, 0.45);
-    pushBox(wfRuinsD, -4.85, 3.65, -8.55, 2.2, 0.52, 0.95, 0.45);
-    pushBox(wfRuinsD, -5.6, -0.35, -4.4, 1.35, 0.55, 0.65, 0.5);
-    pushBox(wfRuinsD, -2.55, -0.45, -6.5, 0.72, 1.25, 0.72, 0.5);
-    pushBox(wfRuinsD, -4.3, -0.65, -8.45, 3.45, 1.65, 0.35, 0.45);
-    pushBox(wfRuinsD, -4.3, -0.65, -6.15, 3.45, 1.65, 0.35, 0.45);
-    pushBox(wfRuinsD, -5.85, -0.65, -7.30, 0.35, 1.65, 2.65, 0.45);
-    pushBox(wfRuinsD, -2.75, -0.65, -7.30, 0.35, 1.65, 2.65, 0.45);
-    [[-5.85, -8.45], [-2.75, -8.45], [-5.85, -6.15], [-2.75, -6.15]].forEach(([rx, rz]) => {
+    pushBox(wfRuinsD, -10.95, 1.4, -9.05, 0.85, 4.4, 0.85, 0.45);
+    pushBox(wfRuinsD, -8.25, 1.15, -9.05, 0.85, 3.9, 0.85, 0.45);
+    pushBox(wfRuinsD, -10.15, 3.65, -9.05, 2.2, 0.52, 0.95, 0.45);
+    pushBox(wfRuinsD, -10.90, -0.35, -4.90, 1.35, 0.55, 0.65, 0.5);
+    pushBox(wfRuinsD, -7.85, -0.45, -7.00, 0.72, 1.25, 0.72, 0.5);
+    pushBox(wfRuinsD, -9.60, -0.65, -8.95, 3.45, 1.65, 0.35, 0.45);
+    pushBox(wfRuinsD, -9.60, -0.65, -6.65, 3.45, 1.65, 0.35, 0.45);
+    pushBox(wfRuinsD, -11.15, -0.65, -7.80, 0.35, 1.65, 2.65, 0.45);
+    pushBox(wfRuinsD, -8.05, -0.65, -7.80, 0.35, 1.65, 2.65, 0.45);
+    [[-11.15, -8.95], [-8.05, -8.95], [-11.15, -6.65], [-8.05, -6.65]].forEach(([rx, rz]) => {
       pushBox(wfRuinsD, rx, 0.24, rz, 0.48, 0.26, 0.48, 0.6);
     });
     const waterfallRuins = createMesh(wfRuinsD.pos, wfRuinsD.norm, wfRuinsD.uv, wfRuinsD.em);
 
     const pitD = { pos:[], norm:[], uv:[], em:[] };
-    pushPlane(pitD, -4.3, 0.04, -7.3, 2.8, 2.0, 1.0);
+    pushPlane(pitD, -9.6, 0.04, -7.8, 2.8, 2.0, 1.0);
     const golemPit = createMesh(pitD.pos, pitD.norm, pitD.uv, pitD.em);
 
     // Two Sliding Vault Stone Slabs (local space around 0,0,0)
@@ -506,11 +578,11 @@ window.WildApp = window.WildApp || {};
     const golemDoorL = makeDoorSlab();
     const golemDoorR = makeDoorSlab();
 
-    // Ancient Lever at (-1.65, 0.86, -5.65)
+    // Ancient Lever at (-6.95, 0.86, -6.25)
     const lBaseD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(lBaseD, -1.65, -0.45, -5.65, 1.25, 2.40, 1.25, 0.5);
-    pushBox(lBaseD, -1.65, 0.82, -5.65, 0.86, 0.16, 0.86, 0.6);
-    pushBox(lBaseD, -1.22, 0.35, -5.92, 0.42, 0.90, 0.45, 0.5);
+    pushBox(lBaseD, -6.95, -0.45, -6.25, 1.25, 2.40, 1.25, 0.5);
+    pushBox(lBaseD, -6.95, 0.82, -6.25, 0.86, 0.16, 0.86, 0.6);
+    pushBox(lBaseD, -6.52, 0.35, -6.52, 0.42, 0.90, 0.45, 0.5);
     const leverBase = createMesh(lBaseD.pos, lBaseD.norm, lBaseD.uv, lBaseD.em);
 
     const lArmD = { pos:[], norm:[], uv:[], em:[] };
@@ -634,7 +706,7 @@ window.WildApp = window.WildApp || {};
       [-14.2, 0.04, -3.4, 0.22, 0.85, 0.14], [-14.0, 0.04, -3.15, 0.14, 0.55, -0.22],
       [-14.8, 0.04,  3.8, 0.24, 0.92, -0.16], [-14.5, 0.04,  3.55, 0.15, 0.58,  0.20],
       [-11.8, -0.10, 1.8, 0.20, 0.72, 0.12],
-      [-5.2,  0.15, -6.2, 0.22, 0.80, -0.15], [-1.8, 0.15, -6.8, 0.20, 0.74, 0.18]
+      [-10.8, 0.15, -6.4, 0.22, 0.80, -0.15], [-7.5, 0.15, -7.0, 0.20, 0.74, 0.18]
     ].forEach(([cx, cy, cz, rad, h, tilt]) => {
       pushPrism(crysD, cx, cy, cz, rad, rad * 0.9, 0.03, 0.03, h, 5, cx + cz + tilt, 0.8, 1.0);
     });
@@ -681,60 +753,60 @@ window.WildApp = window.WildApp || {};
     const trophyBoard = createMesh(trBoardD.pos, trBoardD.norm, trBoardD.uv, trBoardD.em);
     const trophyTrim = createMesh(trTrimD.pos, trTrimD.norm, trTrimD.uv, trTrimD.em);
 
-    // 8. Etapa B: Ark Camp Visual Evolution Props (world space at camp y = 1.31)
+    // 8. Etapa B: Ark Camp Visual Evolution Props (spaced camp layout at y = 1.31)
     const barrelD = { pos:[], norm:[], uv:[], em:[] };
     const barrelTrimD = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(barrelD, 8.55, 1.31, -0.82, 0.30, 0.30, 0.28, 0.28, 0.64, 8, 0.2, 0.8);
-    pushBox(barrelTrimD, 8.55, 1.44, -0.82, 0.58, 0.07, 0.58, 1.0);
-    pushBox(barrelTrimD, 8.55, 1.78, -0.82, 0.56, 0.07, 0.56, 1.0);
+    pushPrism(barrelD, 9.45, 1.31, -2.15, 0.30, 0.30, 0.28, 0.28, 0.64, 8, 0.2, 0.8);
+    pushBox(barrelTrimD, 9.45, 1.44, -2.15, 0.58, 0.07, 0.58, 1.0);
+    pushBox(barrelTrimD, 9.45, 1.78, -2.15, 0.56, 0.07, 0.56, 1.0);
     const campBarrel = createMesh(barrelD.pos, barrelD.norm, barrelD.uv, barrelD.em);
     const campBarrelTrim = createMesh(barrelTrimD.pos, barrelTrimD.norm, barrelTrimD.uv, barrelTrimD.em);
 
     const barrel2D = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(barrel2D, 8.98, 1.31, -0.45, 0.25, 0.25, 0.23, 0.23, 0.54, 8, 0.5, 0.8);
-    pushBox(barrel2D, 8.98, 1.88, -0.45, 0.14, 0.10, 0.14, 1.0, 0.6);
+    pushPrism(barrel2D, 9.90, 1.31, -1.95, 0.25, 0.25, 0.23, 0.23, 0.54, 8, 0.5, 0.8);
+    pushBox(barrel2D, 9.90, 1.88, -1.95, 0.14, 0.10, 0.14, 1.0, 0.6);
     const campBarrel2 = createMesh(barrel2D.pos, barrel2D.norm, barrel2D.uv, barrel2D.em);
 
-    // Ark Steam Boiler & Workbench behind Ark (7.55, 1.31, -2.55)
+    // Ark Steam Boiler & Workbench behind Ark (9.45, 1.31, -2.75)
     const boilerD = { pos:[], norm:[], uv:[], em:[] };
     const boilerGlowD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(boilerD, 7.55, 1.66, -2.55, 0.68, 0.70, 0.52, 0.8);
-    pushPrism(boilerD, 7.55, 2.01, -2.55, 0.20, 0.20, 0.14, 0.14, 0.58, 6, 0.2, 0.8);
-    pushBox(boilerD, 7.55, 2.61, -2.55, 0.26, 0.08, 0.26, 0.8);
-    pushBox(boilerGlowD, 7.55, 1.78, -2.27, 0.22, 0.22, 0.08, 1.0, 1.0);
-    pushBox(boilerGlowD, 7.55, 2.68, -2.55, 0.16, 0.16, 0.16, 1.0, 1.0);
+    pushBox(boilerD, 9.45, 1.66, -2.75, 0.68, 0.70, 0.52, 0.8);
+    pushPrism(boilerD, 9.45, 2.01, -2.75, 0.20, 0.20, 0.14, 0.14, 0.58, 6, 0.2, 0.8);
+    pushBox(boilerD, 9.45, 2.61, -2.75, 0.26, 0.08, 0.26, 0.8);
+    pushBox(boilerGlowD, 9.45, 1.78, -2.47, 0.22, 0.22, 0.08, 1.0, 1.0);
+    pushBox(boilerGlowD, 9.45, 2.68, -2.75, 0.16, 0.16, 0.16, 1.0, 1.0);
     const arkBoiler = createMesh(boilerD.pos, boilerD.norm, boilerD.uv, boilerD.em);
     const arkBoilerGlow = createMesh(boilerGlowD.pos, boilerGlowD.norm, boilerGlowD.uv, boilerGlowD.em);
 
-    // Thermal Merchant Chest beside crate (8.65, 1.31, 0.35)
+    // Thermal Merchant Chest beside crate (9.75, 1.31, -0.95)
     const chestD = { pos:[], norm:[], uv:[], em:[] };
     const chestTrimD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(chestD, 8.65, 1.53, 0.35, 0.58, 0.44, 0.44, 0.8);
-    pushBox(chestTrimD, 8.65, 1.55, 0.35, 0.62, 0.10, 0.48, 1.0);
-    pushBox(chestTrimD, 8.36, 1.55, 0.35, 0.06, 0.14, 0.12, 1.0);
+    pushBox(chestD, 9.75, 1.53, -0.95, 0.58, 0.44, 0.44, 0.8);
+    pushBox(chestTrimD, 9.75, 1.55, -0.95, 0.62, 0.10, 0.48, 1.0);
+    pushBox(chestTrimD, 9.46, 1.55, -0.95, 0.06, 0.14, 0.12, 1.0);
     const merchantChest = createMesh(chestD.pos, chestD.norm, chestD.uv, chestD.em);
     const merchantChestTrim = createMesh(chestTrimD.pos, chestTrimD.norm, chestTrimD.uv, chestTrimD.em);
 
-    // Ark Runic Lamp Post (6.35, 1.31, -2.05)
+    // Ark Runic Lamp Post (7.25, 1.31, -4.35)
     const arkLampD = { pos:[], norm:[], uv:[], em:[] };
     const arkLampOrbD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(arkLampD, 6.35, 2.06, -2.05, 0.11, 1.50, 0.11, 0.7);
-    pushBox(arkLampD, 6.35, 2.78, -1.90, 0.10, 0.08, 0.34, 0.7);
-    pushBox(arkLampOrbD, 6.35, 2.60, -1.78, 0.20, 0.24, 0.20, 1.0, 1.0);
+    pushBox(arkLampD, 7.25, 2.06, -4.35, 0.11, 1.50, 0.11, 0.7);
+    pushBox(arkLampD, 7.25, 2.78, -4.20, 0.10, 0.08, 0.34, 0.7);
+    pushBox(arkLampOrbD, 7.25, 2.60, -4.08, 0.20, 0.24, 0.20, 1.0, 1.0);
     const arkLanternPost = createMesh(arkLampD.pos, arkLampD.norm, arkLampD.uv, arkLampD.em);
     const arkLanternOrb = createMesh(arkLampOrbD.pos, arkLampOrbD.norm, arkLampOrbD.uv, arkLampOrbD.em);
 
-    // ARMS Guild Flagpole beside Trophy Rack (8.85, 1.31, 1.15)
+    // ARMS Guild Flagpole beside Trophy Rack (9.90, 1.31, 2.50)
     const guildPoleD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(guildPoleD, 8.85, 2.36, 1.15, 0.08, 2.10, 0.08, 0.7);
-    pushBox(guildPoleD, 8.85, 3.43, 1.15, 0.14, 0.14, 0.14, 1.0);
+    pushBox(guildPoleD, 9.90, 2.36, 2.50, 0.08, 2.10, 0.08, 0.7);
+    pushBox(guildPoleD, 9.90, 3.43, 2.50, 0.14, 0.14, 0.14, 1.0);
     const guildPole = createMesh(guildPoleD.pos, guildPoleD.norm, guildPoleD.uv, guildPoleD.em);
 
-    // Filgaia Windmill at camp south edge (6.85, 1.31, 4.85), rotating blades at (6.42, 4.15, 4.85)
+    // Filgaia Windmill at camp south edge (7.85, 1.31, 6.65), rotating blades at (7.42, 4.15, 6.65)
     const wmTowerD = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(wmTowerD, 6.85, 1.31, 4.85, 0.56, 0.56, 0.36, 0.36, 3.20, 6, 0.25, 0.5);
-    pushBox(wmTowerD, 6.85, 4.55, 4.85, 0.84, 0.20, 0.84, 0.7);
-    pushBox(wmTowerD, 6.52, 4.15, 4.85, 0.42, 0.16, 0.16, 0.8);
+    pushPrism(wmTowerD, 7.85, 1.31, 6.65, 0.56, 0.56, 0.36, 0.36, 3.20, 6, 0.25, 0.5);
+    pushBox(wmTowerD, 7.85, 4.55, 6.65, 0.84, 0.20, 0.84, 0.7);
+    pushBox(wmTowerD, 7.52, 4.15, 6.65, 0.42, 0.16, 0.16, 0.8);
     const windmillTower = createMesh(wmTowerD.pos, wmTowerD.norm, wmTowerD.uv, wmTowerD.em);
 
     const wmBladesD = { pos:[], norm:[], uv:[], em:[] };
@@ -748,6 +820,7 @@ window.WildApp = window.WildApp || {};
 
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
+      boatHull, boatTrim, boatOars, boatLantern,
       cacti, trunks, leaves, water,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
       campfireTripod, campfirePot,
@@ -769,6 +842,7 @@ window.WildApp = window.WildApp || {};
       skyQuad: pushCenteredQuad(1.0, 1.0, 1.0),
       shadowQuad: pushCenteredQuad(1.0, 1.0, 0.0),
       hero: pushQuad(1.38, 1.62),
+      heroVolume: pushHeroVolume(1.38, 1.62),
       fishQuad: pushQuad(1.0, 0.6),
       fishCenter: pushCenteredQuad(1.0, 0.6),
       birdQuad: pushQuad(0.45, 0.35),

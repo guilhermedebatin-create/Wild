@@ -43,8 +43,12 @@ window.WildApp = window.WildApp || {};
       vec4 clipPos = uProj * viewPos;
 
       if (uPs1Snap > 0.5 && clipPos.w > 0.1) {
-        float snapX = 160.0;
-        float snapY = 90.0;
+        float snapX = 480.0;
+        float snapY = 270.0;
+        if (uPs1Snap > 1.5) {
+          snapX = 160.0;
+          snapY = 90.0;
+        }
         vec4 snapped = clipPos;
         snapped.xyz = clipPos.xyz / clipPos.w;
         snapped.x = floor(snapX * snapped.x + 0.5) / snapX;
@@ -142,7 +146,7 @@ window.WildApp = window.WildApp || {};
 
       if (uWaterMode > 0.5) {
         float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-7.1, -3.4)) / 3.8, 0.0, 1.0);
-        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-4.3, -7.3)) / 3.2, 0.0, 1.0);
+        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-9.6, -7.8)) / 3.2, 0.0, 1.0);
         float dWest = clamp((-vWorldPos.x - 1.2) / 7.0, 0.0, 1.0);
         float depthF = clamp(max(dWest * 0.65, max(dAbyss, dGolem)), 0.0, 1.0);
         vec3 abyssCol = vec3(0.04, 0.16, 0.22) * (uAmbientColor + uSunColor * 0.45);
@@ -169,9 +173,13 @@ window.WildApp = window.WildApp || {};
       float fogFactor = clamp((vDist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
       vec3 col = mix(lit, uFogColor, fogFactor);
 
-      if (uDither > 0.5) {
+      if (uDither > 0.2) {
         float d = (bayer4x4(gl_FragCoord.xy) - 0.5) / 24.0;
-        col = floor((col + d) * 31.0 + 0.5) / 31.0;
+        if (uDither > 0.8) {
+          col = floor((col + d) * 31.0 + 0.5) / 31.0;
+        } else {
+          col = floor((col + d * 0.45) * 95.0 + 0.5) / 95.0;
+        }
       }
 
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), texColor.a * uAlpha);

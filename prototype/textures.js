@@ -26,27 +26,44 @@ window.WildApp = window.WildApp || {};
       return makeTexRect(size, size, (g, w) => fn(g, w), repeat, true);
     }
 
-    const sand = makeTex(64, (g, s) => {
+    const sand = makeTex(128, (g, s) => {
       const bands = ['#7d3924','#9b4a2e','#b35e3a','#87422a','#5e2b1c','#a65836'];
       for (let y = 0; y < s; y++) {
         g.fillStyle = bands[Math.floor(y / 6) % bands.length];
         g.fillRect(0, y, s, 1);
         if (y % 12 === 0) {
-          g.fillStyle = 'rgba(42, 18, 12, 0.35)';
+          g.fillStyle = 'rgba(42, 18, 12, 0.36)';
+          g.fillRect(0, y, s, 1);
+        } else if (y % 12 === 2) {
+          g.fillStyle = 'rgba(235, 168, 118, 0.14)';
           g.fillRect(0, y, s, 1);
         }
         for (let x = 0; x < s; x += 2) {
           if ((x * 7 + y * 13) % 11 === 0) { g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, y, 2, 1); }
-          if (x % 16 === 6 && (y % 9 < 5)) { g.fillStyle = 'rgba(28,12,8,0.25)'; g.fillRect(x, y, 1, 1); }
+          if (x % 16 === 6 && (y % 9 < 5)) { g.fillStyle = 'rgba(28,12,8,0.28)'; g.fillRect(x, y, 1, 1); }
+          if ((x * 11 + y * 5) % 23 === 0) { g.fillStyle = 'rgba(240,180,128,0.16)'; g.fillRect(x, y, 1, 1); }
         }
       }
     });
 
-    const ground = makeTex(64, (g, s) => {
+    const ground = makeTex(128, (g, s) => {
       g.fillStyle = '#c46c3b'; g.fillRect(0, 0, s, s);
-      for (let i = 0; i < 160; i++) {
-        g.fillStyle = i % 3 === 0 ? '#9c4e28' : (i % 5 === 0 ? '#5c6b3c' : '#d98852');
-        g.fillRect((i * 29) % s, (i * 43) % s, 3, 2);
+      for (let i = 0; i < 520; i++) {
+        const px = (i * 29 + Math.floor(i / 17) * 7) % s;
+        const py = (i * 43 + Math.floor(i / 13) * 11) % s;
+        if (i % 7 === 0) {
+          g.fillStyle = '#5c6b3c';
+          g.fillRect(px, py, 2, 3);
+        } else if (i % 5 === 0) {
+          g.fillStyle = '#d98852';
+          g.fillRect(px, py, 3, 2);
+        } else if (i % 3 === 0) {
+          g.fillStyle = '#9c4e28';
+          g.fillRect(px, py, 3, 2);
+        } else {
+          g.fillStyle = '#b45c30';
+          g.fillRect(px, py, 2, 1);
+        }
       }
     });
 
@@ -58,25 +75,49 @@ window.WildApp = window.WildApp || {};
       g.fillRect(22, 24, 20, 3); g.fillRect(26, 36, 12, 12);
     });
 
-    const wood = makeTex(64, (g, s) => {
+    const wood = makeTex(128, (g, s) => {
       g.fillStyle = '#623d24'; g.fillRect(0, 0, s, s);
-      for (let y = 0; y < s; y += 8) {
+      for (let y = 0; y < s; y += 16) {
         g.fillStyle = '#3b2110'; g.fillRect(0, y, s, 2);
-        g.fillStyle = '#784c2d'; g.fillRect(0, y + 2, s, 2);
-        g.fillStyle = '#54331d'; g.fillRect((y * 5) % s, y + 4, 14, 2);
+        g.fillStyle = '#7c4e2e'; g.fillRect(0, y + 2, s, 3);
+        g.fillStyle = '#6b4328'; g.fillRect(0, y + 5, s, 9);
+        g.fillStyle = '#52301b'; g.fillRect(0, y + 14, s, 2);
+        g.fillStyle = '#54331d';
+        g.fillRect((y * 5) % s, y + 6, 22, 2);
+        g.fillRect((y * 9 + 40) % s, y + 10, 18, 2);
+        const knotX = (y * 13 + 22) % (s - 10);
+        g.fillStyle = '#3b2110'; g.fillRect(knotX, y + 7, 5, 4);
+        g.fillStyle = '#8b5a36'; g.fillRect(knotX + 1, y + 8, 2, 2);
+        // Plank nails & staggered cross seam
+        const seamX = (y * 7 + 32) % (s - 4);
+        g.fillStyle = '#2d180b'; g.fillRect(seamX, y + 2, 2, 12);
+        g.fillStyle = '#261409';
+        g.fillRect((seamX + 6) % (s - 4), y + 4, 2, 2);
+        g.fillRect((seamX + 6) % (s - 4), y + 11, 2, 2);
       }
     });
 
-    const water = makeTex(64, (g, s) => {
+    const water = makeTex(128, (g, s) => {
       g.fillStyle = '#189c94'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#2dc4b8'; for (let i = 0; i < 24; i++) g.fillRect((i * 19) % s, (i * 11) % s, 10, 2);
-      g.fillStyle = '#8bf0e6'; for (let i = 0; i < 10; i++) g.fillRect((i * 27) % s, (i * 23) % s, 5, 1);
+      g.fillStyle = '#148881';
+      for (let i = 0; i < 40; i++) g.fillRect((i * 23) % s, (i * 19) % s, 14, 3);
+      g.fillStyle = '#2dc4b8';
+      for (let i = 0; i < 72; i++) g.fillRect((i * 19) % s, (i * 11) % s, 12, 2);
+      g.fillStyle = '#8bf0e6';
+      for (let i = 0; i < 32; i++) g.fillRect((i * 27) % s, (i * 23) % s, 6, 1);
     });
 
-    const waterfall = makeTex(64, (g, s) => {
+    const waterfall = makeTex(128, (g, s) => {
       g.fillStyle = '#2bb8b8'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#72ece8'; for (let x = 0; x < s; x += 6) g.fillRect(x, (x * 7) % 20, 3, 28);
-      g.fillStyle = '#e6fffe'; for (let x = 2; x < s; x += 11) g.fillRect(x, (x * 13) % 32, 2, 18);
+      g.fillStyle = '#4ad2cf';
+      for (let x = 0; x < s; x += 6) g.fillRect(x, (x * 5) % 18, 4, 44);
+      g.fillStyle = '#72ece8';
+      for (let x = 1; x < s; x += 8) g.fillRect(x, (x * 7) % 28, 3, 38);
+      g.fillStyle = '#e6fffe';
+      for (let x = 2; x < s; x += 11) {
+        g.fillRect(x, (x * 13) % 44, 2, 24);
+        g.fillRect((x + 5) % s, (x * 19 + 40) % 64, 1, 16);
+      }
     });
 
     const foam = makeTex(32, (g, s) => {
@@ -114,69 +155,84 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#fff3b0'; g.fillRect(4, 4, 8, 8);
     });
 
+    function getHeroPoseMetrics(pose) {
+      const isIdle1 = pose === 'IDLE1';
+      const isIdle2 = pose === 'IDLE2';
+      const isWalk = pose.startsWith('WALK');
+      const walkIdx = isWalk ? parseInt(pose.slice(4), 10) : 0;
+      const isAim = pose === 'AIM';
+      const isCharge0 = pose === 'CHARGE0';
+      const isCharge1 = pose === 'CHARGE1' || pose === 'CHARGE';
+      const isCharge = isCharge0 || isCharge1;
+      const isCastSwing = pose === 'CAST_SWING';
+      const isStrike = pose === 'STRIKE';
+      const isTwitchL = pose === 'TWITCH_L';
+      const isTwitchR = pose === 'TWITCH_R';
+      const isReel = pose === 'REEL';
+      const isPull0 = pose === 'PULL0' || pose === 'PULL';
+      const isPull1 = pose === 'PULL1';
+      const isPull = isPull0 || isPull1;
+      const isShowcase = pose === 'SHOWCASE';
+
+      let bob = 0;
+      if (isIdle1 || (isWalk && (walkIdx === 1 || walkIdx === 3))) bob = 1;
+      else if (isCharge0 || isReel) bob = 1;
+      else if (isPull0) bob = 2;
+      else if (isPull1) bob = 3;
+      else if (isCastSwing) bob = -1;
+
+      let lean = 0;
+      if (isCharge0) lean = 2;
+      else if (isCharge1) lean = 5;
+      else if (isAim || isCastSwing) lean = -3;
+      else if (isStrike) lean = -5;
+      else if (isTwitchL) lean = -2;
+      else if (isTwitchR) lean = 2;
+      else if (isReel) lean = 1;
+      else if (isPull0) lean = 3;
+      else if (isPull1) lean = 5;
+      else if (isShowcase) lean = -1;
+
+      const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1) ? -1 : 1;
+
+      let fStep = 0, bStep = 0;
+      if (isWalk) {
+        if (walkIdx === 0) { fStep = -5; bStep = 4; }
+        else if (walkIdx === 1) { fStep = -1; bStep = 1; }
+        else if (walkIdx === 2) { fStep = 4; bStep = -4; }
+        else { fStep = 1; bStep = -1; }
+      } else if (isStrike || isCastSwing) {
+        fStep = -3; bStep = 2;
+      } else if (isPull) {
+        fStep = -2; bStep = isPull1 ? 4 : 2;
+      } else if (isCharge1) {
+        fStep = 1; bStep = 3;
+      }
+
+      return {
+        isIdle1, isIdle2, isWalk, walkIdx, isAim, isCharge0, isCharge1, isCharge,
+        isCastSwing, isStrike, isTwitchL, isTwitchR, isReel, isPull0, isPull1, isPull,
+        isShowcase, bob, lean, wind, fStep, bStep
+      };
+    }
+
     function makeHeroSprite(pose) {
-      return makeTex(64, (g, s) => {
+      return makeTex(128, (g, s) => {
         g.clearRect(0, 0, s, s);
-        const isIdle1 = pose === 'IDLE1';
-        const isIdle2 = pose === 'IDLE2';
-        const isWalk = pose.startsWith('WALK');
-        const walkIdx = isWalk ? parseInt(pose.slice(4), 10) : 0;
-        const isAim = pose === 'AIM';
-        const isCharge0 = pose === 'CHARGE0';
-        const isCharge1 = pose === 'CHARGE1' || pose === 'CHARGE';
-        const isCharge = isCharge0 || isCharge1;
-        const isCastSwing = pose === 'CAST_SWING';
-        const isStrike = pose === 'STRIKE';
-        const isTwitchL = pose === 'TWITCH_L';
-        const isTwitchR = pose === 'TWITCH_R';
-        const isReel = pose === 'REEL';
-        const isPull0 = pose === 'PULL0' || pose === 'PULL';
-        const isPull1 = pose === 'PULL1';
-        const isPull = isPull0 || isPull1;
-        const isShowcase = pose === 'SHOWCASE';
+        const m = getHeroPoseMetrics(pose);
+        const {
+          isIdle1, isIdle2, isWalk, isAim, isCharge, isCharge1, isCastSwing, isStrike,
+          isTwitchL, isTwitchR, isReel, isPull, isShowcase, bob, lean, wind, fStep, bStep
+        } = m;
 
-        let bob = 0;
-        if (isIdle1 || isWalk && (walkIdx === 1 || walkIdx === 3)) bob = 1;
-        else if (isCharge0 || isReel) bob = 1;
-        else if (isPull0) bob = 2;
-        else if (isPull1) bob = 3;
-        else if (isCastSwing) bob = -1;
-
-        let lean = 0;
-        if (isCharge0) lean = 2;
-        else if (isCharge1) lean = 5;
-        else if (isAim || isCastSwing) lean = -3;
-        else if (isStrike) lean = -5;
-        else if (isTwitchL) lean = -2;
-        else if (isTwitchR) lean = 2;
-        else if (isReel) lean = 1;
-        else if (isPull0) lean = 3;
-        else if (isPull1) lean = 5;
-        else if (isShowcase) lean = -1;
-
-        const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1) ? -1 : 1;
-        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+        const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
 
         // Action speed lines ONLY on cast swing / hook strike (never on SHOWCASE)
         if (isStrike || isCastSwing) {
           px(3, 14, 9, 2, isStrike ? '#fef08a' : '#bae6fd');
           px(2, 21, 7, 2, '#ffffff');
           px(5, 29, 8, 2, '#38bdf8');
-        }
-
-        // 4-frame stride steps or brace stance
-        let fStep = 0, bStep = 0;
-        if (isWalk) {
-          if (walkIdx === 0) { fStep = -5; bStep = 4; }
-          else if (walkIdx === 1) { fStep = -1; bStep = 1; }
-          else if (walkIdx === 2) { fStep = 4; bStep = -4; }
-          else { fStep = 1; bStep = -1; }
-        } else if (isStrike || isCastSwing) {
-          fStep = -3; bStep = 2;
-        } else if (isPull) {
-          fStep = -2; bStep = isPull1 ? 4 : 2;
-        } else if (isCharge1) {
-          fStep = 1; bStep = 3;
         }
 
         // Crisp #140b0e PS1 pixel outline silhouette
@@ -196,11 +252,14 @@ window.WildApp = window.WildApp || {};
         px(16 + lean, 6 + bob, 23, 6, '#140b0e');
         px(21 + lean, 3 + bob, 14, 5, '#140b0e');
 
-        // Frontier leather boots
+        // Frontier leather boots + cuff/spur crisp highlights
         const fBootX = 20 + fStep;
         const bBootX = 34 + bStep;
         px(fBootX, 52, 7, 9, '#5c2c16'); px(fBootX, 52, 3, 7, '#7d3e20'); px(fBootX, 59, 7, 2, '#2a140a');
+        pxHi(fBootX * 2, 52 * 2, 14, 1, '#9a512a');
+        pxHi((fBootX + 6) * 2, 57 * 2, 2, 2, '#facc15');
         px(bBootX, 51, 8, 10, '#4a2311'); px(bBootX + 1, 51, 3, 7, '#6b341a'); px(bBootX, 59, 8, 2, '#2a140a');
+        pxHi((bBootX + 1) * 2, 51 * 2, 12, 1, '#824122');
 
         // Denim trousers
         const legX = Math.round(lean * 0.4);
@@ -211,12 +270,15 @@ window.WildApp = window.WildApp || {};
         const tailLen = (isStrike || isCastSwing || isPull) ? 14 : (isIdle1 || isWalk ? 13 : 11);
         px(34 + lean, 33 + bob, tailLen, 12, '#1e3a5f');
         px(35 + lean, 34 + bob, 6, 10, '#294d7d');
+        pxHi((35 + lean) * 2, (34 + bob) * 2, 2, 18, '#3b6ea5');
         px(34 + lean, 43 + bob, tailLen, 2, '#eab308');
+        pxHi((34 + lean) * 2, (43 + bob) * 2, tailLen * 2, 1, '#fef08a');
         px(33 + lean, 36 + bob, 3, 8, '#991b1b');
 
         // Vest, shirt & brass shoulder buckle
         px(23 + lean, 22 + bob, 14, 13, '#1e3a5f');
         px(25 + lean, 22 + bob, 5, 11, '#f3ead8');
+        pxHi((25 + lean) * 2, (23 + bob) * 2, 2, 18, '#fffaf0');
         px(24 + lean, 24 + bob, 12, 3, '#78350f');
         px(29 + lean, 24 + bob, 3, 3, '#facc15');
         px(34 + lean, 21 + bob, 6, 5, '#b91c1c');
@@ -266,6 +328,7 @@ window.WildApp = window.WildApp || {};
         // Crimson frontier scarf
         px(23 + lean, 19 + bob, 12, 3, '#dc2626');
         px(25 + lean, 20 + bob, 8, 2, '#ef4444');
+        pxHi((24 + lean) * 2, (19 + bob) * 2, 18, 1, '#fca5a5');
         px(35 + lean, 19 + bob, 14, 4, '#b91c1c');
         px(36 + lean, 19 + bob, 11, 2, '#ef4444');
         px(45 + lean, 21 + bob + wind, 8, 3, '#991b1b');
@@ -289,7 +352,104 @@ window.WildApp = window.WildApp || {};
         const hatTilt = isShowcase ? -1 : 0;
         px(17 + lean, 7 + bob + hatTilt, 21, 3, '#5c2c16');
         px(18 + lean, 7 + bob + hatTilt, 18, 1, '#854222');
+        pxHi((17 + lean) * 2, (7 + bob + hatTilt) * 2, 40, 1, '#a15832');
         px(22 + lean, 4 + bob + hatTilt, 12, 4, '#4a2210');
+        pxHi((22 + lean) * 2, (4 + bob + hatTilt) * 2, 22, 1, '#6e351a');
+        px(22 + lean, 6 + bob + hatTilt, 12, 2, '#dc2626');
+        px(23 + lean, 6 + bob + hatTilt, 3, 2, '#facc15');
+      }, false);
+    }
+
+    function makeHeroReliefSprite(pose) {
+      return makeTex(128, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        const m = getHeroPoseMetrics(pose);
+        const {
+          isWalk, isAim, isCharge, isCharge1, isCastSwing, isStrike,
+          isTwitchL, isTwitchR, isReel, isShowcase, bob, lean, wind, fStep
+        } = m;
+
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+        const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+        // Front frontier boot (leads camera plane)
+        const fBootX = 20 + fStep;
+        px(fBootX - 1, 51, 9, 11, '#140b0e');
+        px(fBootX, 52, 7, 9, '#633018');
+        px(fBootX, 52, 3, 7, '#8a4524');
+        px(fBootX, 59, 7, 2, '#2a140a');
+        pxHi(fBootX * 2, 52 * 2, 14, 1, '#a85930');
+        pxHi((fBootX + 6) * 2, 57 * 2, 2, 2, '#fde047');
+
+        // Front shoulder buckle & strap + front belt buckle
+        px(24 + lean, 24 + bob, 12, 3, '#78350f');
+        px(29 + lean, 24 + bob, 3, 3, '#facc15');
+        px(34 + lean, 21 + bob, 6, 5, '#b91c1c');
+        px(35 + lean, 21 + bob, 4, 2, '#fbbf24');
+        pxHi((35 + lean) * 2, (21 + bob) * 2, 6, 1, '#fef08a');
+        px(24 + lean, 34 + bob, 4, 3, '#facc15');
+
+        // Front arm & hand per pose
+        if (isCharge) {
+          const lift = isCharge1 ? -2 : 0;
+          px(34 + lean, 17 + bob + lift, 10, 9, '#140b0e');
+          px(35 + lean, 18 + bob + lift, 7, 7, '#294d7d');
+          px(39 + lean, 16 + bob + lift, 4, 4, '#451a03');
+          px(40 + lean, 15 + bob + lift, 3, 2, '#facc15');
+        } else if (isStrike || isCastSwing) {
+          px(8, 18 + bob, 15, 6, '#140b0e');
+          px(11, 19 + bob, 11, 4, '#294d7d');
+          px(9, 19 + bob, 4, 4, '#451a03');
+          px(9, 18 + bob, 3, 2, '#facc15');
+        } else if (isShowcase) {
+          px(9, 20 + bob, 14, 7, '#140b0e');
+          px(12, 22 + bob, 10, 4, '#294d7d');
+          px(10, 21 + bob, 4, 4, '#f4c7a1');
+          px(11, 20 + bob, 3, 2, '#facc15');
+        } else if (isWalk) {
+          const ax = 19 + Math.round(fStep * 0.5);
+          px(ax - 2, 25 + bob, 10, 7, '#140b0e');
+          px(ax, 26 + bob, 7, 4, '#294d7d');
+          px(ax - 1, 28 + bob, 4, 4, '#f4c7a1');
+        } else if (isTwitchL) {
+          px(10 + lean, 21 + bob, 14, 6, '#140b0e');
+          px(13 + lean, 23 + bob, 10, 4, '#294d7d');
+          px(11 + lean, 22 + bob, 4, 4, '#451a03');
+        } else if (isTwitchR) {
+          px(14 + lean, 26 + bob, 13, 6, '#140b0e');
+          px(17 + lean, 27 + bob, 9, 4, '#294d7d');
+          px(15 + lean, 27 + bob, 4, 4, '#451a03');
+        } else if (isReel) {
+          px(12 + lean, 23 + bob, 13, 7, '#140b0e');
+          px(15 + lean, 24 + bob, 9, 4, '#294d7d');
+          px(13 + lean, 24 + bob, 4, 4, '#451a03');
+          px(14 + lean, 26 + bob, 4, 3, '#facc15');
+        } else {
+          const ay = isAim ? 23 : 25;
+          px(12 + lean, (ay - 1) + bob, 13, 6, '#140b0e');
+          px(15 + lean, ay + bob, 9, 4, '#294d7d');
+          px(13 + lean, ay + bob, 4, 4, '#451a03');
+          px(13 + lean, (ay - 1) + bob, 3, 2, '#facc15');
+        }
+
+        // Front crimson scarf wrap & tail ridge
+        px(23 + lean, 19 + bob, 12, 3, '#dc2626');
+        px(25 + lean, 20 + bob, 8, 2, '#ef4444');
+        pxHi((24 + lean) * 2, (19 + bob) * 2, 18, 1, '#fca5a5');
+        px(35 + lean, 19 + bob, 14, 4, '#b91c1c');
+        px(36 + lean, 19 + bob, 11, 2, '#ef4444');
+        px(45 + lean, 21 + bob + wind, 8, 3, '#991b1b');
+        px(46 + lean, 21 + bob + wind, 6, 1, '#ef4444');
+
+        // Wide-brim Wild Arms cowboy hat (frontmost silhouette)
+        const hatTilt = isShowcase ? -1 : 0;
+        px(16 + lean, 6 + bob + hatTilt, 23, 5, '#140b0e');
+        px(21 + lean, 3 + bob + hatTilt, 14, 5, '#140b0e');
+        px(17 + lean, 7 + bob + hatTilt, 21, 3, '#633018');
+        px(18 + lean, 7 + bob + hatTilt, 18, 1, '#8c4826');
+        pxHi((17 + lean) * 2, (7 + bob + hatTilt) * 2, 40, 1, '#b5663b');
+        px(22 + lean, 4 + bob + hatTilt, 12, 4, '#4a2210');
+        pxHi((22 + lean) * 2, (4 + bob + hatTilt) * 2, 22, 1, '#75391d');
         px(22 + lean, 6 + bob + hatTilt, 12, 2, '#dc2626');
         px(23 + lean, 6 + bob + hatTilt, 3, 2, '#facc15');
       }, false);
@@ -1436,6 +1596,30 @@ window.WildApp = window.WildApp || {};
 
     const heroCharge1 = makeHeroSprite('CHARGE1');
     const heroPull0 = makeHeroSprite('PULL0');
+    const reliefCharge1 = makeHeroReliefSprite('CHARGE1');
+    const reliefPull0 = makeHeroReliefSprite('PULL0');
+    const heroRelief = {
+      IDLE0: makeHeroReliefSprite('IDLE0'),
+      IDLE1: makeHeroReliefSprite('IDLE1'),
+      IDLE2: makeHeroReliefSprite('IDLE2'),
+      WALK0: makeHeroReliefSprite('WALK0'),
+      WALK1: makeHeroReliefSprite('WALK1'),
+      WALK2: makeHeroReliefSprite('WALK2'),
+      WALK3: makeHeroReliefSprite('WALK3'),
+      AIM: makeHeroReliefSprite('AIM'),
+      CHARGE0: makeHeroReliefSprite('CHARGE0'),
+      CHARGE1: reliefCharge1,
+      CHARGE: reliefCharge1,
+      CAST_SWING: makeHeroReliefSprite('CAST_SWING'),
+      STRIKE: makeHeroReliefSprite('STRIKE'),
+      TWITCH_L: makeHeroReliefSprite('TWITCH_L'),
+      TWITCH_R: makeHeroReliefSprite('TWITCH_R'),
+      REEL: makeHeroReliefSprite('REEL'),
+      PULL0: reliefPull0,
+      PULL1: makeHeroReliefSprite('PULL1'),
+      PULL: reliefPull0,
+      SHOWCASE: makeHeroReliefSprite('SHOWCASE')
+    };
     const rods = {
       bamboo: makeRodAssets('bamboo'),
       filgaia: makeRodAssets('filgaia'),
@@ -1467,6 +1651,7 @@ window.WildApp = window.WildApp || {};
       heroPull1: makeHeroSprite('PULL1'),
       heroPull: heroPull0,
       heroShowcase: makeHeroSprite('SHOWCASE'),
+      heroRelief,
       rods,
       lures,
       bobberFloat,
