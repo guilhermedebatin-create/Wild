@@ -16,6 +16,8 @@ window.WildApp = window.WildApp || {};
     uniform float uTime;
     uniform float uWaveAmp;
     uniform vec2 uUvOffset;
+    uniform float uPlanetCurve;
+    uniform vec2 uCurveCenter;
 
     varying vec2 vUv;
     varying vec3 vNormal;
@@ -29,6 +31,14 @@ window.WildApp = window.WildApp || {};
         pos.y += sin(pos.x * 1.4 + uTime * 2.5) * cos(pos.z * 1.3 + uTime * 2.0) * uWaveAmp;
       }
       vec4 worldPos = uModel * vec4(pos, 1.0);
+      vec3 normW = (uModel * vec4(aNormal, 0.0)).xyz;
+      if (uPlanetCurve > 0.0001) {
+        vec2 dC = worldPos.xz - uCurveCenter;
+        float r2 = dot(dC, dC);
+        float outerR = max(0.0, length(dC) - 6.2);
+        worldPos.y -= uPlanetCurve * (0.28 * r2 + 1.15 * outerR * outerR);
+        normW = normalize(normW + vec3(dC.x, 0.0, dC.y) * (uPlanetCurve * 1.35));
+      }
       vec4 viewPos = uView * worldPos;
       vec4 clipPos = uProj * viewPos;
 
@@ -46,7 +56,7 @@ window.WildApp = window.WildApp || {};
       }
 
       vUv = aUv + uUvOffset;
-      vNormal = (uModel * vec4(aNormal, 0.0)).xyz;
+      vNormal = normW;
       vWorldPos = worldPos.xyz;
       vDist = length(viewPos.xyz);
       vEmissive = aEmissive;
@@ -188,7 +198,7 @@ window.WildApp = window.WildApp || {};
 
     const loc = {};
     ['aPos','aNormal','aUv','aEmissive'].forEach(k => loc[k] = gl.getAttribLocation(prog, k));
-    ['uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uTex','uSunDir','uSunColor','uAmbientColor','uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor','uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode'].forEach(k => loc[k] = gl.getUniformLocation(prog, k));
+    ['uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uPlanetCurve','uCurveCenter','uTex','uSunDir','uSunColor','uAmbientColor','uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor','uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode'].forEach(k => loc[k] = gl.getUniformLocation(prog, k));
 
     return { gl, loc };
   }

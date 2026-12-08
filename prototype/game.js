@@ -5058,6 +5058,7 @@ window.WildApp = window.WildApp || {};
 
     // 1. Living Sky Pass (Gradient Sky Dome + Sun / Moon / Stars / Drifting Clouds)
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    gl.uniform1f(loc.uPlanetCurve, 0.0);
     gl.uniform1f(loc.uFogStart, 999.0); gl.uniform1f(loc.uFogEnd, 1000.0);
     drawMesh(meshes.skyDome, game.isNight ? tex.skyNight : tex.skyDay, M.tr(ex, ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1]);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -5088,6 +5089,11 @@ window.WildApp = window.WildApp || {};
       });
     }
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+
+    const curveCx = camTarget[0] * 0.55 - 1.0, curveCz = camTarget[2] * 0.55;
+    game.planetCurve = 0.0165;
+    gl.uniform1f(loc.uPlanetCurve, 0.0165);
+    gl.uniform2f(loc.uCurveCenter, curveCx, curveCz);
 
     const id = M.id();
     // 1b. Distant Horizon Mesas & Colossal Forgotten Monuments
