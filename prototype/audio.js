@@ -384,8 +384,23 @@ window.WildApp = window.WildApp || {};
 
   function playHookSound() {
     playSplash(true);
-    playPluck(523.25, 0.2, 0.09);
-    setTimeout(() => playPluck(783.99, 0.3, 0.09), 65);
+    if (audioOn && audioCtx) {
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(155, now);
+        osc.frequency.exponentialRampToValueAtTime(58, now + 0.18);
+        g.gain.setValueAtTime(0.15, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.2);
+      } catch (e) {}
+    }
+    playPluck(523.25, 0.20, 0.09);
+    setTimeout(() => playPluck(783.99, 0.24, 0.09), 50);
+    setTimeout(() => playPluck(1046.5, 0.30, 0.08), 95);
   }
 
   function playJumpExitSound() {
@@ -950,6 +965,91 @@ window.WildApp = window.WildApp || {};
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
       osc.connect(g); g.connect(audioCtx.destination);
       osc.start(now); osc.stop(now + 0.08);
+    } catch (e) {}
+  }
+
+  function playFakeBiteTug() {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(250, now);
+      osc.frequency.exponentialRampToValueAtTime(135, now + 0.13);
+      g.gain.setValueAtTime(0.095, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.145);
+
+      const nb = getNoiseBuf();
+      if (nb) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = nb;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(750, now);
+        bp.frequency.exponentialRampToValueAtTime(260, now + 0.14);
+        bp.Q.value = 1.6;
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.08, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        src.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+        src.start(now); src.stop(now + 0.15);
+      }
+    } catch (e) {}
+  }
+
+  function playStrikeAlert(isHard = false) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      playSplash(false);
+      playPluck(isHard ? 659.25 : 587.33, 0.22, 0.085);
+      const now = audioCtx.currentTime;
+      [880.0, 1174.66].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        const st = now + idx * 0.045;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(0.075, st + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.14);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(st); osc.stop(st + 0.15);
+      });
+    } catch (e) {}
+  }
+
+  function playFishEscape() {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(480, now);
+      osc.frequency.exponentialRampToValueAtTime(125, now + 0.24);
+      g.gain.setValueAtTime(0.095, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.26);
+
+      const dur = 0.26;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1200, now);
+      bp.frequency.exponentialRampToValueAtTime(280, now + dur);
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.13, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+      src.start(now);
     } catch (e) {}
   }
 
@@ -1778,6 +1878,9 @@ window.WildApp = window.WildApp || {};
     playStoneRumble,
     playGolemAwaken,
     playNibblePlop,
+    playFakeBiteTug,
+    playStrikeAlert,
+    playFishEscape,
     playCritStrike,
     updateLineTensionAudio,
     updateCastChargeAudio,
