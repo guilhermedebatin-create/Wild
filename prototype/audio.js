@@ -1304,6 +1304,68 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playBoatOarStroke() {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const nb = getNoiseBuf();
+      if (nb) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = nb;
+        const f = audioCtx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.setValueAtTime(420 + Math.random() * 70, now);
+        f.frequency.exponentialRampToValueAtTime(210, now + 0.19);
+        f.Q.value = 1.9;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.048, now + 0.035);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+        src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+        src.start(now); src.stop(now + 0.23);
+      }
+      const osc = audioCtx.createOscillator();
+      const gWood = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(132, now);
+      osc.frequency.exponentialRampToValueAtTime(68, now + 0.11);
+      gWood.gain.setValueAtTime(0.0001, now);
+      gWood.gain.linearRampToValueAtTime(0.024, now + 0.015);
+      gWood.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      osc.connect(gWood); gWood.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.13);
+    } catch (e) {}
+  }
+
+  function playSunkenBellToll(freq = 146.83, dur = 2.6, vol = 0.09) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const lpf = audioCtx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(980, now);
+      lpf.frequency.exponentialRampToValueAtTime(290, now + dur);
+      lpf.connect(audioCtx.destination);
+      [
+        [1.0, 1.0, dur],
+        [2.0, 0.55, dur * 0.85],
+        [2.41, 0.42, dur * 0.65],
+        [3.17, 0.26, dur * 0.48]
+      ].forEach(([ratio, weight, tail]) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = ratio > 2.2 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq * ratio, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * ratio * 0.992, now + tail);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol * weight, now + 0.035);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + tail);
+        osc.connect(g); g.connect(lpf);
+        osc.start(now); osc.stop(now + tail + 0.04);
+      });
+    } catch (e) {}
+  }
+
   function playLeverActivate() {
     if (!audioOn || !audioCtx) return;
     try {
@@ -1895,6 +1957,8 @@ window.WildApp = window.WildApp || {};
     setWeatherAudio,
     playVictoryFanfare,
     playRecordChime,
+    playBoatOarStroke,
+    playSunkenBellToll,
     playLeverActivate,
     playStoneRumble,
     playGolemAwaken,

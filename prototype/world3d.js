@@ -832,9 +832,134 @@ window.WildApp = window.WildApp || {};
     const showcaseGantryWood = createMesh(gantryWoodD.pos, gantryWoodD.norm, gantryWoodD.uv, gantryWoodD.em);
     const showcaseGantryMetal = createMesh(gantryMetalD.pos, gantryMetalD.norm, gantryMetalD.uv, gantryMetalD.em);
 
+    // ─── BIOME 2: SANTUÁRIO DO SINO AFOGADO ───
+    const mkMeshAcc = () => ({ pos: [], norm: [], uv: [], em: [] });
+    const sFloorD = mkMeshAcc();
+    const sWaterD = mkMeshAcc();
+    const sCliffsD = mkMeshAcc();
+    const sRuinsD = mkMeshAcc();
+    const sBellD = mkMeshAcc();
+    const sRunesD = mkMeshAcc();
+    const sCrystD = mkMeshAcc();
+    const sDockD = mkMeshAcc();
+    const sLanternD = mkMeshAcc();
+
+    // 1. Bacia alagada extensa + leito submerso (x: [-27.5..20.5], z: [-24..20])
+    pushPlane(sFloorD, -3.5, -1.75, -2.0, 56.0, 52.0, 14, 18, 18);
+    // Degraus e lajes antigas no fundo da água
+    pushBox(sFloorD, -9.5, -1.62, -8.5, 8.6, 0.26, 8.6, 0.35, 0.0);
+    pushBox(sFloorD, -17.5, -1.58, -2.5, 4.2, 0.34, 23.0, 0.32, 0.0);
+    pushBox(sFloorD, 5.5, -1.60, -11.5, 11.0, 0.30, 4.8, 0.35, 0.0);
+    pushPlane(sWaterD, -3.5, 0.0, -2.0, 54.0, 50.0, 16, 28, 28);
+
+    // 2. Penhascos antigos com musgo cercando todo o horizonte da bacia
+    const cliffSegs = [
+      // Norte (atrás da torre & arco)
+      [-23.5, -23.5, 9.5, 6.2, 4.2], [-14.0, -23.8, 10.5, 7.8, 4.4], [-3.5, -23.6, 11.0, 6.8, 4.0],
+      [7.2, -23.7, 11.2, 8.2, 4.2], [17.0, -23.4, 9.6, 6.6, 4.4],
+      // Oeste (atrás da colunata)
+      [-26.8, -16.5, 5.2, 6.4, 12.0], [-27.2, -5.0, 5.8, 7.6, 11.5], [-26.9, 6.5, 5.4, 6.2, 11.8],
+      [-26.2, 16.2, 6.4, 5.6, 9.6],
+      // Sul
+      [-17.2, 19.6, 12.0, 5.4, 5.2], [-5.2, 19.8, 12.6, 4.8, 5.0], [6.8, 19.6, 11.8, 5.2, 5.2],
+      [16.8, 19.2, 10.4, 6.0, 5.6],
+      // Leste (atrás do ancoradouro)
+      [19.8, 11.2, 6.2, 5.8, 13.0], [20.2, -1.2, 5.6, 6.8, 12.2], [19.8, -13.0, 5.8, 7.4, 12.0],
+      // Afloramentos rochosos próximos ao cais sudeste
+      [15.6, 10.6, 3.8, 2.2, 5.2], [16.8, 5.8, 3.0, 3.1, 4.2], [16.4, 14.8, 3.2, 2.8, 4.0]
+    ];
+    cliffSegs.forEach(([cx, cz, sx, h, sz]) => {
+      const fullH = h + 1.9;
+      pushBox(sCliffsD, cx, -1.9 + fullH * 0.5, cz, sx, fullH, sz, 0.25, 0.0);
+      pushBox(sCliffsD, cx + 0.35, -1.9 + fullH + 0.55, cz - 0.25, sx * 0.72, 1.15, sz * 0.72, 0.30, 0.0);
+    });
+
+    // Ilhota rochosa no Sudoeste (-13.8, 10.2)
+    pushPrism(sCliffsD, -13.8, -1.85, 10.2, 3.1, 2.8, 2.4, 2.1, 2.55, 7, 0.3, 0.28, 0.0);
+    pushBox(sCliffsD, -13.2, 0.85, 9.8, 1.9, 1.05, 1.7, 0.35, 0.0);
+    pushBox(sRuinsD, -14.3, 0.95, 10.4, 0.78, 1.95, 0.78, 0.45, 0.0);
+    pushBox(sRunesD, -14.3, 1.48, 10.4, 0.83, 0.22, 0.83, 1.0, 0.92);
+
+    // 3. Torre do Sino Afogado (-9.5, -8.5)
+    pushBox(sRuinsD, -9.5, -0.75, -8.5, 5.8, 2.20, 5.8, 0.32, 0.0);
+    pushBox(sRuinsD, -9.5, 0.32, -8.5, 4.9, 0.44, 4.9, 0.36, 0.0);
+    [[-11.55, -10.55], [-7.45, -10.55], [-11.55, -6.45], [-7.45, -6.45]].forEach(([px, pz]) => {
+      pushBox(sRuinsD, px, 2.95, pz, 0.72, 5.10, 0.72, 0.38, 0.0);
+      pushBox(sRuinsD, px, 0.68, pz, 0.96, 0.44, 0.96, 0.40, 0.0);
+      pushBox(sRuinsD, px, 5.45, pz, 0.98, 0.36, 0.98, 0.40, 0.0);
+      pushBox(sRunesD, px, 2.15, pz, 0.77, 0.26, 0.77, 1.0, 0.94);
+    });
+    // Friso superior e viga de sustentação do sino em y = 5.10
+    pushBox(sRuinsD, -9.5, 5.75, -10.55, 5.1, 0.56, 0.82, 0.35, 0.0);
+    pushBox(sRuinsD, -9.5, 5.75, -6.45, 5.1, 0.56, 0.82, 0.35, 0.0);
+    pushBox(sRuinsD, -11.55, 5.75, -8.5, 0.82, 0.56, 3.6, 0.35, 0.0);
+    pushBox(sRuinsD, -7.45, 5.75, -8.5, 0.82, 0.56, 3.6, 0.35, 0.0);
+    pushBox(sRuinsD, -9.5, 6.22, -8.5, 4.3, 0.42, 4.3, 0.34, 0.0);
+    pushBox(sRuinsD, -9.5, 5.20, -8.5, 4.4, 0.34, 0.52, 0.42, 0.0);
+
+    // Sino de bronze monumental em coordenadas locais do pivô (origem = (0,0,0) -> montado em (-9.5, 5.10, -8.5))
+    pushBox(sBellD, 0, -0.10, 0, 0.58, 0.36, 0.38, 0.5, 0.06, false);
+    pushPrism(sBellD, 0, -0.78, 0, 0.54, 0.54, 0.36, 0.36, 0.62, 10, 0, 0.45, 0.05);
+    pushPrism(sBellD, 0, -1.58, 0, 0.78, 0.78, 0.54, 0.54, 0.82, 10, 0, 0.45, 0.08);
+    pushPrism(sBellD, 0, -1.86, 0, 0.94, 0.94, 0.78, 0.78, 0.30, 10, 0, 0.45, 0.14);
+    pushBox(sBellD, 0, -2.02, 0, 0.22, 0.36, 0.22, 0.5, 0.22, false);
+
+    // 4. Grande Arco de Pedra Navegável no Nordeste (vão livre entre x = 2.7 e x = 8.3 em z = -11.5)
+    [1.6, 9.4].forEach(ax => {
+      pushBox(sRuinsD, ax, 1.45, -11.5, 2.15, 6.60, 2.35, 0.34, 0.0);
+      pushBox(sRuinsD, ax, -0.45, -11.5, 2.75, 2.80, 2.85, 0.36, 0.0);
+      pushBox(sRuinsD, ax, 2.45, -11.5, 2.22, 0.28, 2.42, 1.0, 0.90);
+    });
+    pushBox(sRuinsD, 5.5, 4.95, -11.5, 9.8, 1.05, 2.25, 0.34, 0.0);
+    pushBox(sRuinsD, 5.5, 5.75, -11.5, 4.2, 0.68, 2.45, 0.38, 0.0);
+    pushBox(sRunesD, 5.5, 5.10, -11.5, 3.2, 0.22, 2.32, 1.0, 0.92);
+
+    // 5. Colunata Submersa Oeste (x = -17.5, pilares espaçados em z = -12, -5.5, 1.0, 7.5)
+    [[-12.0, 3.6], [-5.5, 2.5], [1.0, 3.9], [7.5, 1.9]].forEach(([cz, topY]) => {
+      const h = topY + 1.85;
+      pushBox(sRuinsD, -17.5, -1.85 + h * 0.5, cz, 1.05, h, 1.05, 0.36, 0.0);
+      pushBox(sRuinsD, -17.5, -0.45, cz, 1.45, 2.80, 1.45, 0.38, 0.0);
+      pushBox(sRunesD, -17.5, Math.min(1.45, topY - 0.35), cz, 1.11, 0.22, 1.11, 1.0, 0.88);
+    });
+    // Lintel caído submerso visível sob a água
+    pushRotatedBox(sRuinsD, -15.6, -1.15, -2.2, 0.85, 0.85, 5.4, 0.08, 0.24, -0.05, 0.35, 0.0);
+
+    // 6. Ancoradouro de Madeira Sudeste (SANCTUARY_DOCK_POS = 11.8, 10.6)
+    pushBox(sDockD, 13.9, 0.22, 10.6, 5.2, 0.20, 2.5, 0.55, 0.0);
+    [11.6, 13.4, 15.2].forEach(px => {
+      pushBox(sDockD, px, -0.78, 9.55, 0.26, 2.15, 0.26, 0.5, 0.0);
+      pushBox(sDockD, px, -0.78, 11.65, 0.26, 2.15, 0.26, 0.5, 0.0);
+    });
+    pushBox(sDockD, 11.65, 0.62, 9.65, 0.24, 0.62, 0.24, 0.5, 0.0);
+    // Poste com lanterna na entrada do cais
+    pushBox(sDockD, 12.15, 1.15, 9.60, 0.16, 1.75, 0.16, 0.5, 0.0);
+    pushBox(sDockD, 11.88, 1.98, 9.60, 0.65, 0.12, 0.14, 0.5, 0.0);
+    pushBox(sLanternD, 11.66, 1.78, 9.60, 0.24, 0.28, 0.24, 1.0, 1.0, false);
+
+    // 7. Cristais de Éter espalhados nas ruínas (Wild ARMs 2)
+    [
+      [-11.8, 0.55, -6.2, 0.34, 1.25, 0.22], [-7.2, 0.55, -10.8, 0.30, 1.15, -0.18],
+      [-14.6, 0.65, 9.3, 0.32, 1.10, 0.16], [1.1, 0.55, -10.6, 0.36, 1.35, -0.15],
+      [9.9, 0.55, -12.3, 0.32, 1.18, 0.20], [-16.9, 0.15, 1.4, 0.28, 0.95, 0.14]
+    ].forEach(([cx, cy, cz, r, h, tilt]) => {
+      pushRotatedBox(sCrystD, cx, cy + h * 0.42, cz, r, h, r, tilt, 0.45, -tilt * 0.7, 0.6, 0.85);
+    });
+
+    const sunkenFloor = createMesh(sFloorD.pos, sFloorD.norm, sFloorD.uv, sFloorD.em);
+    const sunkenWater = createMesh(sWaterD.pos, sWaterD.norm, sWaterD.uv, sWaterD.em);
+    const sunkenCliffs = createMesh(sCliffsD.pos, sCliffsD.norm, sCliffsD.uv, sCliffsD.em);
+    const sunkenRuins = createMesh(sRuinsD.pos, sRuinsD.norm, sRuinsD.uv, sRuinsD.em);
+    const sunkenBellBronze = createMesh(sBellD.pos, sBellD.norm, sBellD.uv, sBellD.em);
+    const sunkenRunes = createMesh(sRunesD.pos, sRunesD.norm, sRunesD.uv, sRunesD.em);
+    const sunkenCrystals = createMesh(sCrystD.pos, sCrystD.norm, sCrystD.uv, sCrystD.em);
+    const sunkenDockWood = createMesh(sDockD.pos, sDockD.norm, sDockD.uv, sDockD.em);
+    const sunkenDockLantern = createMesh(sLanternD.pos, sLanternD.norm, sLanternD.uv, sLanternD.em);
+
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern,
+      sunkenFloor, sunkenWater, sunkenCliffs, sunkenRuins, sunkenBellBronze,
+      sunkenRunes, sunkenCrystals, sunkenDockWood, sunkenDockLantern,
       cacti, trunks, leaves, water,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
       campfireTripod, campfirePot,

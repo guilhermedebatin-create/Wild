@@ -244,7 +244,66 @@ window.WildApp = window.WildApp || {};
     return (sp && tex.fishAssets && tex.fishAssets[sp.id]) || null;
   }
 
+  const SANCTUARY_DOCK_POS = { x: 11.8, y: 0.24, z: 10.6 };
+  const BELL_TOWER_POS = { x: -9.5, y: 5.10, z: -8.5 };
+  const SANCTUARY_OBSTACLES = [
+    { x: -9.5, z: -8.5, hx: 3.45, hz: 3.45, label: 'Torre do Sino Afogado' },
+    { x: -13.8, z: 10.2, r: 3.15, label: 'Ilhota Submersa' },
+    { x: 1.6, z: -11.5, r: 1.75, label: 'Pilar do Arco Leste' },
+    { x: 9.4, z: -11.5, r: 1.75, label: 'Pilar do Arco Leste' },
+    { x: -17.5, z: -12.0, r: 1.15, label: 'Colunata Oeste' },
+    { x: -17.5, z: -5.5, r: 1.15, label: 'Colunata Oeste' },
+    { x: -17.5, z: 1.0, r: 1.15, label: 'Colunata Oeste' },
+    { x: -17.5, z: 7.5, r: 1.15, label: 'Colunata Oeste' },
+    { x: 13.9, z: 10.6, hx: 3.05, hz: 1.75, label: 'Ancoradouro Sudeste' }
+  ];
+  const BIOMES = {
+    canyon: {
+      id: 'canyon',
+      name: 'Cânion de Filgaia',
+      shortName: 'Cânion',
+      waterBounds: { minX: -16.6, maxX: 0.35, minZ: -9.8, maxZ: 9.8 },
+      clampBounds: { minX: -15.95, maxX: -0.35, minZ: -9.15, maxZ: 9.15 },
+      normalZone: NORMAL_ZONE,
+      legendZones: LEGEND_ZONES
+    },
+    sunken_bell: {
+      id: 'sunken_bell',
+      name: 'Santuário do Sino Afogado',
+      shortName: 'Sino Afogado',
+      waterBounds: { minX: -24.5, maxX: 17.5, minZ: -21.0, maxZ: 17.0 },
+      clampBounds: { minX: -23.6, maxX: 16.4, minZ: -20.0, maxZ: 16.0 },
+      boatBounds: { minX: -22.6, maxX: 15.0, minZ: -19.0, maxZ: 15.0 },
+      normalZone: { minX: -22.0, maxX: 13.8, minZ: -18.2, maxZ: 14.0 },
+      legendZones: {
+        ruins_abyss: { minX: -15.2, maxX: -3.8, minZ: -14.5, maxZ: -2.8 },
+        deep_west: { minX: -22.2, maxX: -13.2, minZ: -14.5, maxZ: 5.0 }
+      }
+    }
+  };
+
+  function isSanctuary() { return game.biome === 'sunken_bell'; }
+  function getBiomeCfg() { return BIOMES[game.biome] || BIOMES.canyon; }
+  function canFishHere() { return isSanctuary() || game.player.x <= 4.2; }
+  function getLureAnchor(tx = game.aim.x, tz = game.aim.z) {
+    if (isSanctuary()) {
+      const bx = game.boat.x, bz = game.boat.z;
+      const dx = tx - bx, dz = tz - bz;
+      const dl = Math.hypot(dx, dz) || 1;
+      return { x: bx + (dx / dl) * 0.95, z: bz + (dz / dl) * 0.95 };
+    }
+    return { x: Math.min(-0.05, game.player.x - 1.2), z: game.player.z };
+  }
+
   const game = {
+    biome: 'canyon',
+    boat: {
+      x: 8.8, y: 0.08, z: 10.6,
+      vx: 0, vz: 0, speed: 0, yaw: Math.PI * 0.5,
+      oarPhase: 0, lastOarIdx: 0, wakeTimer: 0,
+      moveTarget: null, pendingInteract: null
+    },
+    biomeTravel: { active: false, target: null, phase: 'IDLE', t: 0 },
     isNight: false, ps1Filter: true, gfxMode: 'HD_RETRO', planetCurve: 0.00825, showSonar: false, coins: 0, bucket: [],
     rods: RODS, equippedRod: RODS[0],
     lures: LURES, equippedLure: LURES[1],
@@ -641,6 +700,12 @@ window.WildApp = window.WildApp || {};
   }
 
   function getWaterRegion(x, z) {
+    if (isSanctuary()) {
+      if (Math.hypot(x - BELL_TOWER_POS.x, z - BELL_TOWER_POS.z) < 6.8) return 'drowned_belfry';
+      if (x >= 0.0 && x <= 11.8 && z <= -6.8 && z >= -16.8) return 'sunken_arch';
+      if (x <= -14.0) return 'sunken_colonnade';
+      return 'sanctuary_basin';
+    }
     const gp = LEGEND_ZONES.golem_pool;
     if (x >= gp.minX && x <= gp.maxX && z >= gp.minZ && z <= gp.maxZ) return 'golem_pool';
     const ra = LEGEND_ZONES.ruins_abyss;
@@ -732,6 +797,10 @@ window.WildApp = window.WildApp || {};
         ownedLures: game.lures.filter(l => l.owned).map(l => l.id),
         equippedLureId: game.equippedLure.id,
         golemAwakened: game.golemEvent.phase === 'AWAKENED',
+        biome: game.biome,
+        boatX: game.boat.x,
+        boatZ: game.boat.z,
+        boatYaw: game.boat.yaw,
         order: game.order,
         bestiary: game.bestiary,
         bucket: game.bucket.map(b => ({
@@ -798,6 +867,25 @@ window.WildApp = window.WildApp || {};
           runeGlow: 0.9, dustTimer: 0
         };
       }
+      game.biome = (data.biome === 'sunken_bell' || data.biome === 'canyon') ? data.biome : 'canyon';
+      if (typeof data.boatX === 'number' && typeof data.boatZ === 'number') {
+        const bb = BIOMES.sunken_bell.boatBounds;
+        game.boat.x = Math.max(bb.minX, Math.min(bb.maxX, data.boatX));
+        game.boat.z = Math.max(bb.minZ, Math.min(bb.maxZ, data.boatZ));
+      } else {
+        game.boat.x = 8.8; game.boat.z = 10.6;
+      }
+      if (typeof data.boatYaw === 'number') game.boat.yaw = data.boatYaw;
+      if (isSanctuary()) {
+        game.player.x = game.boat.x;
+        game.player.y = 0.24;
+        game.player.z = game.boat.z;
+        game.rodEquipped = true;
+        if (game.aim) {
+          game.aim.x = Math.max(-23.0, Math.min(16.0, game.boat.x - 4.2));
+          game.aim.z = Math.max(-19.5, Math.min(15.5, game.boat.z));
+        }
+      }
       if (data.bestiary && typeof data.bestiary === 'object') {
         game.bestiary = data.bestiary;
       }
@@ -829,6 +917,15 @@ window.WildApp = window.WildApp || {};
 
   function resetSaveProgress() {
     try { if (typeof localStorage !== 'undefined') localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    game.biome = 'canyon';
+    game.boat.x = 8.8; game.boat.z = 10.6; game.boat.vx = 0; game.boat.vz = 0;
+    game.boat.speed = 0; game.boat.yaw = Math.PI * 0.5;
+    game.boat.moveTarget = null; game.boat.pendingInteract = null;
+    game.player.x = 1.65; game.player.y = 0.54; game.player.z = 0.05;
+    game.player.vx = 0; game.player.vz = 0; game.player.speed = 0;
+    game.player.moveTarget = null; game.player.pendingInteract = null;
+    game.rodEquipped = true;
+    if (game.aim) { game.aim.x = -5.5; game.aim.z = 0; }
     game.coins = 0;
     game.xp = 0;
     game.rankLv = 1;
@@ -1608,7 +1705,79 @@ window.WildApp = window.WildApp || {};
     }
   }
 
-  function pickSpawnPoint(visibleBias = false) {
+  function getBiomeSpeciesWeight(sp) {
+    const baseW = sp.spawnWeight || 1;
+    if (!isSanctuary()) return baseW;
+    const sanctuaryFocus = {
+      soberano_sino_afogado: 2.35, coroa_de_ambar: 2.15, raia_veu_cinzento: 2.0,
+      lucio_vidralume: 1.75, cascudo_campanario: 1.6, ether_manta: 1.5,
+      bronze_nautilus: 1.45, abyss_lantern: 1.4, riscafio: 1.25
+    };
+    return baseW * (sanctuaryFocus[sp.id] || 0.72);
+  }
+
+  function getBiomeSpeciesPool(isLeg = false) {
+    const nightNow = game.isNight;
+    return SPECIES.filter(s => {
+      if (isLeg) {
+        if (s.type !== 'LENDÁRIO') return false;
+        if (isSanctuary()) return s.id === 'soberano_sino_afogado';
+        return (!s.golemOnly || game.golemEvent.phase === 'AWAKENED');
+      }
+      if (s.type === 'LENDÁRIO') return false;
+      if (!(s.time === 'BOTH' || (nightNow ? s.time === 'NIGHT' : s.time === 'DAY'))) return false;
+      if (isSanctuary() && (s.id === 'lambari' || s.id === 'sand_trout')) return false;
+      return true;
+    });
+  }
+
+  function isSanctuarySpotBlocked(x, z, pad = 0.75) {
+    for (let i = 0; i < SANCTUARY_OBSTACLES.length; i++) {
+      const o = SANCTUARY_OBSTACLES[i];
+      if (o.hx) {
+        if (Math.abs(x - o.x) < o.hx + pad && Math.abs(z - o.z) < o.hz + pad) return true;
+      } else if (Math.hypot(x - o.x, z - o.z) < (o.r || 1.4) + pad) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function pickSpawnPoint(visibleBias = false, sp = null) {
+    if (isSanctuary()) {
+      const nz = BIOMES.sunken_bell.normalZone;
+      let minX = nz.minX, maxX = nz.maxX, minZ = nz.minZ, maxZ = nz.maxZ;
+      if (visibleBias) {
+        minX = Math.max(nz.minX, game.boat.x - 9.5);
+        maxX = Math.min(nz.maxX, game.boat.x + 9.5);
+        minZ = Math.max(nz.minZ, game.boat.z - 9.5);
+        maxZ = Math.min(nz.maxZ, game.boat.z + 9.5);
+      } else if (sp && (sp.preferWest || sp.id === 'raia_veu_cinzento')) {
+        minX = -21.5; maxX = -11.5; minZ = -14.5; maxZ = 6.5;
+      } else if (sp && (sp.id === 'coroa_de_ambar' || sp.id === 'lucio_vidralume')) {
+        if (Math.random() < 0.55) {
+          minX = -14.5; maxX = -4.2; minZ = -14.2; maxZ = -3.0;
+        } else {
+          minX = 0.8; maxX = 10.6; minZ = -16.0; maxZ = -7.2;
+        }
+      }
+      let bestX = (minX + maxX) * 0.5;
+      let bestZ = (minZ + maxZ) * 0.5;
+      let bestMinD = -1;
+      for (let attempt = 0; attempt < 18; attempt++) {
+        const cx = minX + Math.random() * Math.max(0.5, maxX - minX);
+        const cz = minZ + Math.random() * Math.max(0.5, maxZ - minZ);
+        if (isSanctuarySpotBlocked(cx, cz, 0.7)) continue;
+        let minD = 99;
+        for (let fi = 0; fi < game.fishes.length; fi++) {
+          const d = Math.hypot(cx - game.fishes[fi].x, cz - game.fishes[fi].z);
+          if (d < minD) minD = d;
+        }
+        if (minD > bestMinD) { bestMinD = minD; bestX = cx; bestZ = cz; }
+        if (minD >= 2.8) break;
+      }
+      return { x: bestX, z: bestZ };
+    }
     const minX = visibleBias ? Math.max(NORMAL_ZONE.minX, -12.8) : NORMAL_ZONE.minX;
     const maxX = visibleBias ? Math.min(NORMAL_ZONE.maxX, -1.1) : NORMAL_ZONE.maxX;
     const minZ = visibleBias ? Math.max(NORMAL_ZONE.minZ, -6.8) : NORMAL_ZONE.minZ;
@@ -1633,10 +1802,10 @@ window.WildApp = window.WildApp || {};
   function pickWeightedSpecies(pool) {
     if (!pool || !pool.length) return SPECIES[0];
     let total = 0;
-    for (let i = 0; i < pool.length; i++) total += (pool[i].spawnWeight || 1);
+    for (let i = 0; i < pool.length; i++) total += getBiomeSpeciesWeight(pool[i]);
     let r = Math.random() * total;
     for (let i = 0; i < pool.length; i++) {
-      r -= (pool[i].spawnWeight || 1);
+      r -= getBiomeSpeciesWeight(pool[i]);
       if (r <= 0) return pool[i];
     }
     return pool[pool.length - 1];
@@ -1645,12 +1814,13 @@ window.WildApp = window.WildApp || {};
   function spawnFishes(keepLegendary = false) {
     const kept = keepLegendary ? game.fishes.filter(f => f.isLegendary) : [];
     game.fishes = kept;
-    const pool = SPECIES.filter(s => s.type !== 'LENDÁRIO' && (s.time === 'BOTH' || (game.isNight ? s.time === 'NIGHT' : s.time === 'DAY')));
-    while (game.fishes.filter(f => !f.isLegendary).length < NORMAL_FISH_CAP && game.fishes.length < MAX_ACTIVE_FISH) {
+    const pool = getBiomeSpeciesPool(false);
+    const cap = Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP + (isSanctuary() ? 4 : 0));
+    while (game.fishes.filter(f => !f.isLegendary).length < cap && game.fishes.length < MAX_ACTIVE_FISH) {
       const sp = pickWeightedSpecies(pool);
-      let pt = pickSpawnPoint(false);
-      if (sp.preferWest) {
-        const alt = pickSpawnPoint(false);
+      let pt = pickSpawnPoint(false, sp);
+      if (!isSanctuary() && sp.preferWest) {
+        const alt = pickSpawnPoint(false, sp);
         if (alt.x < pt.x) pt = alt;
       }
       game.fishes.push({
@@ -1665,12 +1835,13 @@ window.WildApp = window.WildApp || {};
 
   function replenishOneFish(visibleBias = true) {
     const normalCount = game.fishes.filter(f => !f.isLegendary).length;
-    if (normalCount >= NORMAL_FISH_CAP || game.fishes.length >= MAX_ACTIVE_FISH) return false;
-    const pool = SPECIES.filter(s => s.type !== 'LENDÁRIO' && (s.time === 'BOTH' || (game.isNight ? s.time === 'NIGHT' : s.time === 'DAY')));
+    const cap = Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP + (isSanctuary() ? 4 : 0));
+    if (normalCount >= cap || game.fishes.length >= MAX_ACTIVE_FISH) return false;
+    const pool = getBiomeSpeciesPool(false);
     const sp = pickWeightedSpecies(pool);
-    let pt = pickSpawnPoint(visibleBias);
-    if (sp.preferWest) {
-      const alt = pickSpawnPoint(visibleBias);
+    let pt = pickSpawnPoint(visibleBias, sp);
+    if (!isSanctuary() && sp.preferWest) {
+      const alt = pickSpawnPoint(visibleBias, sp);
       if (alt.x < pt.x) pt = alt;
     }
     game.fishes.push({
@@ -1699,6 +1870,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function getTerrainY(x, z = game.player.z) {
+    if (isSanctuary()) return 0.24;
     if (x <= 0.92 && z >= 4.90 && z <= 5.80) return 0.24;
     if (x <= 2.95) return 0.54;
     if (x >= 4.05) return 1.31;
@@ -1732,6 +1904,11 @@ window.WildApp = window.WildApp || {};
 
   function getActiveInteract() {
     if (game.rodEquipped || game.state !== 'IDLE') return null;
+    if (isSanctuary()) {
+      const dDock = Math.hypot(game.boat.x - SANCTUARY_DOCK_POS.x, game.boat.z - SANCTUARY_DOCK_POS.z);
+      if (dDock <= 4.35) return 'expedition_dock';
+      return null;
+    }
     const dRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
     const dFire = Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z);
     const dTrophy = Math.hypot(game.player.x - TROPHY_POS.x, game.player.z - TROPHY_POS.z);
@@ -1750,10 +1927,29 @@ window.WildApp = window.WildApp || {};
   const toggleBtn = document.getElementById('btnToggleRod');
   const hudToggleBtn = document.getElementById('hudToggleRod');
   const interactPrompt = document.getElementById('interactPrompt');
+  const expeditionMapBtn = document.getElementById('btnExpeditionMap');
 
   function getAimZoneInfo(x, z) {
-    if (Math.hypot(x - game.player.x, z - game.player.z) > game.equippedRod.maxDist + 0.04) {
+    const px = isSanctuary() ? game.boat.x : game.player.x;
+    const pz = isSanctuary() ? game.boat.z : game.player.z;
+    if (Math.hypot(x - px, z - pz) > game.equippedRod.maxDist + 0.04) {
       return { text: `⛔ Fora do alcance (${game.equippedRod.short}: ${game.equippedRod.maxDist}m) — melhore a vara!`, cls: 'aim-zone-oos' };
+    }
+    if (isSanctuary()) {
+      if (game.hotspot.active && Math.hypot(x - game.hotspot.x, z - game.hotspot.z) < 1.55) {
+        return { text: '🫧 Cardume de Bolhas (Bônus Troféu)', cls: 'aim-zone-hot' };
+      }
+      const reg = getWaterRegion(x, z);
+      if (reg === 'drowned_belfry') {
+        return { text: '🔔 Torre do Sino Afogado (Águas do Soberano)', cls: 'aim-zone-legend' };
+      }
+      if (reg === 'sunken_arch') {
+        return { text: '⛩️ Arco de Filgaia (Coroa de Âmbar & Lúcio)', cls: 'aim-zone-hot' };
+      }
+      if (reg === 'sunken_colonnade') {
+        return { text: '🏛️ Colunata Submersa (Raia & Profundezas)', cls: 'aim-zone-rune' };
+      }
+      return { text: '🌊 Bacia do Santuário Afogado', cls: '' };
     }
     if (game.golemEvent.phase === 'DORMANT' && Math.hypot(x - LEVER_POS.x, z - LEVER_POS.z) < 1.25) {
       return { text: '⚙️ Alavanca Antiga (Mecanismo)', cls: 'aim-zone-rune' };
@@ -1881,17 +2077,27 @@ window.WildApp = window.WildApp || {};
     crtEl.classList.toggle('crt-classic', game.gfxMode === 'PS1_CLASSIC');
     updateAimZoneHUD();
 
+    if (expeditionMapBtn) {
+      expeditionMapBtn.innerText = isSanctuary() ? '⛵ Sino Afogado' : '⛵ Cânion';
+      expeditionMapBtn.classList.toggle('badge-map-sanctuary', isSanctuary());
+    }
+
     const isWalk = !game.rodEquipped;
-    toggleBtn.innerText = isWalk ? '🎣 Equipar Vara (Q)' : '🎒 Guardar Vara (Q)';
+    if (isSanctuary()) {
+      toggleBtn.innerText = isWalk ? '🎣 Ancorar e Pescar (Q)' : '🚣 Navegar Barco (Q)';
+      hudToggleBtn.innerText = isWalk ? '🎣 Ancorar' : '🚣 Navegar';
+    } else {
+      toggleBtn.innerText = isWalk ? '🎣 Equipar Vara (Q)' : '🎒 Guardar Vara (Q)';
+      hudToggleBtn.innerText = isWalk ? '🎣 Equipar Vara' : '🎒 Guardar Vara';
+    }
     toggleBtn.className = `btn-tool ${isWalk ? 'btn-mode-walk' : 'btn-mode-fish'}`;
-    hudToggleBtn.innerText = isWalk ? '🎣 Equipar Vara' : '🎒 Guardar Vara';
     hudToggleBtn.className = `hud-mode-btn ${isWalk ? 'walk-active' : ''}`;
 
     const padLbl = document.getElementById('padLabel');
     const rodKnob = document.getElementById('rodKnob');
     if (isWalk) {
-      padLbl.innerText = 'ANDAR';
-      rodKnob.innerText = '🚶';
+      padLbl.innerText = isSanctuary() ? 'NAVEGAR' : 'ANDAR';
+      rodKnob.innerText = isSanctuary() ? '⛵' : '🚶';
     } else {
       padLbl.innerText = 'SWIPE/VARA';
       rodKnob.innerText = '🎣';
@@ -1909,7 +2115,10 @@ window.WildApp = window.WildApp || {};
       interactPrompt.classList.remove('hidden');
     } else if (near === 'boat') {
       const inBoat = game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80;
-      interactPrompt.innerText = inBoat ? '⚓ [E] Desembarcar no Píer Sul' : '🚣 [E] Embarcar no Barco Sul';
+      interactPrompt.innerText = inBoat ? '⛵ [E] Mapa de Expedição / Zarpar' : '🚣 [E] Embarcar no Barco Sul';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'expedition_dock') {
+      interactPrompt.innerText = '⛵ [E] Ancoradouro (Mapa / Voltar ao Cânion)';
       interactPrompt.classList.remove('hidden');
     } else {
       interactPrompt.classList.add('hidden');
@@ -2061,7 +2270,9 @@ window.WildApp = window.WildApp || {};
   }
 
   function updateAimReqPower() {
-    const d = Math.hypot(game.aim.x - game.player.x, game.aim.z - game.player.z);
+    const px = isSanctuary() ? game.boat.x : game.player.x;
+    const pz = isSanctuary() ? game.boat.z : game.player.z;
+    const d = Math.hypot(game.aim.x - px, game.aim.z - pz);
     game.aim.outOfRange = d > game.equippedRod.maxDist + 0.04;
     game.aim.reqPower = distToCastPower(d, game.equippedRod.maxDist);
   }
@@ -2076,7 +2287,57 @@ window.WildApp = window.WildApp || {};
   }
 
   function clampToRiver(x, z) {
-    return { x: Math.max(-16.0, Math.min(0.1, x)), z: Math.max(-9.2, Math.min(9.2, z)) };
+    if (!isSanctuary()) {
+      return { x: Math.max(-16.0, Math.min(0.1, x)), z: Math.max(-9.2, Math.min(9.2, z)) };
+    }
+    const cb = BIOMES.sunken_bell.clampBounds;
+    let cx = Math.max(cb.minX, Math.min(cb.maxX, x));
+    let cz = Math.max(cb.minZ, Math.min(cb.maxZ, z));
+    const dx = cx - game.boat.x, dz = cz - game.boat.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1.35) {
+      const inv = d > 0.01 ? (1 / d) : 1;
+      const ux = d > 0.01 ? dx * inv : -Math.sin(game.boat.yaw);
+      const uz = d > 0.01 ? dz * inv : -Math.cos(game.boat.yaw);
+      cx = Math.max(cb.minX, Math.min(cb.maxX, game.boat.x + ux * 1.45));
+      cz = Math.max(cb.minZ, Math.min(cb.maxZ, game.boat.z + uz * 1.45));
+    }
+    return { x: cx, z: cz };
+  }
+
+  function clampBoatPos(x, z) {
+    const bb = BIOMES.sunken_bell.boatBounds;
+    const boatR = 0.95;
+    let cx = Math.max(bb.minX, Math.min(bb.maxX, x));
+    let cz = Math.max(bb.minZ, Math.min(bb.maxZ, z));
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < SANCTUARY_OBSTACLES.length; i++) {
+        const o = SANCTUARY_OBSTACLES[i];
+        if (o.hx) {
+          const ex = o.hx + boatR, ez = o.hz + boatR;
+          const dx = cx - o.x, dz = cz - o.z;
+          if (Math.abs(dx) < ex && Math.abs(dz) < ez) {
+            const penX = ex - Math.abs(dx), penZ = ez - Math.abs(dz);
+            if (penX < penZ) cx = o.x + (dx >= 0 ? ex : -ex);
+            else cz = o.z + (dz >= 0 ? ez : -ez);
+          }
+        } else {
+          const minR = (o.r || 1.4) + boatR;
+          const dx = cx - o.x, dz = cz - o.z;
+          const d = Math.hypot(dx, dz);
+          if (d < minR) {
+            const inv = d > 0.001 ? 1 / d : 1;
+            const ux = d > 0.001 ? dx * inv : 1;
+            const uz = d > 0.001 ? dz * inv : 0;
+            cx = o.x + ux * minR;
+            cz = o.z + uz * minR;
+          }
+        }
+      }
+      cx = Math.max(bb.minX, Math.min(bb.maxX, cx));
+      cz = Math.max(bb.minZ, Math.min(bb.maxZ, cz));
+    }
+    return { x: cx, z: cz };
   }
 
   // Walkable areas: T-pier head, coastal boardwalks, South boat, lookouts, camp plateau, and Frontier Trail.
@@ -2238,14 +2499,34 @@ window.WildApp = window.WildApp || {};
     const ray = getCamRay(clientX, clientY);
     if (ray.dy >= -0.04) return null;
     const tHit = -ray.ey / ray.dy;
-    if (tHit <= 0 || tHit > 65) return null;
+    if (tHit <= 0 || tHit > 75) return null;
     const hx = ray.ex + tHit * ray.dx, hz = ray.ez + tHit * ray.dz;
-    if (hx > 0.35 || hx < -16.6 || hz < -9.8 || hz > 9.8) return null;
+    const wb = getBiomeCfg().waterBounds;
+    if (hx > wb.maxX || hx < wb.minX || hz < wb.minZ || hz > wb.maxZ) return null;
+    if (isSanctuary() && Math.hypot(hx - game.boat.x, hz - game.boat.z) < 1.25) return null;
     return clampToRiver(hx, hz);
   }
 
   function raycastExploration(clientX, clientY) {
     const ray = getCamRay(clientX, clientY);
+    if (isSanctuary()) {
+      const tDock = raySphere(ray, SANCTUARY_DOCK_POS.x, 1.0, SANCTUARY_DOCK_POS.z, 2.75);
+      if (tDock !== null && tDock < 65) {
+        return { hitType: 'expedition_dock', x: 9.2, z: 10.6 };
+      }
+      if (ray.dy < -0.03) {
+        const tw = (0.08 - ray.ey) / ray.dy;
+        if (tw > 0 && tw < 75) {
+          const hx = ray.ex + tw * ray.dx, hz = ray.ez + tw * ray.dz;
+          const wb = BIOMES.sunken_bell.waterBounds;
+          if (hx >= wb.minX && hx <= wb.maxX && hz >= wb.minZ && hz <= wb.maxZ) {
+            const cl = clampBoatPos(hx, hz);
+            return { hitType: 'walk', x: cl.x, y: 0.08, z: cl.z };
+          }
+        }
+      }
+      return null;
+    }
     const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95);
     const tFire = raySphere(ray, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.35, CAMPFIRE_POS.z, 0.85);
     const tTrophy = raySphere(ray, TROPHY_POS.x, TROPHY_POS.y + 0.85, TROPHY_POS.z, 0.90);
@@ -2897,10 +3178,12 @@ window.WildApp = window.WildApp || {};
       titleOverlayEl.classList.add('title-closing');
       setTimeout(() => { if (!game.titleScreen) titleOverlayEl.classList.add('hidden'); }, 450);
     }
-    game.savedCam = { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
+    game.savedCam = isSanctuary()
+      ? { yaw: 0.72, pitch: 0.42, dist: 11.4, target: [game.boat.x, 1.0, game.boat.z] }
+      : { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
     game.camRestoreTimer = 1.1;
     updateHUD();
-    if (!silent) showBanner('🎣 Bem-vindo ao Cânion de Filgaia!', 1.8);
+    if (!silent) showBanner(isSanctuary() ? '🔔 Bem-vindo ao Santuário do Sino Afogado!' : '🎣 Bem-vindo ao Cânion de Filgaia!', 1.8);
   }
 
   if (btnTitleSwitchEl) {
@@ -2955,9 +3238,11 @@ window.WildApp = window.WildApp || {};
       game.rodEquipped = false;
       game.player.moveTarget = null;
       game.player.pendingInteract = null;
+      game.boat.moveTarget = null;
+      game.boat.pendingInteract = null;
       Audio.playRodToggle(false);
       flashVignette('#22d3ee', 0.25);
-      showBanner('🎒 Vara guardada! Explore o acampamento.', 1.4);
+      showBanner(isSanctuary() ? '🚣 Âncora recolhida! Navegue com WASD ou clicando na água.' : '🎒 Vara guardada! Explore o acampamento.', 1.4);
     } else {
       game.rodEquipped = true;
       game.player.moveTarget = null;
@@ -2967,35 +3252,192 @@ window.WildApp = window.WildApp || {};
       game.player.facing = 1;
       Audio.playRodToggle(true);
       flashVignette('#fbbf24', 0.25);
-      if (fpMode) {
-        fpYaw = 1.38; fpPitch = -0.30;
-      } else {
-        game.savedCam = (lastThirdPreset === 1)
-          ? { yaw: -0.45, pitch: 0.45, dist: 14.2, target: [-3.6, 1.3, -2.6] }
-          : { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
-        game.camRestoreTimer = 1.15;
-      }
-      if (game.player.x > 4.2) {
-        showBanner('🎣 Vara equipada! Aproxime-se do píer para pescar.', 1.5);
-      } else {
-        showBanner('🎣 Vara equipada! Clique na água para pescar.', 1.3);
+      if (isSanctuary()) {
+        game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
+        game.boat.moveTarget = null; game.boat.pendingInteract = null;
+        const bx = game.boat.x, bz = game.boat.z;
+        const fwdX = -Math.sin(game.boat.yaw), fwdZ = -Math.cos(game.boat.yaw);
+        const defAim = clampToRiver(bx + fwdX * 4.8, bz + fwdZ * 4.8);
+        game.aim.x = defAim.x; game.aim.z = defAim.z;
+        if (fpMode) {
+          fpYaw = game.boat.yaw; fpPitch = -0.28;
+        } else {
+          game.savedCam = { yaw: camYaw, pitch: 0.40, dist: 10.6, target: [bx, 0.8, bz] };
+          game.camRestoreTimer = 0.85;
+        }
+        showBanner('⚓ Barco ancorado! Clique em qualquer direção 360° na água para arremessar.', 1.5);
         updateAimReqPower();
+      } else {
+        if (fpMode) {
+          fpYaw = 1.38; fpPitch = -0.30;
+        } else {
+          game.savedCam = (lastThirdPreset === 1)
+            ? { yaw: -0.45, pitch: 0.45, dist: 14.2, target: [-3.6, 1.3, -2.6] }
+            : { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
+          game.camRestoreTimer = 1.15;
+        }
+        if (game.player.x > 4.2) {
+          showBanner('🎣 Vara equipada! Aproxime-se do píer para pescar.', 1.5);
+        } else {
+          showBanner('🎣 Vara equipada! Clique na água para pescar.', 1.3);
+          updateAimReqPower();
+        }
       }
     }
     updateHUD();
   }
 
+  function applyBiomeSwitch(targetBiome) {
+    const dest = targetBiome === 'sunken_bell' ? 'sunken_bell' : 'canyon';
+    game.biome = dest;
+    game.state = 'IDLE';
+    game.reeling = false;
+    game.perfectCast = false;
+    game.inHotspot = false;
+    game.hotspot.active = false;
+    game.hotspot.timer = 9;
+    game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
+    resetTechState();
+    game.extraRings = [];
+    game.particles = [];
+    game.trail = [];
+    Audio.setBattleMusic(false);
+    Audio.updateCastChargeAudio(false, 0, 'YELLOW');
+    Audio.updateLineTensionAudio(false, 0, false, false);
+
+    if (dest === 'sunken_bell') {
+      game.boat.x = 8.8; game.boat.y = 0.08; game.boat.z = 10.6;
+      game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
+      game.boat.yaw = Math.PI * 0.5;
+      game.boat.oarPhase = 0; game.boat.lastOarIdx = 0; game.boat.wakeTimer = 0;
+      game.boat.moveTarget = null; game.boat.pendingInteract = null;
+      game.player.x = game.boat.x; game.player.y = 0.24; game.player.z = game.boat.z;
+      game.player.vx = 0; game.player.vz = 0; game.player.speed = 0; game.player.moving = false;
+      game.player.moveTarget = null; game.player.pendingInteract = null;
+      game.rodEquipped = false;
+      game.aim.x = 4.2; game.aim.z = 10.6;
+      camTarget = [8.8, 1.0, 10.6]; camYaw = 0.72; camPitch = 0.42; camDist = 11.4;
+      game.camRestoreTimer = 0;
+      if (fpMode) { fpYaw = game.boat.yaw; fpPitch = -0.22; }
+      Audio.playSunkenBellToll(146.83, 2.2, 0.075);
+    } else {
+      game.player.x = 1.65; game.player.y = 0.54; game.player.z = 0.05;
+      game.player.vx = 0; game.player.vz = 0; game.player.speed = 0; game.player.moving = false;
+      game.player.moveTarget = null; game.player.pendingInteract = null;
+      game.rodEquipped = true;
+      game.aim.x = -5.5; game.aim.z = 0.0;
+      camTarget = [-2.2, 0.9, -0.8]; camYaw = 0.44; camPitch = 0.38; camDist = 12.6;
+      game.camRestoreTimer = 0;
+      if (fpMode) { fpYaw = 1.38; fpPitch = -0.30; }
+      Audio.playBoatOarStroke();
+    }
+    spawnFishes(false);
+    game.legendary.cooldown = dest === 'sunken_bell' ? 9 : 14;
+    updateAimReqPower();
+    updateHUD();
+    saveProgress();
+    showBanner(
+      dest === 'sunken_bell'
+        ? '🔔 Santuário do Sino Afogado! Navegue com WASD/clique e pressione [Q] para ancorar e pescar.'
+        : '🏞️ Retornou ao Cânion de Filgaia!',
+      2.4
+    );
+  }
+
+  function travelToBiome(targetBiome, instant = false) {
+    const dest = targetBiome === 'sunken_bell' ? 'sunken_bell' : 'canyon';
+    if (dest === game.biome) return false;
+    if (game.titleScreen) startGameFromTitle(true);
+    if (game.state !== 'IDLE' || (game.biomeTravel.active && !instant)) {
+      Audio.playErrorBeep();
+      showBanner('⚠️ Termine a ação atual antes de viajar!', 1.2);
+      return false;
+    }
+    if (instant) {
+      game.biomeTravel = { active: false, target: null, phase: 'IDLE', t: 0 };
+      if (titleFadeEl) titleFadeEl.classList.remove('active');
+      applyBiomeSwitch(dest);
+      return true;
+    }
+    game.biomeTravel = { active: true, target: dest, phase: 'OUT', t: 0 };
+    if (titleFadeEl) titleFadeEl.classList.add('active');
+    Audio.playBoatOarStroke();
+    return true;
+  }
+
+  function openExpeditionMap() {
+    if (game.titleScreen) startGameFromTitle(true);
+    if (game.state !== 'IDLE' || game.biomeTravel.active) {
+      Audio.playErrorBeep();
+      showBanner('⚠️ Termine a ação atual antes de viajar!', 1.2);
+      return;
+    }
+    const loc = game.biome;
+    const html = `
+      <div class="expedition-grid">
+        <div class="expedition-card ${loc === 'canyon' ? 'is-current' : ''}">
+          <div>
+            <div class="expedition-head">
+              <span class="expedition-title">🏞️ Cânion de Filgaia</span>
+              <span class="expedition-state">${loc === 'canyon' ? 'Local Atual' : 'Acessível'}</span>
+            </div>
+            <p class="expedition-desc">Acampamento base com oficina do Ark, fogueira para vendas, mural de troféus, cachoeira e o Golem Ancestral.</p>
+            <div class="expedition-tags">
+              <span class="expedition-tag">Acampamento & Ark</span>
+              <span class="expedition-tag">Cachoeira & Golem</span>
+              <span class="expedition-tag">Píer & Barco Sul</span>
+            </div>
+          </div>
+          <button class="expedition-go-btn" data-biome-go="canyon" ${loc === 'canyon' ? 'disabled' : ''}>
+            ${loc === 'canyon' ? '✓ Você está aqui' : '⛵ Retornar ao Cânion'}
+          </button>
+        </div>
+        <div class="expedition-card ${loc === 'sunken_bell' ? 'is-current' : ''}">
+          <div>
+            <div class="expedition-head">
+              <span class="expedition-title">🔔 Santuário do Sino Afogado</span>
+              <span class="expedition-state">${loc === 'sunken_bell' ? 'Local Atual' : 'Novo Bioma'}</span>
+            </div>
+            <p class="expedition-desc">Bacia alagada com torre submersa, arco de pedra e colunata antiga. Navegue livremente de barco e pesque em 360°!</p>
+            <div class="expedition-tags">
+              <span class="expedition-tag">Navegação Livre de Barco</span>
+              <span class="expedition-tag">Pesca 360°</span>
+              <span class="expedition-tag">Soberano • Coroa de Âmbar • Raia</span>
+            </div>
+          </div>
+          <button class="expedition-go-btn" data-biome-go="sunken_bell" ${loc === 'sunken_bell' ? 'disabled' : ''}>
+            ${loc === 'sunken_bell' ? '✓ Você está aqui' : '⛵ Zarpar para o Santuário'}
+          </button>
+        </div>
+      </div>`;
+    showSimpleModal('⛵ Mapa de Expedição', 'NAVEGAÇÃO • FILGAIA', html, [{ label: 'Fechar', fn: closeModal }]);
+    document.getElementById('modalCard').classList.add('modal-card-lg');
+    document.querySelectorAll('[data-biome-go]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const dest = btn.getAttribute('data-biome-go');
+        if (!dest || dest === game.biome) return;
+        closeModal();
+        travelToBiome(dest, false);
+      });
+    });
+  }
+
   function triggerInteraction(target) {
-    if (target === 'robot') openRobotShop(game.shopTab);
+    if (target === 'expedition_dock') openExpeditionMap();
+    else if (target === 'robot') openRobotShop(game.shopTab);
     else if (target === 'campfire') goToBase(true);
     else if (target === 'trophy') openBestiaryModal();
     else if (target === 'boat') {
       const inBoat = game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80;
-      const dest = inBoat ? clampPlayerPos(1.52, 5.30) : clampPlayerPos(BOAT_POS.x + 0.03, BOAT_POS.z);
+      if (inBoat) {
+        openExpeditionMap();
+        return;
+      }
+      const dest = clampPlayerPos(BOAT_POS.x + 0.03, BOAT_POS.z);
       game.player.x = dest.x; game.player.z = dest.z; game.player.y = getTerrainY(dest.x, dest.z);
       game.player.moveTarget = null; game.player.pendingInteract = null;
       Audio.playFootstep(true);
-      showBanner(inBoat ? '⚓ Desembarcou no Píer Sul.' : '🚣 Embarcou no Barco Sul! Pressione Q ou clique na água para pescar.', 1.4);
+      showBanner('🚣 Embarcou no Barco Sul! Pressione [E] ou [G] para o Mapa de Expedição, ou [Q] para pescar.', 1.6);
       updateHUD();
     }
   }
@@ -3007,22 +3449,28 @@ window.WildApp = window.WildApp || {};
       if (near) triggerInteraction(near);
       else {
         Audio.playUiBlip(540);
-        showBanner('🚶 Use WASD ou clique no chão p/ explorar!', 1.1);
+        showBanner(isSanctuary() ? '🚣 Use WASD ou clique na água para navegar! [Q] ancora para pescar.' : '🚶 Use WASD ou clique no chão p/ explorar!', 1.2);
       }
       return;
     }
     if (game.state === 'IDLE') {
-      if (game.player.x > 4.2) {
+      if (!canFishHere()) {
         Audio.playErrorBeep();
         showBanner('🚶 Guarde a vara (Q) e volte ao píer para pescar!', 1.4);
         return;
       }
       if (game.bucket.length >= getBucketMax()) {
         Audio.playErrorBeep();
-        showSimpleModal('🪣 Balde Cheio!', 'AVISO', `Seu balde atingiu ${getBucketMax()}/${getBucketMax()} peixes. Venda na <b>Fogueira</b> ou com o <b>Ark</b>!`, [
-          { label: 'Fechar', fn: closeModal },
-          { label: '🏕️ Vender & Dia/Noite', primary: true, fn: () => { closeModal(); goToBase(); } }
-        ]);
+        const bucketBtns = isSanctuary()
+          ? [
+            { label: 'Fechar', fn: closeModal },
+            { label: '⛵ Voltar ao Cânion (Vender)', primary: true, fn: () => { closeModal(); travelToBiome('canyon', false); } }
+          ]
+          : [
+            { label: 'Fechar', fn: closeModal },
+            { label: '🏕️ Vender & Dia/Noite', primary: true, fn: () => { closeModal(); goToBase(); } }
+          ];
+        showSimpleModal('🪣 Balde Cheio!', 'AVISO', `Seu balde atingiu ${getBucketMax()}/${getBucketMax()} peixes. Venda na <b>Fogueira</b> ou com o <b>Ark</b>!`, bucketBtns);
         return;
       }
       updateAimReqPower();
@@ -3087,8 +3535,9 @@ window.WildApp = window.WildApp || {};
     hideBanner();
     clearTechFloatTexts();
     game.state = 'FIGHTING';
-    const lureOriginX = Math.min(-0.05, game.player.x - 1.2);
-    const dx = game.lure.x - lureOriginX, dz = game.lure.z - game.player.z;
+    const anc = getLureAnchor(game.lure.x, game.lure.z);
+    const lureOriginX = anc.x, lureOriginZ = anc.z;
+    const dx = game.lure.x - lureOriginX, dz = game.lure.z - lureOriginZ;
     const wDist = Math.hypot(dx, dz) || 1;
     const catchRoll = rollFishCatch(f.sp, game.perfectCast, game.inHotspot);
     game.fight.catchRoll = catchRoll;
@@ -3165,31 +3614,38 @@ window.WildApp = window.WildApp || {};
     game.reeling = false;
     if (game.state === 'CHARGING') {
       const zone = getCastZone();
-      const dx = game.aim.x - game.player.x, dz = game.aim.z - game.player.z;
+      const px = isSanctuary() ? game.boat.x : game.player.x;
+      const pz = isSanctuary() ? game.boat.z : game.player.z;
+      const dx = game.aim.x - px, dz = game.aim.z - pz;
       const dAim = Math.hypot(dx, dz) || 1;
       const ux = dx / dAim, uz = dz / dAim;
       const maxD = game.equippedRod.maxDist;
       let landX = game.aim.x, landZ = game.aim.z;
-      if (dAim > maxD) { landX = game.player.x + ux * maxD; landZ = game.player.z + uz * maxD; }
+      if (dAim > maxD) { landX = px + ux * maxD; landZ = pz + uz * maxD; }
       if (zone === 'YELLOW') {
-        const sd = Math.max(1.1, Math.min(maxD, castPowerToDist(game.castPower, maxD)));
-        landX = game.player.x + ux * sd; landZ = game.player.z + uz * sd;
+        const sd = Math.max(isSanctuary() ? 1.55 : 1.1, Math.min(maxD, castPowerToDist(game.castPower, maxD)));
+        landX = px + ux * sd; landZ = pz + uz * sd;
         showBanner('🟡 Faltou força! Caiu curto.', 1.2);
       } else if (zone === 'RED') {
         const od = Math.min(maxD, Math.max(dAim + 0.55, castPowerToDist(game.castPower, maxD)));
-        landX = game.player.x + ux * od; landZ = game.player.z + uz * od;
+        landX = px + ux * od; landZ = pz + uz * od;
         showBanner('🔴 Passou da força! Foi além.', 1.2);
       } else {
         flashVignette('#10b981', 0.25);
-        spawnSplashBurst(game.player.x - 0.8, game.player.y + 1.4, game.player.z, 6, [0.4, 1.0, 0.6], 1.8);
+        spawnSplashBurst(px + (isSanctuary() ? ux * 0.85 : -0.8), game.player.y + 1.4, pz + (isSanctuary() ? uz * 0.85 : 0), 6, [0.4, 1.0, 0.6], 1.8);
         showBanner('🟢 Lançamento Perfeito!', 1.0);
+      }
+      if (isSanctuary() && Math.hypot(landX - px, landZ - pz) < 1.45) {
+        landX = px + ux * 1.55;
+        landZ = pz + uz * 1.55;
       }
       const cl = clampToRiver(landX, landZ);
       game.perfectCast = (zone === 'GREEN');
       game.inHotspot = false;
       game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
       resetTechState();
-      const x0 = game.player.x - 1.2, y0 = game.player.y + 1.35, z0 = game.player.z;
+      const anc = getLureAnchor(cl.x, cl.z);
+      const x0 = anc.x, y0 = game.player.y + 1.35, z0 = anc.z;
       game.lure.x = x0; game.lure.y = y0; game.lure.z = z0;
       game.lure.wakeTimer = 0;
       const castDist = Math.hypot(cl.x - x0, cl.z - z0);
@@ -3730,6 +4186,7 @@ window.WildApp = window.WildApp || {};
       if (e.code === 'Escape') { Audio.playUiBlip(540); closeModal(); }
       return;
     }
+    if (game.biomeTravel.active) return;
     if (game.state === 'SHOWCASE') {
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') {
         if ((game.showcase.elapsed || 0) > 0.55) exitShowcase();
@@ -3737,6 +4194,7 @@ window.WildApp = window.WildApp || {};
       return;
     }
     if (e.code === 'KeyQ') { toggleRodMode(); return; }
+    if (e.code === 'KeyG') { Audio.initAudio(() => game.isNight); openExpeditionMap(); return; }
     if (e.code === 'KeyV') { Audio.initAudio(() => game.isNight); toggleFirstPerson(); return; }
     if (e.code === 'KeyR') { Audio.initAudio(() => game.isNight); quickRecast(); return; }
     if (e.code === 'KeyB') {
@@ -3789,7 +4247,7 @@ window.WildApp = window.WildApp || {};
     Audio.initAudio(() => game.isNight); canvas.setPointerCapture(e.pointerId);
     game.camRestoreTimer = 0;
     downPos = { x: e.clientX, y: e.clientY, moved: false };
-    if (!isModalOpen() && !fpMode && e.button === 0 && game.rodEquipped && game.state === 'IDLE' && game.player.x <= 4.2) {
+    if (!isModalOpen() && !game.biomeTravel.active && !fpMode && e.button === 0 && game.rodEquipped && game.state === 'IDLE' && canFishHere()) {
       const hit = raycastWater(e.clientX, e.clientY);
       if (hit) { game.aim.x = hit.x; game.aim.z = hit.z; waterHold = true; lx = e.clientX; ly = e.clientY; pressAction(); return; }
     }
@@ -3832,7 +4290,7 @@ window.WildApp = window.WildApp || {};
     const wasClick = dragging && !downPos.moved && e.button === 0;
     dragging = false;
     if (waterHold) { waterHold = false; releaseAction(); return; }
-    if (!wasClick || isModalOpen()) return;
+    if (!wasClick || isModalOpen() || game.biomeTravel.active) return;
     if (game.state === 'BITE') { pressAction(); return; }
     if (game.state === 'FIGHTING') { tryJumpCrit(); return; }
     if (game.state === 'SHOWCASE') { if ((game.showcase.elapsed || 0) > 0.55) exitShowcase(); return; }
@@ -3840,6 +4298,18 @@ window.WildApp = window.WildApp || {};
       const hit = raycastExploration(e.clientX, e.clientY);
       if (hit) {
         if (game.rodEquipped) toggleRodMode();
+        if (isSanctuary()) {
+          if (hit.hitType === 'expedition_dock' && Math.hypot(game.boat.x - SANCTUARY_DOCK_POS.x, game.boat.z - SANCTUARY_DOCK_POS.z) <= 4.35) {
+            triggerInteraction('expedition_dock');
+          } else {
+            const clB = clampBoatPos(hit.x, hit.z);
+            game.boat.moveTarget = { x: clB.x, z: clB.z };
+            game.boat.pendingInteract = hit.hitType === 'expedition_dock' ? 'expedition_dock' : null;
+            game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
+            Audio.playUiBlip(540);
+          }
+          return;
+        }
         if (hit.hitType === 'robot' && Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) < 2.9) {
           triggerInteraction('robot');
         } else if (hit.hitType === 'campfire' && Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z) < 2.6) {
@@ -3857,7 +4327,7 @@ window.WildApp = window.WildApp || {};
         }
         return;
       }
-      if (!game.rodEquipped && game.player.x <= 4.15) {
+      if (!game.rodEquipped && !isSanctuary() && game.player.x <= 4.15) {
         const wHit = raycastWater(e.clientX, e.clientY);
         if (wHit) {
           game.aim.x = wHit.x; game.aim.z = wHit.z;
@@ -3887,6 +4357,12 @@ window.WildApp = window.WildApp || {};
 
   toggleBtn.addEventListener('click', toggleRodMode);
   hudToggleBtn.addEventListener('click', e => { e.stopPropagation(); toggleRodMode(); });
+  if (expeditionMapBtn) {
+    expeditionMapBtn.addEventListener('click', e => {
+      e.stopPropagation(); Audio.initAudio(() => game.isNight);
+      openExpeditionMap();
+    });
+  }
   document.getElementById('btnQuickRecast').addEventListener('click', e => {
     e.stopPropagation(); Audio.initAudio(() => game.isNight); quickRecast();
   });
@@ -4053,15 +4529,99 @@ window.WildApp = window.WildApp || {};
     const pl = game.player;
     const modalOpen = isModalOpen();
     let inX = 0, inZ = 0;
-    if (!modalOpen) {
+    if (!modalOpen && !game.biomeTravel.active) {
       if (keys['KeyW'] || keys['ArrowUp']) inZ -= 1;
       if (keys['KeyS'] || keys['ArrowDown']) inZ += 1;
       if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
       if (padActive) { inX += game.rodTilt; inZ += game.padY; }
     }
+
+    if (isSanctuary()) {
+      const boat = game.boat;
+      if (game.rodEquipped || game.state !== 'IDLE' || modalOpen || game.biomeTravel.active) {
+        const kd = Math.exp(-6.5 * dt);
+        boat.vx *= kd; boat.vz *= kd;
+        if (Math.hypot(boat.vx, boat.vz) < 0.04) { boat.vx = 0; boat.vz = 0; }
+        boat.speed = Math.hypot(boat.vx, boat.vz);
+        pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
+        pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
+        return;
+      }
+
+      const yawRef = fpMode ? fpYaw : camYaw;
+      const fX = -Math.sin(yawRef), fZ = -Math.cos(yawRef);
+      const rX = Math.cos(yawRef), rZ = -Math.sin(yawRef);
+      const MAX_BOAT_SPD = 4.6;
+      let wantX = 0, wantZ = 0, wantMag = 0;
+
+      const inMag = Math.hypot(inX, inZ);
+      if (inMag > 0.12) {
+        boat.moveTarget = null;
+        boat.pendingInteract = null;
+        const dx = rX * inX - fX * inZ, dz = rZ * inX - fZ * inZ;
+        const dl = Math.hypot(dx, dz) || 1;
+        wantX = dx / dl; wantZ = dz / dl;
+        wantMag = Math.min(1, inMag);
+      } else if (boat.moveTarget) {
+        const tgt = boat.moveTarget;
+        const dx = tgt.x - boat.x, dz = tgt.z - boat.z;
+        const dFinal = Math.hypot(dx, dz);
+        if (dFinal < 0.45) {
+          boat.moveTarget = null;
+          const pend = boat.pendingInteract;
+          boat.pendingInteract = null;
+          if (pend) triggerInteraction(pend);
+        } else {
+          wantX = dx / dFinal; wantZ = dz / dFinal;
+          wantMag = Math.min(1, 0.35 + dFinal / 1.4);
+        }
+      }
+
+      const prevNear = getActiveInteract();
+      const tvx = wantX * wantMag * MAX_BOAT_SPD, tvz = wantZ * wantMag * MAX_BOAT_SPD;
+      const accel = wantMag > 0 ? 4.8 : 3.4;
+      const kv = 1 - Math.exp(-accel * dt);
+      boat.vx += (tvx - boat.vx) * kv;
+      boat.vz += (tvz - boat.vz) * kv;
+      let spd = Math.hypot(boat.vx, boat.vz);
+      if (wantMag === 0 && spd < 0.05) { boat.vx = 0; boat.vz = 0; spd = 0; }
+
+      if (spd > 0.01) {
+        const nx = boat.x + boat.vx * dt, nz = boat.z + boat.vz * dt;
+        const cl = clampBoatPos(nx, nz);
+        if (Math.abs(cl.x - nx) > 1e-4) boat.vx = 0;
+        if (Math.abs(cl.z - nz) > 1e-4) boat.vz = 0;
+        boat.x = cl.x; boat.z = cl.z;
+        spd = Math.hypot(boat.vx, boat.vz);
+        if (spd > 0.14) {
+          const targetYaw = Math.atan2(-boat.vx, -boat.vz);
+          boat.yaw = lerpAngle(boat.yaw, targetYaw, 1 - Math.exp(-5.5 * dt));
+        }
+        boat.oarPhase += spd * dt * 2.1;
+        const oarIdx = Math.floor(boat.oarPhase / Math.PI);
+        if (oarIdx !== boat.lastOarIdx) {
+          boat.lastOarIdx = oarIdx;
+          if (spd > 0.45) Audio.playBoatOarStroke();
+        }
+        boat.wakeTimer -= dt;
+        if (spd > 0.4 && boat.wakeTimer <= 0) {
+          boat.wakeTimer = 0.26;
+          const sx = boat.x + Math.sin(boat.yaw) * 0.92;
+          const sz = boat.z + Math.cos(boat.yaw) * 0.92;
+          game.extraRings.push({ x: sx, z: sz, life: 0.72, decay: 1.05, tint: [0.76, 0.96, 1.0] });
+        }
+      }
+      boat.speed = spd;
+      pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
+      pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
+      const nowNear = getActiveInteract();
+      if (nowNear !== prevNear) updateHUD();
+      return;
+    }
+
     // Rod equipped away from the water: trying to walk holsters the rod automatically (no soft-lock).
-    if (game.rodEquipped && game.state === 'IDLE' && !modalOpen && pl.x > 4.2 && Math.hypot(inX, inZ) > 0.12) {
+    if (game.rodEquipped && game.state === 'IDLE' && !modalOpen && !canFishHere() && Math.hypot(inX, inZ) > 0.12) {
       toggleRodMode();
     }
     if (game.rodEquipped || game.state !== 'IDLE' || modalOpen) {
@@ -4184,16 +4744,24 @@ window.WildApp = window.WildApp || {};
     const wSpd = game.weather.type === 'ETHER_RAIN' ? 2.0 : (game.weather.type === 'RAIN' ? 1.35 : 1.0);
     game.legendary.cooldown -= dt * wSpd;
     if (game.legendary.cooldown <= 0) {
-      const cands = SPECIES.filter(s => s.type === 'LENDÁRIO' && (!s.golemOnly || game.golemEvent.phase === 'AWAKENED'));
+      const cands = getBiomeSpeciesPool(true);
       if (!cands.length) return;
       const sp = pickWeightedSpecies(cands);
       if (game.fishes.length >= MAX_ACTIVE_FISH) {
         const idx = game.fishes.findIndex(f => !f.isLegendary && f !== game.fight.fish);
         if (idx >= 0) game.fishes.splice(idx, 1);
       }
-      const zn = LEGEND_ZONES[sp.zone] || LEGEND_ZONES.ruins_abyss;
-      const sx = zn.minX + Math.random() * (zn.maxX - zn.minX);
-      const sz = zn.minZ + Math.random() * (zn.maxZ - zn.minZ);
+      let sx, sz;
+      if (isSanctuary()) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 4.9 + Math.random() * 2.1;
+        const clL = clampToRiver(BELL_TOWER_POS.x + Math.cos(ang) * rad, BELL_TOWER_POS.z + Math.sin(ang) * rad);
+        sx = clL.x; sz = clL.z;
+      } else {
+        const zn = LEGEND_ZONES[sp.zone] || LEGEND_ZONES.ruins_abyss;
+        sx = zn.minX + Math.random() * (zn.maxX - zn.minX);
+        sz = zn.minZ + Math.random() * (zn.maxZ - zn.minZ);
+      }
       game.fishes.push({
         sp, x: sx, y: sp.y, z: sz, dir: Math.random() < 0.5 ? 1 : -1,
         isLegendary: true, fadeAlpha: 0.05, stayTimer: 44 + Math.random() * 16,
@@ -4202,9 +4770,10 @@ window.WildApp = window.WildApp || {};
       game.legendary.rippleTimer = sp.heavyWake ? 2.4 : 3.5;
       game.extraRings.push({ x: sx, z: sz, life: 1.2, decay: 0.65, tint: [0.22, 0.92, 0.88] });
       game.extraRings.push({ x: sx + 0.3, z: sz - 0.25, life: 1.0, decay: 0.75, tint: [0.95, 0.88, 0.35] });
-      Audio.playLegendaryStir();
+      if (isSanctuary()) Audio.playSunkenBellToll(130.81, 2.8, 0.095);
+      else Audio.playLegendaryStir();
       const legBanner = sp.id === 'soberano_sino_afogado'
-        ? '🔔 Um som grave de sino ecoa do Abismo das Ruínas...'
+        ? (isSanctuary() ? '🔔 O Sino Afogado ressoa sob as águas! O Soberano despertou!' : '🔔 Um som grave de sino ecoa do Abismo das Ruínas...')
         : (sp.zone === 'golem_pool'
           ? '🌊 As águas sob o Golem agitam-se profundamente...'
           : '🌊 Uma sombra ancestral surgiu no Abismo das Ruínas...');
@@ -4219,8 +4788,13 @@ window.WildApp = window.WildApp || {};
     if (!hs.active) {
       if (hs.timer <= 0) {
         hs.active = true;
-        hs.x = -11.0 + Math.random() * 9.4;
-        hs.z = -3.4 + Math.random() * 10.6;
+        if (isSanctuary()) {
+          const ptH = pickSpawnPoint(false);
+          hs.x = ptH.x; hs.z = ptH.z;
+        } else {
+          hs.x = -11.0 + Math.random() * 9.4;
+          hs.z = -3.4 + Math.random() * 10.6;
+        }
         hs.timer = 26 + Math.random() * 10;
         hs.pulseTimer = 0;
         game.extraRings.push({ x: hs.x, z: hs.z, life: 0.9, tint: [0.65, 0.98, 1.0] });
@@ -4300,7 +4874,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function updateBirdThief(dt) {
-    if (isModalOpen()) return;
+    if (isModalOpen() || isSanctuary()) return;
     const bt = game.birdThief;
     const distPB = Math.hypot(game.player.x - BUCKET_POS.x, game.player.z - BUCKET_POS.z);
     if (bt.state === 'IDLE') {
@@ -4783,7 +5357,10 @@ window.WildApp = window.WildApp || {};
       }
       if (!attracted) {
         if (game.state !== 'FISHING') f.y += (f.sp.y - f.y) * 1.6 * dt;
-        const zone = f.isLegendary ? (LEGEND_ZONES[f.sp.zone] || LEGEND_ZONES.ruins_abyss) : NORMAL_ZONE;
+        const cfg = getBiomeCfg();
+        const zone = f.isLegendary
+          ? (cfg.legendZones[f.sp.zone] || Object.values(cfg.legendZones)[0])
+          : cfg.normalZone;
         f.x += f.dir * f.sp.speed * 0.30 * dt;
         let sepX = 0, sepZ = 0;
         for (let oi = 0; oi < game.fishes.length; oi++) {
@@ -4803,6 +5380,11 @@ window.WildApp = window.WildApp || {};
         if (f.x < zone.minX) { f.x = zone.minX; f.dir = 1; }
         if (f.z > zone.maxZ) f.z = zone.maxZ;
         if (f.z < zone.minZ) f.z = zone.minZ;
+        if (isSanctuary() && isSanctuarySpotBlocked(f.x, f.z, 0.35)) {
+          f.x += (-3.5 - f.x) * 0.9 * dt;
+          f.z += (-2.0 - f.z) * 0.9 * dt;
+          f.dir = -f.dir;
+        }
       }
       // Subtle surface rings vs deep rising sediment bubbles to distinguish swim depth visually
       if (!isModalOpen() && f.y <= 0 && !f.jumping) {
@@ -4830,7 +5412,7 @@ window.WildApp = window.WildApp || {};
       }
     });
 
-    if (game.rodEquipped && game.state === 'IDLE' && game.player.x <= 4.2 && !isModalOpen()) {
+    if (game.rodEquipped && game.state === 'IDLE' && canFishHere() && !isModalOpen()) {
       let ax = 0, az = 0;
       if (keys['KeyW'] || keys['ArrowUp']) az -= 1;
       if (keys['KeyS'] || keys['ArrowDown']) az += 1;
@@ -4987,8 +5569,13 @@ window.WildApp = window.WildApp || {};
       game.lure.vx *= wDrag;
       game.lure.vz *= wDrag;
       const clL = clampToRiver(game.lure.x, game.lure.z);
-      game.lure.x = Math.min(-0.05, Math.min(game.player.x - 1.15, clL.x));
-      game.lure.z = clL.z;
+      if (isSanctuary()) {
+        game.lure.x = clL.x;
+        game.lure.z = clL.z;
+      } else {
+        game.lure.x = Math.min(-0.05, Math.min(game.player.x - 1.15, clL.x));
+        game.lure.z = clL.z;
+      }
 
       const hSpd = Math.hypot(game.lure.vx, game.lure.vz);
       if (hSpd > 0.45) {
@@ -5004,7 +5591,8 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      const targetShoreX = Math.min(-0.05, game.player.x - 1.2), targetShoreZ = game.player.z;
+      const ancS = isSanctuary() ? { x: game.boat.x, z: game.boat.z } : getLureAnchor(game.lure.x, game.lure.z);
+      const targetShoreX = ancS.x, targetShoreZ = ancS.z;
       const dx = targetShoreX - game.lure.x, dz = targetShoreZ - game.lure.z, distShore = Math.hypot(dx, dz) || 1;
       const lr = game.equippedLure;
       if (game.reeling) {
@@ -5030,7 +5618,7 @@ window.WildApp = window.WildApp || {};
       game.lure.y += game.lure.vy * dt; game.lure.vy *= 0.9;
       game.lure.y = Math.max(lr.minY, Math.min(lr.maxY, game.lure.y));
       updateDepthHUD();
-      if (distShore < 0.28) {
+      if (distShore < (isSanctuary() ? 1.28 : 0.28)) {
         game.state = 'IDLE'; game.reeling = false;
         game.perfectCast = false; game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
         resetTechState();
@@ -5365,9 +5953,11 @@ window.WildApp = window.WildApp || {};
       game.fight.tension = Math.max(0, Math.min(100, game.fight.tension));
       game.fight.dist = Math.max(0, Math.min(Math.max(35, (game.fight.startDist || 12) + 8), game.fight.dist));
       const wd = game.fight.startDist > 0.01 ? game.fight.startWDist * (game.fight.dist / game.fight.startDist) : game.fight.dist;
-      const lureOriginX = Math.min(-0.05, game.player.x - 1.2);
-      const rawLureX = lureOriginX + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
-      const rawLureZ = game.player.z + game.fight.dirZ * wd + (game.fight.dirX) * game.fight.sideOffset;
+      const ancF = isSanctuary()
+        ? { x: game.boat.x + game.fight.dirX * 0.95, z: game.boat.z + game.fight.dirZ * 0.95 }
+        : getLureAnchor(game.lure.x, game.lure.z);
+      const rawLureX = ancF.x + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
+      const rawLureZ = ancF.z + game.fight.dirZ * wd + (game.fight.dirX) * game.fight.sideOffset;
       const clLure = clampToRiver(rawLureX, rawLureZ);
       game.lure.x = clLure.x;
       game.lure.z = clLure.z;
@@ -5547,6 +6137,19 @@ window.WildApp = window.WildApp || {};
       ge.runeGlow = 0.82 + 0.18 * Math.sin(t * 2.4);
     }
 
+    if (game.biomeTravel.active) {
+      game.biomeTravel.t += rawDt;
+      if (game.biomeTravel.phase === 'OUT' && game.biomeTravel.t >= 0.34) {
+        const tgt = game.biomeTravel.target;
+        applyBiomeSwitch(tgt);
+        game.biomeTravel.phase = 'IN';
+        game.biomeTravel.t = 0;
+        if (titleFadeEl) titleFadeEl.classList.remove('active');
+      } else if (game.biomeTravel.phase === 'IN' && game.biomeTravel.t >= 0.34) {
+        game.biomeTravel = { active: false, target: null, phase: 'IDLE', t: 0 };
+      }
+    }
+
     // Dynamic Camera Zoom / Exploration Tracking (Title Screen, 3rd Person & 1st Person Auto-Track)
     if (game.titleScreen) {
       game.titleTimer += rawDt;
@@ -5568,7 +6171,12 @@ window.WildApp = window.WildApp || {};
         game.titleFadeT += rawDt;
         if (game.titleFadeT >= 0.52) game.titleFadePhase = 'IDLE';
       }
-      if (game.isNight) {
+      if (isSanctuary()) {
+        camYaw = 0.45 + Math.sin(t * 0.14) * 0.22;
+        camPitch = 0.38 + Math.cos(t * 0.11) * 0.03;
+        camDist = 16.5 + Math.sin(t * 0.12) * 0.6;
+        camTarget = [-3.5, 1.35, -3.5];
+      } else if (game.isNight) {
         camYaw = -0.58 + Math.sin(t * 0.16) * 0.18;
         camPitch = 0.36 + Math.cos(t * 0.11) * 0.035;
         camDist = 13.2 + Math.sin(t * 0.12) * 0.5;
@@ -5644,10 +6252,12 @@ window.WildApp = window.WildApp || {};
         camPitch += (tPitch - camPitch) * k;
         camYaw = lerpAngle(camYaw, tYaw, k);
       } else if (!game.rodEquipped) {
-        camTarget[0] += (game.player.x - camTarget[0]) * k;
+        const txP = isSanctuary() ? game.boat.x : game.player.x;
+        const tzP = isSanctuary() ? game.boat.z : game.player.z;
+        camTarget[0] += (txP - camTarget[0]) * k;
         camTarget[1] += ((game.player.y + 0.85) - camTarget[1]) * k;
-        camTarget[2] += (game.player.z - camTarget[2]) * k;
-        const tgtD = Math.max(7.2, Math.min(10.5, camDist));
+        camTarget[2] += (tzP - camTarget[2]) * k;
+        const tgtD = isSanctuary() ? Math.max(9.5, Math.min(13.5, camDist)) : Math.max(7.2, Math.min(10.5, camDist));
         camDist += (tgtD - camDist) * k * 0.3;
       } else if (game.camRestoreTimer > 0 && game.savedCam) {
         game.camRestoreTimer = Math.max(0, game.camRestoreTimer - dt);
@@ -5670,22 +6280,43 @@ window.WildApp = window.WildApp || {};
     camFov += (desiredFov - camFov) * Math.min(1, rawDt * 4.5);
 
     const isRain = game.weather.type === 'RAIN';
-    if (game.isNight) {
-      const fR = isRain ? 0.04 : 0.06, fG = isRain ? 0.08 : 0.11, fB = isRain ? 0.15 : 0.20;
-      gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
-      gl.uniform3f(loc.uSunDir,-0.4,0.8,0.3); gl.uniform3f(loc.uSunColor,0.30,0.42,0.64);
-      gl.uniform3f(loc.uAmbientColor,0.15,0.20,0.30); gl.uniform3f(loc.uLanternColor,1.0,0.66,0.22);
-    } else {
-      const fR = isRain ? 0.48 : 0.76, fG = isRain ? 0.49 : 0.56, fB = isRain ? 0.52 : 0.40;
-      gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
-      gl.uniform3f(loc.uSunDir,0.6,0.75,0.4); gl.uniform3f(loc.uSunColor,1.0,0.88,0.68);
-      gl.uniform3f(loc.uAmbientColor,0.38,0.35,0.37); gl.uniform3f(loc.uLanternColor,0.15,0.08,0.0);
-    }
-    gl.uniform3f(loc.uLanternPos, 0.65, 1.45, -2.35);
     const flicker = 0.86 + 0.14 * (Math.sin(t * 13) * 0.6 + Math.sin(t * 29) * 0.4);
-    const fireInt = (game.isNight ? 1.15 : 0.62) * flicker;
-    gl.uniform3f(loc.uCampfirePos, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.45, CAMPFIRE_POS.z);
-    gl.uniform3f(loc.uCampfireColor, 1.0 * fireInt, 0.52 * fireInt, 0.16 * fireInt);
+    const byC = Math.cos(game.boat.yaw), byS = Math.sin(game.boat.yaw);
+    const boatLanternWx = game.boat.x + (-0.22) * byC + (-0.60) * byS;
+    const boatLanternWz = game.boat.z - (-0.22) * byS + (-0.60) * byC;
+    if (isSanctuary()) {
+      if (game.isNight) {
+        const fR = isRain ? 0.03 : 0.04, fG = isRain ? 0.06 : 0.09, fB = isRain ? 0.14 : 0.19;
+        gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
+        gl.uniform3f(loc.uSunDir, -0.35, 0.82, 0.35); gl.uniform3f(loc.uSunColor, 0.28, 0.44, 0.72);
+        gl.uniform3f(loc.uAmbientColor, 0.16, 0.22, 0.34); gl.uniform3f(loc.uLanternColor, 1.0, 0.72, 0.28);
+      } else {
+        const fR = isRain ? 0.28 : 0.38, fG = isRain ? 0.35 : 0.49, fB = isRain ? 0.44 : 0.58;
+        gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
+        gl.uniform3f(loc.uSunDir, 0.5, 0.8, 0.35); gl.uniform3f(loc.uSunColor, 0.86, 0.92, 0.96);
+        gl.uniform3f(loc.uAmbientColor, 0.34, 0.40, 0.46); gl.uniform3f(loc.uLanternColor, 0.22, 0.14, 0.04);
+      }
+      gl.uniform3f(loc.uLanternPos, boatLanternWx, 0.72, boatLanternWz);
+      const dockInt = (game.isNight ? 0.95 : 0.35) * flicker;
+      gl.uniform3f(loc.uCampfirePos, 11.66, 1.78, 9.60);
+      gl.uniform3f(loc.uCampfireColor, 1.0 * dockInt, 0.74 * dockInt, 0.26 * dockInt);
+    } else {
+      if (game.isNight) {
+        const fR = isRain ? 0.04 : 0.06, fG = isRain ? 0.08 : 0.11, fB = isRain ? 0.15 : 0.20;
+        gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
+        gl.uniform3f(loc.uSunDir,-0.4,0.8,0.3); gl.uniform3f(loc.uSunColor,0.30,0.42,0.64);
+        gl.uniform3f(loc.uAmbientColor,0.15,0.20,0.30); gl.uniform3f(loc.uLanternColor,1.0,0.66,0.22);
+      } else {
+        const fR = isRain ? 0.48 : 0.76, fG = isRain ? 0.49 : 0.56, fB = isRain ? 0.52 : 0.40;
+        gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
+        gl.uniform3f(loc.uSunDir,0.6,0.75,0.4); gl.uniform3f(loc.uSunColor,1.0,0.88,0.68);
+        gl.uniform3f(loc.uAmbientColor,0.38,0.35,0.37); gl.uniform3f(loc.uLanternColor,0.15,0.08,0.0);
+      }
+      gl.uniform3f(loc.uLanternPos, 0.65, 1.45, -2.35);
+      const fireInt = (game.isNight ? 1.15 : 0.62) * flicker;
+      gl.uniform3f(loc.uCampfirePos, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.45, CAMPFIRE_POS.z);
+      gl.uniform3f(loc.uCampfireColor, 1.0 * fireInt, 0.52 * fireInt, 0.16 * fireInt);
+    }
 
     gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 38.0 : 54.0);
     const snapVal = game.gfxMode === 'PS1_CLASSIC' ? 2.0 : (game.gfxMode === 'HD_RETRO' ? 1.0 : 0.0);
@@ -5713,9 +6344,10 @@ window.WildApp = window.WildApp || {};
       let nextKind = 'off';
       if (cp.fy < -0.04) {
         const tHit = -cp.ey / cp.fy;
-        if (tHit > 0 && tHit < 65) {
+        if (tHit > 0 && tHit < 75) {
           const hx = cp.ex + tHit * cp.fx, hz = cp.ez + tHit * cp.fz;
-          if (hx <= 0.35 && hx >= -16.6 && hz >= -9.8 && hz <= 9.8) {
+          const wbFp = getBiomeCfg().waterBounds;
+          if (hx <= wbFp.maxX && hx >= wbFp.minX && hz >= wbFp.minZ && hz <= wbFp.maxZ) {
             const cl = clampToRiver(hx, hz);
             game.aim.x = cl.x; game.aim.z = cl.z;
             updateAimReqPower(); updateAimZoneHUD();
@@ -5781,165 +6413,193 @@ window.WildApp = window.WildApp || {};
     gl.uniform2f(loc.uCurveCenter, curveCx, curveCz);
 
     const id = M.id();
-    // 1b. Distant Horizon Mesas & Colossal Forgotten Monuments
-    gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 40.0 : 54.0);
-    const distTint = game.isNight ? [0.45, 0.56, 0.76] : [0.92, 0.80, 0.70];
-    drawMesh(meshes.horizonMesas, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
-    drawMesh(meshes.horizonMonuments, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
-    gl.uniform1f(loc.uFogStart, isRain ? 10.5 : 14.0); gl.uniform1f(loc.uFogEnd, isRain ? 30.0 : 40.0);
-
-    drawMesh(meshes.canyon, tex.sand, id);
-    drawMesh(meshes.ground, tex.ground, id);
-    drawMesh(meshes.mossRocks, tex.mossRock, id);
-    drawMesh(meshes.abyssRuins, tex.ruinStone, id);
-    drawMesh(meshes.runes, tex.runes, id);
-    const crystalTint = game.weather.type === 'ETHER_RAIN'
-      ? [1.30, 1.60, 1.85]
-      : (game.isNight ? [1.05, 1.35, 1.65] : [0.85, 1.05, 1.25]);
-    drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint);
-    drawMesh(meshes.pier, tex.wood, id);
-    drawMesh(meshes.pierRope, tex.rope, id);
-    drawMesh(meshes.pierRocks, tex.stone, id);
-    drawMesh(meshes.bucket, tex.bucket, id);
-    drawMesh(meshes.rust, tex.rust, id);
-    drawMesh(meshes.lantern, tex.lantern, id);
     const boatBob = Math.sin(t * 2.1) * 0.026;
     const boatRoll = Math.sin(t * 1.7 + 0.6) * 0.025;
     const boatPitch = Math.cos(t * 1.9) * 0.018;
-    const boatMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y + boatBob, BOAT_POS.z), M.mul(M.ry(0.06), M.mul(M.rx(boatPitch), M.rz(boatRoll))));
-    drawMesh(meshes.boatHull, tex.wood, boatMat);
-    drawMesh(meshes.boatTrim, tex.ancientBronze, boatMat);
-    drawMesh(meshes.boatOars, tex.wood, boatMat);
-    drawMesh(meshes.boatLantern, tex.lantern, boatMat, 1, 0, 0, [0, 0], game.isNight ? [1.15, 0.95, 0.62] : [0.85, 0.80, 0.72]);
-    drawMesh(meshes.cacti, tex.cactus, id);
-    drawMesh(meshes.trunks, tex.wood, id);
-    drawMesh(meshes.leaves, tex.pine, id);
-    drawMesh(meshes.tent, tex.tent, id);
-    drawMesh(meshes.tentInterior, tex.tentDark, id);
-    drawMesh(meshes.tentPoles, tex.wood, id);
-    const windMulF = game.weather.type === 'WIND' ? 1.85 : 1.0;
-    const flagSway = Math.sin(t * 5.2 * windMulF) * 0.18 * windMulF;
-    const flagMat = M.mul(M.tr(9.16, 2.86, -3.73), M.mul(M.ry(-0.72 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
-    drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
+    const crystalTint = game.weather.type === 'ETHER_RAIN'
+      ? [1.30, 1.60, 1.85]
+      : (game.isNight ? [1.05, 1.35, 1.65] : [0.85, 1.05, 1.25]);
+    let mountedTrophies = [];
 
-    // Etapa B: Mural de Troféus (TROPHY_POS) + Peixes montados em 2D-em-3D
-    const trophyYaw = -0.22;
-    const trC = Math.cos(trophyYaw), trS = Math.sin(trophyYaw);
-    const trMat = M.mul(M.tr(TROPHY_POS.x, TROPHY_POS.y, TROPHY_POS.z), M.ry(trophyYaw));
-    drawMesh(meshes.trophyPosts, tex.wood, trMat);
-    drawMesh(meshes.trophyBoard, tex.trophyPlaqueTex, trMat);
-    drawMesh(meshes.trophyTrim, tex.ancientBronze, trMat);
-    const trSlots = [[-0.36, 1.04], [0.36, 1.04], [-0.36, 0.64], [0.36, 0.64]];
-    const mountedTrophies = getDisplayTrophies();
-    mountedTrophies.forEach((trItem, idx) => {
-      const [lx, ly] = trSlots[idx];
-      const lz = 0.14;
-      const wx = TROPHY_POS.x + lx * trC + lz * trS;
-      const wy = TROPHY_POS.y + ly;
-      const wz = TROPHY_POS.z - lx * trS + lz * trC;
-      const fa = getFishAsset(trItem.sp);
-      const tTint = trItem.isLegendary ? [0.95, 1.15, 1.15] : (trItem.isTrophy ? [1.15, 1.08, 0.88] : [1.05, 1.05, 1.05]);
-      const tSc = trItem.isLegendary ? 0.52 : (trItem.isTrophy ? 0.48 : 0.44);
-      drawMesh(meshes.fishCenter, fa ? fa.caught0 : trItem.sp.caughtTex, M.mul(M.tr(wx, wy, wz), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, 1))), 1, 1, 0, [0, 0], tTint);
-    });
+    if (isSanctuary()) {
+      gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 36.0 : 52.0);
+      drawMesh(meshes.sunkenFloor, tex.ground, id);
+      drawMesh(meshes.sunkenCliffs, tex.mossRock, id);
+      drawMesh(meshes.sunkenRuins, tex.ruinStone, id);
+      drawMesh(meshes.sunkenRunes, tex.runes, id);
+      drawMesh(meshes.sunkenCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint);
+      drawMesh(meshes.sunkenDockWood, tex.wood, id);
+      drawMesh(meshes.sunkenDockLantern, tex.lantern, id, 1, 0, 0, [0, 0], game.isNight ? [1.18, 0.96, 0.60] : [0.90, 0.85, 0.72]);
+      const hasLegBell = game.fishes.some(f => f.isLegendary);
+      const bellSway = Math.sin(t * 1.15) * (hasLegBell ? 0.14 : 0.045);
+      const bellMat = M.mul(M.tr(BELL_TOWER_POS.x, BELL_TOWER_POS.y, BELL_TOWER_POS.z), M.rz(bellSway));
+      drawMesh(meshes.sunkenBellBronze, tex.ancientBronze, bellMat);
 
-    // Etapa B: Evolução Visual do Acampamento / Oficina do Ark
-    if (game.upgrades.bucketLv >= 2) {
-      drawMesh(meshes.campBarrel, tex.wood, id);
-      drawMesh(meshes.campBarrelTrim, tex.ancientBronze, id);
-    }
-    if (game.upgrades.bucketLv >= 3) {
-      drawMesh(meshes.campBarrel2, tex.rust, id);
-    }
-    if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) {
-      drawMesh(meshes.arkBoiler, tex.rust, id);
-      const bPulse = 0.78 + 0.22 * Math.sin(t * (3.5 + game.upgrades.reelLv));
-      drawMesh(meshes.arkBoilerGlow, tex.robotCore, id, 1, 0, 0, [0, 0], [0.25 * bPulse + 0.2, 0.98 * bPulse, 0.95 * bPulse]);
-    }
-    if (game.upgrades.valueLv >= 1) {
-      drawMesh(meshes.merchantChest, tex.wood, id);
-      drawMesh(meshes.merchantChestTrim, tex.ancientBronze, id);
-    }
-    if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
-      drawMesh(meshes.arkLanternPost, tex.wood, id);
-      const lGlow = game.isNight ? [1.1, 0.95, 0.65] : [0.55, 0.95, 0.98];
-      drawMesh(meshes.arkLanternOrb, tex.lantern, id, 1, 0, 0, [0, 0], lGlow);
-    }
-    if (game.rankLv >= 4) {
-      drawMesh(meshes.guildPole, tex.ancientBronze, id);
-      const gMat = M.mul(M.tr(9.90, 3.02, 2.50), M.mul(M.ry(-0.62 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
-      drawMesh(meshes.tentFlag, tex.guildFlagTex, gMat, 1, 1);
+      const sailRoll = boatRoll + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.032 : 0);
+      const sailPitch = boatPitch - Math.min(0.055, game.boat.speed * 0.011);
+      const liveBoatMat = M.mul(M.tr(game.boat.x, game.boat.y + boatBob, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitch), M.rz(sailRoll))));
+      drawMesh(meshes.boatHull, tex.wood, liveBoatMat);
+      drawMesh(meshes.boatTrim, tex.ancientBronze, liveBoatMat);
+      const oarDip = game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.14 : 0;
+      const liveOarMat = M.mul(liveBoatMat, M.rx(oarDip));
+      drawMesh(meshes.boatOars, tex.wood, liveOarMat);
+      drawMesh(meshes.boatLantern, tex.lantern, liveBoatMat, 1, 0, 0, [0, 0], game.isNight ? [1.20, 0.96, 0.62] : [0.85, 0.82, 0.74]);
+    } else {
+      // 1b. Distant Horizon Mesas & Colossal Forgotten Monuments
+      gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 40.0 : 54.0);
+      const distTint = game.isNight ? [0.45, 0.56, 0.76] : [0.92, 0.80, 0.70];
+      drawMesh(meshes.horizonMesas, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
+      drawMesh(meshes.horizonMonuments, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
+      gl.uniform1f(loc.uFogStart, isRain ? 10.5 : 14.0); gl.uniform1f(loc.uFogEnd, isRain ? 30.0 : 40.0);
+
+      drawMesh(meshes.canyon, tex.sand, id);
+      drawMesh(meshes.ground, tex.ground, id);
+      drawMesh(meshes.mossRocks, tex.mossRock, id);
+      drawMesh(meshes.abyssRuins, tex.ruinStone, id);
+      drawMesh(meshes.runes, tex.runes, id);
+      drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint);
+      drawMesh(meshes.pier, tex.wood, id);
+      drawMesh(meshes.pierRope, tex.rope, id);
+      drawMesh(meshes.pierRocks, tex.stone, id);
+      drawMesh(meshes.bucket, tex.bucket, id);
+      drawMesh(meshes.rust, tex.rust, id);
+      drawMesh(meshes.lantern, tex.lantern, id);
+      const boatMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y + boatBob, BOAT_POS.z), M.mul(M.ry(0.06), M.mul(M.rx(boatPitch), M.rz(boatRoll))));
+      drawMesh(meshes.boatHull, tex.wood, boatMat);
+      drawMesh(meshes.boatTrim, tex.ancientBronze, boatMat);
+      drawMesh(meshes.boatOars, tex.wood, boatMat);
+      drawMesh(meshes.boatLantern, tex.lantern, boatMat, 1, 0, 0, [0, 0], game.isNight ? [1.15, 0.95, 0.62] : [0.85, 0.80, 0.72]);
+      drawMesh(meshes.cacti, tex.cactus, id);
+      drawMesh(meshes.trunks, tex.wood, id);
+      drawMesh(meshes.leaves, tex.pine, id);
+      drawMesh(meshes.tent, tex.tent, id);
+      drawMesh(meshes.tentInterior, tex.tentDark, id);
+      drawMesh(meshes.tentPoles, tex.wood, id);
+      const windMulF = game.weather.type === 'WIND' ? 1.85 : 1.0;
+      const flagSway = Math.sin(t * 5.2 * windMulF) * 0.18 * windMulF;
+      const flagMat = M.mul(M.tr(9.16, 2.86, -3.73), M.mul(M.ry(-0.72 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
+      drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
+
+      // Etapa B: Mural de Troféus (TROPHY_POS) + Peixes montados em 2D-em-3D
+      const trophyYaw = -0.22;
+      const trC = Math.cos(trophyYaw), trS = Math.sin(trophyYaw);
+      const trMat = M.mul(M.tr(TROPHY_POS.x, TROPHY_POS.y, TROPHY_POS.z), M.ry(trophyYaw));
+      drawMesh(meshes.trophyPosts, tex.wood, trMat);
+      drawMesh(meshes.trophyBoard, tex.trophyPlaqueTex, trMat);
+      drawMesh(meshes.trophyTrim, tex.ancientBronze, trMat);
+      const trSlots = [[-0.36, 1.04], [0.36, 1.04], [-0.36, 0.64], [0.36, 0.64]];
+      mountedTrophies = getDisplayTrophies();
+      mountedTrophies.forEach((trItem, idx) => {
+        const [lx, ly] = trSlots[idx];
+        const lz = 0.14;
+        const wx = TROPHY_POS.x + lx * trC + lz * trS;
+        const wy = TROPHY_POS.y + ly;
+        const wz = TROPHY_POS.z - lx * trS + lz * trC;
+        const fa = getFishAsset(trItem.sp);
+        const tTint = trItem.isLegendary ? [0.95, 1.15, 1.15] : (trItem.isTrophy ? [1.15, 1.08, 0.88] : [1.05, 1.05, 1.05]);
+        const tSc = trItem.isLegendary ? 0.52 : (trItem.isTrophy ? 0.48 : 0.44);
+        drawMesh(meshes.fishCenter, fa ? fa.caught0 : trItem.sp.caughtTex, M.mul(M.tr(wx, wy, wz), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, 1))), 1, 1, 0, [0, 0], tTint);
+      });
+
+      // Etapa B: Evolução Visual do Acampamento / Oficina do Ark
+      if (game.upgrades.bucketLv >= 2) {
+        drawMesh(meshes.campBarrel, tex.wood, id);
+        drawMesh(meshes.campBarrelTrim, tex.ancientBronze, id);
+      }
+      if (game.upgrades.bucketLv >= 3) {
+        drawMesh(meshes.campBarrel2, tex.rust, id);
+      }
+      if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) {
+        drawMesh(meshes.arkBoiler, tex.rust, id);
+        const bPulse = 0.78 + 0.22 * Math.sin(t * (3.5 + game.upgrades.reelLv));
+        drawMesh(meshes.arkBoilerGlow, tex.robotCore, id, 1, 0, 0, [0, 0], [0.25 * bPulse + 0.2, 0.98 * bPulse, 0.95 * bPulse]);
+      }
+      if (game.upgrades.valueLv >= 1) {
+        drawMesh(meshes.merchantChest, tex.wood, id);
+        drawMesh(meshes.merchantChestTrim, tex.ancientBronze, id);
+      }
+      if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
+        drawMesh(meshes.arkLanternPost, tex.wood, id);
+        const lGlow = game.isNight ? [1.1, 0.95, 0.65] : [0.55, 0.95, 0.98];
+        drawMesh(meshes.arkLanternOrb, tex.lantern, id, 1, 0, 0, [0, 0], lGlow);
+      }
+      if (game.rankLv >= 4) {
+        drawMesh(meshes.guildPole, tex.ancientBronze, id);
+        const gMat = M.mul(M.tr(9.90, 3.02, 2.50), M.mul(M.ry(-0.62 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
+        drawMesh(meshes.tentFlag, tex.guildFlagTex, gMat, 1, 1);
+      }
+
+      drawMesh(meshes.campfireStone, tex.stone, id);
+      drawMesh(meshes.campfireLogs, tex.wood, id);
+      drawMesh(meshes.campfireTripod, tex.ancientBronze, id);
+      drawMesh(meshes.campfirePot, tex.rust, id);
+      drawMesh(meshes.windmillTower, tex.wood, id);
+      drawMesh(meshes.windmillBlades, tex.wood, M.mul(M.tr(7.42, 4.15, 6.65), M.mul(M.ry(-Math.PI / 2), M.rz(t * (game.weather.type === 'WIND' ? 3.2 : 1.4)))));
+      drawMesh(meshes.waterfallRuins, tex.ruinStone, id);
+      drawMesh(meshes.golemPit, tex.vaultAbyss, id);
+      drawMesh(meshes.leverBase, tex.ruinStone, id);
+      const leverMat = M.mul(M.tr(LEVER_POS.x, LEVER_POS.y, LEVER_POS.z), M.rz(game.golemEvent.leverAngle));
+      drawMesh(meshes.leverArm, tex.ancientBronze, leverMat);
+      const leverOrbTint = game.golemEvent.phase === 'DORMANT' ? [0.25, 0.95, 0.9] : [1.0, 0.85, 0.35];
+      drawMesh(meshes.leverOrb, tex.robotCore, leverMat, 1, 0, 0, [0, 0], leverOrbTint);
+      const dOpen = game.golemEvent.doorOpen;
+      drawMesh(meshes.golemDoorL, tex.ruinStone, M.tr(GOLEM_POS.x - 0.71 - dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z));
+      drawMesh(meshes.golemDoorR, tex.ruinStone, M.tr(GOLEM_POS.x + 0.71 + dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z));
+      if (game.golemEvent.phase === 'RISING' || game.golemEvent.phase === 'AWAKENED') {
+        const rT = game.golemEvent.riseT;
+        const gFloat = game.golemEvent.phase === 'AWAKENED' ? Math.sin(t * 1.1) * 0.05 : Math.sin(t * 11) * 0.025;
+        const golemY = -3.15 + rT * 3.10 + gFloat;
+        const gMat = M.mul(M.tr(GOLEM_POS.x, golemY, GOLEM_POS.z), M.ry(0.55));
+        drawMesh(meshes.ancientGolemBody, tex.ruinStone, gMat);
+        drawMesh(meshes.ancientGolemTrim, tex.ancientBronze, gMat);
+        const rg = game.golemEvent.runeGlow;
+        drawMesh(meshes.ancientGolemRunes, tex.robotCore, gMat, 1, 0, 0, [0, 0], [0.22 * rg + 0.15, 0.98 * rg + 0.15, 0.95 * rg + 0.15]);
+      }
+      drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4]);
+
+      // Campfire billboarded animated flame
+      const fireYaw = Math.atan2(ex - CAMPFIRE_POS.x, ez - CAMPFIRE_POS.z);
+      const flameTex = (Math.floor(t * 8) % 2 === 0) ? tex.flame0 : tex.flame1;
+      const fSc = 0.92 + Math.sin(t * 16) * 0.08;
+      drawMesh(meshes.flameQuad, flameTex, M.mul(M.tr(CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.16, CAMPFIRE_POS.z), M.mul(M.ry(fireYaw), M.sc(fSc, fSc, 1))), 1, 1);
+
+      // Wild ARMs 2 Golem/Robot Shopkeeper with reactive greet/cheer/steam personality
+      const raRender = game.robotAnim;
+      const isCheering = raRender.cheerT > 0;
+      const isWaving = raRender.waveT > 0;
+      const roboYaw = Math.atan2(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) * 0.55 - 0.85 + (isWaving ? Math.sin(t * 12) * 0.14 : 0);
+      const roboBob = Math.sin(t * 2.6) * 0.025 + (isCheering ? Math.abs(Math.sin(t * 13)) * 0.13 : 0);
+      const roboRoll = isCheering ? Math.sin(t * 13) * 0.08 : (isWaving ? Math.sin(t * 10) * 0.06 : 0);
+      const roboMat = M.mul(M.tr(ROBOT_POS.x, ROBOT_POS.y + roboBob, ROBOT_POS.z), M.mul(M.ry(roboYaw), M.rz(roboRoll)));
+      const coreTintR = isCheering ? [1.25, 1.15, 0.72] : (isWaving ? [0.75, 1.18, 1.22] : [1, 1, 1]);
+      drawMesh(meshes.robotBody, tex.robotArmor, roboMat);
+      drawMesh(meshes.robotGlow, tex.robotCore, roboMat, 1, 0, 0, [0, 0], coreTintR);
+      drawMesh(meshes.robotScarf, tex.robotScarf, roboMat);
+
+      // Floating upgrade prompt icon above the robot
+      const iconY = ROBOT_POS.y + 2.08 + Math.sin(t * 3.4) * 0.07;
+      const iconYaw = Math.atan2(ex - ROBOT_POS.x, ez - ROBOT_POS.z);
+      drawMesh(meshes.shopIcon, tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.ry(iconYaw)), 1, 1);
+
+      for (let i = 0; i < game.bucket.length && i < 6; i++) {
+        const cItem = game.bucket[i];
+        const fa = getFishAsset(cItem.sp);
+        const bx = 2.23 + (i % 3) * 0.11, by = 0.96, bz = 0.5 + Math.floor(i / 3) * 0.1;
+        const bYaw = Math.atan2(ex - bx, ez - bz);
+        const bm = M.mul(M.tr(bx, by, bz), M.mul(M.ry(bYaw), M.mul(M.rz(0.35 - 0.15 * (i % 2)), M.sc(0.34, 0.34, 1))));
+        drawMesh(meshes.fishCenter, fa ? fa.caught0 : cItem.sp.caughtTex, bm, 1, 1, 0, [0, 0], fa ? [1, 1, 1] : cItem.sp.tint);
+      }
     }
 
-    drawMesh(meshes.campfireStone, tex.stone, id);
-    drawMesh(meshes.campfireLogs, tex.wood, id);
-    drawMesh(meshes.campfireTripod, tex.ancientBronze, id);
-    drawMesh(meshes.campfirePot, tex.rust, id);
-    drawMesh(meshes.windmillTower, tex.wood, id);
-    drawMesh(meshes.windmillBlades, tex.wood, M.mul(M.tr(7.42, 4.15, 6.65), M.mul(M.ry(-Math.PI / 2), M.rz(t * (game.weather.type === 'WIND' ? 3.2 : 1.4)))));
-    drawMesh(meshes.waterfallRuins, tex.ruinStone, id);
-    drawMesh(meshes.golemPit, tex.vaultAbyss, id);
-    drawMesh(meshes.leverBase, tex.ruinStone, id);
-    const leverMat = M.mul(M.tr(LEVER_POS.x, LEVER_POS.y, LEVER_POS.z), M.rz(game.golemEvent.leverAngle));
-    drawMesh(meshes.leverArm, tex.ancientBronze, leverMat);
-    const leverOrbTint = game.golemEvent.phase === 'DORMANT' ? [0.25, 0.95, 0.9] : [1.0, 0.85, 0.35];
-    drawMesh(meshes.leverOrb, tex.robotCore, leverMat, 1, 0, 0, [0, 0], leverOrbTint);
-    const dOpen = game.golemEvent.doorOpen;
-    drawMesh(meshes.golemDoorL, tex.ruinStone, M.tr(GOLEM_POS.x - 0.71 - dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z));
-    drawMesh(meshes.golemDoorR, tex.ruinStone, M.tr(GOLEM_POS.x + 0.71 + dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z));
-    if (game.golemEvent.phase === 'RISING' || game.golemEvent.phase === 'AWAKENED') {
-      const rT = game.golemEvent.riseT;
-      const gFloat = game.golemEvent.phase === 'AWAKENED' ? Math.sin(t * 1.1) * 0.05 : Math.sin(t * 11) * 0.025;
-      const golemY = -3.15 + rT * 3.10 + gFloat;
-      const gMat = M.mul(M.tr(GOLEM_POS.x, golemY, GOLEM_POS.z), M.ry(0.55));
-      drawMesh(meshes.ancientGolemBody, tex.ruinStone, gMat);
-      drawMesh(meshes.ancientGolemTrim, tex.ancientBronze, gMat);
-      const rg = game.golemEvent.runeGlow;
-      drawMesh(meshes.ancientGolemRunes, tex.robotCore, gMat, 1, 0, 0, [0, 0], [0.22 * rg + 0.15, 0.98 * rg + 0.15, 0.95 * rg + 0.15]);
-    }
-    drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4]);
-
-    // Campfire billboarded animated flame
-    const fireYaw = Math.atan2(ex - CAMPFIRE_POS.x, ez - CAMPFIRE_POS.z);
-    const flameTex = (Math.floor(t * 8) % 2 === 0) ? tex.flame0 : tex.flame1;
-    const fSc = 0.92 + Math.sin(t * 16) * 0.08;
-    drawMesh(meshes.flameQuad, flameTex, M.mul(M.tr(CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.16, CAMPFIRE_POS.z), M.mul(M.ry(fireYaw), M.sc(fSc, fSc, 1))), 1, 1);
-
-    // Wild ARMs 2 Golem/Robot Shopkeeper with reactive greet/cheer/steam personality
-    const raRender = game.robotAnim;
-    const isCheering = raRender.cheerT > 0;
-    const isWaving = raRender.waveT > 0;
-    const roboYaw = Math.atan2(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) * 0.55 - 0.85 + (isWaving ? Math.sin(t * 12) * 0.14 : 0);
-    const roboBob = Math.sin(t * 2.6) * 0.025 + (isCheering ? Math.abs(Math.sin(t * 13)) * 0.13 : 0);
-    const roboRoll = isCheering ? Math.sin(t * 13) * 0.08 : (isWaving ? Math.sin(t * 10) * 0.06 : 0);
-    const roboMat = M.mul(M.tr(ROBOT_POS.x, ROBOT_POS.y + roboBob, ROBOT_POS.z), M.mul(M.ry(roboYaw), M.rz(roboRoll)));
-    const coreTintR = isCheering ? [1.25, 1.15, 0.72] : (isWaving ? [0.75, 1.18, 1.22] : [1, 1, 1]);
-    drawMesh(meshes.robotBody, tex.robotArmor, roboMat);
-    drawMesh(meshes.robotGlow, tex.robotCore, roboMat, 1, 0, 0, [0, 0], coreTintR);
-    drawMesh(meshes.robotScarf, tex.robotScarf, roboMat);
-
-    // Floating upgrade prompt icon above the robot
-    const iconY = ROBOT_POS.y + 2.08 + Math.sin(t * 3.4) * 0.07;
-    const iconYaw = Math.atan2(ex - ROBOT_POS.x, ez - ROBOT_POS.z);
-    drawMesh(meshes.shopIcon, tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.ry(iconYaw)), 1, 1);
-
-    for (let i = 0; i < game.bucket.length && i < 6; i++) {
-      const cItem = game.bucket[i];
-      const fa = getFishAsset(cItem.sp);
-      const bx = 2.23 + (i % 3) * 0.11, by = 0.96, bz = 0.5 + Math.floor(i / 3) * 0.1;
-      const bYaw = Math.atan2(ex - bx, ez - bz);
-      const bm = M.mul(M.tr(bx, by, bz), M.mul(M.ry(bYaw), M.mul(M.rz(0.35 - 0.15 * (i % 2)), M.sc(0.34, 0.34, 1))));
-      drawMesh(meshes.fishCenter, fa ? fa.caught0 : cItem.sp.caughtTex, bm, 1, 1, 0, [0, 0], fa ? [1, 1, 1] : cItem.sp.tint);
-    }
-
-    const inSouthBoat = game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80;
-    const hPos = [game.player.x, game.player.y + (inSouthBoat ? boatBob : 0), game.player.z], billA = Math.atan2(ex - hPos[0], ez - hPos[2]);
+    const inSouthBoat = !isSanctuary() && game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80;
+    const inBoatNow = isSanctuary() || inSouthBoat;
+    const hPos = [game.player.x, game.player.y + (inBoatNow ? boatBob : 0), game.player.z], billA = Math.atan2(ex - hPos[0], ez - hPos[2]);
     const blinkCycle = (t % 3.6) > 3.45;
     let heroTex = blinkCycle ? tex.heroIdle2 : ((Math.floor(t * 2.4) % 2 === 0) ? tex.heroIdle0 : tex.heroIdle1);
     let poseKey = blinkCycle ? 'IDLE2' : ((Math.floor(t * 2.4) % 2 === 0) ? 'IDLE0' : 'IDLE1');
     let handOffset = -0.36, handHeight = 0.94;
     let qScaleX = 1.0, qScaleY = 1.0, qRoll = 0.0;
-    if (!game.rodEquipped && game.player.moving) {
+    if (!isSanctuary() && !game.rodEquipped && game.player.moving) {
       const wIdx = Math.floor((game.player.walkPhase / Math.PI) * 2) % 4;
       heroTex = [tex.heroWalk0, tex.heroWalk1, tex.heroWalk2, tex.heroWalk3][wIdx] || tex.heroWalk0;
       poseKey = ['WALK0', 'WALK1', 'WALK2', 'WALK3'][wIdx] || 'WALK0';
@@ -6013,7 +6673,11 @@ window.WildApp = window.WildApp || {};
     } else {
       qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
     }
-    const heroScaleX = game.rodEquipped ? 1 : game.player.facing;
+    const tgtAimX = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.x : game.lure.x;
+    const tgtAimZ = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.z : game.lure.z;
+    const scrAimDot = (tgtAimX - hPos[0]) * Math.cos(billA) - (tgtAimZ - hPos[2]) * Math.sin(billA);
+    const rodFacing = isSanctuary() ? (scrAimDot > 0.15 ? -1 : 1) : 1;
+    const heroScaleX = game.rodEquipped ? (game.state === 'SHOWCASE' ? 1 : rodFacing) : game.player.facing;
     if (!fpMode) {
       const heroRotSc = M.mul(M.ry(billA), M.mul(M.rz(qRoll), M.sc(heroScaleX * qScaleX, qScaleY, 1)));
       const fwdX = Math.sin(billA), fwdZ = Math.cos(billA);
@@ -6025,7 +6689,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (!game.isNight) {
+    if (!game.isNight && !isSanctuary()) {
       game.birds.forEach(b => {
         const bx = -2.2 + Math.cos(b.angle) * b.r, bz = -5.5 + Math.sin(b.angle) * b.r;
         const flap = 0.6 + 0.4 * Math.abs(Math.sin(t * 7 + b.angle));
@@ -6039,7 +6703,7 @@ window.WildApp = window.WildApp || {};
         const bfTint = bfi % 2 === 0 ? [1, 1, 1] : [0.78, 0.96, 1.0];
         drawMesh(meshes.lureQuad, bfTex, M.mul(M.tr(bfx, bfy, bfz), M.mul(M.ry(Math.atan2(ex - bfx, ez - bfz)), M.sc(0.78, 0.78, 1))), 1, 1, 0, [0, 0], bfTint);
       });
-    } else {
+    } else if (game.isNight && !isSanctuary()) {
       game.fireflies.forEach(ff => {
         const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
         const pulse = 0.65 + 0.35 * Math.sin(t * 5 + ff.ph);
@@ -6139,7 +6803,7 @@ window.WildApp = window.WildApp || {};
         tipY = cp.ey + cp.fy * fwdLen + cp.uy * upOff + cp.ry * sideOff;
         tipZ = cp.ez + cp.fz * fwdLen + cp.uz * upOff + cp.rz * sideOff;
       } else {
-        hx = hPos[0] + Math.cos(billA) * handOffset; hy = hPos[1] + handHeight; hz = hPos[2] - Math.sin(billA) * handOffset;
+        hx = hPos[0] + Math.cos(billA) * (handOffset * heroScaleX); hy = hPos[1] + handHeight; hz = hPos[2] - Math.sin(billA) * (handOffset * heroScaleX);
         const tgtX = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.x : game.lure.x;
         const tgtZ = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.z : game.lure.z;
         const aimAngle = Math.atan2(tgtZ - hPos[2], tgtX - hPos[0]);
@@ -6371,46 +7035,57 @@ window.WildApp = window.WildApp || {};
     const drawShadow = (sx0, sy0, sz0, rxS, rzS, alpha = 0.72) => {
       drawMesh(meshes.shadowQuad, tex.shadow, M.mul(M.tr(sx0, sy0, sz0), M.mul(M.rx(-Math.PI / 2), M.sc(rxS, rzS, 1))), alpha, 0);
     };
-    if (!fpMode && !inSouthBoat) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
+    if (!fpMode && !inBoatNow) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
     if (showcaseGantryShadow) drawShadow(showcaseGantryShadow[0], showcaseGantryShadow[1], showcaseGantryShadow[2], showcaseGantryShadow[3], showcaseGantryShadow[4], 0.65);
-    drawShadow(BOAT_POS.x, 0.03, BOAT_POS.z, 1.35, 2.05, 0.55);
-    drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
-    drawShadow(10.05, 1.345, -4.75, 2.9, 2.9, 0.65);
-    drawShadow(TROPHY_POS.x, 1.345, TROPHY_POS.z, 1.85, 0.95, 0.65);
-    if (game.upgrades.bucketLv >= 2) drawShadow(9.45, 1.345, -2.15, 0.85, 0.85, 0.55);
-    if (game.upgrades.valueLv >= 1) drawShadow(9.75, 1.345, -0.95, 0.85, 0.72, 0.55);
-    if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) drawShadow(9.45, 1.345, -2.75, 0.95, 0.85, 0.55);
-    [[5.8, -6.6], [10.6, 1.8], [9.6, 6.8]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 1.75, 1.75, 0.55));
-    [[4.8, -5.8], [10.2, 5.2], [5.0, 6.4]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
+    drawShadow(isSanctuary() ? game.boat.x : BOAT_POS.x, 0.03, isSanctuary() ? game.boat.z : BOAT_POS.z, 1.35, 2.05, 0.55);
+    if (!isSanctuary()) {
+      drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
+      drawShadow(10.05, 1.345, -4.75, 2.9, 2.9, 0.65);
+      drawShadow(TROPHY_POS.x, 1.345, TROPHY_POS.z, 1.85, 0.95, 0.65);
+      if (game.upgrades.bucketLv >= 2) drawShadow(9.45, 1.345, -2.15, 0.85, 0.85, 0.55);
+      if (game.upgrades.valueLv >= 1) drawShadow(9.75, 1.345, -0.95, 0.85, 0.72, 0.55);
+      if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) drawShadow(9.45, 1.345, -2.75, 0.95, 0.85, 0.55);
+      [[5.8, -6.6], [10.6, 1.8], [9.6, 6.8]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 1.75, 1.75, 0.55));
+      [[4.8, -5.8], [10.2, 5.2], [5.0, 6.4]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
+    }
+    const seaFloorY = isSanctuary() ? -1.68 : -1.36;
     game.fishes.forEach(f => {
       if (f.y > 0.0) drawShadow(f.x, 0.04, f.z, f.sp.scale[0] * 1.1, 0.7, 0.65);
       else {
         const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
         const scBoost = 1.25 - depthNorm * 0.18;
-        drawShadow(f.x, -1.36, f.z, f.sp.scale[0] * scBoost, 0.76 * scBoost, 0.22 + depthNorm * 0.24);
+        drawShadow(f.x, seaFloorY, f.z, f.sp.scale[0] * scBoost, 0.76 * scBoost, 0.22 + depthNorm * 0.24);
       }
     });
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // Water + Shoreline Foam + Water Surface Sun/Moon Glints & Reflections
-    drawMesh(meshes.water, tex.water, id, game.isNight ? 0.52 : 0.56, 0, 0.05, [t * 0.015, -t * 0.055], [1, 1, 1], 1);
-    drawMesh(meshes.shoreFoam, tex.foam, id, 0.34 + 0.12 * Math.sin(t * 2.4), 0, 0.02);
-    if (game.isNight) {
-      drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
-      drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.24 * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
-    }
-    drawSkyBill(meshes.skyQuad, tex.glowOrb, -2.2, 0.65, -8.9, 3.6, 2.4, game.isNight ? 0.24 : 0.34, [0.75, 0.96, 1.0]);
-    if (!game.isNight && !isRain) {
-      drawMesh(meshes.lightShaft, tex.lightShaft, id, 0.15 + 0.04 * Math.sin(t * 0.9), 0, 0, [0, 0], [1.0, 0.93, 0.76]);
-    }
-    game.waterGlints.forEach(g => {
-      const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
-      if (tw > 0.45) {
-        const gs = g.sz * (tw - 0.45) * 2.2;
-        const gTint = game.isNight ? [0.65, 0.92, 1.0] : [1.0, 0.94, 0.68];
-        drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))), tw * 0.85, 0, 0, [0, 0], gTint);
+    if (isSanctuary()) {
+      drawMesh(meshes.sunkenWater, tex.water, id, game.isNight ? 0.56 : 0.60, 0, 0.055, [t * 0.012, -t * 0.032], game.isNight ? [0.76, 0.92, 1.05] : [0.84, 0.98, 1.02], 1);
+      if (game.isNight) {
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.34 * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(11.66, 0.055, 9.60), M.mul(M.rx(-Math.PI / 2), M.sc(2.6, 2.6, 1))), 0.28 * flicker, 0, 0, [0, 0], [1.0, 0.70, 0.24]);
       }
-    });
+    } else {
+      drawMesh(meshes.water, tex.water, id, game.isNight ? 0.52 : 0.56, 0, 0.05, [t * 0.015, -t * 0.055], [1, 1, 1], 1);
+      drawMesh(meshes.shoreFoam, tex.foam, id, 0.34 + 0.12 * Math.sin(t * 2.4), 0, 0.02);
+      if (game.isNight) {
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.24 * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
+      }
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, -2.2, 0.65, -8.9, 3.6, 2.4, game.isNight ? 0.24 : 0.34, [0.75, 0.96, 1.0]);
+      if (!game.isNight && !isRain) {
+        drawMesh(meshes.lightShaft, tex.lightShaft, id, 0.15 + 0.04 * Math.sin(t * 0.9), 0, 0, [0, 0], [1.0, 0.93, 0.76]);
+      }
+      game.waterGlints.forEach(g => {
+        const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
+        if (tw > 0.45) {
+          const gs = g.sz * (tw - 0.45) * 2.2;
+          const gTint = game.isNight ? [0.65, 0.92, 1.0] : [1.0, 0.94, 0.68];
+          drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))), tw * 0.85, 0, 0, [0, 0], gTint);
+        }
+      });
+    }
 
     // 3. Cast Lure Trail
     game.trail.forEach(tr => {
@@ -6421,35 +7096,43 @@ window.WildApp = window.WildApp || {};
 
     // 4. Pulsing Rune Halos, Campfire Glow & Night Lantern/Firefly Warmth
     const runePulse = 0.28 + 0.14 * Math.sin(t * 3.0);
-    [[-11.4, 1.3, -7.2], [-7.7, 0.8, -9.1], [-14.6, 0.6, 3.2]].forEach(([rx0, ry0, rz0]) => {
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, game.isNight ? runePulse * 1.4 : runePulse * 0.75, [0.18, 0.96, 0.92]);
-    });
-    drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, game.isNight ? 0.48 : 0.24, [1.0, 0.56, 0.18]);
-    if (game.isNight) {
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46, [1.0, 0.72, 0.24]);
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, BOAT_POS.x - 0.22, BOAT_POS.y + 0.64 + boatBob, BOAT_POS.z - 0.60, 1.55, 1.55, 0.42, [1.0, 0.74, 0.28]);
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, 9.15, 1.95, -3.75, 2.35, 2.35, 0.36 * flicker, [1.0, 0.66, 0.24]);
-      if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, 7.25, 2.60, -4.08, 2.15, 2.15, 0.44 * flicker, [0.35, 0.96, 0.95]);
-      }
-      if (mountedTrophies.some(tr => tr.isTrophy || tr.isLegendary)) {
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, TROPHY_POS.x, TROPHY_POS.y + 0.92, TROPHY_POS.z, 1.55, 1.55, 0.24, [1.0, 0.86, 0.32]);
-      }
-      game.fireflies.forEach((ff, ffi) => {
-        if (ffi % 2 !== 0) return;
-        const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
-        const fPulse = 0.16 + 0.10 * Math.sin(t * 5 + ff.ph);
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, fx, fy, fz, 0.65, 0.65, fPulse, [0.85, 1.0, 0.42]);
+    if (isSanctuary()) {
+      [[-9.5, 2.2, -8.5], [5.5, 5.1, -11.5], [1.6, 2.45, -11.5], [9.4, 2.45, -11.5], [-14.3, 1.5, 10.4]].forEach(([rx0, ry0, rz0]) => {
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.0, game.isNight ? runePulse * 1.45 : runePulse * 0.85, [0.22, 0.94, 0.98]);
       });
-    }
-    if (game.golemEvent.phase === 'DORMANT') {
-      const lOrbY = LEVER_POS.y + Math.cos(game.golemEvent.leverAngle) * 0.90;
-      const lOrbX = LEVER_POS.x - Math.sin(game.golemEvent.leverAngle) * 0.90;
-      const lPulse = 0.28 + 0.16 * Math.sin(t * 3.5);
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, lOrbX, lOrbY, LEVER_POS.z, 1.25, 1.25, lPulse, [0.22, 0.98, 0.92]);
-    } else if (game.golemEvent.phase !== 'LEVER_PULL') {
-      const vGlow = game.golemEvent.phase === 'AWAKENED' ? (0.35 + 0.12 * Math.sin(t * 2.2)) : 0.62;
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, GOLEM_POS.x, 1.6, GOLEM_POS.z, 4.2, 5.2, vGlow, [0.18, 0.92, 0.90]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.66, 1.78, 9.60, 2.0, 2.0, game.isNight ? 0.50 : 0.22, [1.0, 0.72, 0.28]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.64 + boatBob, boatLanternWz, 1.55, 1.55, game.isNight ? 0.45 : 0.18, [1.0, 0.76, 0.30]);
+    } else {
+      [[-11.4, 1.3, -7.2], [-7.7, 0.8, -9.1], [-14.6, 0.6, 3.2]].forEach(([rx0, ry0, rz0]) => {
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, game.isNight ? runePulse * 1.4 : runePulse * 0.75, [0.18, 0.96, 0.92]);
+      });
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, game.isNight ? 0.48 : 0.24, [1.0, 0.56, 0.18]);
+      if (game.isNight) {
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46, [1.0, 0.72, 0.24]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, BOAT_POS.x - 0.22, BOAT_POS.y + 0.64 + boatBob, BOAT_POS.z - 0.60, 1.55, 1.55, 0.42, [1.0, 0.74, 0.28]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, 9.15, 1.95, -3.75, 2.35, 2.35, 0.36 * flicker, [1.0, 0.66, 0.24]);
+        if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, 7.25, 2.60, -4.08, 2.15, 2.15, 0.44 * flicker, [0.35, 0.96, 0.95]);
+        }
+        if (mountedTrophies.some(tr => tr.isTrophy || tr.isLegendary)) {
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, TROPHY_POS.x, TROPHY_POS.y + 0.92, TROPHY_POS.z, 1.55, 1.55, 0.24, [1.0, 0.86, 0.32]);
+        }
+        game.fireflies.forEach((ff, ffi) => {
+          if (ffi % 2 !== 0) return;
+          const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
+          const fPulse = 0.16 + 0.10 * Math.sin(t * 5 + ff.ph);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, fx, fy, fz, 0.65, 0.65, fPulse, [0.85, 1.0, 0.42]);
+        });
+      }
+      if (game.golemEvent.phase === 'DORMANT') {
+        const lOrbY = LEVER_POS.y + Math.cos(game.golemEvent.leverAngle) * 0.90;
+        const lOrbX = LEVER_POS.x - Math.sin(game.golemEvent.leverAngle) * 0.90;
+        const lPulse = 0.28 + 0.16 * Math.sin(t * 3.5);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, lOrbX, lOrbY, LEVER_POS.z, 1.25, 1.25, lPulse, [0.22, 0.98, 0.92]);
+      } else if (game.golemEvent.phase !== 'LEVER_PULL') {
+        const vGlow = game.golemEvent.phase === 'AWAKENED' ? (0.35 + 0.12 * Math.sin(t * 2.2)) : 0.62;
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, GOLEM_POS.x, 1.6, GOLEM_POS.z, 4.2, 5.2, vGlow, [0.18, 0.92, 0.90]);
+      }
     }
     const twNow = getTechWindow();
     const inSweet = game.state === 'FISHING' && game.tech.lastInputAt > 0 && game.tech.elapsed >= twNow.min && game.tech.elapsed <= twNow.max;
@@ -6506,18 +7189,30 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (!game.titleScreen && game.rodEquipped && game.player.x <= 4.2 && (game.state === 'IDLE' || game.state === 'CHARGING')) {
+    if (!game.titleScreen && game.rodEquipped && canFishHere() && (game.state === 'IDLE' || game.state === 'CHARGING')) {
       const reachR = game.equippedRod.maxDist;
       const arcTint = game.aim.outOfRange ? [1.0, 0.35, 0.35] : [0.95, 0.82, 0.42];
-      for (let ai = 0; ai <= 15; ai++) {
-        const ang = Math.PI * 0.56 + (ai / 15) * (Math.PI * 0.88);
-        const ax = game.player.x + Math.cos(ang) * reachR;
-        const az = game.player.z + Math.sin(ang) * reachR;
-        if (ax <= 0.05 && ax >= -15.95 && az >= -9.15 && az <= 9.15) {
-          drawMesh(meshes.particle, tex.particle, M.mul(M.tr(ax, 0.06, az), M.mul(M.rx(-Math.PI / 2), M.sc(0.75, 0.75, 1))), 0.62, 0, 0, [0, 0], arcTint);
+      if (isSanctuary()) {
+        const cb = BIOMES.sunken_bell.clampBounds;
+        for (let ai = 0; ai < 24; ai++) {
+          const ang = (ai / 24) * Math.PI * 2;
+          const ax = game.boat.x + Math.cos(ang) * reachR;
+          const az = game.boat.z + Math.sin(ang) * reachR;
+          if (ax <= cb.maxX && ax >= cb.minX && az >= cb.minZ && az <= cb.maxZ) {
+            drawMesh(meshes.particle, tex.particle, M.mul(M.tr(ax, 0.06, az), M.mul(M.rx(-Math.PI / 2), M.sc(0.75, 0.75, 1))), 0.62, 0, 0, [0, 0], arcTint);
+          }
+        }
+      } else {
+        for (let ai = 0; ai <= 15; ai++) {
+          const ang = Math.PI * 0.56 + (ai / 15) * (Math.PI * 0.88);
+          const ax = game.player.x + Math.cos(ang) * reachR;
+          const az = game.player.z + Math.sin(ang) * reachR;
+          if (ax <= 0.05 && ax >= -15.95 && az >= -9.15 && az <= 9.15) {
+            drawMesh(meshes.particle, tex.particle, M.mul(M.tr(ax, 0.06, az), M.mul(M.rx(-Math.PI / 2), M.sc(0.75, 0.75, 1))), 0.62, 0, 0, [0, 0], arcTint);
+          }
         }
       }
-      const nearLever = game.golemEvent.phase === 'DORMANT' && Math.hypot(game.aim.x - LEVER_POS.x, game.aim.z - LEVER_POS.z) < 1.25;
+      const nearLever = !isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.aim.x - LEVER_POS.x, game.aim.z - LEVER_POS.z) < 1.25;
       let tint = game.aim.outOfRange ? [1.0, 0.24, 0.28] : (nearLever ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15]);
       let ringScale = game.aim.outOfRange ? 0.85 : ((nearLever ? 1.12 : 0.92) + Math.sin(t * 5) * 0.06);
       if (game.state === 'CHARGING') {
@@ -6609,17 +7304,20 @@ window.WildApp = window.WildApp || {};
   window.WildApp.Debug = {
     game, SPECIES, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
     RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES, BEHAVIOR_PROFILES, SHOWCASE_POSE_LIMITS,
+    BIOMES, SANCTUARY_DOCK_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
     pressAction, releaseAction, triggerTech, acquireFishFocus, getSpeciesBehavior,
     beginFishStalk, acquireStalkFish, beginEffectiveAttack, triggerFishEscape, triggerFishBackoff,
     hookAndStartFight, updateTechHUD, getShowcasePoseTier, enterShowcase, exitShowcase, rollFishCatch, formatFishWeight,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress, cookCampfireRecipe, setWeather, applyGfxMode,
+    openExpeditionMap, travelToBiome, clampBoatPos, isSanctuary, getWaterRegion, getAimZoneInfo, updateAimReqPower, updateAimZoneHUD,
     computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist,
     initTitleScreen, startGameFromTitle, switchTitleScene,
     grantXp, getRankInfo, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
-    setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); return c; }
+    setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
+    setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; }
   };
 
   loadProgress();
