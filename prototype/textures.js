@@ -930,6 +930,26 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
     }, false);
 
+    const skyDawn = makeTex(64, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, 0, s);
+      gr.addColorStop(0.0, '#26355a');
+      gr.addColorStop(0.36, '#6d5c84');
+      gr.addColorStop(0.68, '#cf7f7a');
+      gr.addColorStop(0.88, '#f4b07e');
+      gr.addColorStop(1.0, '#fde0a6');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }, false);
+
+    const skyDusk = makeTex(64, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, 0, s);
+      gr.addColorStop(0.0, '#1f1c42');
+      gr.addColorStop(0.35, '#69324e');
+      gr.addColorStop(0.66, '#c75434');
+      gr.addColorStop(0.88, '#f08b36');
+      gr.addColorStop(1.0, '#fbc259');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }, false);
+
     const distantHaze = makeTex(64, (g, s) => {
       g.fillStyle = '#785e54'; g.fillRect(0, 0, s, s);
       g.fillStyle = '#665048'; g.fillRect(0, 20, s, 14); g.fillRect(0, 48, s, 16);
@@ -1779,7 +1799,7 @@ window.WildApp = window.WildApp || {};
 
     return {
       sand, ground, runes, wood, water, waterfall, foam, cactus, pine, rust, bucket, lantern,
-      mossRock, skyDay, skyNight, distantHaze, lightShaft, rope,
+      mossRock, skyDay, skyNight, skyDawn, skyDusk, distantHaze, lightShaft, rope,
       techTwitch, techDouble, techDrop, techStopGo,
       heroIdle0: makeHeroSprite('IDLE0'),
       heroIdle1: makeHeroSprite('IDLE1'),

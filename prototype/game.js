@@ -94,8 +94,73 @@ window.WildApp = window.WildApp || {};
     { id: 'ether_broth', name: 'Caldo Real de Éter', icon: '✨', fishId: 'carp', fishName: 'Carpa Dourada', matId: 'ether_salt', matName: 'Sal Cristalino de Éter', desc: '100% foco em Únicos/Lendários + invoca Chuva de Éter por 90s!' }
   ];
 
-  const MAX_ACTIVE_FISH = 11;
-  const NORMAL_FISH_CAP = 10;
+  const MAX_ACTIVE_FISH = 15;
+  const NORMAL_FISH_CAP = 12;
+
+  // ── Ciclo Amanhecer / Dia / Entardecer / Noite ──
+  const TIME_PHASES = ['DAY', 'DUSK', 'NIGHT', 'DAWN'];
+  const TIME_PHASE_INFO = {
+    DAWN:  { icon: '🌅', label: 'Amanhecer',  nightK: 0.25, badgeCls: 'badge-time-dawn',  faunaHint: 'Riscafio, Lambari, Truta e Lúcio de Vidralume muito ativos ao nascer do sol!' },
+    DAY:   { icon: '☀️', label: 'Dia',        nightK: 0.0,  badgeCls: '',                 faunaHint: 'Dourado, Tilápia e espécies solares dominam as corredeiras e o canal central.' },
+    DUSK:  { icon: '🌇', label: 'Entardecer', nightK: 0.55, badgeCls: 'badge-time-dusk',  faunaHint: 'Golden Hour! Coroa de Âmbar, Lúcio de Vidralume, Black Bass e Arraia de Éter mais ativos!' },
+    NIGHT: { icon: '🌙', label: 'Noite',      nightK: 1.0,  badgeCls: 'badge-time-night', faunaHint: 'Enguia-Runa, Pirarucu Couraçado, Bagre e Peixe-Lanterna Abissal emergem sob o luar!' }
+  };
+  // Atmosfera por bioma/fase.
+  const LIGHT_PRESETS = {
+    canyon: {
+      DAY:   { fog: [0.76, 0.56, 0.40], fogRain: [0.48, 0.49, 0.52], sunDir: [0.60, 0.75, 0.40], sun: [1.0, 0.88, 0.68], amb: [0.38, 0.35, 0.37], lantern: [0.15, 0.08, 0.0],  sunX: -0.46, sunY: 0.30, sunTint: [1.0, 1.0, 0.96], cloudTint: [1.0, 0.88, 0.76], waterTint: [1.0, 1.0, 1.0],   distTint: [0.92, 0.80, 0.70], glintTint: [1.0, 0.94, 0.68], shaftTint: [1.0, 0.93, 0.76], shaftAlpha: 0.15, lanternScale: 0.22, nightK: 0.0 },
+      DAWN:  { fog: [0.82, 0.58, 0.62], fogRain: [0.50, 0.48, 0.56], sunDir: [0.76, 0.34, 0.44], sun: [1.0, 0.74, 0.66], amb: [0.37, 0.33, 0.43], lantern: [0.55, 0.34, 0.10], sunX: -0.24, sunY: 0.13, sunTint: [1.0, 0.82, 0.72], cloudTint: [1.0, 0.78, 0.80], waterTint: [1.02, 0.90, 0.94], distTint: [0.84, 0.66, 0.72], glintTint: [1.0, 0.82, 0.78], shaftTint: [1.0, 0.82, 0.74], shaftAlpha: 0.18, lanternScale: 0.48, nightK: 0.25 },
+      DUSK:  { fog: [0.88, 0.47, 0.26], fogRain: [0.52, 0.42, 0.40], sunDir: [0.82, 0.28, 0.42], sun: [1.0, 0.58, 0.28], amb: [0.42, 0.30, 0.30], lantern: [0.76, 0.44, 0.12], sunX: -0.62, sunY: 0.11, sunTint: [1.0, 0.60, 0.26], cloudTint: [1.0, 0.62, 0.38], waterTint: [1.08, 0.82, 0.64], distTint: [0.86, 0.54, 0.40], glintTint: [1.0, 0.70, 0.30], shaftTint: [1.0, 0.68, 0.32], shaftAlpha: 0.25, lanternScale: 0.78, nightK: 0.55 },
+      NIGHT: { fog: [0.06, 0.11, 0.20], fogRain: [0.04, 0.08, 0.15], sunDir: [-0.40, 0.80, 0.30], sun: [0.30, 0.42, 0.64], amb: [0.15, 0.20, 0.30], lantern: [1.0, 0.66, 0.22], sunX: -0.42, sunY: 0.36, sunTint: [0.85, 0.95, 1.0], cloudTint: [0.35, 0.45, 0.72], waterTint: [0.90, 0.95, 1.04], distTint: [0.45, 0.56, 0.76], glintTint: [0.65, 0.92, 1.0], shaftTint: [0.60, 0.80, 1.0],  shaftAlpha: 0.0,  lanternScale: 1.0,  nightK: 1.0 }
+    },
+    sanctuary: {
+      DAY:   { fog: [0.38, 0.49, 0.58], fogRain: [0.28, 0.35, 0.44], sunDir: [0.50, 0.80, 0.35], sun: [0.86, 0.92, 0.96], amb: [0.34, 0.40, 0.46], lantern: [0.22, 0.14, 0.04], sunX: -0.46, sunY: 0.30, sunTint: [1.0, 1.0, 0.96], cloudTint: [1.0, 0.88, 0.76], waterTint: [0.84, 0.98, 1.02], distTint: [0.92, 0.80, 0.70], glintTint: [1.0, 0.94, 0.68], shaftTint: [1.0, 0.93, 0.76], shaftAlpha: 0.0, lanternScale: 0.35, nightK: 0.0 },
+      DAWN:  { fog: [0.54, 0.52, 0.64], fogRain: [0.34, 0.38, 0.48], sunDir: [0.78, 0.38, 0.40], sun: [0.98, 0.78, 0.82], amb: [0.36, 0.38, 0.48], lantern: [0.50, 0.32, 0.10], sunX: -0.24, sunY: 0.13, sunTint: [1.0, 0.82, 0.76], cloudTint: [1.0, 0.78, 0.82], waterTint: [0.90, 0.92, 1.04], distTint: [0.84, 0.66, 0.72], glintTint: [1.0, 0.82, 0.78], shaftTint: [1.0, 0.82, 0.74], shaftAlpha: 0.0, lanternScale: 0.52, nightK: 0.25 },
+      DUSK:  { fog: [0.66, 0.44, 0.38], fogRain: [0.40, 0.36, 0.42], sunDir: [0.80, 0.30, 0.42], sun: [1.0, 0.68, 0.44], amb: [0.38, 0.34, 0.42], lantern: [0.72, 0.46, 0.14], sunX: -0.62, sunY: 0.11, sunTint: [1.0, 0.62, 0.30], cloudTint: [1.0, 0.64, 0.40], waterTint: [0.98, 0.84, 0.76], distTint: [0.86, 0.54, 0.40], glintTint: [1.0, 0.72, 0.34], shaftTint: [1.0, 0.68, 0.32], shaftAlpha: 0.0, lanternScale: 0.75, nightK: 0.55 },
+      NIGHT: { fog: [0.04, 0.09, 0.19], fogRain: [0.03, 0.06, 0.14], sunDir: [-0.35, 0.82, 0.35], sun: [0.28, 0.44, 0.72], amb: [0.16, 0.22, 0.34], lantern: [1.0, 0.72, 0.28], sunX: -0.42, sunY: 0.36, sunTint: [0.85, 0.95, 1.0], cloudTint: [0.35, 0.45, 0.72], waterTint: [0.76, 0.92, 1.05], distTint: [0.45, 0.56, 0.76], glintTint: [0.65, 0.92, 1.0], shaftTint: [0.60, 0.80, 1.0],  shaftAlpha: 0.0, lanternScale: 0.95, nightK: 1.0 }
+    }
+  };
+
+  // ── Micro-habitats do lago ──
+  const MICRO_HABITATS = {
+    canyon: {
+      SHALLOWS: { id: 'SHALLOWS', name: 'Corredeira da Cachoeira', short: 'Corredeira',    icon: '🌊', rect: { minX: -6.2,  maxX: -0.55, minZ: -8.6, maxZ: -2.4 }, hint: 'Águas rasas e oxigenadas — Riscafio & Trutas' },
+      ROCKY:    { id: 'ROCKY',    name: 'Fundo Rochoso do Píer',   short: 'Fundo Rochoso', icon: '🪨', rect: { minX: -6.8,  maxX: -0.55, minZ: 1.2,  maxZ: 8.2 },  hint: 'Leito pedregoso — Cascudo Campanário & Bagres' },
+      ABYSS:    { id: 'ABYSS',    name: 'Abismo das Ruínas',       short: 'Abismo',        icon: '🕳️', rect: { minX: -15.6, maxX: -11.6, minZ: -4.0, maxZ: 5.5 },  hint: 'Fossa funda a oeste — Raia, Coroa de Âmbar & Lendários' },
+      OPEN:     { id: 'OPEN',     name: 'Canal Central',           short: 'Canal Central', icon: '🏞️', rect: { minX: -11.2, maxX: -4.4,  minZ: -4.0, maxZ: 5.0 },  hint: 'Águas abertas — Lúcio de Vidralume & Carpas' }
+    },
+    sanctuary: {
+      SHALLOWS: { id: 'SHALLOWS', name: 'Rasos do Arco Submerso',  short: 'Arco Submerso', icon: '⛩️', rect: { minX: 0.5,   maxX: 11.2,  minZ: -16.2, maxZ: -7.0 }, hint: 'Águas rasas e cristalinas sob o arco' },
+      ROCKY:    { id: 'ROCKY',    name: 'Colunata de Pedra',       short: 'Colunata',      icon: '🏛️', rect: { minX: -21.8, maxX: -14.2, minZ: -14.2, maxZ: 6.2 },  hint: 'Leito de colunas antigas e placas' },
+      ABYSS:    { id: 'ABYSS',    name: 'Fossa do Sino Afogado',   short: 'Fossa do Sino', icon: '🔔', rect: { minX: -15.0, maxX: -4.0,  minZ: -14.2, maxZ: -2.8 }, hint: 'Profundezas ao redor da Torre do Sino' },
+      OPEN:     { id: 'OPEN',     name: 'Bacia do Santuário',      short: 'Bacia',         icon: '🌊', rect: { minX: -13.5, maxX: 12.5,  minZ: -7.0,  maxZ: 12.5 }, hint: 'Águas centrais do santuário' }
+    }
+  };
+  // habitat preferido, multiplicadores de peso por fase e por clima (padrão 1.0)
+  const SPECIES_ECOLOGY = {
+    lambari:               { hab: 'SHALLOWS', phase: { DAWN: 1.5 } },
+    riscafio:              { hab: 'SHALLOWS', phase: { DAWN: 3.0, DUSK: 1.2 }, cue: 'emberGlint',    peakLabel: '🌅 Amanhecer' },
+    trout:                 { hab: 'SHALLOWS', phase: { DAWN: 1.45 }, weather: { RAIN: 1.3 } },
+    tilapia:               { hab: 'SHALLOWS', phase: { DAY: 1.25 } },
+    dorado:                { hab: 'SHALLOWS', phase: { DAY: 1.35 } },
+    sand_trout:            { hab: 'SHALLOWS', phase: { DAY: 1.25, DUSK: 1.2 } },
+    bass:                  { hab: 'ROCKY',    phase: { DUSK: 1.65 }, weather: { RAIN: 1.3 } },
+    cascudo_campanario:    { hab: 'ROCKY',    phase: { DAY: 1.15, NIGHT: 1.35 }, weather: { RAIN: 1.25 }, cue: 'bottomBubbles', peakLabel: '🪨 Fundo Rochoso' },
+    catfish:               { hab: 'ROCKY',    phase: { DUSK: 1.45, NIGHT: 1.8, DAWN: 1.2 }, cue: 'bottomBubbles' },
+    rune_eel:              { hab: 'ROCKY',    phase: { NIGHT: 1.45 } },
+    bronze_nautilus:       { hab: 'ROCKY',    phase: { DUSK: 1.35, NIGHT: 1.2 }, cue: 'bottomBubbles' },
+    carp:                  { hab: 'OPEN',     phase: { DAWN: 1.25, DUSK: 1.3 } },
+    lucio_vidralume:       { hab: 'OPEN',     phase: { DAWN: 1.8, DUSK: 1.9 }, cue: 'prism',         peakLabel: '🌅/🌇 Reflexos' },
+    pirarucu:              { hab: 'OPEN',     phase: { NIGHT: 1.35 } },
+    ether_manta:           { hab: 'OPEN',     phase: { DUSK: 1.45 }, weather: { ETHER_RAIN: 2.4 }, peakLabel: '✨ Chuva de Éter' },
+    raia_veu_cinzento:     { hab: 'ABYSS',    phase: { DAWN: 1.35, DUSK: 1.3, NIGHT: 1.4 }, cue: 'wideSwell', peakLabel: '🕳️ Abismo' },
+    coroa_de_ambar:        { hab: 'ABYSS',    phase: { DUSK: 3.4, DAWN: 1.3 }, weather: { ETHER_RAIN: 2.8 }, cue: 'amber', peakLabel: '🌇 Entardecer / ✨ Éter' },
+    abyss_lantern:         { hab: 'ABYSS',    phase: { NIGHT: 1.4 } },
+    leviathan:             { hab: 'ABYSS',    phase: { DAY: 1.2, DUSK: 1.45 } },
+    stone_guardian:        { hab: 'SHALLOWS', phase: { DAWN: 1.25, NIGHT: 1.25 } },
+    soberano_sino_afogado: { hab: 'ABYSS',    phase: { DUSK: 1.5, NIGHT: 1.8 }, weather: { RAIN: 1.35, ETHER_RAIN: 2.0 }, cue: 'sovereignWake', peakLabel: '🔔 Sino / 🌇🌙' }
+  };
+  const HABITAT_SPAWN_BIAS = 0.78;
 
   const ORDER_POOL = [
     { id: 'any_3', title: 'Abastecer a Forja', desc: 'Capture 3 peixes quaisquer', target: 3, reward: 65, check: () => true },
@@ -304,7 +369,8 @@ window.WildApp = window.WildApp || {};
       moveTarget: null, pendingInteract: null
     },
     biomeTravel: { active: false, target: null, phase: 'IDLE', t: 0 },
-    isNight: false, ps1Filter: true, gfxMode: 'HD_RETRO', planetCurve: 0.00825, showSonar: false, coins: 0, bucket: [],
+    timePhase: 'DAY', lightCur: null, lightSnap: true, waterSigns: [], waterSignT: 0, habitatToastT: 0, lastHabitat: null,
+    ps1Filter: true, gfxMode: 'HD_RETRO', planetCurve: 0.00825, showSonar: false, coins: 0, bucket: [],
     rods: RODS, equippedRod: RODS[0],
     lures: LURES, equippedLure: LURES[1],
     rodEquipped: true,
@@ -448,6 +514,168 @@ window.WildApp = window.WildApp || {};
     savedCam: null,
     camRestoreTimer: 0
   };
+
+  Object.defineProperty(game, 'isNight', {
+    enumerable: true,
+    configurable: true,
+    get() { return game.timePhase === 'NIGHT'; },
+    set(v) {
+      const target = v ? 'NIGHT' : 'DAY';
+      if (game.timePhase !== target) {
+        game.timePhase = target;
+        game.lightSnap = true;
+      }
+      syncTimeBadge();
+    }
+  });
+
+  function getTimePhase() {
+    return TIME_PHASE_INFO[game.timePhase] ? game.timePhase : 'DAY';
+  }
+
+  function getTimePhaseInfo(phase = getTimePhase()) {
+    return TIME_PHASE_INFO[phase] || TIME_PHASE_INFO.DAY;
+  }
+
+  function getTimePhaseBadge() {
+    const info = getTimePhaseInfo();
+    return `${info.icon} ${info.label}`;
+  }
+
+  function getPhaseFaunaHint(phase = getTimePhase()) {
+    return getTimePhaseInfo(phase).faunaHint || '';
+  }
+
+  function syncTimeBadge() {
+    const tb = document.getElementById('timeBadge');
+    if (!tb) return;
+    const tpInfo = getTimePhaseInfo();
+    tb.innerText = `${tpInfo.icon} ${tpInfo.label}`;
+    tb.title = tpInfo.faunaHint;
+    tb.className = `badge${tpInfo.badgeCls ? ' ' + tpInfo.badgeCls : ''}`;
+  }
+
+  function setTimePhase(phase, instant = false) {
+    const next = TIME_PHASE_INFO[phase] ? phase : 'DAY';
+    game.timePhase = next;
+    game.lightSnap = Boolean(instant);
+    syncTimeBadge();
+    return next;
+  }
+
+  function advanceTimePhase() {
+    const idx = TIME_PHASES.indexOf(getTimePhase());
+    const next = TIME_PHASES[(idx + 1) % TIME_PHASES.length];
+    setTimePhase(next, false);
+    return next;
+  }
+
+  function getMicroHabitat(x, z) {
+    const biomeKey = isSanctuary() ? 'sanctuary' : 'canyon';
+    const hb = MICRO_HABITATS[biomeKey];
+    const inRect = (r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+    if (isSanctuary()) {
+      if (Math.hypot(x - BELL_TOWER_POS.x, z - BELL_TOWER_POS.z) < 6.8) return hb.ABYSS;
+      if (inRect(hb.SHALLOWS.rect)) return hb.SHALLOWS;
+      if (inRect(hb.ROCKY.rect)) return hb.ROCKY;
+      return hb.OPEN;
+    }
+    if (inRect(hb.ABYSS.rect)) return hb.ABYSS;
+    if (inRect(hb.SHALLOWS.rect)) return hb.SHALLOWS;
+    if (inRect(hb.ROCKY.rect)) return hb.ROCKY;
+    return hb.OPEN;
+  }
+
+  function getSpeciesEcology(sp) {
+    return SPECIES_ECOLOGY[sp && sp.id] || { hab: 'OPEN' };
+  }
+
+  function getSpeciesTimeWeatherMult(sp) {
+    const eco = getSpeciesEcology(sp);
+    const pm = (eco.phase && eco.phase[getTimePhase()]) || 1.0;
+    const wm = (eco.weather && eco.weather[game.weather.type]) || 1.0;
+    return pm * wm;
+  }
+
+  function getPlayerWaterRef() {
+    if (isSanctuary()) {
+      return !game.rodEquipped ? { x: game.boat.x, z: game.boat.z } : { x: game.aim.x, z: game.aim.z };
+    }
+    if (game.rodEquipped && canFishHere()) {
+      return { x: game.aim.x, z: game.aim.z };
+    }
+    return null;
+  }
+
+  function updateHabitatBadge() {
+    const el = document.getElementById('habitatBadge');
+    if (!el) return;
+    const ref = getPlayerWaterRef();
+    if (!ref) {
+      el.classList.add('hidden');
+      return;
+    }
+    const hab = getMicroHabitat(ref.x, ref.z);
+    if (!hab) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.innerText = `${hab.icon} ${hab.short}`;
+    el.title = `${hab.name} — ${hab.hint}`;
+    el.classList.remove('hidden');
+  }
+
+  function spawnWaterSign(x, z, kind = 'prism', opts = {}) {
+    if (game.waterSigns.length >= 42) game.waterSigns.shift();
+    const life = opts.life || 0.85;
+    game.waterSigns.push({
+      x, z, kind, life, maxLife: life,
+      sz: opts.sz || 0.34,
+      rot: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 2.2,
+      tint: opts.tint || [0.72, 0.94, 1.0],
+      alpha: opts.alpha || 0.85
+    });
+  }
+
+  function updateWaterSigns(dt) {
+    for (let i = 0; i < game.waterSigns.length; i++) {
+      const s = game.waterSigns[i];
+      s.life -= dt;
+      s.rot += s.spin * dt;
+    }
+    game.waterSigns = game.waterSigns.filter(s => s.life > 0);
+    if (game.titleScreen) return;
+    game.waterSignT -= dt;
+    if (game.waterSignT <= 0) {
+      game.waterSignT = 1.8 + Math.random() * 0.8;
+      if (!isSanctuary()) {
+        if (Math.random() < 0.55) {
+          const rk = MICRO_HABITATS.canyon.ROCKY.rect;
+          const bx = rk.minX + Math.random() * (rk.maxX - rk.minX);
+          const bz = rk.minZ + Math.random() * (rk.maxZ - rk.minZ);
+          game.particles.push({
+            x: bx, y: -0.78, z: bz,
+            vx: 0, vy: 0.58 + Math.random() * 0.25, vz: 0,
+            life: 1.8, maxLife: 1.8, bubble: true, drop: true, ph: Math.random() * 6,
+            tint: [0.68, 0.88, 0.96], ringTint: [0.76, 0.94, 0.98]
+          });
+        } else {
+          const ab = MICRO_HABITATS.canyon.ABYSS.rect;
+          const ax = ab.minX + Math.random() * (ab.maxX - ab.minX);
+          const az = ab.minZ + Math.random() * (ab.maxZ - ab.minZ);
+          game.extraRings.push({ x: ax, z: az, life: 0.92, decay: 0.65, scale: 1.25, alpha: 0.44, tint: [0.45, 0.78, 0.95] });
+        }
+      } else {
+        const hb = MICRO_HABITATS.sanctuary.ABYSS.rect;
+        const ax = hb.minX + Math.random() * (hb.maxX - hb.minX);
+        const az = hb.minZ + Math.random() * (hb.maxZ - hb.minZ);
+        if (!isSanctuarySpotBlocked(ax, az, 0.6)) {
+          game.extraRings.push({ x: ax, z: az, life: 0.92, decay: 0.65, scale: 1.25, alpha: 0.44, tint: [0.45, 0.84, 0.96] });
+        }
+      }
+    }
+  }
 
   let camYaw = 0.44, camPitch = 0.38, camDist = 12.6, camTarget = [-2.2, 0.9, -0.8], camPreset = 0, camFov = 50;
   let fpMode = false, lastThirdPreset = 0, fpYaw = 1.38, fpPitch = -0.30;
@@ -787,6 +1015,7 @@ window.WildApp = window.WildApp || {};
         storyStep: game.storyStep,
         claimedMilestones: game.claimedMilestones,
         isNight: game.isNight,
+        timePhase: game.timePhase,
         showSonar: !!game.showSonar,
         upgrades: game.upgrades,
         materials: game.materials,
@@ -828,7 +1057,8 @@ window.WildApp = window.WildApp || {};
       if (Array.isArray(data.claimedMilestones)) {
         game.claimedMilestones = data.claimedMilestones.filter(id => BESTIARY_MILESTONES.some(m => m.id === id));
       }
-      if (typeof data.isNight === 'boolean') game.isNight = data.isNight;
+      if (typeof data.timePhase === 'string' && TIME_PHASE_INFO[data.timePhase]) setTimePhase(data.timePhase, true);
+      else if (typeof data.isNight === 'boolean') setTimePhase(data.isNight ? 'NIGHT' : 'DAY', true);
       if (typeof data.showSonar === 'boolean') game.showSonar = data.showSonar;
       if (game.rankLv >= 2 && data.showSonar === undefined) game.showSonar = true;
       if (data.upgrades && typeof data.upgrades === 'object') {
@@ -931,8 +1161,8 @@ window.WildApp = window.WildApp || {};
     game.rankLv = 1;
     game.storyStep = 0;
     game.claimedMilestones = [];
+    setTimePhase('DAY', true);
     game.bucket = [];
-    game.isNight = false;
     game.upgrades = { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0 };
     game.materials = { coffee_beans: 0, frontier_herbs: 0, ether_salt: 0 };
     game.pantry = {};
@@ -945,6 +1175,8 @@ window.WildApp = window.WildApp || {};
     game.order = { id: STORY_CONTRACTS[0].id, prog: 0, done: false };
     game.golemEvent = { phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0, runeGlow: 0.15, dustTimer: 0 };
     game.legendary = { cooldown: 11 + Math.random() * 8, rippleTimer: 0 };
+    game.waterSigns = [];
+    game.waterSignT = 0;
     game.inHotspot = false;
     if (game.state === 'SHOWCASE') { game.state = 'IDLE'; game.showcase.active = false; }
     spawnFishes(false);
@@ -1128,16 +1360,19 @@ window.WildApp = window.WildApp || {};
       const right = document.createElement('div');
       right.className = 'bestiary-stats';
 
+      const eco = getSpeciesEcology(sp);
+      const habInfo = MICRO_HABITATS.canyon[eco.hab] || MICRO_HABITATS.canyon.OPEN;
+      const ecoTag = `${habInfo.icon} ${habInfo.short}${eco.peakLabel ? ` • ${eco.peakLabel}` : ''}`;
       if (found) {
         const loreLine = sp.lore ? `<div class="rod-meta" style="font-style:italic;opacity:0.86">${sp.lore}</div>` : '';
         const szTag = sp.sizeLabel || 'Recorde';
-        info.innerHTML = `<b>${sp.type === 'LENDÁRIO' ? '👑 ' : ''}${sp.name}</b><span class="rod-meta">${sp.type} • ${sp.zoneHint || ''}</span>${loreLine}${formatBestiarySeqHtml(sp.techOrder)}`;
+        info.innerHTML = `<b>${sp.type === 'LENDÁRIO' ? '👑 ' : ''}${sp.name}</b><span class="rod-meta">${sp.type} • ${sp.zoneHint || ''} • ${ecoTag}</span>${loreLine}${formatBestiarySeqHtml(sp.techOrder)}`;
         right.innerHTML = `<div>${szTag}: <b>${rec.maxCm}cm</b></div><div>${formatFishWeight(rec.maxKg)} • x${rec.count} ${rec.trophy ? '👑' : ''}</div>`;
       } else {
         const sealed = sp.golemOnly && game.golemEvent.phase !== 'AWAKENED';
         const hint = sealed
           ? 'Região selada — desperte o mecanismo antigo próximo à cachoeira...'
-          : `${sp.zoneHint || ''}`;
+          : `${sp.zoneHint || ''}${sp.zoneHint ? ' • ' : ''}${ecoTag}`;
         info.innerHTML = `<b>??? (${sp.type})</b><span class="rod-meta">${hint}</span>${sealed ? '' : formatBestiarySeqHtml(sp.techOrder)}`;
         right.innerText = sp.time === 'NIGHT' ? '🌙 Noite' : (sp.time === 'DAY' ? '☀️ Dia' : '🕒 Dia/Noite');
       }
@@ -1707,17 +1942,18 @@ window.WildApp = window.WildApp || {};
 
   function getBiomeSpeciesWeight(sp) {
     const baseW = sp.spawnWeight || 1;
-    if (!isSanctuary()) return baseW;
+    const timeWeatherMult = getSpeciesTimeWeatherMult(sp);
+    if (!isSanctuary()) return baseW * timeWeatherMult;
     const sanctuaryFocus = {
       soberano_sino_afogado: 2.35, coroa_de_ambar: 2.15, raia_veu_cinzento: 2.0,
       lucio_vidralume: 1.75, cascudo_campanario: 1.6, ether_manta: 1.5,
       bronze_nautilus: 1.45, abyss_lantern: 1.4, riscafio: 1.25
     };
-    return baseW * (sanctuaryFocus[sp.id] || 0.72);
+    return baseW * (sanctuaryFocus[sp.id] || 0.72) * timeWeatherMult;
   }
 
   function getBiomeSpeciesPool(isLeg = false) {
-    const nightNow = game.isNight;
+    const nightNow = getTimePhase() === 'NIGHT';
     return SPECIES.filter(s => {
       if (isLeg) {
         if (s.type !== 'LENDÁRIO') return false;
@@ -1743,60 +1979,56 @@ window.WildApp = window.WildApp || {};
     return false;
   }
 
-  function pickSpawnPoint(visibleBias = false, sp = null) {
-    if (isSanctuary()) {
-      const nz = BIOMES.sunken_bell.normalZone;
-      let minX = nz.minX, maxX = nz.maxX, minZ = nz.minZ, maxZ = nz.maxZ;
-      if (visibleBias) {
+  function isCanyonGolemBlocked(x, z, pad = 0.15) {
+    const gp = LEGEND_ZONES.golem_pool;
+    return x >= gp.minX - pad && x <= gp.maxX + pad && z >= gp.minZ - pad && z <= gp.maxZ + pad;
+  }
+
+  function pickSpawnPoint(visibleBias = false, sp = null, forceHabId = null) {
+    const biomeKey = isSanctuary() ? 'sanctuary' : 'canyon';
+    const habMap = MICRO_HABITATS[biomeKey];
+    const prefHab = forceHabId || (sp ? getSpeciesEcology(sp).hab : 'OPEN');
+    const usePref = forceHabId ? true : (Math.random() < (prefHab === 'ABYSS' ? 0.82 : HABITAT_SPAWN_BIAS));
+    const chosenHabId = (usePref && habMap[prefHab]) ? prefHab : 'OPEN';
+    const nz = isSanctuary() ? BIOMES.sunken_bell.normalZone : NORMAL_ZONE;
+    const chosenRect = (usePref && habMap[chosenHabId] && habMap[chosenHabId].rect)
+      ? habMap[chosenHabId].rect
+      : nz;
+
+    let minX = chosenRect.minX, maxX = chosenRect.maxX;
+    let minZ = chosenRect.minZ, maxZ = chosenRect.maxZ;
+    if (visibleBias && chosenHabId === 'OPEN') {
+      if (isSanctuary()) {
         minX = Math.max(nz.minX, game.boat.x - 9.5);
         maxX = Math.min(nz.maxX, game.boat.x + 9.5);
         minZ = Math.max(nz.minZ, game.boat.z - 9.5);
         maxZ = Math.min(nz.maxZ, game.boat.z + 9.5);
-      } else if (sp && (sp.preferWest || sp.id === 'raia_veu_cinzento')) {
-        minX = -21.5; maxX = -11.5; minZ = -14.5; maxZ = 6.5;
-      } else if (sp && (sp.id === 'coroa_de_ambar' || sp.id === 'lucio_vidralume')) {
-        if (Math.random() < 0.55) {
-          minX = -14.5; maxX = -4.2; minZ = -14.2; maxZ = -3.0;
-        } else {
-          minX = 0.8; maxX = 10.6; minZ = -16.0; maxZ = -7.2;
-        }
+      } else {
+        minX = Math.max(chosenRect.minX, -12.8);
+        maxX = Math.min(chosenRect.maxX, -1.1);
+        minZ = Math.max(chosenRect.minZ, -6.8);
+        maxZ = Math.min(chosenRect.maxZ, 6.8);
       }
-      let bestX = (minX + maxX) * 0.5;
-      let bestZ = (minZ + maxZ) * 0.5;
-      let bestMinD = -1;
-      for (let attempt = 0; attempt < 18; attempt++) {
-        const cx = minX + Math.random() * Math.max(0.5, maxX - minX);
-        const cz = minZ + Math.random() * Math.max(0.5, maxZ - minZ);
-        if (isSanctuarySpotBlocked(cx, cz, 0.7)) continue;
-        let minD = 99;
-        for (let fi = 0; fi < game.fishes.length; fi++) {
-          const d = Math.hypot(cx - game.fishes[fi].x, cz - game.fishes[fi].z);
-          if (d < minD) minD = d;
-        }
-        if (minD > bestMinD) { bestMinD = minD; bestX = cx; bestZ = cz; }
-        if (minD >= 2.8) break;
-      }
-      return { x: bestX, z: bestZ };
     }
-    const minX = visibleBias ? Math.max(NORMAL_ZONE.minX, -12.8) : NORMAL_ZONE.minX;
-    const maxX = visibleBias ? Math.min(NORMAL_ZONE.maxX, -1.1) : NORMAL_ZONE.maxX;
-    const minZ = visibleBias ? Math.max(NORMAL_ZONE.minZ, -6.8) : NORMAL_ZONE.minZ;
-    const maxZ = visibleBias ? Math.min(NORMAL_ZONE.maxZ, 6.8) : NORMAL_ZONE.maxZ;
-    let bestX = minX + Math.random() * (maxX - minX);
-    let bestZ = minZ + Math.random() * (maxZ - minZ);
+
+    let bestX = (minX + maxX) * 0.5;
+    let bestZ = (minZ + maxZ) * 0.5;
     let bestMinD = -1;
-    for (let attempt = 0; attempt < 14; attempt++) {
-      const cx = minX + Math.random() * (maxX - minX);
-      const cz = minZ + Math.random() * (maxZ - minZ);
+    const isLeg = Boolean(sp && sp.type === 'LENDÁRIO');
+    for (let attempt = 0; attempt < 18; attempt++) {
+      const cx = minX + Math.random() * Math.max(0.5, maxX - minX);
+      const cz = minZ + Math.random() * Math.max(0.5, maxZ - minZ);
+      if (isSanctuary() && isSanctuarySpotBlocked(cx, cz, 0.7)) continue;
+      if (!isSanctuary() && !isLeg && isCanyonGolemBlocked(cx, cz, 0.15)) continue;
       let minD = 99;
       for (let fi = 0; fi < game.fishes.length; fi++) {
         const d = Math.hypot(cx - game.fishes[fi].x, cz - game.fishes[fi].z);
         if (d < minD) minD = d;
       }
       if (minD > bestMinD) { bestMinD = minD; bestX = cx; bestZ = cz; }
-      if (minD >= 2.6) break;
+      if (minD >= 2.8) break;
     }
-    return { x: bestX, z: bestZ };
+    return { x: bestX, z: bestZ, habId: chosenHabId, roamZone: { ...chosenRect } };
   }
 
   function pickWeightedSpecies(pool) {
@@ -1815,41 +2047,51 @@ window.WildApp = window.WildApp || {};
     const kept = keepLegendary ? game.fishes.filter(f => f.isLegendary) : [];
     game.fishes = kept;
     const pool = getBiomeSpeciesPool(false);
-    const cap = Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP + (isSanctuary() ? 4 : 0));
-    while (game.fishes.filter(f => !f.isLegendary).length < cap && game.fishes.length < MAX_ACTIVE_FISH) {
-      const sp = pickWeightedSpecies(pool);
-      let pt = pickSpawnPoint(false, sp);
-      if (!isSanctuary() && sp.preferWest) {
-        const alt = pickSpawnPoint(false, sp);
-        if (alt.x < pt.x) pt = alt;
-      }
+    const cap = Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP + (isSanctuary() ? 3 : 0));
+    const seedHabs = ['SHALLOWS', 'ROCKY', 'OPEN', 'ABYSS'];
+    for (let hi = 0; hi < seedHabs.length; hi++) {
+      if (game.fishes.filter(f => !f.isLegendary).length >= cap || game.fishes.length >= MAX_ACTIVE_FISH) break;
+      const hId = seedHabs[hi];
+      const subPool = pool.filter(s => getSpeciesEcology(s).hab === hId);
+      const sp = pickWeightedSpecies(subPool.length ? subPool : pool);
+      const pt = pickSpawnPoint(false, sp, hId);
       game.fishes.push({
         sp, x: pt.x, y: sp.y, z: pt.z,
         dir: Math.random() < 0.5 ? 1 : -1,
         isLegendary: false,
         techOk: false,
-        interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6
+        interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6,
+        habitat: pt.habId, roamZone: pt.roamZone, signTimer: 0.6 + Math.random() * 1.4
+      });
+    }
+    while (game.fishes.filter(f => !f.isLegendary).length < cap && game.fishes.length < MAX_ACTIVE_FISH) {
+      const sp = pickWeightedSpecies(pool);
+      const pt = pickSpawnPoint(false, sp);
+      game.fishes.push({
+        sp, x: pt.x, y: sp.y, z: pt.z,
+        dir: Math.random() < 0.5 ? 1 : -1,
+        isLegendary: false,
+        techOk: false,
+        interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6,
+        habitat: pt.habId, roamZone: pt.roamZone, signTimer: 0.6 + Math.random() * 1.4
       });
     }
   }
 
   function replenishOneFish(visibleBias = true) {
     const normalCount = game.fishes.filter(f => !f.isLegendary).length;
-    const cap = Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP + (isSanctuary() ? 4 : 0));
+    const cap = Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP + (isSanctuary() ? 3 : 0));
     if (normalCount >= cap || game.fishes.length >= MAX_ACTIVE_FISH) return false;
     const pool = getBiomeSpeciesPool(false);
     const sp = pickWeightedSpecies(pool);
-    let pt = pickSpawnPoint(visibleBias, sp);
-    if (!isSanctuary() && sp.preferWest) {
-      const alt = pickSpawnPoint(visibleBias, sp);
-      if (alt.x < pt.x) pt = alt;
-    }
+    const pt = pickSpawnPoint(visibleBias, sp);
     game.fishes.push({
       sp, x: pt.x, y: sp.y, z: pt.z,
       dir: Math.random() < 0.5 ? 1 : -1,
       isLegendary: false,
       techOk: false,
-      interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6
+      interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6,
+      habitat: pt.habId, roamZone: pt.roamZone, signTimer: 0.6 + Math.random() * 1.4
     });
     game.extraRings.push({ x: pt.x, z: pt.z, life: 0.75, decay: 1.1, tint: [0.68, 0.96, 1.0] });
     return true;
@@ -1965,13 +2207,21 @@ window.WildApp = window.WildApp || {};
     }
     const ra = LEGEND_ZONES.ruins_abyss;
     if (x >= ra.minX && x <= ra.maxX && z >= ra.minZ && z <= ra.maxZ) {
-      return { text: '🏛️ Abismo das Ruínas (Zona Ancestral)', cls: 'aim-zone-legend' };
+      return { text: '🕳️ Abismo das Ruínas (Raia, Coroa de Âmbar & Lendários)', cls: 'aim-zone-legend' };
     }
-    return { text: '🏞️ Canal Central do Cânion', cls: '' };
+    const hab = getMicroHabitat(x, z);
+    if (hab && hab.id === 'SHALLOWS') {
+      return { text: '🌊 Corredeira da Cachoeira (Águas Rasas • Riscafio & Trutas)', cls: 'aim-zone-hot' };
+    }
+    if (hab && hab.id === 'ROCKY') {
+      return { text: '🪨 Fundo Rochoso do Píer (Cascudo, Bagre & Fundo)', cls: 'aim-zone-rune' };
+    }
+    return { text: '🏞️ Canal Central (Águas Abertas • Lúcio & Carpas)', cls: '' };
   }
 
   function updateAimZoneHUD() {
     const el = document.getElementById('aimZoneLine');
+    updateHabitatBadge();
     const show = game.rodEquipped && (game.state === 'IDLE' || game.state === 'CHARGING');
     if (!show) {
       el.classList.add('hidden');
@@ -2060,7 +2310,8 @@ window.WildApp = window.WildApp || {};
   }
 
   function updateHUD() {
-    document.getElementById('timeBadge').innerText = game.isNight ? '🌙 Noite' : '☀️ Dia';
+    syncTimeBadge();
+    updateHabitatBadge();
     const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva', ETHER_RAIN: '✨ Chuva de Éter' };
     document.getElementById('weatherBadge').innerText = wMap[game.weather.type] || '🌤️ Limpo';
     const rk = getRankInfo(game.xp);
@@ -2108,7 +2359,7 @@ window.WildApp = window.WildApp || {};
       interactPrompt.innerText = '🤖 [E] Ark (Oficina & Upgrades)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'campfire') {
-      interactPrompt.innerText = '🔥 [E] Fogueira (Vender & Dia/Noite)';
+      interactPrompt.innerText = '🔥 [E] Fogueira (Vender & Horário)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'trophy') {
       interactPrompt.innerText = '🏆 [E] Mural de Troféus (Bestiário)';
@@ -2950,7 +3201,7 @@ window.WildApp = window.WildApp || {};
           `<div class="status-tile"><span class="status-tile-lbl">🪙 Moedas</span><span class="status-tile-val text-amber">${game.coins}</span></div>` +
           `<div class="status-tile"><span class="status-tile-lbl">🪣 Balde</span><span class="status-tile-val text-emerald">${game.bucket.length}/${bMax} ${sellVal > 0 ? `(+🪙${sellVal})` : ''}</span></div>` +
           `<div class="status-tile"><span class="status-tile-lbl">🎣 Equipamento</span><span class="status-tile-val">${game.equippedRod.short} • ${game.equippedLure.icon} ${game.equippedLure.short}</span></div>` +
-          `<div class="status-tile"><span class="status-tile-lbl">🌄 Cânion</span><span class="status-tile-val">${game.isNight ? '🌙 Noite' : '☀️ Dia'} • ${wLbl}</span></div>` +
+          `<div class="status-tile"><span class="status-tile-lbl">🌄 Cânion</span><span class="status-tile-val">${getTimePhaseBadge()} • ${wLbl}</span></div>` +
         `</div>` +
         `<div class="status-order-box ${game.order.done ? 'status-order-ready' : ''}">` +
           (game.order.done
@@ -3039,8 +3290,32 @@ window.WildApp = window.WildApp || {};
   }
 
   function renderCampfireRecipes(listEl, statusSummaryHtml) {
-    document.getElementById('modalBody').innerHTML = statusSummaryHtml +
+    const baseSummary = typeof statusSummaryHtml === 'function' ? statusSummaryHtml() : statusSummaryHtml;
+    const curPhase = getTimePhase();
+    const modalBody = document.getElementById('modalBody');
+    modalBody.innerHTML =
+      baseSummary +
+      `<div class="phase-picker-row"><span style="font-size:11px;opacity:.88">⏳ Aguardar horário:</span>` +
+      ['DAWN', 'DAY', 'DUSK', 'NIGHT'].map(ph => {
+        const inf = TIME_PHASE_INFO[ph];
+        const act = ph === curPhase;
+        return `<button type="button" class="phase-pick-btn${act ? ' is-active' : ''}" data-phase-pick="${ph}"${act ? ' disabled' : ''}>${inf.icon} ${inf.label}</button>`;
+      }).join('') +
+      `</div>` +
       `<div style="margin-top:8px;font-weight:700;color:#fde68a">🍲 Culinária de Acampamento (1 Bônus por Turno):</div>`;
+    modalBody.querySelectorAll('[data-phase-pick]').forEach(btn => {
+      btn.onclick = () => {
+        const ph = btn.getAttribute('data-phase-pick');
+        setTimePhase(ph, false);
+        spawnFishes(true);
+        updateHUD();
+        saveProgress();
+        Audio.playUiBlip(640);
+        const badgeEl = document.getElementById('modalBadge');
+        if (badgeEl) badgeEl.innerText = getTimePhaseBadge().toUpperCase();
+        renderCampfireRecipes(listEl, statusSummaryHtml);
+      };
+    });
     listEl.innerHTML = '';
     listEl.classList.add('modal-list-grid');
     CAMPFIRE_RECIPES.forEach(rec => {
@@ -3083,7 +3358,7 @@ window.WildApp = window.WildApp || {};
     const sum = Math.round(rawSum * getValueMult());
     const cnt = game.bucket.length; game.coins += sum; game.bucket = [];
     game.campBuff = null;
-    game.isNight = !game.isNight; game.state = 'IDLE'; game.reeling = false;
+    advanceTimePhase(); game.state = 'IDLE'; game.reeling = false;
     game.perfectCast = false; game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
     resetTechState();
     Audio.setBattleMusic(false);
@@ -3096,17 +3371,18 @@ window.WildApp = window.WildApp || {};
       spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.45, ROBOT_POS.z, 8, [1.0, 0.88, 0.35], 1.7, 'star');
     } else Audio.playUiBlip();
     spawnFishes(true); updateHUD(); saveProgress();
-    const summaryHtml =
-      (cnt > 0 ? `Vendeu <b>${cnt} peixe(s)</b> por <b>🪙 ${sum}</b> (armazenados na despensa da fogueira)!<br>` : '') +
-      `Descansou na fogueira! O tempo virou para <b>${game.isNight ? '🌙 NOITE (Enguia-Runa e Pirarucu ativos!)' : '☀️ DIA'}</b>.`;
+    const soldPrefix = cnt > 0 ? `Vendeu <b>${cnt} peixe(s)</b> por <b>🪙 ${sum}</b> (armazenados na despensa da fogueira)!<br>` : '';
+    const buildSummaryHtml = () =>
+      soldPrefix +
+      `Descansou na fogueira! O tempo virou para <b>${getTimePhaseBadge()}</b>.<br><span style="opacity:.85">${getPhaseFaunaHint()}</span>`;
     showSimpleModal(
       fromCampfire ? '🔥 Fogueira do Acampamento' : '🏕️ Rancho do Cânion',
-      game.isNight ? '🌙 NOITE' : '☀️ DIA',
-      summaryHtml,
+      getTimePhaseBadge().toUpperCase(),
+      buildSummaryHtml(),
       [{ label: 'Continuar', primary: true, fn: closeModal }]
     );
     document.getElementById('modalCard').classList.add('modal-card-lg');
-    renderCampfireRecipes(document.getElementById('modalList'), summaryHtml);
+    renderCampfireRecipes(document.getElementById('modalList'), buildSummaryHtml);
   }
 
   const titleOverlayEl = document.getElementById('titleOverlay');
@@ -3121,7 +3397,7 @@ window.WildApp = window.WildApp || {};
     titleOverlayEl.classList.toggle('title-theme-night', !!game.isNight);
     titleOverlayEl.classList.toggle('title-theme-day', !game.isNight);
     if (titlePillEl) {
-      titlePillEl.innerText = game.isNight ? '🌙 NOITE NAS RUÍNAS' : '☀️ CÂNION AO AMANHECER';
+      titlePillEl.innerText = game.isNight ? '🌙 NOITE NAS RUÍNAS' : '🌅 CÂNION AO AMANHECER';
     }
     if (btnTitleAudioEl) {
       const unlocked = Audio.isAudioUnlocked && Audio.isAudioUnlocked();
@@ -3149,11 +3425,12 @@ window.WildApp = window.WildApp || {};
 
   function initTitleScreen() {
     game.titleSavedNight = !!game.isNight;
+    game.titleSavedPhase = game.timePhase;
     game.titleScreen = true;
     game.titleTimer = 0;
     game.titleFadePhase = 'IDLE';
     game.titleFadeT = 0;
-    game.isNight = false;
+    setTimePhase('DAWN', true);
     applyTitleCamSnap(false);
     if (appShellEl) appShellEl.classList.add('is-title');
     if (titleOverlayEl) {
@@ -3168,7 +3445,7 @@ window.WildApp = window.WildApp || {};
     if (!game.titleScreen) return;
     game.titleScreen = false;
     game.titleFadePhase = 'IDLE';
-    game.isNight = !!game.titleSavedNight;
+    setTimePhase(game.titleSavedPhase || (game.titleSavedNight ? 'NIGHT' : 'DAY'), true);
     Audio.setTitleMusic(false);
     Audio.initAudio(() => game.isNight);
     if (!silent) Audio.playTitleStartChime();
@@ -3301,6 +3578,9 @@ window.WildApp = window.WildApp || {};
     game.extraRings = [];
     game.particles = [];
     game.trail = [];
+    game.waterSigns = [];
+    game.waterSignT = 0;
+    game.lightSnap = true;
     Audio.setBattleMusic(false);
     Audio.updateCastChargeAudio(false, 0, 'YELLOW');
     Audio.updateLineTensionAudio(false, 0, false, false);
@@ -4725,16 +5005,37 @@ window.WildApp = window.WildApp || {};
         lf.stayTimer -= dt;
         game.legendary.rippleTimer -= dt;
         if (game.legendary.rippleTimer <= 0) {
-          game.legendary.rippleTimer = lf.sp.heavyWake ? 2.6 : 4.2;
-          game.extraRings.push({ x: lf.x, z: lf.z, life: 1.0, decay: 0.7, tint: [0.22, 0.78, 0.88] });
           if (lf.sp.heavyWake) {
-            game.extraRings.push({ x: lf.x + 0.32, z: lf.z - 0.22, life: 1.15, decay: 0.55, tint: [0.35, 0.92, 1.0] });
+            game.legendary.rippleTimer = 2.3;
+            game.extraRings.push({ x: lf.x, z: lf.z, life: 1.12, decay: 0.52, scale: 1.78, alpha: 0.88, tint: [0.22, 0.78, 0.88] });
+            game.extraRings.push({ x: lf.x + 0.34, z: lf.z - 0.24, life: 1.18, decay: 0.50, scale: 1.92, alpha: 0.72, tint: [0.35, 0.92, 1.0] });
+            for (let bi = 0; bi < 2; bi++) {
+              game.particles.push({
+                x: lf.x + (Math.random() - 0.5) * 0.65, y: lf.y + 0.15, z: lf.z + (Math.random() - 0.5) * 0.65,
+                vx: 0, vy: 0.72 + Math.random() * 0.25, vz: 0,
+                life: 1.9, maxLife: 1.9, bubble: true, drop: true, ph: Math.random() * 6,
+                tint: [0.42, 0.92, 0.98], ringTint: [0.48, 0.94, 1.0]
+              });
+            }
+          } else {
+            game.legendary.rippleTimer = 4.2;
+            game.extraRings.push({ x: lf.x, z: lf.z, life: 1.0, decay: 0.7, scale: 1.15, tint: [0.22, 0.78, 0.88] });
+          }
+        }
+        if (lf.sp.id === 'soberano_sino_afogado') {
+          lf.bellEchoTimer = (lf.bellEchoTimer ?? 6.5) - dt;
+          if (lf.bellEchoTimer <= 0) {
+            lf.bellEchoTimer = 10.5 + Math.random() * 3.0;
+            Audio.playMuffledBellEcho(98.0, 2.9, 0.048);
+            game.extraRings.push({ x: lf.x, z: lf.z, life: 1.25, decay: 0.48, scale: 1.95, alpha: 0.9, tint: [0.28, 0.86, 0.98] });
+            game.extraRings.push({ x: lf.x - 0.25, z: lf.z + 0.2, life: 1.08, decay: 0.56, scale: 1.45, alpha: 0.8, tint: [0.92, 0.74, 0.34] });
           }
         }
         if (lf.stayTimer <= 0) {
           game.fishes = game.fishes.filter(f => f !== lf);
-          game.legendary.cooldown = (game.isNight ? 15 : 21) + Math.random() * 14;
-          game.extraRings.push({ x: lf.x, z: lf.z, life: 1.0, decay: 0.75, tint: [0.22, 0.78, 0.88] });
+          const phNow = getTimePhase();
+          game.legendary.cooldown = ((phNow === 'NIGHT' || phNow === 'DUSK') ? 15 : 21) + Math.random() * 14;
+          game.extraRings.push({ x: lf.x, z: lf.z, life: 1.0, decay: 0.75, scale: lf.sp.heavyWake ? 1.55 : 1.0, tint: [0.22, 0.78, 0.88] });
           showBanner('🌫️ A sombra ancestral mergulhou nas profundezas...', 1.8);
         }
       }
@@ -4765,13 +5066,22 @@ window.WildApp = window.WildApp || {};
       game.fishes.push({
         sp, x: sx, y: sp.y, z: sz, dir: Math.random() < 0.5 ? 1 : -1,
         isLegendary: true, fadeAlpha: 0.05, stayTimer: 44 + Math.random() * 16,
+        bellEchoTimer: sp.id === 'soberano_sino_afogado' ? 6.5 : 99,
         techOk: false, interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6
       });
-      game.legendary.rippleTimer = sp.heavyWake ? 2.4 : 3.5;
-      game.extraRings.push({ x: sx, z: sz, life: 1.2, decay: 0.65, tint: [0.22, 0.92, 0.88] });
-      game.extraRings.push({ x: sx + 0.3, z: sz - 0.25, life: 1.0, decay: 0.75, tint: [0.95, 0.88, 0.35] });
-      if (isSanctuary()) Audio.playSunkenBellToll(130.81, 2.8, 0.095);
-      else Audio.playLegendaryStir();
+      game.legendary.rippleTimer = sp.heavyWake ? 2.3 : 3.5;
+      if (sp.id === 'soberano_sino_afogado') {
+        game.extraRings.push({ x: sx, z: sz, life: 1.25, decay: 0.48, scale: 1.65, alpha: 0.9, tint: [0.24, 0.86, 0.98] });
+        game.extraRings.push({ x: sx + 0.32, z: sz - 0.25, life: 1.32, decay: 0.48, scale: 1.95, alpha: 0.85, tint: [0.95, 0.78, 0.34] });
+        game.extraRings.push({ x: sx - 0.28, z: sz + 0.22, life: 1.15, decay: 0.62, scale: 1.30, alpha: 0.8, tint: [0.35, 0.94, 0.98] });
+        if (isSanctuary()) Audio.playSunkenBellToll(110.0, 3.0, 0.095);
+        else Audio.playMuffledBellEcho(98.0, 3.0, 0.055);
+      } else {
+        game.extraRings.push({ x: sx, z: sz, life: 1.2, decay: 0.65, tint: [0.22, 0.92, 0.88] });
+        game.extraRings.push({ x: sx + 0.3, z: sz - 0.25, life: 1.0, decay: 0.75, tint: [0.95, 0.88, 0.35] });
+        if (isSanctuary()) Audio.playSunkenBellToll(130.81, 2.8, 0.095);
+        else Audio.playLegendaryStir();
+      }
       const legBanner = sp.id === 'soberano_sino_afogado'
         ? (isSanctuary() ? '🔔 O Sino Afogado ressoa sob as águas! O Soberano despertou!' : '🔔 Um som grave de sino ecoa do Abismo das Ruínas...')
         : (sp.zone === 'golem_pool'
@@ -5109,15 +5419,25 @@ window.WildApp = window.WildApp || {};
     game.particles.forEach(p => {
       p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt;
       if (p.rain) { /* constant downward fall */ }
+      else if (p.bubble) {
+        p.x += Math.sin(t * 8.5 + (p.ph || 0)) * 0.14 * dt;
+        p.z += Math.cos(t * 7.2 + (p.ph || 0)) * 0.10 * dt;
+        if (p.y >= 0.01 && !p.popped) {
+          p.popped = true;
+          p.life = 0;
+          game.extraRings.push({ x: p.x, z: p.z, life: 0.45, decay: 1.55, scale: 0.34, alpha: 0.62, tint: p.ringTint || [0.76, 0.94, 0.98] });
+        }
+      }
       else if (p.mist) { p.vy *= 0.96; }
       else if (p.ember) { p.vy *= 0.98; }
       else { p.vy -= 7.8 * dt; }
       p.life -= dt;
     });
-    game.particles = game.particles.filter(p => p.life > 0 && p.y > -0.1);
+    game.particles = game.particles.filter(p => p.life > 0 && (p.bubble ? p.y <= 0.08 : p.y > -0.1));
     game.birds.forEach(b => b.angle += b.speed * dt);
 
     if (!isModalOpen()) {
+      updateWaterSigns(dt);
       if (!game.titleScreen) {
         updateWeatherSystem(dt);
         updateLegendarySystem(dt);
@@ -5360,8 +5680,9 @@ window.WildApp = window.WildApp || {};
         const cfg = getBiomeCfg();
         const zone = f.isLegendary
           ? (cfg.legendZones[f.sp.zone] || Object.values(cfg.legendZones)[0])
-          : cfg.normalZone;
+          : (f.roamZone || cfg.normalZone);
         f.x += f.dir * f.sp.speed * 0.30 * dt;
+        f.z += Math.sin(t * 0.48 + f.phase) * 0.14 * dt;
         let sepX = 0, sepZ = 0;
         for (let oi = 0; oi < game.fishes.length; oi++) {
           const of = game.fishes[oi];
@@ -5380,33 +5701,94 @@ window.WildApp = window.WildApp || {};
         if (f.x < zone.minX) { f.x = zone.minX; f.dir = 1; }
         if (f.z > zone.maxZ) f.z = zone.maxZ;
         if (f.z < zone.minZ) f.z = zone.minZ;
+        if (!isSanctuary() && !f.isLegendary && isCanyonGolemBlocked(f.x, f.z, 0.1)) {
+          f.z = Math.max(f.z, LEGEND_ZONES.golem_pool.maxZ + 0.2);
+          f.dir = -f.dir;
+        }
         if (isSanctuary() && isSanctuarySpotBlocked(f.x, f.z, 0.35)) {
           f.x += (-3.5 - f.x) * 0.9 * dt;
           f.z += (-2.0 - f.z) * 0.9 * dt;
           f.dir = -f.dir;
         }
       }
-      // Subtle surface rings vs deep rising sediment bubbles to distinguish swim depth visually
+      // Subtle species-specific water cues & depth indicators
       if (!isModalOpen() && f.y <= 0 && !f.jumping) {
-        if (f.y >= -0.44) {
-          f.depthFxTimer = (f.depthFxTimer ?? (1.5 + Math.random() * 2.5)) - dt;
-          if (f.depthFxTimer <= 0) {
-            f.depthFxTimer = 2.6 + Math.random() * 2.4;
-            game.extraRings.push({ x: f.x, z: f.z, life: 0.48, decay: 1.35, tint: [0.82, 0.96, 1.0] });
-          }
-        } else if (f.y <= -0.88) {
-          f.depthFxTimer = (f.depthFxTimer ?? (1.8 + Math.random() * 2.8)) - dt;
-          if (f.depthFxTimer <= 0) {
-            f.depthFxTimer = f.sp.heavyWake ? (1.6 + Math.random() * 1.4) : (2.8 + Math.random() * 2.6);
-            if (f.sp.heavyWake) {
-              game.extraRings.push({ x: f.x, z: f.z, life: 0.92, decay: 0.72, tint: [0.30, 0.88, 1.0] });
+        const eco = getSpeciesEcology(f.sp);
+        const cue = eco.cue;
+        f.signTimer = (f.signTimer ?? (0.9 + Math.random() * 1.4)) - dt;
+        if (f.signTimer <= 0) {
+          if (cue === 'prism') {
+            f.signTimer = 1.15 + Math.random() * 0.80;
+            const pal = [[0.92, 0.96, 1.0], [0.55, 0.90, 1.0], [0.80, 0.62, 1.0]];
+            const cntP = 2 + (Math.random() < 0.45 ? 1 : 0);
+            for (let i = 0; i < cntP; i++) {
+              spawnWaterSign(f.x + (Math.random() - 0.5) * 0.62, f.z + (Math.random() - 0.5) * 0.62, 'prism', {
+                tint: pal[(i + Math.floor(Math.random() * 3)) % pal.length],
+                sz: 0.28 + Math.random() * 0.16,
+                life: 0.72 + Math.random() * 0.26,
+                alpha: 0.88
+              });
             }
+          } else if (cue === 'bottomBubbles') {
+            f.signTimer = f.sp.id === 'cascudo_campanario' ? (1.15 + Math.random() * 0.65) : (1.40 + Math.random() * 0.70);
+            const cntB = 3 + (Math.random() < 0.35 ? 1 : 0);
+            for (let i = 0; i < cntB; i++) {
+              game.particles.push({
+                x: f.x + (Math.random() - 0.5) * 0.45,
+                y: f.y + 0.12,
+                z: f.z + (Math.random() - 0.5) * 0.45,
+                vx: 0, vy: 0.58 + Math.random() * 0.28, vz: 0,
+                life: 2.0, maxLife: 2.0, bubble: true, drop: true, ph: Math.random() * 6,
+                tint: [0.68, 0.90, 0.98], ringTint: [0.76, 0.94, 0.98]
+              });
+            }
+          } else if (cue === 'amber') {
+            const isPeakAmb = getTimePhase() === 'DUSK' || game.weather.type === 'ETHER_RAIN';
+            f.signTimer = 1.35 + Math.random() * 0.70;
+            for (let i = 0; i < 2; i++) {
+              spawnWaterSign(f.x + (Math.random() - 0.5) * 0.56, f.z + (Math.random() - 0.5) * 0.56, 'amber', {
+                tint: i === 0 ? [1.0, 0.80, 0.32] : [1.0, 0.93, 0.58],
+                sz: (isPeakAmb ? 0.44 : 0.34) + Math.random() * 0.08,
+                life: 0.85 + Math.random() * 0.30,
+                alpha: isPeakAmb ? 0.92 : 0.76
+              });
+            }
+            game.extraRings.push({ x: f.x, z: f.z, life: 0.78, decay: 1.0, scale: 0.78, alpha: 0.62, tint: [1.0, 0.84, 0.36] });
+          } else if (cue === 'emberGlint') {
+            const isDawn = getTimePhase() === 'DAWN';
+            f.signTimer = isDawn ? (0.95 + Math.random() * 0.60) : (1.60 + Math.random() * 0.70);
+            spawnWaterSign(f.x + (Math.random() - 0.5) * 0.32, f.z + (Math.random() - 0.5) * 0.32, 'emberGlint', {
+              tint: [1.0, 0.58, 0.22],
+              sz: isDawn ? 0.36 : 0.26,
+              life: 0.68,
+              alpha: isDawn ? 0.88 : 0.68
+            });
+            game.extraRings.push({ x: f.x, z: f.z, life: 0.48, decay: 1.4, scale: 0.46, alpha: 0.64, tint: [1.0, 0.78, 0.46] });
+          } else if (cue === 'wideSwell') {
+            f.signTimer = 2.3 + Math.random() * 0.9;
+            game.extraRings.push({ x: f.x, z: f.z, life: 1.0, decay: 0.68, scale: 1.38, alpha: 0.46, tint: [0.64, 0.82, 0.96] });
+          } else if (cue === 'sovereignWake') {
+            f.signTimer = 1.9 + Math.random() * 0.9;
+            game.extraRings.push({ x: f.x, z: f.z, life: 1.15, decay: 0.52, scale: 1.72, alpha: 0.84, tint: [0.30, 0.88, 1.0] });
+            game.particles.push({
+              x: f.x + (Math.random() - 0.5) * 0.35, y: f.y + 0.15, z: f.z + (Math.random() - 0.5) * 0.35,
+              vx: 0, vy: 0.72 + Math.random() * 0.28, vz: 0,
+              life: 2.0, maxLife: 2.0, bubble: true, drop: true, ph: Math.random() * 6,
+              tint: [0.35, 0.96, 0.92]
+            });
+          } else if (f.y >= -0.44) {
+            f.signTimer = 2.6 + Math.random() * 2.4;
+            game.extraRings.push({ x: f.x, z: f.z, life: 0.48, decay: 1.35, scale: 0.52, tint: [0.82, 0.96, 1.0] });
+          } else if (f.y <= -0.88) {
+            f.signTimer = 2.8 + Math.random() * 2.6;
             game.particles.push({
               x: f.x + (Math.random() - 0.5) * 0.25, y: f.y + 0.15, z: f.z + (Math.random() - 0.5) * 0.25,
-              vx: 0, vy: 0.95 + Math.random() * 0.4, vz: 0,
-              life: 0.68, maxLife: 0.68, drop: true, ember: true,
+              vx: 0, vy: 0.65 + Math.random() * 0.25, vz: 0,
+              life: 2.0, maxLife: 2.0, bubble: true, drop: true, ph: Math.random() * 6,
               tint: f.isLegendary ? [0.35, 0.96, 0.92] : [0.58, 0.86, 0.96]
             });
+          } else {
+            f.signTimer = 2.8 + Math.random() * 2.0;
           }
         }
       }
@@ -6159,7 +6541,7 @@ window.WildApp = window.WildApp || {};
       } else if (game.titleFadePhase === 'OUT') {
         game.titleFadeT += rawDt;
         if (game.titleFadeT >= 0.52) {
-          game.isNight = !!game.titleTargetNight;
+          setTimePhase(game.titleTargetNight ? 'NIGHT' : 'DAWN', true);
           game.titleTimer = 0;
           game.titleFadePhase = 'IN';
           game.titleFadeT = 0;
@@ -6279,41 +6661,77 @@ window.WildApp = window.WildApp || {};
     }
     camFov += (desiredFov - camFov) * Math.min(1, rawDt * 4.5);
 
+    const phaseNow = getTimePhase();
     const isRain = game.weather.type === 'RAIN';
+    const biomeKey = isSanctuary() ? 'sanctuary' : 'canyon';
+    const pTarget = LIGHT_PRESETS[biomeKey][phaseNow] || LIGHT_PRESETS[biomeKey].DAY;
+    const fogTarget = isRain ? pTarget.fogRain : pTarget.fog;
+    if (!game.lightCur || game.lightCur.biome !== biomeKey || game.lightSnap) {
+      game.lightCur = {
+        biome: biomeKey,
+        fog: [...fogTarget],
+        sunDir: [...pTarget.sunDir],
+        sun: [...pTarget.sun],
+        amb: [...pTarget.amb],
+        lantern: [...pTarget.lantern],
+        sunX: pTarget.sunX,
+        sunY: pTarget.sunY,
+        sunTint: [...pTarget.sunTint],
+        cloudTint: [...pTarget.cloudTint],
+        waterTint: [...pTarget.waterTint],
+        distTint: [...pTarget.distTint],
+        glintTint: [...pTarget.glintTint],
+        shaftTint: [...pTarget.shaftTint],
+        shaftAlpha: pTarget.shaftAlpha,
+        lanternScale: pTarget.lanternScale,
+        nightK: pTarget.nightK
+      };
+      game.lightSnap = false;
+    } else {
+      const lk = Math.min(1, rawDt * 2.4);
+      const lerp3 = (cur, tgt) => {
+        cur[0] += (tgt[0] - cur[0]) * lk;
+        cur[1] += (tgt[1] - cur[1]) * lk;
+        cur[2] += (tgt[2] - cur[2]) * lk;
+      };
+      const lc0 = game.lightCur;
+      lerp3(lc0.fog, fogTarget);
+      lerp3(lc0.sunDir, pTarget.sunDir);
+      lerp3(lc0.sun, pTarget.sun);
+      lerp3(lc0.amb, pTarget.amb);
+      lerp3(lc0.lantern, pTarget.lantern);
+      lerp3(lc0.sunTint, pTarget.sunTint);
+      lerp3(lc0.cloudTint, pTarget.cloudTint);
+      lerp3(lc0.waterTint, pTarget.waterTint);
+      lerp3(lc0.distTint, pTarget.distTint);
+      lerp3(lc0.glintTint, pTarget.glintTint);
+      lerp3(lc0.shaftTint, pTarget.shaftTint);
+      lc0.sunX += (pTarget.sunX - lc0.sunX) * lk;
+      lc0.sunY += (pTarget.sunY - lc0.sunY) * lk;
+      lc0.shaftAlpha += (pTarget.shaftAlpha - lc0.shaftAlpha) * lk;
+      lc0.lanternScale += (pTarget.lanternScale - lc0.lanternScale) * lk;
+      lc0.nightK += (pTarget.nightK - lc0.nightK) * lk;
+    }
+    const lc = game.lightCur;
     const flicker = 0.86 + 0.14 * (Math.sin(t * 13) * 0.6 + Math.sin(t * 29) * 0.4);
     const byC = Math.cos(game.boat.yaw), byS = Math.sin(game.boat.yaw);
     const boatLanternWx = game.boat.x + (-0.22) * byC + (-0.60) * byS;
     const boatLanternWz = game.boat.z - (-0.22) * byS + (-0.60) * byC;
+
+    gl.clearColor(lc.fog[0], lc.fog[1], lc.fog[2], 1);
+    gl.uniform3f(loc.uFogColor, lc.fog[0], lc.fog[1], lc.fog[2]);
+    gl.uniform3f(loc.uSunDir, lc.sunDir[0], lc.sunDir[1], lc.sunDir[2]);
+    gl.uniform3f(loc.uSunColor, lc.sun[0], lc.sun[1], lc.sun[2]);
+    gl.uniform3f(loc.uAmbientColor, lc.amb[0], lc.amb[1], lc.amb[2]);
+    gl.uniform3f(loc.uLanternColor, lc.lantern[0], lc.lantern[1], lc.lantern[2]);
     if (isSanctuary()) {
-      if (game.isNight) {
-        const fR = isRain ? 0.03 : 0.04, fG = isRain ? 0.06 : 0.09, fB = isRain ? 0.14 : 0.19;
-        gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
-        gl.uniform3f(loc.uSunDir, -0.35, 0.82, 0.35); gl.uniform3f(loc.uSunColor, 0.28, 0.44, 0.72);
-        gl.uniform3f(loc.uAmbientColor, 0.16, 0.22, 0.34); gl.uniform3f(loc.uLanternColor, 1.0, 0.72, 0.28);
-      } else {
-        const fR = isRain ? 0.28 : 0.38, fG = isRain ? 0.35 : 0.49, fB = isRain ? 0.44 : 0.58;
-        gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
-        gl.uniform3f(loc.uSunDir, 0.5, 0.8, 0.35); gl.uniform3f(loc.uSunColor, 0.86, 0.92, 0.96);
-        gl.uniform3f(loc.uAmbientColor, 0.34, 0.40, 0.46); gl.uniform3f(loc.uLanternColor, 0.22, 0.14, 0.04);
-      }
       gl.uniform3f(loc.uLanternPos, boatLanternWx, 0.72, boatLanternWz);
-      const dockInt = (game.isNight ? 0.95 : 0.35) * flicker;
+      const dockInt = lc.lanternScale * flicker;
       gl.uniform3f(loc.uCampfirePos, 11.66, 1.78, 9.60);
       gl.uniform3f(loc.uCampfireColor, 1.0 * dockInt, 0.74 * dockInt, 0.26 * dockInt);
     } else {
-      if (game.isNight) {
-        const fR = isRain ? 0.04 : 0.06, fG = isRain ? 0.08 : 0.11, fB = isRain ? 0.15 : 0.20;
-        gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
-        gl.uniform3f(loc.uSunDir,-0.4,0.8,0.3); gl.uniform3f(loc.uSunColor,0.30,0.42,0.64);
-        gl.uniform3f(loc.uAmbientColor,0.15,0.20,0.30); gl.uniform3f(loc.uLanternColor,1.0,0.66,0.22);
-      } else {
-        const fR = isRain ? 0.48 : 0.76, fG = isRain ? 0.49 : 0.56, fB = isRain ? 0.52 : 0.40;
-        gl.clearColor(fR, fG, fB, 1); gl.uniform3f(loc.uFogColor, fR, fG, fB);
-        gl.uniform3f(loc.uSunDir,0.6,0.75,0.4); gl.uniform3f(loc.uSunColor,1.0,0.88,0.68);
-        gl.uniform3f(loc.uAmbientColor,0.38,0.35,0.37); gl.uniform3f(loc.uLanternColor,0.15,0.08,0.0);
-      }
       gl.uniform3f(loc.uLanternPos, 0.65, 1.45, -2.35);
-      const fireInt = (game.isNight ? 1.15 : 0.62) * flicker;
+      const fireInt = (0.50 + lc.lanternScale * 0.65) * flicker;
       gl.uniform3f(loc.uCampfirePos, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.45, CAMPFIRE_POS.z);
       gl.uniform3f(loc.uCampfireColor, 1.0 * fireInt, 0.52 * fireInt, 0.16 * fireInt);
     }
@@ -6377,20 +6795,35 @@ window.WildApp = window.WildApp || {};
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     gl.uniform1f(loc.uPlanetCurve, 0.0);
     gl.uniform1f(loc.uFogStart, 999.0); gl.uniform1f(loc.uFogEnd, 1000.0);
-    drawMesh(meshes.skyDome, game.isNight ? tex.skyNight : tex.skyDay, M.tr(ex, ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1]);
+    const skyTex = phaseNow === 'NIGHT'
+      ? tex.skyNight
+      : (phaseNow === 'DAWN' ? tex.skyDawn : (phaseNow === 'DUSK' ? tex.skyDusk : tex.skyDay));
+    drawMesh(meshes.skyDome, skyTex, M.tr(ex, ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1]);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const skyR = 26.0;
-    if (!game.isNight) {
-      const sunPulse = 6.4 + Math.sin(t * 1.6) * 0.25;
-      drawSkyBill(meshes.skyQuad, tex.sun, ex - 0.46 * skyR, ey + 0.30 * skyR, ez - 0.83 * skyR, sunPulse, sunPulse, 0.95);
+    if (phaseNow !== 'NIGHT') {
+      const sunBase = (phaseNow === 'DAWN' || phaseNow === 'DUSK') ? 7.4 : 6.4;
+      const sunPulse = sunBase + Math.sin(t * 1.6) * 0.25;
+      drawSkyBill(meshes.skyQuad, tex.sun, ex + lc.sunX * skyR, ey + lc.sunY * skyR, ez - 0.83 * skyR, sunPulse, sunPulse, 0.95, lc.sunTint);
+      if (phaseNow === 'DAWN' || phaseNow === 'DUSK') {
+        const starK = phaseNow === 'DUSK' ? 0.42 : 0.28;
+        game.stars.forEach(s => {
+          if (s.elev <= 0.34) return;
+          const stX = ex + Math.sin(s.az) * Math.cos(s.elev) * skyR;
+          const stY = ey + Math.sin(s.elev) * skyR;
+          const stZ = ez + Math.cos(s.az) * Math.cos(s.elev) * skyR;
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * s.spd + s.ph));
+          drawSkyBill(meshes.skyQuad, tex.star, stX, stY, stZ, s.sz * tw * 0.9, s.sz * tw * 0.9, starK * tw, [0.95, 0.94, 1.0]);
+        });
+      }
       game.clouds.forEach(c => {
         const cx = ex + Math.sin(c.angle) * Math.cos(c.elev) * skyR;
         const cy = ey + Math.sin(c.elev) * skyR;
         const cz = ez + Math.cos(c.angle) * Math.cos(c.elev) * skyR;
-        drawSkyBill(meshes.skyQuad, tex.cloud, cx, cy, cz, c.w, c.h, 0.78, [1.0, 0.88, 0.76]);
+        drawSkyBill(meshes.skyQuad, tex.cloud, cx, cy, cz, c.w, c.h, 0.78, lc.cloudTint);
       });
     } else {
-      drawSkyBill(meshes.skyQuad, tex.moon, ex - 0.42 * skyR, ey + 0.36 * skyR, ez - 0.83 * skyR, 4.2, 4.2, 0.95);
+      drawSkyBill(meshes.skyQuad, tex.moon, ex + lc.sunX * skyR, ey + lc.sunY * skyR, ez - 0.83 * skyR, 4.2, 4.2, 0.95);
       game.stars.forEach(s => {
         const stX = ex + Math.sin(s.az) * Math.cos(s.elev) * skyR;
         const stY = ey + Math.sin(s.elev) * skyR;
@@ -6402,7 +6835,7 @@ window.WildApp = window.WildApp || {};
         const cx = ex + Math.sin(c.angle) * Math.cos(c.elev) * skyR;
         const cy = ey + Math.sin(c.elev) * skyR;
         const cz = ez + Math.cos(c.angle) * Math.cos(c.elev) * skyR;
-        drawSkyBill(meshes.skyQuad, tex.cloud, cx, cy, cz, c.w, c.h, 0.42, [0.35, 0.45, 0.72]);
+        drawSkyBill(meshes.skyQuad, tex.cloud, cx, cy, cz, c.w, c.h, 0.42, lc.cloudTint);
       });
     }
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -6418,7 +6851,7 @@ window.WildApp = window.WildApp || {};
     const boatPitch = Math.cos(t * 1.9) * 0.018;
     const crystalTint = game.weather.type === 'ETHER_RAIN'
       ? [1.30, 1.60, 1.85]
-      : (game.isNight ? [1.05, 1.35, 1.65] : [0.85, 1.05, 1.25]);
+      : [0.85 + 0.20 * lc.nightK, 1.05 + 0.30 * lc.nightK, 1.25 + 0.40 * lc.nightK];
     let mountedTrophies = [];
 
     if (isSanctuary()) {
@@ -6429,7 +6862,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.sunkenRunes, tex.runes, id);
       drawMesh(meshes.sunkenCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint);
       drawMesh(meshes.sunkenDockWood, tex.wood, id);
-      drawMesh(meshes.sunkenDockLantern, tex.lantern, id, 1, 0, 0, [0, 0], game.isNight ? [1.18, 0.96, 0.60] : [0.90, 0.85, 0.72]);
+      drawMesh(meshes.sunkenDockLantern, tex.lantern, id, 1, 0, 0, [0, 0], [0.90 + 0.28 * lc.nightK, 0.85 + 0.11 * lc.nightK, 0.72 - 0.12 * lc.nightK]);
       const hasLegBell = game.fishes.some(f => f.isLegendary);
       const bellSway = Math.sin(t * 1.15) * (hasLegBell ? 0.14 : 0.045);
       const bellMat = M.mul(M.tr(BELL_TOWER_POS.x, BELL_TOWER_POS.y, BELL_TOWER_POS.z), M.rz(bellSway));
@@ -6443,11 +6876,11 @@ window.WildApp = window.WildApp || {};
       const oarDip = game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.14 : 0;
       const liveOarMat = M.mul(liveBoatMat, M.rx(oarDip));
       drawMesh(meshes.boatOars, tex.wood, liveOarMat);
-      drawMesh(meshes.boatLantern, tex.lantern, liveBoatMat, 1, 0, 0, [0, 0], game.isNight ? [1.20, 0.96, 0.62] : [0.85, 0.82, 0.74]);
+      drawMesh(meshes.boatLantern, tex.lantern, liveBoatMat, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.82 + 0.14 * lc.nightK, 0.74 - 0.12 * lc.nightK]);
     } else {
       // 1b. Distant Horizon Mesas & Colossal Forgotten Monuments
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 40.0 : 54.0);
-      const distTint = game.isNight ? [0.45, 0.56, 0.76] : [0.92, 0.80, 0.70];
+      const distTint = lc.distTint;
       drawMesh(meshes.horizonMesas, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
       drawMesh(meshes.horizonMonuments, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
       gl.uniform1f(loc.uFogStart, isRain ? 10.5 : 14.0); gl.uniform1f(loc.uFogEnd, isRain ? 30.0 : 40.0);
@@ -6468,7 +6901,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.boatHull, tex.wood, boatMat);
       drawMesh(meshes.boatTrim, tex.ancientBronze, boatMat);
       drawMesh(meshes.boatOars, tex.wood, boatMat);
-      drawMesh(meshes.boatLantern, tex.lantern, boatMat, 1, 0, 0, [0, 0], game.isNight ? [1.15, 0.95, 0.62] : [0.85, 0.80, 0.72]);
+      drawMesh(meshes.boatLantern, tex.lantern, boatMat, 1, 0, 0, [0, 0], [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK]);
       drawMesh(meshes.cacti, tex.cactus, id);
       drawMesh(meshes.trunks, tex.wood, id);
       drawMesh(meshes.leaves, tex.pine, id);
@@ -6520,7 +6953,7 @@ window.WildApp = window.WildApp || {};
       }
       if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
         drawMesh(meshes.arkLanternPost, tex.wood, id);
-        const lGlow = game.isNight ? [1.1, 0.95, 0.65] : [0.55, 0.95, 0.98];
+        const lGlow = lc.nightK > 0.5 ? [1.1, 0.95, 0.65] : [0.55 + 0.35 * lc.nightK, 0.95, 0.98 - 0.18 * lc.nightK];
         drawMesh(meshes.arkLanternOrb, tex.lantern, id, 1, 0, 0, [0, 0], lGlow);
       }
       if (game.rankLv >= 4) {
@@ -6689,7 +7122,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (!game.isNight && !isSanctuary()) {
+    if (phaseNow !== 'NIGHT' && !isSanctuary()) {
       game.birds.forEach(b => {
         const bx = -2.2 + Math.cos(b.angle) * b.r, bz = -5.5 + Math.sin(b.angle) * b.r;
         const flap = 0.6 + 0.4 * Math.abs(Math.sin(t * 7 + b.angle));
@@ -6703,10 +7136,12 @@ window.WildApp = window.WildApp || {};
         const bfTint = bfi % 2 === 0 ? [1, 1, 1] : [0.78, 0.96, 1.0];
         drawMesh(meshes.lureQuad, bfTex, M.mul(M.tr(bfx, bfy, bfz), M.mul(M.ry(Math.atan2(ex - bfx, ez - bfz)), M.sc(0.78, 0.78, 1))), 1, 1, 0, [0, 0], bfTint);
       });
-    } else if (game.isNight && !isSanctuary()) {
-      game.fireflies.forEach(ff => {
+    }
+    if ((phaseNow === 'NIGHT' || phaseNow === 'DUSK') && !isSanctuary()) {
+      game.fireflies.forEach((ff, ffi) => {
+        if (phaseNow === 'DUSK' && ffi % 2 !== 0) return;
         const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
-        const pulse = 0.65 + 0.35 * Math.sin(t * 5 + ff.ph);
+        const pulse = (0.65 + 0.35 * Math.sin(t * 5 + ff.ph)) * (phaseNow === 'DUSK' ? 0.85 : 1.0);
         drawMesh(meshes.particle, tex.firefly, M.mul(M.tr(fx, fy, fz), M.mul(M.ry(Math.atan2(ex - fx, ez - fz)), M.sc(pulse, pulse, 1))), 1, 1);
       });
     }
@@ -7020,10 +7455,11 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.particle, pTex, M.mul(M.tr(p.x, p.y, p.z), M.mul(M.ry(Math.atan2(ex - p.x, ez - p.z)), M.sc(sc, sc, 1))), 1, 1, 0, [0, 0], p.tint || [1, 1, 1]);
     });
 
-    if (!game.isNight) {
+    if (phaseNow !== 'NIGHT') {
+      const moteTint = phaseNow === 'DUSK' ? [1.0, 0.68, 0.30] : (phaseNow === 'DAWN' ? [1.0, 0.76, 0.80] : [1.0, 0.85, 0.62]);
       game.windMotes.forEach(m => {
         const my = m.y + Math.sin(t * 2.2 + m.ph) * 0.25;
-        drawMesh(meshes.particle, tex.particle, M.mul(M.tr(m.x, my, m.z), M.mul(M.ry(Math.atan2(ex - m.x, ez - m.z)), M.sc(0.42, 0.42, 1))), 0.65, 1, 0, [0, 0], [1.0, 0.85, 0.62]);
+        drawMesh(meshes.particle, tex.particle, M.mul(M.tr(m.x, my, m.z), M.mul(M.ry(Math.atan2(ex - m.x, ez - m.z)), M.sc(0.42, 0.42, 1))), 0.65, 1, 0, [0, 0], moteTint);
       });
     }
 
@@ -7059,33 +7495,40 @@ window.WildApp = window.WildApp || {};
     });
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
-    // Water + Shoreline Foam + Water Surface Sun/Moon Glints & Reflections
+    // Water + Shoreline Foam + Water Surface Sun/Moon Glints, Reflections & Species Signs
     if (isSanctuary()) {
-      drawMesh(meshes.sunkenWater, tex.water, id, game.isNight ? 0.56 : 0.60, 0, 0.055, [t * 0.012, -t * 0.032], game.isNight ? [0.76, 0.92, 1.05] : [0.84, 0.98, 1.02], 1);
-      if (game.isNight) {
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.34 * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(11.66, 0.055, 9.60), M.mul(M.rx(-Math.PI / 2), M.sc(2.6, 2.6, 1))), 0.28 * flicker, 0, 0, [0, 0], [1.0, 0.70, 0.24]);
+      drawMesh(meshes.sunkenWater, tex.water, id, phaseNow === 'NIGHT' ? 0.56 : 0.60, 0, 0.055, [t * 0.012, -t * 0.032], lc.waterTint, 1);
+      if (lc.nightK > 0.2) {
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.34 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(11.66, 0.055, 9.60), M.mul(M.rx(-Math.PI / 2), M.sc(2.6, 2.6, 1))), 0.28 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.70, 0.24]);
       }
     } else {
-      drawMesh(meshes.water, tex.water, id, game.isNight ? 0.52 : 0.56, 0, 0.05, [t * 0.015, -t * 0.055], [1, 1, 1], 1);
+      drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.52 : 0.56, 0, 0.05, [t * 0.015, -t * 0.055], lc.waterTint, 1);
       drawMesh(meshes.shoreFoam, tex.foam, id, 0.34 + 0.12 * Math.sin(t * 2.4), 0, 0.02);
-      if (game.isNight) {
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.24 * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
+      if (lc.nightK > 0.2) {
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.24 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
       }
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, -2.2, 0.65, -8.9, 3.6, 2.4, game.isNight ? 0.24 : 0.34, [0.75, 0.96, 1.0]);
-      if (!game.isNight && !isRain) {
-        drawMesh(meshes.lightShaft, tex.lightShaft, id, 0.15 + 0.04 * Math.sin(t * 0.9), 0, 0, [0, 0], [1.0, 0.93, 0.76]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, -2.2, 0.65, -8.9, 3.6, 2.4, 0.24 + 0.10 * (1 - lc.nightK), [0.75, 0.96, 1.0]);
+      if (phaseNow !== 'NIGHT' && !isRain && lc.shaftAlpha > 0.01) {
+        drawMesh(meshes.lightShaft, tex.lightShaft, id, lc.shaftAlpha + 0.04 * Math.sin(t * 0.9), 0, 0, [0, 0], lc.shaftTint);
       }
       game.waterGlints.forEach(g => {
         const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
         if (tw > 0.45) {
           const gs = g.sz * (tw - 0.45) * 2.2;
-          const gTint = game.isNight ? [0.65, 0.92, 1.0] : [1.0, 0.94, 0.68];
-          drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))), tw * 0.85, 0, 0, [0, 0], gTint);
+          drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))), tw * 0.85, 0, 0, [0, 0], lc.glintTint);
         }
       });
     }
+    game.waterSigns.forEach(s => {
+      const u = Math.max(0, Math.min(1, s.life / s.maxLife));
+      const fade = Math.sin(u * Math.PI);
+      if (fade <= 0.02) return;
+      const sTex = s.kind === 'prism' ? tex.starSpark : ((s.kind === 'amber' || s.kind === 'emberGlint') ? tex.glowOrb : tex.star);
+      const sc = s.sz * (0.7 + 0.5 * fade);
+      drawMesh(meshes.skyQuad, sTex, M.mul(M.tr(s.x, 0.058, s.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(s.rot), M.sc(sc, sc, 1)))), fade * s.alpha, 0, 0, [0, 0], s.tint);
+    });
 
     // 3. Cast Lure Trail
     game.trail.forEach(tr => {
@@ -7094,35 +7537,38 @@ window.WildApp = window.WildApp || {};
       drawSkyBill(meshes.skyQuad, tex.glowOrb, tr.x, tr.y, tr.z, sc, sc, kLife * 0.78, tr.tint);
     });
 
-    // 4. Pulsing Rune Halos, Campfire Glow & Night Lantern/Firefly Warmth
+    // 4. Pulsing Rune Halos, Campfire Glow & Night/Dusk Lantern/Firefly Warmth
     const runePulse = 0.28 + 0.14 * Math.sin(t * 3.0);
     if (isSanctuary()) {
       [[-9.5, 2.2, -8.5], [5.5, 5.1, -11.5], [1.6, 2.45, -11.5], [9.4, 2.45, -11.5], [-14.3, 1.5, 10.4]].forEach(([rx0, ry0, rz0]) => {
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.0, game.isNight ? runePulse * 1.45 : runePulse * 0.85, [0.22, 0.94, 0.98]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.0, runePulse * (0.85 + 0.60 * lc.nightK), [0.22, 0.94, 0.98]);
       });
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.66, 1.78, 9.60, 2.0, 2.0, game.isNight ? 0.50 : 0.22, [1.0, 0.72, 0.28]);
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.64 + boatBob, boatLanternWz, 1.55, 1.55, game.isNight ? 0.45 : 0.18, [1.0, 0.76, 0.30]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.66, 1.78, 9.60, 2.0, 2.0, 0.22 + 0.28 * lc.nightK, [1.0, 0.72, 0.28]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.64 + boatBob, boatLanternWz, 1.55, 1.55, 0.18 + 0.27 * lc.nightK, [1.0, 0.76, 0.30]);
     } else {
       [[-11.4, 1.3, -7.2], [-7.7, 0.8, -9.1], [-14.6, 0.6, 3.2]].forEach(([rx0, ry0, rz0]) => {
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, game.isNight ? runePulse * 1.4 : runePulse * 0.75, [0.18, 0.96, 0.92]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, runePulse * (0.75 + 0.65 * lc.nightK), [0.18, 0.96, 0.92]);
       });
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, game.isNight ? 0.48 : 0.24, [1.0, 0.56, 0.18]);
-      if (game.isNight) {
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46, [1.0, 0.72, 0.24]);
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, BOAT_POS.x - 0.22, BOAT_POS.y + 0.64 + boatBob, BOAT_POS.z - 0.60, 1.55, 1.55, 0.42, [1.0, 0.74, 0.28]);
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, 9.15, 1.95, -3.75, 2.35, 2.35, 0.36 * flicker, [1.0, 0.66, 0.24]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, 0.24 + 0.24 * lc.nightK, [1.0, 0.56, 0.18]);
+      if (lc.nightK > 0.2) {
+        const nk = Math.min(1, lc.nightK);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46 * nk, [1.0, 0.72, 0.24]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, BOAT_POS.x - 0.22, BOAT_POS.y + 0.64 + boatBob, BOAT_POS.z - 0.60, 1.55, 1.55, 0.42 * nk, [1.0, 0.74, 0.28]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, 9.15, 1.95, -3.75, 2.35, 2.35, 0.36 * nk * flicker, [1.0, 0.66, 0.24]);
         if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, 7.25, 2.60, -4.08, 2.15, 2.15, 0.44 * flicker, [0.35, 0.96, 0.95]);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, 7.25, 2.60, -4.08, 2.15, 2.15, 0.44 * nk * flicker, [0.35, 0.96, 0.95]);
         }
         if (mountedTrophies.some(tr => tr.isTrophy || tr.isLegendary)) {
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, TROPHY_POS.x, TROPHY_POS.y + 0.92, TROPHY_POS.z, 1.55, 1.55, 0.24, [1.0, 0.86, 0.32]);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, TROPHY_POS.x, TROPHY_POS.y + 0.92, TROPHY_POS.z, 1.55, 1.55, 0.24 * nk, [1.0, 0.86, 0.32]);
         }
-        game.fireflies.forEach((ff, ffi) => {
-          if (ffi % 2 !== 0) return;
-          const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
-          const fPulse = 0.16 + 0.10 * Math.sin(t * 5 + ff.ph);
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, fx, fy, fz, 0.65, 0.65, fPulse, [0.85, 1.0, 0.42]);
-        });
+        if (phaseNow === 'NIGHT' || phaseNow === 'DUSK') {
+          game.fireflies.forEach((ff, ffi) => {
+            if (ffi % 2 !== 0) return;
+            const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
+            const fPulse = (0.16 + 0.10 * Math.sin(t * 5 + ff.ph)) * nk;
+            drawSkyBill(meshes.skyQuad, tex.glowOrb, fx, fy, fz, 0.65, 0.65, fPulse, [0.85, 1.0, 0.42]);
+          });
+        }
       }
       if (game.golemEvent.phase === 'DORMANT') {
         const lOrbY = LEVER_POS.y + Math.cos(game.golemEvent.leverAngle) * 0.90;
@@ -7292,8 +7738,9 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(game.lure.x, 0.10, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(tr, tr, 1))), game.techWave * 0.8, 0, 0, [0, 0], [0.35, 0.98, 0.95]);
     }
     game.extraRings.forEach(r => {
-      const rr = 0.4 + (1 - r.life) * 1.6;
-      drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(r.x, 0.08, r.z), M.mul(M.rx(-Math.PI / 2), M.sc(rr, rr, 1))), r.life * 0.85, 0, 0, [0, 0], r.tint || [1, 1, 1]);
+      const scR = r.scale || 1.0;
+      const rr = Math.max(0.28, 0.4 + (1 - r.life) * 1.6) * scR;
+      drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(r.x, 0.08, r.z), M.mul(M.rx(-Math.PI / 2), M.sc(rr, rr, 1))), Math.min(1, Math.max(0, r.life)) * (r.alpha || 0.85), 0, 0, [0, 0], r.tint || [1, 1, 1]);
     });
     gl.depthMask(true); gl.disable(gl.BLEND);
 
@@ -7304,12 +7751,15 @@ window.WildApp = window.WildApp || {};
   window.WildApp.Debug = {
     game, SPECIES, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
     RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES, BEHAVIOR_PROFILES, SHOWCASE_POSE_LIMITS,
+    TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, SPECIES_ECOLOGY,
     BIOMES, SANCTUARY_DOCK_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
     pressAction, releaseAction, triggerTech, acquireFishFocus, getSpeciesBehavior,
     beginFishStalk, acquireStalkFish, beginEffectiveAttack, triggerFishEscape, triggerFishBackoff,
     hookAndStartFight, updateTechHUD, getShowcasePoseTier, enterShowcase, exitShowcase, rollFishCatch, formatFishWeight,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress, cookCampfireRecipe, setWeather, applyGfxMode,
+    getTimePhase, setTimePhase, advanceTimePhase, getTimePhaseBadge, getMicroHabitat, getSpeciesEcology,
+    getSpeciesTimeWeatherMult, getBiomeSpeciesPool, getBiomeSpeciesWeight, spawnWaterSign, spawnFishes, updateHabitatBadge, updateHUD,
     openExpeditionMap, travelToBiome, clampBoatPos, isSanctuary, getWaterRegion, getAimZoneInfo, updateAimReqPower, updateAimZoneHUD,
     computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist,
     initTitleScreen, startGameFromTitle, switchTitleScene,

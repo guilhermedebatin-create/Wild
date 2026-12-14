@@ -1366,6 +1366,38 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playMuffledBellEcho(freq = 104.0, dur = 3.1, vol = 0.055) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const lpf = audioCtx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(460, now);
+      lpf.frequency.exponentialRampToValueAtTime(150, now + dur);
+      lpf.connect(audioCtx.destination);
+      const emitHit = (startAt, gainScale, hitDur) => {
+        [
+          [1.0, 1.0],
+          [1.98, 0.45],
+          [2.41, 0.25]
+        ].forEach(([ratio, weight]) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq * ratio, startAt);
+          osc.frequency.exponentialRampToValueAtTime(freq * ratio * 0.992, startAt + hitDur);
+          g.gain.setValueAtTime(0.0001, startAt);
+          g.gain.linearRampToValueAtTime(vol * gainScale * weight, startAt + 0.06);
+          g.gain.exponentialRampToValueAtTime(0.0001, startAt + hitDur);
+          osc.connect(g); g.connect(lpf);
+          osc.start(startAt); osc.stop(startAt + hitDur + 0.05);
+        });
+      };
+      emitHit(now, 1.0, dur);
+      emitHit(now + 0.58, 0.44, dur * 0.78);
+    } catch (e) {}
+  }
+
   function playLeverActivate() {
     if (!audioOn || !audioCtx) return;
     try {
@@ -1959,6 +1991,7 @@ window.WildApp = window.WildApp || {};
     playRecordChime,
     playBoatOarStroke,
     playSunkenBellToll,
+    playMuffledBellEcho,
     playLeverActivate,
     playStoneRumble,
     playGolemAwaken,
