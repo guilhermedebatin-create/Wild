@@ -2360,3 +2360,133 @@ button {
   border-color: rgba(148, 163, 184, 0.35);
 }
 
+.campaign-subgoals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.campaign-chip {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  color: #cbd5e1;
+}
+
+.campaign-chip.is-done {
+  background: rgba(6, 78, 59, 0.72);
+  border-color: rgba(52, 211, 153, 0.75);
+  color: #a7f3d0;
+}
+
+.chronicle-arc-hdr {
+  grid-column: 1 / -1;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  margin-top: 2px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(14, 116, 144, 0.45), rgba(15, 23, 42, 0.85));
+  border-left: 3px solid #facc15;
+  color: #fef08a;
+}
+
+.chronicle-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.chronicle-item.is-done {
+  border-color: rgba(52, 211, 153, 0.62);
+  background: linear-gradient(180deg, rgba(6, 78, 59, 0.36), rgba(15, 23, 42, 0.88));
+}
+
+.chronicle-item.is-active {
+  border-color: rgba(250, 204, 21, 0.82);
+  background: linear-gradient(180deg, rgba(120, 53, 15, 0.42), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.18);
+}
+
+.chronicle-item.is-locked {
+  opacity: 0.62;
+}
+
+.chronicle-status {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #e2e8f0;
+}
+
+.clue-scroll-box {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(69, 39, 10, 0.62), rgba(28, 18, 8, 0.85));
+  border: 1px solid rgba(251, 191, 36, 0.58);
+  box-shadow: inset 0 0 10px rgba(250, 204, 21, 0.12);
+}
+
+.clue-scroll-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.clue-scroll-line {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #fef3c7;
+  margin-top: 3px;
+}
+
+.campfire-vesper-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: rgba(30, 58, 95, 0.68);
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  font-size: 11.5px;
+  color: #fef3c7;
+}
+
+.expedition-quest-pill {
+  display: inline-block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(180, 83, 9, 0.85);
+  border: 1px solid #fde047;
+  color: #fef9c3;
+}

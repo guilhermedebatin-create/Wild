@@ -18,6 +18,9 @@ window.WildApp = window.WildApp || {};
   const GOLEM_POS = { x: -9.6, y: 0.14, z: -7.8 };
   const TROPHY_POS = { x: 9.45, y: 1.31, z: 3.35 };
   const BOAT_POS = { x: 0.12, y: 0.08, z: 5.35 };
+  const CARTOGRAPHER_POS = { x: 5.25, y: 1.31, z: 1.75 };
+  const RUIN_CLUE_POS = { x: -14.3, y: 1.15, z: 10.4 };
+  const BELL_CHIME_POS = { x: -9.5, y: 0.85, z: -4.75 };
 
   const BOF_SPAM_SEC = 0.34;
   const BOF_SWEET_MIN = 0.58;
@@ -187,7 +190,31 @@ window.WildApp = window.WildApp || {};
     { id: 'c3_noite',    cap: 3, title: 'Turno Noturno',          desc: 'Descanse na Fogueira e capture 4 peixes à Noite',     target: 4, reward: 220, xp: 150, check: (cd, isNight) => isNight },
     { id: 'c4_grande',   cap: 4, title: 'Escamas de Campeão',     desc: 'Capture 2 espécimes Grande ★ ou Troféu 👑',           target: 2, reward: 280, xp: 190, check: cd => cd.grade === 'Grande ★' || cd.grade === 'Troféu 👑' },
     { id: 'c5_golem',    cap: 5, title: 'Segredo da Cachoeira',   desc: 'Acerte com a isca a alavanca antiga na cachoeira',    target: 1, reward: 360, xp: 240, check: () => false },
-    { id: 'c6_guardiao', cap: 6, title: 'Desafio das Profundezas',desc: 'Capture 2 espécies ÚNICAS ou LENDÁRIAS',              target: 2, reward: 650, xp: 400, check: cd => cd.sp.type === 'ÚNICO' || cd.sp.type === 'LENDÁRIO' }
+    { id: 'c6_guardiao', cap: 6, title: 'Desafio das Profundezas',desc: 'Capture 2 espécies ÚNICAS ou LENDÁRIAS',              target: 2, reward: 650, xp: 400, check: cd => cd.sp.type === 'ÚNICO' || cd.sp.type === 'LENDÁRIO' },
+    {
+      id: 'c7_sonar', cap: 7, arc: 'O Mistério do Sino Afogado', title: 'Ressonância do Cânion',
+      desc: 'Capture 1 Riscafio (Corredeira) e 1 Cascudo Campanário (Fundo Rochoso) para calibrar o sonar do Ark',
+      target: 2, reward: 420, xp: 280, check: () => false,
+      arkIntro: 'Meu sonar captou ecos antigos vindo do oeste! Traga 1 Riscafio da corredeira e 1 Cascudo Campanário do fundo rochoso para calibrar o ressonador.'
+    },
+    {
+      id: 'c8_vidralume', cap: 8, arc: 'O Mistério do Sino Afogado', title: 'Reflexos da Cachoeira',
+      desc: 'Siga os reflexos prismáticos perto da cachoeira e capture 1 Lúcio de Vidralume',
+      target: 1, reward: 520, xp: 340, check: cd => cd.sp.id === 'lucio_vidralume',
+      arkIntro: 'Sonar calibrado! Reflexos prismáticos brilham na névoa perto da cachoeira — lance lá e capture o Lúcio de Vidralume!'
+    },
+    {
+      id: 'c9_ambar', cap: 9, arc: 'O Mistério do Sino Afogado', title: 'Pistas do Cartógrafo',
+      desc: 'Encontre a pista do Cartógrafo (fogueira ao Entardecer/Noite) ou na Estela das Ruínas e capture 1 Coroa de Âmbar',
+      target: 2, reward: 680, xp: 450, check: () => false,
+      arkIntro: 'Um cartógrafo chamado Vesper acampa na fogueira ao Entardecer e à Noite — e há uma estela rúnica no Santuário. Descubra como atrair a Coroa de Âmbar!'
+    },
+    {
+      id: 'c10_soberano', cap: 10, arc: 'O Mistério do Sino Afogado', title: 'O Eco do Sino Afogado',
+      desc: 'Navegue ao Santuário, faça ecoar o Sino Afogado e capture o Soberano do Sino Afogado',
+      target: 2, reward: 1200, xp: 750, check: () => false,
+      arkIntro: 'Todas as pistas levam à Torre do Sino Afogado no Santuário! Acerte o carrilhão de bronze com a isca (ou aproxime o barco e pressione [E]) para invocar o Soberano!'
+    }
   ];
 
   const BESTIARY_MILESTONES = [
@@ -502,6 +529,13 @@ window.WildApp = window.WildApp || {};
       phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0,
       runeGlow: 0.15, dustTimer: 0
     },
+    bellEvent: { phase: 'IDLE', t: 0, swayAmp: 0, cooldown: 0, ringPulseTimer: 0 },
+    campaign: {
+      c7Riscafio: false, c7Cascudo: false, sonarCalibrated: false,
+      c8TrackedGlint: false,
+      vesperMet: false, ruinSteleRead: false, amberClueFound: false, c9AmberCaught: false,
+      bellRung: false, c10SovereignCaught: false, chronicleDone: false
+    },
     birdThief: {
       state: 'IDLE',
       x: -4.8, y: 5.5, z: -3.5,
@@ -650,6 +684,11 @@ window.WildApp = window.WildApp || {};
     if (game.waterSignT <= 0) {
       game.waterSignT = 1.8 + Math.random() * 0.8;
       if (!isSanctuary()) {
+        if (game.order && game.order.id === 'c8_vidralume' && !game.order.done) {
+          const px = -6.8 + Math.random() * 4.0;
+          const pz = -6.2 + Math.random() * 3.8;
+          spawnWaterSign(px, pz, 'prism', { tint: [0.68, 0.90, 1.0], sz: 0.40, life: 1.0, alpha: 0.92 });
+        }
         if (Math.random() < 0.55) {
           const rk = MICRO_HABITATS.canyon.ROCKY.rect;
           const bx = rk.minX + Math.random() * (rk.maxX - rk.minX);
@@ -667,6 +706,10 @@ window.WildApp = window.WildApp || {};
           game.extraRings.push({ x: ax, z: az, life: 0.92, decay: 0.65, scale: 1.25, alpha: 0.44, tint: [0.45, 0.78, 0.95] });
         }
       } else {
+        if (game.order && game.order.id === 'c8_vidralume' && !game.order.done) {
+          const ar = MICRO_HABITATS.sanctuary.SHALLOWS.rect;
+          spawnWaterSign(ar.minX + Math.random() * (ar.maxX - ar.minX), ar.minZ + Math.random() * (ar.maxZ - ar.minZ), 'prism', { tint: [0.68, 0.90, 1.0], sz: 0.40, life: 1.0, alpha: 0.92 });
+        }
         const hb = MICRO_HABITATS.sanctuary.ABYSS.rect;
         const ax = hb.minX + Math.random() * (hb.maxX - hb.minX);
         const az = hb.minZ + Math.random() * (hb.maxZ - hb.minZ);
@@ -1026,6 +1069,7 @@ window.WildApp = window.WildApp || {};
         ownedLures: game.lures.filter(l => l.owned).map(l => l.id),
         equippedLureId: game.equippedLure.id,
         golemAwakened: game.golemEvent.phase === 'AWAKENED',
+        campaign: { ...game.campaign },
         biome: game.biome,
         boatX: game.boat.x,
         boatZ: game.boat.z,
@@ -1097,6 +1141,13 @@ window.WildApp = window.WildApp || {};
           runeGlow: 0.9, dustTimer: 0
         };
       }
+      if (data.campaign && typeof data.campaign === 'object') {
+        Object.keys(game.campaign).forEach(k => {
+          if (typeof data.campaign[k] === 'boolean') game.campaign[k] = data.campaign[k];
+        });
+      }
+      if (game.storyStep >= 7) game.campaign.sonarCalibrated = true;
+      if (game.storyStep >= 10) game.campaign.chronicleDone = true;
       game.biome = (data.biome === 'sunken_bell' || data.biome === 'canyon') ? data.biome : 'canyon';
       if (typeof data.boatX === 'number' && typeof data.boatZ === 'number') {
         const bb = BIOMES.sunken_bell.boatBounds;
@@ -1127,10 +1178,14 @@ window.WildApp = window.WildApp || {};
           done: !!data.order.done
         };
       }
+      if (game.storyStep === 6 && !STORY_CONTRACTS.some(o => o.id === game.order.id)) {
+        game.order = { id: 'c7_sonar', prog: 0, done: false };
+      }
       if (game.order.id === 'c5_golem' && game.golemEvent.phase === 'AWAKENED') {
         game.order.prog = 1;
         game.order.done = true;
       }
+      syncCampaignOrderProgress(null, true);
       if (Array.isArray(data.bucket)) {
         game.bucket = data.bucket.map(b => {
           const sp = SPECIES.find(s => s.id === b.spId);
@@ -1174,6 +1229,13 @@ window.WildApp = window.WildApp || {};
     game.bestiary = {};
     game.order = { id: STORY_CONTRACTS[0].id, prog: 0, done: false };
     game.golemEvent = { phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0, runeGlow: 0.15, dustTimer: 0 };
+    game.bellEvent = { phase: 'IDLE', t: 0, swayAmp: 0, cooldown: 0, ringPulseTimer: 0 };
+    game.campaign = {
+      c7Riscafio: false, c7Cascudo: false, sonarCalibrated: false,
+      c8TrackedGlint: false,
+      vesperMet: false, ruinSteleRead: false, amberClueFound: false, c9AmberCaught: false,
+      bellRung: false, c10SovereignCaught: false, chronicleDone: false
+    };
     game.legendary = { cooldown: 11 + Math.random() * 8, rippleTimer: 0 };
     game.waterSigns = [];
     game.waterSignT = 0;
@@ -1186,6 +1248,241 @@ window.WildApp = window.WildApp || {};
     showBanner('🗑️ Progresso reiniciado!', 1.5);
   }
 
+  function isCartographerPresent() {
+    const ph = getTimePhase();
+    return !isSanctuary() && (ph === 'NIGHT' || ph === 'DUSK');
+  }
+
+  function syncCampaignOrderProgress(cd = null, silent = false) {
+    if (!game.order) return;
+    const def = getCurrentOrderDef();
+    const wasDone = !!game.order.done;
+    if (def.id === 'c7_sonar') {
+      if (cd && cd.sp.id === 'riscafio') game.campaign.c7Riscafio = true;
+      if (cd && cd.sp.id === 'cascudo_campanario') game.campaign.c7Cascudo = true;
+      game.order.prog = (game.campaign.c7Riscafio ? 1 : 0) + (game.campaign.c7Cascudo ? 1 : 0);
+      game.order.done = game.order.prog >= 2;
+    } else if (def.id === 'c9_ambar') {
+      if (cd && cd.sp.id === 'coroa_de_ambar') game.campaign.c9AmberCaught = true;
+      game.order.prog = (game.campaign.amberClueFound ? 1 : 0) + (game.campaign.c9AmberCaught ? 1 : 0);
+      game.order.done = game.order.prog >= 2;
+    } else if (def.id === 'c10_soberano') {
+      if (cd && cd.sp.id === 'soberano_sino_afogado') game.campaign.c10SovereignCaught = true;
+      game.order.prog = (game.campaign.bellRung ? 1 : 0) + (game.campaign.c10SovereignCaught ? 1 : 0);
+      game.order.done = game.order.prog >= 2;
+    }
+    if (!wasDone && game.order.done && !silent) {
+      showBanner(`📜 Contrato Cap.${def.cap} pronto! Resgate com o Ark!`, 2.2);
+    }
+  }
+
+  function discoverAmberClue(source = 'vesper') {
+    const hadBoth = Boolean(game.campaign.vesperMet && game.campaign.ruinSteleRead);
+    if (source === 'vesper') game.campaign.vesperMet = true;
+    else if (source === 'stele') game.campaign.ruinSteleRead = true;
+    game.campaign.amberClueFound = true;
+    const nowBoth = Boolean(game.campaign.vesperMet && game.campaign.ruinSteleRead);
+    if (!hadBoth && nowBoth) {
+      grantXp(50, 'lore');
+      showBanner('📜 Ambas as pistas do Sino Afogado foram reunidas! (+50 XP)', 2.4);
+    }
+    syncCampaignOrderProgress(null, false);
+    saveProgress();
+    updateHUD();
+  }
+
+  function summonSovereignAtBell() {
+    const sovSp = SPECIES.find(s => s.id === 'soberano_sino_afogado');
+    if (!sovSp) return null;
+    game.fishes = game.fishes.filter(f => !f.isLegendary || f.sp.id === 'soberano_sino_afogado');
+    let sx = -5.2, sz = -3.2;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const cx = -6.0 + Math.random() * 1.9;
+      const cz = -4.6 + Math.random() * 2.8;
+      if (!isSanctuarySpotBlocked(cx, cz, 0.55)) {
+        const cl = clampToRiver(cx, cz);
+        sx = cl.x; sz = cl.z;
+        break;
+      }
+    }
+    const existing = game.fishes.find(f => f.isLegendary && f.sp.id === 'soberano_sino_afogado');
+    if (existing) {
+      existing.stayTimer = 95;
+      existing.fadeAlpha = Math.max(0.55, existing.fadeAlpha || 0.55);
+      existing.x = sx; existing.z = sz;
+      existing.interest = Math.max(existing.interest || 0, 0.25);
+      return existing;
+    }
+    if (game.fishes.length >= MAX_ACTIVE_FISH) {
+      const rmIdx = game.fishes.findIndex(f => !f.isLegendary && f !== game.targetFish && f !== game.stalkFish);
+      if (rmIdx >= 0) game.fishes.splice(rmIdx, 1);
+    }
+    const sovFish = {
+      sp: sovSp, x: sx, y: sovSp.y, z: sz, dir: 1,
+      isLegendary: true, fadeAlpha: 0.14, stayTimer: 95,
+      bellEchoTimer: 7.5, techOk: false, interest: 0.25,
+      wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6,
+      habitat: 'ABYSS', roamZone: { ...MICRO_HABITATS.sanctuary.ABYSS.rect }, signTimer: 0.4
+    };
+    game.fishes.push(sovFish);
+    return sovFish;
+  }
+
+  function ringSunkenBell(source = 'cast') {
+    if (!isSanctuary() || game.state === 'FIGHTING' || game.state === 'SHOWCASE' || game.bellEvent.phase !== 'IDLE') return false;
+    const hasSov = game.fishes.some(f => f.isLegendary && f.sp.id === 'soberano_sino_afogado');
+    if (game.bellEvent.cooldown > 0 && hasSov) {
+      Audio.playSunkenBellToll(118.0, 2.2, 0.08);
+      game.bellEvent.swayAmp = 0.22;
+      showBanner('🔔 O Soberano já ronda as águas ao redor da Torre do Sino!', 2.0);
+      return false;
+    }
+    game.savedCam = { yaw: camYaw, pitch: camPitch, dist: camDist, target: [...camTarget] };
+    game.camRestoreTimer = 0;
+    game.state = 'IDLE';
+    game.reeling = false;
+    game.perfectCast = false;
+    game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
+    resetTechState();
+    game.bellEvent = { phase: 'TOLLING', t: 0, swayAmp: 0.44, cooldown: 14, ringPulseTimer: 0 };
+    if (Audio.playBellRitualSummon) Audio.playBellRitualSummon();
+    else Audio.playSunkenBellToll(98.0, 3.6, 0.12);
+    game.shakeTimer = 0.55;
+    game.shakePower = 0.14;
+    flashVignette('#38bdf8', 0.42);
+    triggerImpactFlash('cyan', 0.48);
+    game.extraRings.push({ x: BELL_CHIME_POS.x, z: BELL_CHIME_POS.z, life: 1.35, decay: 0.45, scale: 1.85, alpha: 0.95, tint: [0.98, 0.84, 0.34] });
+    game.extraRings.push({ x: BELL_TOWER_POS.x, z: BELL_TOWER_POS.z, life: 1.45, decay: 0.42, scale: 2.35, alpha: 0.85, tint: [0.28, 0.92, 1.0] });
+    game.extraRings.push({ x: BELL_CHIME_POS.x + 0.3, z: BELL_CHIME_POS.z - 0.3, life: 1.15, decay: 0.56, scale: 1.35, alpha: 0.9, tint: [0.32, 0.98, 0.95] });
+    spawnSplashBurst(BELL_CHIME_POS.x, 0.25, BELL_CHIME_POS.z, 14, [0.35, 0.96, 1.0], 2.8, 'star');
+    summonSovereignAtBell();
+    game.campaign.bellRung = true;
+    syncCampaignOrderProgress(null, false);
+    saveProgress();
+    updateHUD();
+    showBanner('🔔 O SINO AFOGADO ECOOU! O Soberano emergiu das profundezas!', 2.8);
+    return true;
+  }
+
+  function updateBellEvent(dt) {
+    const be = game.bellEvent;
+    if (!be) return;
+    if (be.cooldown > 0) be.cooldown = Math.max(0, be.cooldown - dt);
+    if (be.phase === 'TOLLING') {
+      be.t += dt;
+      be.swayAmp = Math.max(0.05, 0.44 * (1 - be.t / 2.8));
+      be.ringPulseTimer -= dt;
+      if (be.ringPulseTimer <= 0) {
+        be.ringPulseTimer = 0.55;
+        game.extraRings.push({
+          x: BELL_TOWER_POS.x + (Math.random() - 0.5) * 0.8,
+          z: BELL_TOWER_POS.z + (Math.random() - 0.5) * 0.8,
+          life: 1.25, decay: 0.48, scale: 2.05, alpha: 0.88, tint: [0.30, 0.92, 1.0]
+        });
+      }
+      if (be.t >= 2.6) {
+        be.phase = 'IDLE';
+        be.swayAmp = 0;
+        game.camRestoreTimer = 1.4;
+      }
+    }
+  }
+
+  function drawCartographerPortrait() {
+    const c = document.getElementById('modalPortrait');
+    if (!c) return;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 48, 48);
+    g.fillStyle = '#0f172a'; g.fillRect(0, 0, 48, 48);
+    g.fillStyle = '#1e293b';
+    for (let y = 0; y < 48; y += 6) g.fillRect(0, y, 48, 1);
+    // Cloak & map tube behind shoulder
+    g.fillStyle = '#7c2d12'; g.fillRect(34, 24, 7, 22);
+    g.fillStyle = '#d6b47c'; g.fillRect(35, 25, 5, 19);
+    g.fillStyle = '#6b5324'; g.fillRect(7, 30, 32, 18);
+    g.fillStyle = '#8a6c2f'; g.fillRect(9, 32, 26, 14);
+    g.fillStyle = '#1d4ed8'; g.fillRect(12, 27, 22, 6);
+    g.fillStyle = '#60a5fa'; g.fillRect(14, 28, 18, 2);
+    // Bearded face
+    g.fillStyle = '#e8be94'; g.fillRect(15, 13, 18, 15);
+    g.fillStyle = '#78350f'; g.fillRect(15, 22, 18, 6);
+    g.fillStyle = '#0f172a'; g.fillRect(18, 18, 3, 3); g.fillRect(27, 18, 3, 3);
+    // Explorer wide hat & brass goggles
+    g.fillStyle = '#1e293b'; g.fillRect(6, 11, 36, 4);
+    g.fillStyle = '#1e3a5f'; g.fillRect(12, 4, 24, 8);
+    g.fillStyle = '#b45309'; g.fillRect(12, 10, 24, 2);
+    g.fillStyle = '#fbbf24'; g.fillRect(15, 7, 7, 4); g.fillRect(26, 7, 7, 4);
+    g.fillStyle = '#38bdf8'; g.fillRect(17, 8, 3, 2); g.fillRect(28, 8, 3, 2);
+  }
+
+  function openCartographerModal() {
+    discoverAmberClue('vesper');
+    if (Audio.playClueChime) Audio.playClueChime();
+    const btns = [];
+    if (getTimePhase() !== 'DUSK') {
+      btns.push({
+        label: '🌇 Aguardar Entardecer',
+        primary: true,
+        fn: () => {
+          setTimePhase('DUSK', false);
+          spawnFishes(true);
+          saveProgress();
+          updateHUD();
+          closeModal();
+          showBanner('🌇 O Entardecer Dourado caiu sobre Filgaia! Coroa de Âmbar ativa!', 2.2);
+        }
+      });
+    }
+    if (game.storyStep >= 8) {
+      btns.push({
+        label: '⛵ Mapa de Expedição',
+        primary: getTimePhase() === 'DUSK',
+        fn: () => { closeModal(); openExpeditionMap(); }
+      });
+    }
+    btns.push({ label: 'Fechar', fn: closeModal });
+    const html =
+      `<p>"Boas águas, viajante! Sou <b>Vesper</b>, cartógrafo das ruínas de Filgaia. Minhas anotações confirmam os relatos da fogueira..."</p>` +
+      `<div class="clue-scroll-box">` +
+        `<div class="clue-scroll-title">📜 Carta do Cartógrafo — Coroa de Âmbar &amp; Sino Afogado</div>` +
+        `<div class="clue-scroll-line">• <b>Coroa de Âmbar (ÚNICO):</b> emerge ao <b>Entardecer (Golden Hour)</b> ou sob <b>Chuva de Éter</b> nas profundezas do <b>Abismo das Ruínas</b> ou no <b>Arco de Filgaia</b> (Santuário) — prepare-se para <b>3 técnicas</b> de precisão.</div>` +
+        `<div class="clue-scroll-line">• <b>Segredo do Soberano (LENDÁRIO):</b> acerte com a isca ou interaja no <b>Carrilhão do Sino Afogado</b> na Torre Oeste do Santuário para fazê-lo emergir!</div>` +
+      `</div>`;
+    showSimpleModal('🧭 Vesper, o Cartógrafo', 'FOGUEIRA • PISTAS', html, btns, false);
+    drawCartographerPortrait();
+    document.getElementById('modalPortrait').classList.remove('hidden');
+  }
+
+  function inspectRuinStele() {
+    discoverAmberClue('stele');
+    if (Audio.playClueChime) Audio.playClueChime();
+    spawnSplashBurst(RUIN_CLUE_POS.x, 1.35, RUIN_CLUE_POS.z, 12, [0.35, 0.96, 1.0], 2.2, 'star');
+    const btns = [];
+    if (getTimePhase() !== 'DUSK') {
+      btns.push({
+        label: '🌇 Sintonizar Entardecer',
+        primary: true,
+        fn: () => {
+          setTimePhase('DUSK', false);
+          spawnFishes(true);
+          saveProgress();
+          updateHUD();
+          closeModal();
+          showBanner('🌇 Entardecer Dourado sintonizado pela Estela Antiga!', 2.2);
+        }
+      });
+    }
+    btns.push({ label: 'Fechar', fn: closeModal });
+    const html =
+      `<p>Runas de bronze gravadas na pedra submersa vibram suavemente ao toque do barco:</p>` +
+      `<div class="clue-scroll-box">` +
+        `<div class="clue-scroll-title">🏛️ Inscrição do Santuário de Filgaia</div>` +
+        `<div class="clue-scroll-line">"Quando o sol poente tinge o <b>Entardecer</b> de âmbar, ou quando a <b>Chuva de Éter</b> desperta a bacia, a <b>Coroa de Âmbar</b> atravessa o <b>Arco de Pedra</b>."</div>` +
+        `<div class="clue-scroll-line">"Na Torre ao noroeste, faça ressoar o <b>Carrilhão de Bronze</b> diante do sino — e o antigo <b>Soberano do Sino Afogado</b> responderá ao chamado."</div>` +
+      `</div>`;
+    showSimpleModal('🪨 Estela das Ruínas Submersas', 'INSCRIÇÃO ANTIGA', html, btns, false);
+  }
+
   function getCurrentOrderDef() {
     return STORY_CONTRACTS.find(o => o.id === game.order.id)
       || ORDER_POOL.find(o => o.id === game.order.id)
@@ -1194,6 +1491,10 @@ window.WildApp = window.WildApp || {};
 
   function advanceOrderProgress(cd) {
     const def = getCurrentOrderDef();
+    if (def.id === 'c7_sonar' || def.id === 'c9_ambar' || def.id === 'c10_soberano') {
+      syncCampaignOrderProgress(cd, false);
+      return;
+    }
     if (!game.order.done && def.check(cd, game.isNight)) {
       game.order.prog = Math.min(def.target, game.order.prog + 1);
       if (game.order.prog >= def.target) {
@@ -1215,12 +1516,22 @@ window.WildApp = window.WildApp || {};
     const xpGain = def.xp || 60;
     grantXp(xpGain, 'contract');
 
+    if (def.id === 'c7_sonar') {
+      game.campaign.sonarCalibrated = true;
+      game.showSonar = true;
+      if (Audio.playSonarCalibrate) Audio.playSonarCalibrate();
+    } else if (def.id === 'c10_soberano') {
+      game.campaign.chronicleDone = true;
+      triggerImpactFlash('gold', 0.65);
+    }
+
     if (def.cap && game.storyStep < STORY_CONTRACTS.length) {
       game.storyStep = Math.max(game.storyStep + 1, def.cap);
       if (game.storyStep < STORY_CONTRACTS.length) {
         const nextC = STORY_CONTRACTS[game.storyStep];
         const preDone = nextC.id === 'c5_golem' && game.golemEvent.phase === 'AWAKENED';
         game.order = { id: nextC.id, prog: preDone ? 1 : 0, done: preDone };
+        syncCampaignOrderProgress(null, true);
       } else {
         const nextO = ORDER_POOL[0];
         game.order = { id: nextO.id, prog: 0, done: false };
@@ -1232,7 +1543,13 @@ window.WildApp = window.WildApp || {};
     }
     saveProgress();
     updateHUD();
-    showBanner(`🎁 ${def.cap ? `Contrato Cap.${def.cap}` : 'Encomenda'} entregue! +🪙${def.reward} • +${xpGain} XP`, 2.0);
+    if (def.id === 'c7_sonar') {
+      showBanner(`📡 Sonar de Ressonância do Ark Calibrado! +🪙${def.reward} • +${xpGain} XP`, 2.4);
+    } else if (def.id === 'c10_soberano') {
+      showBanner(`👑 CRÔNICA COMPLETA: O Mistério do Sino Afogado! +🪙${def.reward} • +${xpGain} XP`, 2.8);
+    } else {
+      showBanner(`🎁 ${def.cap ? `Contrato Cap.${def.cap}` : 'Encomenda'} entregue! +🪙${def.reward} • +${xpGain} XP`, 2.0);
+    }
   }
 
   function recordBestiary(cd) {
@@ -1530,6 +1847,16 @@ window.WildApp = window.WildApp || {};
         ctx.fillRect(fx + dirStep, fy, 2, 1);
       }
 
+      if (game.campaign && game.campaign.sonarCalibrated && (f.sp.id === 'lucio_vidralume' || f.sp.id === 'coroa_de_ambar' || f.sp.id === 'soberano_sino_afogado')) {
+        ctx.save();
+        ctx.strokeStyle = f.sp.id === 'coroa_de_ambar' ? 'rgba(251, 191, 36, 0.72)' : (f.sp.id === 'lucio_vidralume' ? 'rgba(167, 139, 250, 0.72)' : 'rgba(56, 189, 248, 0.78)');
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(fx, fy, rad + 3.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (f.sp.type === 'LENDÁRIO') {
         const pulseL = 0.55 + 0.35 * Math.sin(performance.now() * 0.006);
         ctx.save();
@@ -1559,6 +1886,20 @@ window.WildApp = window.WildApp || {};
     ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
     ctx.fillRect(cx, 0, 1, ly);
 
+    if (game.campaign && game.campaign.sonarCalibrated) {
+      const rPhase = (performance.now() * 0.0009) % 1;
+      const rRad = 6 + rPhase * 22;
+      ctx.save();
+      ctx.strokeStyle = `rgba(34, 211, 238, ${(0.55 * (1 - rPhase)).toFixed(2)})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, ly, rRad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#22f7e0';
+      ctx.fillRect(w - 6, 3, 4, 4);
+      ctx.restore();
+    }
+
     if (game.tech.level >= 2 || lr.id === 'rune') {
       ctx.fillStyle = (game.tech.level >= 4 || lr.id === 'rune') ? 'rgba(253, 224, 71, 0.36)' : 'rgba(34, 211, 238, 0.34)';
       ctx.beginPath();
@@ -1576,7 +1917,7 @@ window.WildApp = window.WildApp || {};
 
   function updateDepthHUD() {
     if (game.showSonar) {
-      const radarR = 2.45;
+      const radarR = (game.campaign && game.campaign.sonarCalibrated) ? 2.85 : 2.45;
       const lureReg = getWaterRegion(game.lure.x, game.lure.z);
       drawDepthSonar(radarR, lureReg);
     }
@@ -1943,13 +2284,24 @@ window.WildApp = window.WildApp || {};
   function getBiomeSpeciesWeight(sp) {
     const baseW = sp.spawnWeight || 1;
     const timeWeatherMult = getSpeciesTimeWeatherMult(sp);
-    if (!isSanctuary()) return baseW * timeWeatherMult;
+    let storyMult = 1.0;
+    if (game.order && !game.order.done) {
+      if (game.order.id === 'c7_sonar') {
+        if (sp.id === 'riscafio' && !game.campaign.c7Riscafio) storyMult = 1.85;
+        else if (sp.id === 'cascudo_campanario' && !game.campaign.c7Cascudo) storyMult = 1.85;
+      } else if (game.order.id === 'c8_vidralume' && sp.id === 'lucio_vidralume') {
+        storyMult = 2.4;
+      } else if (game.order.id === 'c9_ambar' && game.campaign.amberClueFound && !game.campaign.c9AmberCaught && sp.id === 'coroa_de_ambar') {
+        storyMult = 2.5;
+      }
+    }
+    if (!isSanctuary()) return baseW * timeWeatherMult * storyMult;
     const sanctuaryFocus = {
       soberano_sino_afogado: 2.35, coroa_de_ambar: 2.15, raia_veu_cinzento: 2.0,
       lucio_vidralume: 1.75, cascudo_campanario: 1.6, ether_manta: 1.5,
       bronze_nautilus: 1.45, abyss_lantern: 1.4, riscafio: 1.25
     };
-    return baseW * (sanctuaryFocus[sp.id] || 0.72) * timeWeatherMult;
+    return baseW * (sanctuaryFocus[sp.id] || 0.72) * timeWeatherMult * storyMult;
   }
 
   function getBiomeSpeciesPool(isLeg = false) {
@@ -2147,16 +2499,26 @@ window.WildApp = window.WildApp || {};
   function getActiveInteract() {
     if (game.rodEquipped || game.state !== 'IDLE') return null;
     if (isSanctuary()) {
+      const candsS = [];
       const dDock = Math.hypot(game.boat.x - SANCTUARY_DOCK_POS.x, game.boat.z - SANCTUARY_DOCK_POS.z);
-      if (dDock <= 4.35) return 'expedition_dock';
-      return null;
+      const dBellTower = Math.hypot(game.boat.x - BELL_TOWER_POS.x, game.boat.z - BELL_TOWER_POS.z);
+      const dBellChime = Math.hypot(game.boat.x - BELL_CHIME_POS.x, game.boat.z - BELL_CHIME_POS.z);
+      const dStele = Math.hypot(game.boat.x - RUIN_CLUE_POS.x, game.boat.z - RUIN_CLUE_POS.z);
+      if (dDock <= 4.35) candsS.push({ id: 'expedition_dock', score: dDock });
+      if (dBellTower <= 6.4 || dBellChime <= 3.6) candsS.push({ id: 'bell_chime', score: Math.min(dBellChime, dBellTower - 2.0) });
+      if (dStele <= 5.4) candsS.push({ id: 'ruin_stele', score: dStele - 0.1 });
+      if (!candsS.length) return null;
+      candsS.sort((a, b) => a.score - b.score);
+      return candsS[0].id;
     }
     const dRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
+    const dCarto = isCartographerPresent() ? Math.hypot(game.player.x - CARTOGRAPHER_POS.x, game.player.z - CARTOGRAPHER_POS.z) : 999;
     const dFire = Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z);
     const dTrophy = Math.hypot(game.player.x - TROPHY_POS.x, game.player.z - TROPHY_POS.z);
     const dBoat = Math.hypot(game.player.x - BOAT_POS.x, game.player.z - BOAT_POS.z);
     const cands = [];
     if (dRobot < 2.9) cands.push({ id: 'robot', score: dRobot - 0.3 });
+    if (dCarto < 2.5) cands.push({ id: 'cartographer', score: dCarto - 0.25 });
     if (dFire < 2.6) cands.push({ id: 'campfire', score: dFire });
     if (dTrophy < 2.25) cands.push({ id: 'trophy', score: dTrophy - 0.15 });
     if (dBoat < 1.95) cands.push({ id: 'boat', score: dBoat - 0.10 });
@@ -2180,6 +2542,9 @@ window.WildApp = window.WildApp || {};
     if (isSanctuary()) {
       if (game.hotspot.active && Math.hypot(x - game.hotspot.x, z - game.hotspot.z) < 1.55) {
         return { text: '🫧 Cardume de Bolhas (Bônus Troféu)', cls: 'aim-zone-hot' };
+      }
+      if (Math.hypot(x - BELL_CHIME_POS.x, z - BELL_CHIME_POS.z) < 1.75) {
+        return { text: '🔔 Carrilhão do Sino Afogado (Acerte c/ Isca p/ Invocar!)', cls: 'aim-zone-legend' };
       }
       const reg = getWaterRegion(x, z);
       if (reg === 'drowned_belfry') {
@@ -2210,6 +2575,9 @@ window.WildApp = window.WildApp || {};
       return { text: '🕳️ Abismo das Ruínas (Raia, Coroa de Âmbar & Lendários)', cls: 'aim-zone-legend' };
     }
     const hab = getMicroHabitat(x, z);
+    if (game.order && game.order.id === 'c8_vidralume' && !game.order.done && x >= -7.4 && x <= -2.0 && z >= -6.8 && z <= -2.0) {
+      return { text: '✨ Reflexos Prismáticos da Cachoeira (Lúcio de Vidralume)', cls: 'aim-zone-rune' };
+    }
     if (hab && hab.id === 'SHALLOWS') {
       return { text: '🌊 Corredeira da Cachoeira (Águas Rasas • Riscafio & Trutas)', cls: 'aim-zone-hot' };
     }
@@ -2358,6 +2726,9 @@ window.WildApp = window.WildApp || {};
     if (near === 'robot') {
       interactPrompt.innerText = '🤖 [E] Ark (Oficina & Upgrades)';
       interactPrompt.classList.remove('hidden');
+    } else if (near === 'cartographer') {
+      interactPrompt.innerText = '🧭 [E] Vesper (Cartógrafo & Pistas)';
+      interactPrompt.classList.remove('hidden');
     } else if (near === 'campfire') {
       interactPrompt.innerText = '🔥 [E] Fogueira (Vender & Horário)';
       interactPrompt.classList.remove('hidden');
@@ -2370,6 +2741,12 @@ window.WildApp = window.WildApp || {};
       interactPrompt.classList.remove('hidden');
     } else if (near === 'expedition_dock') {
       interactPrompt.innerText = '⛵ [E] Ancoradouro (Mapa / Voltar ao Cânion)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'bell_chime') {
+      interactPrompt.innerText = '🔔 [E] Tocar Sino Afogado (Invocar Soberano)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'ruin_stele') {
+      interactPrompt.innerText = '🪨 [E] Inspecionar Estela das Ruínas';
       interactPrompt.classList.remove('hidden');
     } else {
       interactPrompt.classList.add('hidden');
@@ -2674,9 +3051,10 @@ window.WildApp = window.WildApp || {};
     x = p.x; z = p.z;
 
     const mvx = nx - px, mvz = nz - pz, mvLen = Math.hypot(mvx, mvz);
+    const dynamicObs = isCartographerPresent() ? [...PLAYER_OBSTACLES, [CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.z, 0.48]] : PLAYER_OBSTACLES;
     for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < PLAYER_OBSTACLES.length; i++) {
-        const [ox, oz, rad] = PLAYER_OBSTACLES[i];
+      for (let i = 0; i < dynamicObs.length; i++) {
+        const [ox, oz, rad] = dynamicObs[i];
         const dx = x - ox, dz = z - oz;
         const dist = Math.hypot(dx, dz);
         if (dist >= rad) continue;
@@ -2762,8 +3140,17 @@ window.WildApp = window.WildApp || {};
     const ray = getCamRay(clientX, clientY);
     if (isSanctuary()) {
       const tDock = raySphere(ray, SANCTUARY_DOCK_POS.x, 1.0, SANCTUARY_DOCK_POS.z, 2.75);
-      if (tDock !== null && tDock < 65) {
-        return { hitType: 'expedition_dock', x: 9.2, z: 10.6 };
+      const tChime = raySphere(ray, BELL_CHIME_POS.x, 1.0, BELL_CHIME_POS.z, 1.55);
+      const tTower = raySphere(ray, BELL_TOWER_POS.x, 2.2, BELL_TOWER_POS.z, 2.8);
+      const tBell = (tChime !== null && (tTower === null || tChime <= tTower)) ? tChime : tTower;
+      const tStele = raySphere(ray, RUIN_CLUE_POS.x, 1.15, RUIN_CLUE_POS.z, 1.85);
+      const sancHits = [];
+      if (tDock !== null && tDock < 65) sancHits.push({ t: tDock, res: { hitType: 'expedition_dock', x: 9.2, z: 10.6 } });
+      if (tBell !== null && tBell < 65) sancHits.push({ t: tBell, res: { hitType: 'bell_chime', x: -7.8, z: -2.8 } });
+      if (tStele !== null && tStele < 65) sancHits.push({ t: tStele, res: { hitType: 'ruin_stele', x: -10.6, z: 7.2 } });
+      if (sancHits.length) {
+        sancHits.sort((a, b) => a.t - b.t);
+        return sancHits[0].res;
       }
       if (ray.dy < -0.03) {
         const tw = (0.08 - ray.ey) / ray.dy;
@@ -2779,21 +3166,19 @@ window.WildApp = window.WildApp || {};
       return null;
     }
     const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95);
+    const tCarto = isCartographerPresent() ? raySphere(ray, CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.85, CARTOGRAPHER_POS.z, 0.85) : null;
     const tFire = raySphere(ray, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.35, CAMPFIRE_POS.z, 0.85);
     const tTrophy = raySphere(ray, TROPHY_POS.x, TROPHY_POS.y + 0.85, TROPHY_POS.z, 0.90);
     const tBoat = raySphere(ray, BOAT_POS.x, BOAT_POS.y + 0.32, BOAT_POS.z, 0.95);
-    const minHit = (a, b) => (a !== null && (b === null || a <= b));
-    if (minHit(tRobot, tFire) && minHit(tRobot, tTrophy) && minHit(tRobot, tBoat)) {
-      return { hitType: 'robot', x: ROBOT_POS.x - 1.05, z: ROBOT_POS.z + 0.45 };
-    }
-    if (minHit(tFire, tTrophy) && minHit(tFire, tBoat)) {
-      return { hitType: 'campfire', x: CAMPFIRE_POS.x - 1.15, z: CAMPFIRE_POS.z };
-    }
-    if (minHit(tTrophy, tBoat)) {
-      return { hitType: 'trophy', x: TROPHY_POS.x - 1.05, z: TROPHY_POS.z + 0.45 };
-    }
-    if (tBoat !== null) {
-      return { hitType: 'boat', x: BOAT_POS.x + 0.05, z: BOAT_POS.z };
+    const campHits = [];
+    if (tRobot !== null) campHits.push({ t: tRobot, res: { hitType: 'robot', x: ROBOT_POS.x - 1.05, z: ROBOT_POS.z + 0.45 } });
+    if (tCarto !== null) campHits.push({ t: tCarto, res: { hitType: 'cartographer', x: CARTOGRAPHER_POS.x - 0.85, z: CARTOGRAPHER_POS.z + 0.35 } });
+    if (tFire !== null) campHits.push({ t: tFire, res: { hitType: 'campfire', x: CAMPFIRE_POS.x - 1.15, z: CAMPFIRE_POS.z } });
+    if (tTrophy !== null) campHits.push({ t: tTrophy, res: { hitType: 'trophy', x: TROPHY_POS.x - 1.05, z: TROPHY_POS.z + 0.45 } });
+    if (tBoat !== null) campHits.push({ t: tBoat, res: { hitType: 'boat', x: BOAT_POS.x + 0.05, z: BOAT_POS.z } });
+    if (campHits.length) {
+      campHits.sort((a, b) => a.t - b.t);
+      return campHits[0].res;
     }
     let best = null, bestT = Infinity;
     const consider = (tHit, hit) => { if (tHit > 0 && tHit < 65 && tHit < bestT) { bestT = tHit; best = hit; } };
@@ -2983,6 +3368,25 @@ window.WildApp = window.WildApp || {};
     });
   }
 
+  function getOrderSubgoalsHtml(oDef) {
+    if (!oDef) return '';
+    const c = game.campaign || {};
+    const chip = (done, lbl) => `<span class="campaign-chip ${done ? 'is-done' : ''}">${done ? '✓' : '○'} ${lbl}</span>`;
+    if (oDef.id === 'c7_sonar') {
+      return `<div class="campaign-subgoals">${chip(c.c7Riscafio, 'Riscafio (Corredeira)')}${chip(c.c7Cascudo, 'Cascudo Campanário (Fundo)')}</div>`;
+    }
+    if (oDef.id === 'c8_vidralume') {
+      return `<div class="campaign-subgoals">${chip(c.c8TrackedGlint, 'Reflexos da Cachoeira')}${chip(game.order.done, 'Lúcio de Vidralume')}</div>`;
+    }
+    if (oDef.id === 'c9_ambar') {
+      return `<div class="campaign-subgoals">${chip(c.amberClueFound, 'Pista (Vesper ou Estela)')}${chip(c.c9AmberCaught, 'Coroa de Âmbar')}</div>`;
+    }
+    if (oDef.id === 'c10_soberano') {
+      return `<div class="campaign-subgoals">${chip(c.bellRung, 'Tocar Sino Afogado')}${chip(c.c10SovereignCaught, 'Soberano do Sino Afogado')}</div>`;
+    }
+    return '';
+  }
+
   function openRobotShop(tab = game.shopTab || 'upgrades', silent = false) {
     game.shopTab = tab;
     if (!silent) {
@@ -3001,10 +3405,13 @@ window.WildApp = window.WildApp || {};
     const orderIconHtml = orderFa ? `<img src="${orderFa.iconUrl}" class="pixelated" style="width:18px;height:18px;vertical-align:middle;margin-right:4px" alt="" />` : '';
     const capTag = oDef.cap ? `Contrato Cap.${oDef.cap}/${STORY_CONTRACTS.length}` : 'Encomenda';
     const discNote = game.rankLv >= 3 ? ` (Desconto Nv.${game.rankLv} ativo!)` : '';
+    const greetLine = oDef.arkIntro
+      ? `"${oDef.arkIntro}"`
+      : `"Caldeiras aquecidas! Aqui é o Ark — escolha seu equipamento de fronteira:${discNote}"`;
     document.getElementById('modalBody').innerHTML =
       `<div class="shop-counter-bar">` +
-        `<span>"Caldeiras aquecidas! Aqui é o Ark — escolha seu equipamento de fronteira:${discNote}"</span>` +
-        `<span class="rod-meta">${orderIconHtml}📜 <b>${capTag} — ${oDef.title}:</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward} • +${oDef.xp || 60} XP)</span>` +
+        `<span>${greetLine}</span>` +
+        `<span class="rod-meta">${orderIconHtml}📜 <b>${capTag} — ${oDef.title}:</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward} • +${oDef.xp || 60} XP)${getOrderSubgoalsHtml(oDef)}</span>` +
       `</div>`;
 
     const tabsEl = document.getElementById('modalTabs');
@@ -3150,6 +3557,7 @@ window.WildApp = window.WildApp || {};
     tabsEl.innerHTML = '';
     [
       { id: 'status', label: '🎒 Status & Balde' },
+      { id: 'chronicle', label: '📜 Crônica' },
       { id: 'guide', label: '📖 Técnicas & Controles' }
     ].forEach(tb => {
       const b = document.createElement('button');
@@ -3161,7 +3569,7 @@ window.WildApp = window.WildApp || {};
 
     const list = document.getElementById('modalList');
     list.innerHTML = '';
-    const useGrid = (tab === 'guide') || (tab === 'status' && game.bucket.length > 0);
+    const useGrid = (tab === 'guide') || (tab === 'chronicle') || (tab === 'status' && game.bucket.length > 0);
     list.classList.toggle('modal-list-grid', useGrid);
 
     if (tab === 'guide') {
@@ -3179,13 +3587,51 @@ window.WildApp = window.WildApp || {};
         card.innerHTML = `<div class="rod-info"><b>${item.title}</b><span class="rod-meta">${item.meta}</span></div>`;
         list.appendChild(card);
       });
+    } else if (tab === 'chronicle') {
+      const camp = game.campaign || {};
+      const oDef = getCurrentOrderDef();
+      const doneCaps = Math.min(STORY_CONTRACTS.length, game.storyStep || 0);
+      const sonarTxt = camp.sonarCalibrated ? '📡 Sonar de Ressonância Calibrado ★ (2.85m)' : '📡 Sonar Padrão (Calibre no Cap. 7)';
+      const cluesTxt = `${camp.vesperMet ? '✅ Vesper' : '⬜ Vesper'} • ${camp.ruinSteleRead ? '✅ Estela das Ruínas' : '⬜ Estela das Ruínas'} • ${camp.bellRung ? '✅ Sino Tocado' : '⬜ Sino Afogado'}`;
+      document.getElementById('modalBody').innerHTML =
+        `<div class="status-order-box">` +
+          `<b>📜 Crônica de Filgaia (${doneCaps}/${STORY_CONTRACTS.length} Capítulos)</b><br>` +
+          `<span class="rod-meta">${sonarTxt}</span><br>` +
+          `<span class="rod-meta">🔍 Pistas & Rituais: ${cluesTxt}</span>` +
+        `</div>`;
+
+      const renderArc = (hdrText, contracts) => {
+        const hdr = document.createElement('div');
+        hdr.className = 'chronicle-arc-hdr';
+        hdr.innerText = hdrText;
+        list.appendChild(hdr);
+        contracts.forEach(c => {
+          const isDone = game.storyStep >= c.cap;
+          const isAct = !isDone && oDef.id === c.id;
+          const card = document.createElement('div');
+          card.className = `chronicle-item ${isDone ? 'is-done' : (isAct ? 'is-active' : 'is-locked')}`;
+          const stText = isDone ? '✓ Concluído' : (isAct ? (game.order.done ? '🎁 Resgatar!' : `${game.order.prog}/${c.target}`) : '🔒 Futuro');
+          const subHtml = isAct ? getOrderSubgoalsHtml(c) : '';
+          card.innerHTML =
+            `<div class="rod-info">` +
+              `<b>Cap.${c.cap} — ${c.title}</b>` +
+              `<span class="rod-meta">${c.desc}</span>` +
+              subHtml +
+              `<span class="rod-meta" style="color:#fde68a">Recompensa: +🪙${c.reward} • +${c.xp} XP</span>` +
+            `</div>` +
+            `<span class="chronicle-status">${stText}</span>`;
+          list.appendChild(card);
+        });
+      };
+      renderArc('⚔️ Ato I — Crônica do Cânion (Capítulos 1 a 6)', STORY_CONTRACTS.filter(c => c.cap <= 6));
+      renderArc('🔔 Ato II — O Mistério do Sino Afogado (Capítulos 7 a 10)', STORY_CONTRACTS.filter(c => c.cap >= 7));
     } else {
       const bMax = getBucketMax();
       const sellVal = Math.round(game.bucket.reduce((s, f) => s + f.val, 0) * getValueMult());
       const oDef = getCurrentOrderDef();
       const rk = getRankInfo(game.xp);
       const capTag = oDef.cap ? `Contrato Cap.${oDef.cap}/${STORY_CONTRACTS.length}` : 'Encomenda';
-      const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva' };
+      const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva', ETHER_RAIN: '✨ Éter' };
       const wLbl = wMap[game.weather.type] || '🌤️ Limpo';
 
       document.getElementById('modalBody').innerHTML =
@@ -3207,6 +3653,7 @@ window.WildApp = window.WildApp || {};
           (game.order.done
             ? `🎁 <b>${capTag} Pronto (${oDef.title})!</b> Resgate <b>+🪙${oDef.reward} • +${oDef.xp || 60} XP</b> com o <b>Ark</b>.`
             : `📜 <b>${capTag} (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward} • +${oDef.xp || 60} XP)`) +
+          getOrderSubgoalsHtml(oDef) +
         `</div>`;
 
       if (game.bucket.length === 0) {
@@ -3293,6 +3740,9 @@ window.WildApp = window.WildApp || {};
     const baseSummary = typeof statusSummaryHtml === 'function' ? statusSummaryHtml() : statusSummaryHtml;
     const curPhase = getTimePhase();
     const modalBody = document.getElementById('modalBody');
+    const vesperBar = isCartographerPresent()
+      ? `<div class="campfire-vesper-bar"><span>🧭 <b>Vesper (Cartógrafo):</b> ${game.campaign.vesperMet ? 'Estudando cartas da Costa Submersa junto à fogueira.' : 'Um cartógrafo chegou à fogueira com relatos das ruínas!'}</span><button type="button" class="btn-primary" data-talk-vesper="1">🧭 Falar c/ Vesper</button></div>`
+      : '';
     modalBody.innerHTML =
       baseSummary +
       `<div class="phase-picker-row"><span style="font-size:11px;opacity:.88">⏳ Aguardar horário:</span>` +
@@ -3302,6 +3752,7 @@ window.WildApp = window.WildApp || {};
         return `<button type="button" class="phase-pick-btn${act ? ' is-active' : ''}" data-phase-pick="${ph}"${act ? ' disabled' : ''}>${inf.icon} ${inf.label}</button>`;
       }).join('') +
       `</div>` +
+      vesperBar +
       `<div style="margin-top:8px;font-weight:700;color:#fde68a">🍲 Culinária de Acampamento (1 Bônus por Turno):</div>`;
     modalBody.querySelectorAll('[data-phase-pick]').forEach(btn => {
       btn.onclick = () => {
@@ -3315,6 +3766,9 @@ window.WildApp = window.WildApp || {};
         if (badgeEl) badgeEl.innerText = getTimePhaseBadge().toUpperCase();
         renderCampfireRecipes(listEl, statusSummaryHtml);
       };
+    });
+    modalBody.querySelectorAll('[data-talk-vesper]').forEach(btn => {
+      btn.onclick = () => { openCartographerModal(); };
     });
     listEl.innerHTML = '';
     listEl.classList.add('modal-list-grid');
@@ -3580,6 +4034,8 @@ window.WildApp = window.WildApp || {};
     game.trail = [];
     game.waterSigns = [];
     game.waterSignT = 0;
+    game.bellEvent.phase = 'IDLE';
+    game.bellEvent.swayAmp = 0;
     game.lightSnap = true;
     Audio.setBattleMusic(false);
     Audio.updateCastChargeAudio(false, 0, 'YELLOW');
@@ -3653,6 +4109,7 @@ window.WildApp = window.WildApp || {};
       return;
     }
     const loc = game.biome;
+    const isSancQuest = game.order && (game.order.id === 'c9_ambar' || game.order.id === 'c10_soberano') && !game.order.done;
     const html = `
       <div class="expedition-grid">
         <div class="expedition-card ${loc === 'canyon' ? 'is-current' : ''}">
@@ -3678,6 +4135,7 @@ window.WildApp = window.WildApp || {};
               <span class="expedition-title">🔔 Santuário do Sino Afogado</span>
               <span class="expedition-state">${loc === 'sunken_bell' ? 'Local Atual' : 'Novo Bioma'}</span>
             </div>
+            ${isSancQuest ? `<span class="expedition-quest-pill">📜 Missão Ativa • Cap.${getCurrentOrderDef().cap}</span>` : ''}
             <p class="expedition-desc">Bacia alagada com torre submersa, arco de pedra e colunata antiga. Navegue livremente de barco e pesque em 360°!</p>
             <div class="expedition-tags">
               <span class="expedition-tag">Navegação Livre de Barco</span>
@@ -3705,6 +4163,9 @@ window.WildApp = window.WildApp || {};
   function triggerInteraction(target) {
     if (target === 'expedition_dock') openExpeditionMap();
     else if (target === 'robot') openRobotShop(game.shopTab);
+    else if (target === 'cartographer') openCartographerModal();
+    else if (target === 'ruin_stele') inspectRuinStele();
+    else if (target === 'bell_chime') ringSunkenBell('interact');
     else if (target === 'campfire') goToBase(true);
     else if (target === 'trophy') openBestiaryModal();
     else if (target === 'boat') {
@@ -4579,12 +5040,20 @@ window.WildApp = window.WildApp || {};
       if (hit) {
         if (game.rodEquipped) toggleRodMode();
         if (isSanctuary()) {
-          if (hit.hitType === 'expedition_dock' && Math.hypot(game.boat.x - SANCTUARY_DOCK_POS.x, game.boat.z - SANCTUARY_DOCK_POS.z) <= 4.35) {
+          const dDock = Math.hypot(game.boat.x - SANCTUARY_DOCK_POS.x, game.boat.z - SANCTUARY_DOCK_POS.z);
+          const dBellTower = Math.hypot(game.boat.x - BELL_TOWER_POS.x, game.boat.z - BELL_TOWER_POS.z);
+          const dBellChime = Math.hypot(game.boat.x - BELL_CHIME_POS.x, game.boat.z - BELL_CHIME_POS.z);
+          const dStele = Math.hypot(game.boat.x - RUIN_CLUE_POS.x, game.boat.z - RUIN_CLUE_POS.z);
+          if (hit.hitType === 'expedition_dock' && dDock <= 4.35) {
             triggerInteraction('expedition_dock');
+          } else if (hit.hitType === 'bell_chime' && (dBellTower <= 6.4 || dBellChime <= 3.6)) {
+            triggerInteraction('bell_chime');
+          } else if (hit.hitType === 'ruin_stele' && dStele <= 5.4) {
+            triggerInteraction('ruin_stele');
           } else {
             const clB = clampBoatPos(hit.x, hit.z);
             game.boat.moveTarget = { x: clB.x, z: clB.z };
-            game.boat.pendingInteract = hit.hitType === 'expedition_dock' ? 'expedition_dock' : null;
+            game.boat.pendingInteract = (hit.hitType === 'expedition_dock' || hit.hitType === 'bell_chime' || hit.hitType === 'ruin_stele') ? hit.hitType : null;
             game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
             Audio.playUiBlip(540);
           }
@@ -4592,6 +5061,8 @@ window.WildApp = window.WildApp || {};
         }
         if (hit.hitType === 'robot' && Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) < 2.9) {
           triggerInteraction('robot');
+        } else if (hit.hitType === 'cartographer' && isCartographerPresent() && Math.hypot(game.player.x - CARTOGRAPHER_POS.x, game.player.z - CARTOGRAPHER_POS.z) < 2.55) {
+          triggerInteraction('cartographer');
         } else if (hit.hitType === 'campfire' && Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z) < 2.6) {
           triggerInteraction('campfire');
         } else if (hit.hitType === 'trophy' && Math.hypot(game.player.x - TROPHY_POS.x, game.player.z - TROPHY_POS.z) < 2.3) {
@@ -5842,28 +6313,67 @@ window.WildApp = window.WildApp || {};
       game.lure.z += game.lure.vz * dt;
       game.lure.y += (game.lure.vy - 0.5 * 9.5 * dt) * dt;
       game.lure.vy -= 9.5 * dt;
-      if (game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.15 && game.lure.y <= 1.85 && game.lure.y >= -0.2) {
+      if (!isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.15 && game.lure.y <= 1.85 && game.lure.y >= -0.2) {
         activateWaterfallLever();
+      } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.75 && game.lure.y <= 2.2 && game.lure.y >= -0.2) {
+        ringSunkenBell('cast');
       } else if (game.lure.y <= 0.0) {
         const frac = prevY > 0 ? Math.max(0, Math.min(1, prevY / (prevY - game.lure.y))) : 1;
         const hitCl = clampToRiver(prevX + (game.lure.x - prevX) * frac, prevZ + (game.lure.z - prevZ) * frac);
-        game.lure.x = Math.min(-0.05, hitCl.x); game.lure.z = hitCl.z;
+        game.lure.x = isSanctuary() ? hitCl.x : Math.min(-0.05, hitCl.x); game.lure.z = hitCl.z;
         game.lure.y = -0.05; game.lure.vx = 0; game.lure.vy = 0; game.lure.vz = 0; game.lure.splash = 1.0;
         spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1, 'drop');
         Audio.playLureSplash(game.equippedLure.id);
-        if (game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.2) {
+        if (!isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.2) {
           activateWaterfallLever();
+        } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.75) {
+          ringSunkenBell('cast');
         } else {
           game.inHotspot = game.hotspot.active && Math.hypot(game.lure.x - game.hotspot.x, game.lure.z - game.hotspot.z) < 1.55;
           if (game.inHotspot) showBanner('🫧 Cardume ativo! Chance de Troféu ampliada!', 1.4);
+          if (game.order && game.order.id === 'c8_vidralume' && !game.order.done) {
+            const atGlintSpot = isSanctuary()
+              ? (getWaterRegion(game.lure.x, game.lure.z) === 'sunken_arch')
+              : (game.lure.z <= -1.2 && game.lure.x <= -1.0);
+            if (atGlintSpot) {
+              if (!game.campaign.c8TrackedGlint) {
+                game.campaign.c8TrackedGlint = true;
+                spawnWaterSign(game.lure.x, game.lure.z, 'prism', { tint: [0.68, 0.92, 1.0], sz: 0.45, life: 1.1, alpha: 0.96 });
+                Audio.playClueChime();
+                showBanner('✨ Reflexos prismáticos rastreados! Um Lúcio de Vidralume ronda a cachoeira!', 2.2);
+                saveProgress();
+              }
+              if (!game.fishes.some(f => f.sp.id === 'lucio_vidralume')) {
+                const luSp = SPECIES.find(s => s.id === 'lucio_vidralume');
+                if (luSp) {
+                  if (game.fishes.length >= MAX_ACTIVE_FISH) {
+                    const rmIdx = game.fishes.findIndex(f => !f.isLegendary && f !== game.targetFish && f !== game.stalkFish);
+                    if (rmIdx >= 0) game.fishes.splice(rmIdx, 1);
+                  }
+                  const lpt = clampToRiver(game.lure.x + (isSanctuary() ? 0.6 : -0.9), game.lure.z + 0.35);
+                  const habMap = MICRO_HABITATS[isSanctuary() ? 'sanctuary' : 'canyon'];
+                  game.fishes.push({
+                    sp: luSp, x: lpt.x, y: luSp.y, z: lpt.z, dir: 1,
+                    isLegendary: false, techOk: false, interest: 0.35, wasChasing: false,
+                    disinterestTimer: 0, phase: Math.random() * 6,
+                    habitat: isSanctuary() ? 'SHALLOWS' : 'OPEN',
+                    roamZone: { ...(isSanctuary() ? habMap.SHALLOWS.rect : habMap.OPEN.rect) },
+                    signTimer: 0.25
+                  });
+                }
+              }
+            }
+          }
           game.state = 'FISHING';
           acquireStalkFish(true);
           updateHUD();
         }
       }
       } else if (game.state === 'FISHING') {
-      if (game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.0) {
+      if (!isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.0) {
         activateWaterfallLever();
+      } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.55) {
+        ringSunkenBell('cast');
       }
       if (game.fakeBite.cooldown > 0) game.fakeBite.cooldown = Math.max(0, game.fakeBite.cooldown - dt);
       if (game.techCombo.timer > 0) {
@@ -6518,6 +7028,7 @@ window.WildApp = window.WildApp || {};
     } else if (ge.phase === 'AWAKENED') {
       ge.runeGlow = 0.82 + 0.18 * Math.sin(t * 2.4);
     }
+    updateBellEvent(dt);
 
     if (game.biomeTravel.active) {
       game.biomeTravel.t += rawDt;
@@ -6573,7 +7084,11 @@ window.WildApp = window.WildApp || {};
       const k = 1 - Math.exp(-3.4 * dt);
       if (fpMode) {
         const eyeX = game.player.x, eyeY = game.player.y + 1.38, eyeZ = game.player.z;
-        if (ge.phase === 'LEVER_PULL' || ge.phase === 'OPENING' || ge.phase === 'RISING') {
+        if (game.bellEvent.phase === 'TOLLING') {
+          const dx = BELL_TOWER_POS.x - eyeX, dy = 2.6 - eyeY, dz = BELL_TOWER_POS.z - eyeZ;
+          fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k);
+          fpPitch += (Math.atan2(dy, Math.hypot(dx, dz) || 1) - fpPitch) * k;
+        } else if (ge.phase === 'LEVER_PULL' || ge.phase === 'OPENING' || ge.phase === 'RISING') {
           const dx = GOLEM_POS.x - eyeX, dy = (1.35 + ge.riseT * 1.25) - eyeY, dz = GOLEM_POS.z - eyeZ;
           fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k);
           fpPitch += (Math.atan2(dy, Math.hypot(dx, dz) || 1) - fpPitch) * k;
@@ -6583,6 +7098,13 @@ window.WildApp = window.WildApp || {};
           fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k * 0.85);
           fpPitch += (targetPitch - fpPitch) * (k * 0.85);
         }
+      } else if (game.bellEvent.phase === 'TOLLING') {
+        camTarget[0] += ((BELL_TOWER_POS.x + 1.2) - camTarget[0]) * k;
+        camTarget[1] += (2.35 - camTarget[1]) * k;
+        camTarget[2] += ((BELL_TOWER_POS.z + 1.6) - camTarget[2]) * k;
+        camDist += (12.2 - camDist) * k;
+        camPitch += (0.26 - camPitch) * k;
+        camYaw = lerpAngle(camYaw, 0.42, k);
       } else if (ge.phase === 'LEVER_PULL' || ge.phase === 'OPENING' || ge.phase === 'RISING') {
         camTarget[0] += ((GOLEM_POS.x + 0.9) - camTarget[0]) * k;
         camTarget[1] += ((1.25 + ge.riseT * 1.15) - camTarget[1]) * k;
@@ -6859,14 +7381,28 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.sunkenFloor, tex.ground, id);
       drawMesh(meshes.sunkenCliffs, tex.mossRock, id);
       drawMesh(meshes.sunkenRuins, tex.ruinStone, id);
-      drawMesh(meshes.sunkenRunes, tex.runes, id);
+      const bellRunesTint = (game.bellEvent.phase === 'TOLLING' || game.campaign.chronicleDone) ? [1.25, 1.38, 1.45] : [1, 1, 1];
+      drawMesh(meshes.sunkenRunes, tex.runes, id, 1, 0, 0, [0, 0], bellRunesTint);
       drawMesh(meshes.sunkenCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint);
       drawMesh(meshes.sunkenDockWood, tex.wood, id);
       drawMesh(meshes.sunkenDockLantern, tex.lantern, id, 1, 0, 0, [0, 0], [0.90 + 0.28 * lc.nightK, 0.85 + 0.11 * lc.nightK, 0.72 - 0.12 * lc.nightK]);
       const hasLegBell = game.fishes.some(f => f.isLegendary);
-      const bellSway = Math.sin(t * 1.15) * (hasLegBell ? 0.14 : 0.045);
+      const baseSway = Math.sin(t * 1.15) * (hasLegBell ? 0.14 : 0.045);
+      const ritualSway = game.bellEvent.phase === 'TOLLING' ? Math.sin(t * 9.5) * game.bellEvent.swayAmp : 0;
+      const bellSway = baseSway + ritualSway;
       const bellMat = M.mul(M.tr(BELL_TOWER_POS.x, BELL_TOWER_POS.y, BELL_TOWER_POS.z), M.rz(bellSway));
       drawMesh(meshes.sunkenBellBronze, tex.ancientBronze, bellMat);
+      drawMesh(meshes.sunkenBellChime, tex.ancientBronze, id);
+      const chimeOrbTint = (game.bellEvent.phase === 'TOLLING' || game.campaign.bellRung) ? [1.35, 1.18, 0.55] : [0.35, 1.15, 1.18];
+      drawMesh(meshes.sunkenBellChimeOrb, tex.robotCore, M.tr(0, Math.sin(t * 3.2) * 0.05, 0), 1, 0, 0, [0, 0], chimeOrbTint);
+      const bellIconY = BELL_CHIME_POS.y + 1.05 + Math.sin(t * 3.0) * 0.08;
+      const bellIconYaw = Math.atan2(ex - BELL_CHIME_POS.x, ez - BELL_CHIME_POS.z);
+      drawMesh(meshes.shopIcon, tex.bellIcon, M.mul(M.tr(BELL_CHIME_POS.x, bellIconY, BELL_CHIME_POS.z), M.ry(bellIconYaw)), 1, 1);
+      if (!game.campaign.ruinSteleRead) {
+        const steleIconY = RUIN_CLUE_POS.y + 1.35 + Math.sin(t * 2.8) * 0.07;
+        const steleIconYaw = Math.atan2(ex - RUIN_CLUE_POS.x, ez - RUIN_CLUE_POS.z);
+        drawMesh(meshes.shopIcon, tex.clueIcon, M.mul(M.tr(RUIN_CLUE_POS.x, steleIconY, RUIN_CLUE_POS.z), M.ry(steleIconYaw)), 1, 1);
+      }
 
       const sailRoll = boatRoll + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.032 : 0);
       const sailPitch = boatPitch - Math.min(0.055, game.boat.speed * 0.011);
@@ -7013,6 +7549,17 @@ window.WildApp = window.WildApp || {};
       const iconY = ROBOT_POS.y + 2.08 + Math.sin(t * 3.4) * 0.07;
       const iconYaw = Math.atan2(ex - ROBOT_POS.x, ez - ROBOT_POS.z);
       drawMesh(meshes.shopIcon, tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.ry(iconYaw)), 1, 1);
+
+      if (isCartographerPresent()) {
+        const cartTex = (Math.floor(t * 2.1) % 2 === 0) ? tex.cartographer0 : tex.cartographer1;
+        const cartYaw = Math.atan2(ex - CARTOGRAPHER_POS.x, ez - CARTOGRAPHER_POS.z);
+        const cartBreathe = 1.0 + Math.sin(t * 2.4) * 0.015;
+        drawMesh(meshes.cartographerQuad, cartTex, M.mul(M.tr(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y, CARTOGRAPHER_POS.z), M.mul(M.ry(cartYaw), M.sc(1, cartBreathe, 1))), 1, 1);
+        if (!game.campaign.vesperMet) {
+          const cIconY = CARTOGRAPHER_POS.y + 1.88 + Math.sin(t * 3.2) * 0.07;
+          drawMesh(meshes.shopIcon, tex.clueIcon, M.mul(M.tr(CARTOGRAPHER_POS.x, cIconY, CARTOGRAPHER_POS.z), M.ry(cartYaw)), 1, 1);
+        }
+      }
 
       for (let i = 0; i < game.bucket.length && i < 6; i++) {
         const cItem = game.bucket[i];
@@ -7476,6 +8023,7 @@ window.WildApp = window.WildApp || {};
     drawShadow(isSanctuary() ? game.boat.x : BOAT_POS.x, 0.03, isSanctuary() ? game.boat.z : BOAT_POS.z, 1.35, 2.05, 0.55);
     if (!isSanctuary()) {
       drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
+      if (isCartographerPresent()) drawShadow(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.035, CARTOGRAPHER_POS.z, 1.05, 0.72, 0.72);
       drawShadow(10.05, 1.345, -4.75, 2.9, 2.9, 0.65);
       drawShadow(TROPHY_POS.x, 1.345, TROPHY_POS.z, 1.85, 0.95, 0.65);
       if (game.upgrades.bucketLv >= 2) drawShadow(9.45, 1.345, -2.15, 0.85, 0.85, 0.55);
@@ -7543,6 +8091,14 @@ window.WildApp = window.WildApp || {};
       [[-9.5, 2.2, -8.5], [5.5, 5.1, -11.5], [1.6, 2.45, -11.5], [9.4, 2.45, -11.5], [-14.3, 1.5, 10.4]].forEach(([rx0, ry0, rz0]) => {
         drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.0, runePulse * (0.85 + 0.60 * lc.nightK), [0.22, 0.94, 0.98]);
       });
+      const bellGlowAlpha = game.bellEvent.phase === 'TOLLING'
+        ? (0.65 + 0.25 * Math.sin(t * 14))
+        : (0.28 + 0.12 * Math.sin(t * 3.4));
+      const bellGlowTint = (game.bellEvent.phase === 'TOLLING' || game.campaign.bellRung) ? [1.0, 0.84, 0.34] : [0.24, 0.96, 0.98];
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, BELL_CHIME_POS.x, 1.0, BELL_CHIME_POS.z, 1.75, 1.75, bellGlowAlpha, bellGlowTint);
+      if (game.bellEvent.phase === 'TOLLING' || game.campaign.chronicleDone) {
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, BELL_TOWER_POS.x, 3.55, BELL_TOWER_POS.z, 3.8, 3.8, 0.38 + 0.14 * Math.sin(t * 4.2), [1.0, 0.82, 0.34]);
+      }
       drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.66, 1.78, 9.60, 2.0, 2.0, 0.22 + 0.28 * lc.nightK, [1.0, 0.72, 0.28]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.64 + boatBob, boatLanternWz, 1.55, 1.55, 0.18 + 0.27 * lc.nightK, [1.0, 0.76, 0.30]);
     } else {
@@ -7550,6 +8106,9 @@ window.WildApp = window.WildApp || {};
         drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, runePulse * (0.75 + 0.65 * lc.nightK), [0.18, 0.96, 0.92]);
       });
       drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, 0.24 + 0.24 * lc.nightK, [1.0, 0.56, 0.18]);
+      if (isCartographerPresent()) {
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, CARTOGRAPHER_POS.x - 0.38, CARTOGRAPHER_POS.y + 0.78, CARTOGRAPHER_POS.z + 0.12, 1.55 * flicker, 1.55 * flicker, 0.44 * flicker, [1.0, 0.76, 0.26]);
+      }
       if (lc.nightK > 0.2) {
         const nk = Math.min(1, lc.nightK);
         drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46 * nk, [1.0, 0.72, 0.24]);
@@ -7659,8 +8218,9 @@ window.WildApp = window.WildApp || {};
         }
       }
       const nearLever = !isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.aim.x - LEVER_POS.x, game.aim.z - LEVER_POS.z) < 1.25;
-      let tint = game.aim.outOfRange ? [1.0, 0.24, 0.28] : (nearLever ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15]);
-      let ringScale = game.aim.outOfRange ? 0.85 : ((nearLever ? 1.12 : 0.92) + Math.sin(t * 5) * 0.06);
+      const nearBellChime = isSanctuary() && Math.hypot(game.aim.x - BELL_CHIME_POS.x, game.aim.z - BELL_CHIME_POS.z) < 1.75;
+      let tint = game.aim.outOfRange ? [1.0, 0.24, 0.28] : ((nearLever || nearBellChime) ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15]);
+      let ringScale = game.aim.outOfRange ? 0.85 : (((nearLever || nearBellChime) ? 1.16 : 0.92) + Math.sin(t * 5) * 0.06);
       if (game.state === 'CHARGING') {
         const z = getCastZone();
         if (z === 'GREEN') { tint = [0.15, 0.98, 0.38]; ringScale = 1.08 + Math.sin(t * 10) * 0.08; }
@@ -7754,16 +8314,18 @@ window.WildApp = window.WildApp || {};
     TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, SPECIES_ECOLOGY,
     BIOMES, SANCTUARY_DOCK_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
+    CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS,
     pressAction, releaseAction, triggerTech, acquireFishFocus, getSpeciesBehavior,
     beginFishStalk, acquireStalkFish, beginEffectiveAttack, triggerFishEscape, triggerFishBackoff,
     hookAndStartFight, updateTechHUD, getShowcasePoseTier, enterShowcase, exitShowcase, rollFishCatch, formatFishWeight,
-    toggleRodMode, openRobotShop, goToBase, resetSaveProgress, cookCampfireRecipe, setWeather, applyGfxMode,
+    toggleRodMode, openRobotShop, openStatusModal, goToBase, resetSaveProgress, cookCampfireRecipe, setWeather, applyGfxMode,
     getTimePhase, setTimePhase, advanceTimePhase, getTimePhaseBadge, getMicroHabitat, getSpeciesEcology,
     getSpeciesTimeWeatherMult, getBiomeSpeciesPool, getBiomeSpeciesWeight, spawnWaterSign, spawnFishes, updateHabitatBadge, updateHUD,
+    isCartographerPresent, discoverAmberClue, openCartographerModal, inspectRuinStele, ringSunkenBell, summonSovereignAtBell, syncCampaignOrderProgress,
     openExpeditionMap, travelToBiome, clampBoatPos, isSanctuary, getWaterRegion, getAimZoneInfo, updateAimReqPower, updateAimZoneHUD,
     computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist,
     initTitleScreen, startGameFromTitle, switchTitleScene,
-    grantXp, getRankInfo, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
+    grantXp, getRankInfo, advanceOrderProgress, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },

@@ -1790,6 +1790,99 @@ window.WildApp = window.WildApp || {};
       SHOWCASE_MEDIUM: makeHeroReliefSprite('SHOWCASE_MEDIUM'),
       SHOWCASE_GIANT: makeHeroReliefSprite('SHOWCASE_GIANT')
     };
+    function makeCartographerSprite(frame) {
+      return makeTex(128, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        const bob = frame === 1 ? 1 : 0;
+        const lanSw = frame === 1 ? 1 : 0;
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+        const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+        // Crisp dark PS1 outline silhouette
+        px(20, 50, 9, 12, '#140b0e');
+        px(32, 50, 9, 12, '#140b0e');
+        px(20, 22 + bob, 22, 29, '#140b0e');
+        px(36, 18 + bob, 8, 17, '#140b0e'); // Map tube cylinder
+        px(10, 26 + bob + lanSw, 12, 13, '#140b0e'); // Extended arm + lantern
+        px(21, 9 + bob, 16, 13, '#140b0e'); // Head
+        px(14, 7 + bob, 30, 5, '#140b0e'); // Wide explorer brim
+        px(20, 2 + bob, 18, 7, '#140b0e'); // Hat crown
+
+        // Frontier leather boots
+        px(21, 51, 7, 10, '#4a2511'); px(22, 51, 3, 8, '#6b361a'); px(21, 59, 7, 2, '#241208');
+        px(33, 51, 7, 10, '#3f1e0d'); px(34, 51, 3, 8, '#5c2d15'); px(33, 59, 7, 2, '#241208');
+
+        // Dark indigo trousers
+        px(22, 40, 6, 11, '#1e293b'); px(32, 40, 6, 11, '#172030');
+
+        // Rolled parchment map scroll slung on shoulder/back
+        px(37, 19 + bob, 6, 15, '#7c2d12');
+        px(38, 19 + bob, 4, 15, '#d6b47c');
+        pxHi(76, (19 + bob) * 2, 3, 28, '#fef3c7');
+        px(36, 22 + bob, 8, 2, '#b45309');
+        px(36, 30 + bob, 8, 2, '#b45309');
+
+        // Traveler ochre/olive cloak & frontier vest
+        px(21, 23 + bob, 18, 19, '#6b5324');
+        px(23, 23 + bob, 8, 18, '#8a6c2f');
+        pxHi(48, (24 + bob) * 2, 4, 34, '#b38b40');
+        px(25, 23 + bob, 6, 12, '#365314');
+        px(22, 36 + bob, 16, 3, '#451a03'); // Utility belt
+        px(26, 36 + bob, 4, 3, '#facc15');  // Brass buckle
+
+        // Left arm extending forward with glowing amber explorer lantern
+        px(14, 27 + bob, 8, 4, '#6b5324');
+        px(13, 28 + bob, 3, 3, '#f2c99e');
+        px(11, 30 + bob + lanSw, 8, 8, '#78350f');
+        px(12, 31 + bob + lanSw, 6, 6, '#f59e0b');
+        px(13, 32 + bob + lanSw, 4, 4, '#fef08a');
+        pxHi(28, (33 + bob + lanSw) * 2, 4, 4, '#ffffff');
+
+        // Head, bearded explorer face & brass goggles
+        px(23, 12 + bob, 12, 10, '#e8be94');
+        px(23, 18 + bob, 10, 4, '#78350f'); // Short trim beard/stubble
+        px(25, 14 + bob, 2, 2, '#0f172a');
+        px(29, 14 + bob, 2, 2, '#0f172a');
+        // Indigo scarf
+        px(22, 21 + bob, 14, 3, '#1d4ed8');
+        px(24, 21 + bob, 10, 1, '#60a5fa');
+
+        // Wide-brimmed Wild ARMs explorer hat + brass goggles on forehead
+        px(15, 8 + bob, 28, 3, '#1e293b');
+        px(17, 9 + bob, 24, 1, '#475569');
+        px(21, 3 + bob, 16, 6, '#1e3a5f');
+        px(22, 4 + bob, 10, 4, '#2d5282');
+        px(21, 7 + bob, 16, 2, '#b45309'); // Hat band
+        px(23, 6 + bob, 5, 3, '#fbbf24');  // Left goggle rim
+        px(29, 6 + bob, 5, 3, '#fbbf24');  // Right goggle rim
+        px(24, 7 + bob, 3, 1, '#38bdf8');  // Cyan lens glint
+        px(30, 7 + bob, 3, 1, '#38bdf8');
+      }, false);
+    }
+
+    const clueIcon = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#0f172a'; g.fillRect(2, 3, 28, 20); g.fillRect(12, 23, 8, 5);
+      g.fillStyle = '#fbbf24'; g.fillRect(3, 4, 26, 2); g.fillRect(3, 20, 26, 2);
+      g.fillStyle = '#1e293b'; g.fillRect(4, 6, 24, 14);
+      // Rolled parchment & cyan seal inside
+      g.fillStyle = '#fef3c7'; g.fillRect(8, 8, 16, 10);
+      g.fillStyle = '#d97706'; g.fillRect(7, 8, 3, 10); g.fillRect(22, 8, 3, 10);
+      g.fillStyle = '#22d3ee'; g.fillRect(13, 11, 6, 4);
+      g.fillStyle = '#0891b2'; g.fillRect(14, 12, 4, 2);
+    }, false);
+
+    const bellIcon = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#0f172a'; g.fillRect(2, 3, 28, 20); g.fillRect(12, 23, 8, 5);
+      g.fillStyle = '#22f7e0'; g.fillRect(3, 4, 26, 2); g.fillRect(3, 20, 26, 2);
+      g.fillStyle = '#1e293b'; g.fillRect(4, 6, 24, 14);
+      // Bronze bell silhouette & cyan resonance pulse
+      g.fillStyle = '#d97706'; g.fillRect(13, 7, 6, 3); g.fillRect(11, 10, 10, 6); g.fillRect(9, 15, 14, 3);
+      g.fillStyle = '#fde047'; g.fillRect(13, 10, 4, 5); g.fillRect(15, 18, 2, 2);
+      g.fillStyle = '#22f7e0'; g.fillRect(7, 11, 2, 4); g.fillRect(23, 11, 2, 4);
+    }, false);
+
     const rods = {
       bamboo: makeRodAssets('bamboo'),
       filgaia: makeRodAssets('filgaia'),
@@ -1825,6 +1918,8 @@ window.WildApp = window.WildApp || {};
       heroShowcaseMedium,
       heroShowcaseGiant,
       heroRelief,
+      cartographer0: makeCartographerSprite(0),
+      cartographer1: makeCartographerSprite(1),
       rods,
       lures,
       bobberFloat,
@@ -1848,7 +1943,7 @@ window.WildApp = window.WildApp || {};
       tent, tentDark, stone,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),
-      robotArmor, robotCore, robotScarf, shopIcon, walkRing,
+      robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, walkRing,
       sun, moon, cloud, star, shadow, glowOrb,
       ruinStone, ancientBronze, vaultAbyss
     };

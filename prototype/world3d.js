@@ -945,11 +945,23 @@ window.WildApp = window.WildApp || {};
       pushRotatedBox(sCrystD, cx, cy + h * 0.42, cz, r, h, r, tilt, 0.45, -tilt * 0.7, 0.6, 0.85);
     });
 
+    // 8. Pedestal do Sino de Ressonância diante do Arco Sul da Torre (-9.5, 0, -4.75)
+    const sChimeD = mkMeshAcc();
+    const sChimeOrbD = mkMeshAcc();
+    pushBox(sChimeD, -9.5, -0.55, -4.75, 0.78, 1.85, 0.78, 0.45, 0.0);
+    pushBox(sChimeD, -9.5,  0.45, -4.75, 0.98, 0.22, 0.98, 0.60, 0.05);
+    pushBox(sChimeD, -9.82, 0.92, -4.75, 0.14, 0.85, 0.16, 0.72, 0.05);
+    pushBox(sChimeD, -9.18, 0.92, -4.75, 0.14, 0.85, 0.16, 0.72, 0.05);
+    pushBox(sChimeD, -9.5,  1.38, -4.75, 0.86, 0.14, 0.18, 0.75, 0.08);
+    pushBox(sChimeOrbD, -9.5, 0.96, -4.75, 0.26, 0.34, 0.26, 1.0, 1.0, false);
+
     const sunkenFloor = createMesh(sFloorD.pos, sFloorD.norm, sFloorD.uv, sFloorD.em);
     const sunkenWater = createMesh(sWaterD.pos, sWaterD.norm, sWaterD.uv, sWaterD.em);
     const sunkenCliffs = createMesh(sCliffsD.pos, sCliffsD.norm, sCliffsD.uv, sCliffsD.em);
     const sunkenRuins = createMesh(sRuinsD.pos, sRuinsD.norm, sRuinsD.uv, sRuinsD.em);
     const sunkenBellBronze = createMesh(sBellD.pos, sBellD.norm, sBellD.uv, sBellD.em);
+    const sunkenBellChime = createMesh(sChimeD.pos, sChimeD.norm, sChimeD.uv, sChimeD.em);
+    const sunkenBellChimeOrb = createMesh(sChimeOrbD.pos, sChimeOrbD.norm, sChimeOrbD.uv, sChimeOrbD.em);
     const sunkenRunes = createMesh(sRunesD.pos, sRunesD.norm, sRunesD.uv, sRunesD.em);
     const sunkenCrystals = createMesh(sCrystD.pos, sCrystD.norm, sCrystD.uv, sCrystD.em);
     const sunkenDockWood = createMesh(sDockD.pos, sDockD.norm, sDockD.uv, sDockD.em);
@@ -959,6 +971,7 @@ window.WildApp = window.WildApp || {};
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern,
       sunkenFloor, sunkenWater, sunkenCliffs, sunkenRuins, sunkenBellBronze,
+      sunkenBellChime, sunkenBellChimeOrb,
       sunkenRunes, sunkenCrystals, sunkenDockWood, sunkenDockLantern,
       cacti, trunks, leaves, water,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
@@ -983,6 +996,7 @@ window.WildApp = window.WildApp || {};
       shadowQuad: pushCenteredQuad(1.0, 1.0, 0.0),
       hero: pushQuad(1.38, 1.62),
       heroVolume: pushHeroVolume(1.38, 1.62),
+      cartographerQuad: pushQuad(1.22, 1.56),
       fishQuad: pushQuad(1.0, 0.6),
       fishCenter: pushCenteredQuad(1.0, 0.6),
       birdQuad: pushQuad(0.45, 0.35),
