@@ -72,11 +72,32 @@
           </div>
         </div>
 
-        <!-- Minimal Right-Side Catch Card (Icon + Name + Size) -->
+        <!-- Enhanced Frontier Catch Presentation Card -->
         <div id="catchSideCard" class="catch-side-card hidden">
-          <img id="catchFishIcon" class="catch-fish-icon pixelated hidden" alt="" />
-          <div id="catchFishName" class="catch-fish-name">Carpa Dourada</div>
-          <div id="catchFishSize" class="catch-fish-size">42 cm</div>
+          <div id="catchRecordBanner" class="catch-record-banner hidden">🏆 NOVO RECORDE DA ESPÉCIE!</div>
+          <div class="catch-top-meta">
+            <span id="catchRarityBadge" class="catch-rarity-badge">COMUM</span>
+            <span id="catchGradeBadge" class="catch-grade-badge hidden">★ GRANDE</span>
+          </div>
+          <div class="catch-identity">
+            <img id="catchFishIcon" class="catch-fish-icon pixelated hidden" alt="" />
+            <div class="catch-name-col">
+              <div id="catchFishName" class="catch-fish-name">Carpa Dourada</div>
+              <div id="catchFishLore" class="catch-fish-lore"></div>
+            </div>
+          </div>
+          <div class="catch-metrics">
+            <div class="catch-size-hero">
+              <span id="catchSizeLabel" class="catch-metric-lbl">TAMANHO</span>
+              <div id="catchFishSize" class="catch-fish-size">42 cm</div>
+            </div>
+            <div class="catch-sub-metrics">
+              <span id="catchFishWeight" class="catch-fish-weight">1,25 kg</span>
+              <span id="catchRecordMeta" class="catch-record-meta">Recorde: 42 cm</span>
+            </div>
+          </div>
+          <div id="catchXpLine" class="catch-xp-line">+45 XP</div>
+          <button id="btnShowcaseContinue" type="button" class="catch-continue-btn">[ESPAÇO] CONTINUAR</button>
         </div>
         <div id="fpCrosshair" class="fp-crosshair hidden"></div>
 

@@ -172,11 +172,14 @@ window.WildApp = window.WildApp || {};
       const isPull0 = pose === 'PULL0' || pose === 'PULL';
       const isPull1 = pose === 'PULL1';
       const isPull = isPull0 || isPull1;
-      const isShowcase = pose === 'SHOWCASE';
+      const isShowcaseSmall = pose === 'SHOWCASE' || pose === 'SHOWCASE_SMALL';
+      const isShowcaseMedium = pose === 'SHOWCASE_MEDIUM';
+      const isShowcaseGiant = pose === 'SHOWCASE_GIANT';
+      const isShowcase = isShowcaseSmall || isShowcaseMedium || isShowcaseGiant;
 
       let bob = 0;
       if (isIdle1 || (isWalk && (walkIdx === 1 || walkIdx === 3))) bob = 1;
-      else if (isCharge0 || isReel) bob = 1;
+      else if (isCharge0 || isReel || isShowcaseMedium) bob = 1;
       else if (isPull0) bob = 2;
       else if (isPull1) bob = 3;
       else if (isCastSwing) bob = -1;
@@ -191,7 +194,9 @@ window.WildApp = window.WildApp || {};
       else if (isReel) lean = 1;
       else if (isPull0) lean = 3;
       else if (isPull1) lean = 5;
-      else if (isShowcase) lean = -1;
+      else if (isShowcaseSmall) lean = -1;
+      else if (isShowcaseMedium) lean = -2;
+      else if (isShowcaseGiant) lean = 2;
 
       const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1) ? -1 : 1;
 
@@ -207,12 +212,17 @@ window.WildApp = window.WildApp || {};
         fStep = -2; bStep = isPull1 ? 4 : 2;
       } else if (isCharge1) {
         fStep = 1; bStep = 3;
+      } else if (isShowcaseMedium) {
+        fStep = -3; bStep = 3;
+      } else if (isShowcaseGiant) {
+        fStep = -1; bStep = 1;
       }
 
       return {
         isIdle1, isIdle2, isWalk, walkIdx, isAim, isCharge0, isCharge1, isCharge,
         isCastSwing, isStrike, isTwitchL, isTwitchR, isReel, isPull0, isPull1, isPull,
-        isShowcase, bob, lean, wind, fStep, bStep
+        isShowcase, isShowcaseSmall, isShowcaseMedium, isShowcaseGiant,
+        bob, lean, wind, fStep, bStep
       };
     }
 
@@ -222,7 +232,9 @@ window.WildApp = window.WildApp || {};
         const m = getHeroPoseMetrics(pose);
         const {
           isIdle1, isIdle2, isWalk, isAim, isCharge, isCharge1, isCastSwing, isStrike,
-          isTwitchL, isTwitchR, isReel, isPull, isShowcase, bob, lean, wind, fStep, bStep
+          isTwitchL, isTwitchR, isReel, isPull,
+          isShowcase, isShowcaseSmall, isShowcaseMedium, isShowcaseGiant,
+          bob, lean, wind, fStep, bStep
         } = m;
 
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
@@ -243,6 +255,10 @@ window.WildApp = window.WildApp || {};
         px(22 + lean, 21 + bob, 19, 18, '#140b0e');
         if (isCharge) px(34 + lean, 15 + bob, 11, 11, '#140b0e');
         else if (isStrike || isCastSwing) px(8, 18 + bob, 15, 7, '#140b0e');
+        else if (isShowcaseMedium) {
+          px(8, 29 + bob, 15, 7, '#140b0e');
+          px(17, 23 + bob, 7, 12, '#140b0e');
+        } else if (isShowcaseGiant) px(15 + lean, 24 + bob, 10, 12, '#140b0e');
         else if (isShowcase) px(9, 20 + bob, 14, 7, '#140b0e');
         else if (isWalk) px(17 + Math.round(fStep * 0.5), 25 + bob, 10, 6, '#140b0e');
         else px(11 + lean, 23 + bob, 13, 8, '#140b0e');
@@ -300,6 +316,20 @@ window.WildApp = window.WildApp || {};
           px(11, 19 + bob, 11, 4, '#294d7d');
           px(9, 19 + bob, 4, 4, '#451a03');
           px(9, 18 + bob, 3, 2, '#facc15');
+        } else if (isShowcaseMedium) {
+          // Two-handed cradle across chest/lap supporting hefty medium/large catch
+          px(10, 30 + bob, 12, 4, '#1e3a8a');
+          px(9, 31 + bob, 4, 4, '#d49a73');
+          px(18, 24 + bob, 5, 8, '#294d7d');
+          px(14, 30 + bob, 9, 4, '#294d7d');
+          px(13, 30 + bob, 4, 4, '#f4c7a1');
+          px(16, 29 + bob, 3, 2, '#facc15');
+        } else if (isShowcaseGiant) {
+          // Upright proud posture beside weighing gantry (hand steady at hip/holster)
+          px(19 + lean, 25 + bob, 4, 8, '#294d7d');
+          px(18 + lean, 30 + bob, 6, 4, '#294d7d');
+          px(16 + lean, 30 + bob, 4, 4, '#f4c7a1');
+          px(18 + lean, 29 + bob, 3, 2, '#facc15');
         } else if (isShowcase) {
           px(12, 22 + bob, 10, 4, '#294d7d');
           px(10, 21 + bob, 4, 4, '#f4c7a1');
@@ -366,7 +396,7 @@ window.WildApp = window.WildApp || {};
         const m = getHeroPoseMetrics(pose);
         const {
           isWalk, isAim, isCharge, isCharge1, isCastSwing, isStrike,
-          isTwitchL, isTwitchR, isReel, isShowcase, bob, lean, wind, fStep
+          isTwitchL, isTwitchR, isReel, isShowcase, isShowcaseMedium, isShowcaseGiant, bob, lean, wind, fStep
         } = m;
 
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
@@ -401,6 +431,19 @@ window.WildApp = window.WildApp || {};
           px(11, 19 + bob, 11, 4, '#294d7d');
           px(9, 19 + bob, 4, 4, '#451a03');
           px(9, 18 + bob, 3, 2, '#facc15');
+        } else if (isShowcaseMedium) {
+          px(17, 23 + bob, 7, 12, '#140b0e');
+          px(11, 29 + bob, 13, 7, '#140b0e');
+          px(18, 24 + bob, 5, 8, '#294d7d');
+          px(14, 30 + bob, 9, 4, '#294d7d');
+          px(13, 30 + bob, 4, 4, '#f4c7a1');
+          px(16, 29 + bob, 3, 2, '#facc15');
+        } else if (isShowcaseGiant) {
+          px(15 + lean, 24 + bob, 10, 12, '#140b0e');
+          px(19 + lean, 25 + bob, 4, 8, '#294d7d');
+          px(18 + lean, 30 + bob, 6, 4, '#294d7d');
+          px(16 + lean, 30 + bob, 4, 4, '#f4c7a1');
+          px(18 + lean, 29 + bob, 3, 2, '#facc15');
         } else if (isShowcase) {
           px(9, 20 + bob, 14, 7, '#140b0e');
           px(12, 22 + bob, 10, 4, '#294d7d');
@@ -954,505 +997,600 @@ window.WildApp = window.WildApp || {};
 
     function makeFishSpeciesAssets(spId) {
       const specs = {
-        lambari:         { body:'sleek',     top:'#38bdf8', mid:'#bae6fd', bot:'#f8fafc', fin:'#0284c7', accent:'#ef4444', eye:'#fde047', pattern:'stripe', swim:'#06323a', em:0 },
-        trout:           { body:'sleek',     top:'#4d7c4f', mid:'#cbd5e1', bot:'#f8fafc', fin:'#fb7185', accent:'#ec4899', eye:'#fef08a', pattern:'rainbow', swim:'#052b2d', em:0 },
-        tilapia:         { body:'chunky',    top:'#4d5e3a', mid:'#849b68', bot:'#d9e2c8', fin:'#b91c1c', accent:'#364428', eye:'#fbbf24', pattern:'bars', swim:'#05241e', em:0 },
-        bass:            { body:'chunky',    top:'#166534', mid:'#4ade80', bot:'#ecfccb', fin:'#15803d', accent:'#143820', eye:'#f59e0b', pattern:'blotch', swim:'#042117', em:0 },
-        carp:            { body:'chunky',    top:'#b45309', mid:'#f59e0b', bot:'#fef3c7', fin:'#ef4444', accent:'#dc2626', eye:'#fef08a', pattern:'scales', swim:'#241b08', em:0 },
-        catfish:         { body:'catfish',   top:'#4a3525', mid:'#856144', bot:'#d6bfa6', fin:'#5c3d28', accent:'#facc15', eye:'#fef08a', pattern:'whiskers', swim:'#14120e', em:0 },
-        sand_trout:      { body:'chunky',    top:'#9a3412', mid:'#ea580c', bot:'#fed7aa', fin:'#7c2d12', accent:'#facc15', eye:'#22f7e0', pattern:'mineral', swim:'#29140c', em:1 },
-        dorado:          { body:'sleek',     top:'#b45309', mid:'#facc15', bot:'#fef9c3', fin:'#dc2626', accent:'#f97316', eye:'#fef08a', pattern:'gold', swim:'#261c07', em:0 },
-        rune_eel:        { body:'eel',       top:'#0f172a', mid:'#1e3a5f', bot:'#334155', fin:'#0891b2', accent:'#22f7e0', eye:'#cffafe', pattern:'runes', swim:'#04293a', em:1 },
-        pirarucu:        { body:'giant',     top:'#334155', mid:'#64748b', bot:'#cbd5e1', fin:'#991b1b', accent:'#ef4444', eye:'#fbbf24', pattern:'armor', swim:'#180c24', em:1 },
-        ether_manta:     { body:'manta',     top:'#1e3a8a', mid:'#38bdf8', bot:'#e0f2fe', fin:'#0284c7', accent:'#22f7e0', eye:'#fef08a', pattern:'manta', swim:'#0a244d', em:1 },
-        bronze_nautilus: { body:'nautilus',  top:'#78350f', mid:'#b45309', bot:'#d6b37c', fin:'#3b7068', accent:'#22f7e0', eye:'#cffafe', pattern:'nautilus', swim:'#2b1e10', em:1 },
-        abyss_lantern:   { body:'lantern',   top:'#1e1b4b', mid:'#312e81', bot:'#475569', fin:'#4338ca', accent:'#22f7e0', eye:'#fde047', pattern:'lantern', swim:'#0f1029', em:1 },
-        leviathan:       { body:'legendary', top:'#78350f', mid:'#eab308', bot:'#fef08a', fin:'#b91c1c', accent:'#22f7e0', eye:'#fef08a', pattern:'crest', swim:'#141a24', em:1 },
-        stone_guardian:  { body:'legendary', top:'#4c4a46', mid:'#8c7a6b', bot:'#b8a898', fin:'#6e5233', accent:'#22f7e0', eye:'#cffafe', pattern:'golem', swim:'#0c1e24', em:1 }
+        lambari:              { top:'#0369a1', mid:'#38bdf8', bot:'#f8fafc', fin:'#0284c7', accent:'#ef4444', eye:'#fde047', em:0 },
+        trout:                { top:'#3f6212', mid:'#94a3b8', bot:'#f8fafc', fin:'#fb7185', accent:'#f472b6', eye:'#fef08a', em:0 },
+        tilapia:              { top:'#365314', mid:'#658354', bot:'#dce6cd', fin:'#b91c1c', accent:'#1a2e05', eye:'#fbbf24', em:0 },
+        bass:                 { top:'#14532d', mid:'#22c55e', bot:'#ecfccb', fin:'#15803d', accent:'#052e16', eye:'#f59e0b', em:0 },
+        carp:                 { top:'#9a3412', mid:'#f59e0b', bot:'#fef3c7', fin:'#dc2626', accent:'#b45309', eye:'#fef08a', em:0 },
+        catfish:              { top:'#3b281a', mid:'#6b4c35', bot:'#cbb39a', fin:'#4a3322', accent:'#facc15', eye:'#fef08a', em:0 },
+        sand_trout:           { top:'#7c2d12', mid:'#ea580c', bot:'#fed7aa', fin:'#9a3412', accent:'#22f7e0', eye:'#67e8f9', em:1 },
+        dorado:               { top:'#b45309', mid:'#facc15', bot:'#fef9c3', fin:'#dc2626', accent:'#f97316', eye:'#fef08a', em:0 },
+        rune_eel:             { top:'#0f172a', mid:'#1e3a5f', bot:'#334155', fin:'#0891b2', accent:'#22f7e0', eye:'#cffafe', em:1 },
+        pirarucu:             { top:'#1e293b', mid:'#64748b', bot:'#cbd5e1', fin:'#b91c1c', accent:'#ef4444', eye:'#fbbf24', em:1 },
+        ether_manta:          { top:'#1e3a8a', mid:'#38bdf8', bot:'#e0f2fe', fin:'#0284c7', accent:'#22f7e0', eye:'#fef08a', em:1 },
+        bronze_nautilus:      { top:'#78350f', mid:'#b45309', bot:'#e7c89b', fin:'#2d6a62', accent:'#22f7e0', eye:'#cffafe', em:1 },
+        abyss_lantern:        { top:'#1e1b4b', mid:'#312e81', bot:'#475569', fin:'#4f46e5', accent:'#22f7e0', eye:'#fde047', em:1 },
+        leviathan:            { top:'#78350f', mid:'#eab308', bot:'#fef08a', fin:'#b91c1c', accent:'#22f7e0', eye:'#fef08a', em:1 },
+        stone_guardian:       { top:'#383b42', mid:'#646873', bot:'#a39b8e', fin:'#8c6239', accent:'#22f7e0', eye:'#cffafe', em:1 },
+        riscafio:             { top:'#0e5263', mid:'#1d8ca1', bot:'#cffafe', fin:'#60a5fa', accent:'#fb923c', eye:'#fde047', em:0.25 },
+        cascudo_campanario:   { top:'#4b382a', mid:'#78716c', bot:'#d6c2a8', fin:'#92400e', accent:'#d97706', eye:'#fcd34d', em:0 },
+        lucio_vidralume:      { top:'#475569', mid:'#93c5fd', bot:'#f1f5f9', fin:'#a78bfa', accent:'#cffafe', eye:'#e9d5ff', em:0.7 },
+        raia_veu_cinzento:    { top:'#334155', mid:'#64748b', bot:'#f1f5f9', fin:'#475569', accent:'#67e8f9', eye:'#a5f3fc', em:0.6 },
+        coroa_de_ambar:       { top:'#92400e', mid:'#f59e0b', bot:'#fffbeb', fin:'#fbbf24', accent:'#fde047', eye:'#fef08a', em:0.85 },
+        soberano_sino_afogado:{ top:'#0f172a', mid:'#273449', bot:'#92400e', fin:'#1e293b', accent:'#38bdf8', eye:'#bae6fd', em:1 }
       };
       const cfg = specs[spId] || specs.lambari;
 
       const drawProfile = (g, frame, silOnly) => {
-        g.clearRect(0, 0, 64, 64);
-        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-        const wag = frame === 1 ? 2 : -1;
-        const finLift = frame === 1 ? -1 : 1;
+        g.clearRect(0, 0, 128, 128);
+        const px = (x, y, w, h, c) => {
+          const rw = Math.round(w), rh = Math.round(h);
+          if (rw <= 0 || rh <= 0) return;
+          g.fillStyle = c;
+          g.fillRect(Math.round(x), Math.round(y), rw, rh);
+        };
         const out = silOnly ? '#101c3d' : '#140b0e';
+        const silD = '#1d3266';
+        const silL = '#2d4b94';
+        const wag = frame === 1 ? 4 : -2;
+        const finLift = frame === 1 ? -2 : 2;
 
-        const drawBody = (x, y, w, h, cTop, cMid, cBot) => {
-          px(x - 2, y - 2, w + 4, h + 4, out);
-          if (silOnly) { px(x, y, w, h, '#1d3266'); px(x + 2, y + 2, w - 4, 2, '#2d4b94'); return; }
-          const tH = Math.max(2, Math.floor(h * 0.34));
-          const bH = Math.max(2, Math.floor(h * 0.28));
-          px(x, y, w, h, cMid);
-          px(x, y, w, tH, cTop);
-          px(x, y + h - bH, w, bH, cBot);
-          px(x + 2, y + tH, w - 4, 2, cTop);
+        // Smooth pixel-stepped contour helper with crisp 2px outline
+        const drawTaperedBody = (x0, x1, midYFn, halfHFn, colFn, outlineW = 2) => {
+          for (let x = x0; x <= x1; x += 2) {
+            const t = (x - x0) / Math.max(1, x1 - x0);
+            const cy = Math.round(midYFn(t));
+            const hh = Math.max(2, Math.round(halfHFn(t)));
+            px(x - outlineW, cy - hh - outlineW, 2 + outlineW * 2, hh * 2 + outlineW * 2, out);
+          }
+          for (let x = x0; x <= x1; x += 2) {
+            const t = (x - x0) / Math.max(1, x1 - x0);
+            const cy = Math.round(midYFn(t));
+            const hh = Math.max(2, Math.round(halfHFn(t)));
+            if (silOnly) {
+              px(x, cy - hh, 3, hh * 2, t > 0.48 ? silL : silD);
+            } else {
+              const topH = Math.max(2, Math.round(hh * 0.58));
+              const botH = Math.max(2, Math.round(hh * 0.48));
+              px(x, cy - hh, 3, hh * 2, cfg.mid);
+              px(x, cy - hh, 3, topH, cfg.top);
+              px(x, cy + hh - botH, 3, botH, cfg.bot);
+              if (colFn) colFn(t, x, cy, hh);
+            }
+          }
         };
 
-        if (cfg.body === 'manta') {
-          // Diamond-winged Ether Manta with sweeping wingtips, cephalic horns & rune whip tail
-          px(4, 30 + wag, 16, 4, out);
-          px(18, 22, 28, 20, out);
-          px(24, 12 + finLift, 16, 40 - finLift * 2, out);
-          px(45, 25, 9, 14, out);
-          px(52, 23, 5, 4, out); px(52, 37, 5, 4, out);
-          if (silOnly) {
-            px(5, 31 + wag, 14, 2, '#1d3266');
-            px(20, 24, 25, 16, '#1d3266');
-            px(26, 14 + finLift, 12, 36 - finLift * 2, '#2d4b94');
-            return;
-          }
-          px(5, 31 + wag, 14, 2, cfg.fin);
-          px(6, 31 + wag, 4, 2, cfg.accent);
-          px(20, 24, 26, 16, cfg.mid);
-          px(26, 14 + finLift, 12, 36 - finLift * 2, cfg.top);
-          px(28, 17 + finLift, 8, 30 - finLift * 2, cfg.mid);
-          px(46, 27, 7, 10, cfg.bot);
-          px(52, 24, 4, 2, cfg.accent); px(52, 38, 4, 2, cfg.accent);
-          px(28, 29, 10, 6, '#0891b2'); px(30, 30, 6, 4, cfg.accent); px(32, 31, 2, 2, '#cffafe');
-          px(48, 27, 3, 3, cfg.eye); px(48, 34, 3, 3, cfg.eye);
-          return;
-        }
-
-        if (cfg.body === 'nautilus') {
-          // Spiral Bronze Nautilus shell + steampunk verdigris plates & articulated tentacles
-          px(8, 13, 32, 34, out);
-          px(13, 9, 22, 42, out);
-          for (let ti = 0; ti < 4; ti++) px(36, 20 + ti * 7 + (ti % 2 ? wag : -wag), 22, 4, out);
-          if (silOnly) {
-            px(10, 15, 28, 30, '#1d3266');
-            px(15, 11, 18, 38, '#2d4b94');
-            for (let ti = 0; ti < 4; ti++) px(38, 21 + ti * 7 + (ti % 2 ? wag : -wag), 18, 2, '#1d3266');
-            return;
-          }
-          px(10, 15, 28, 30, cfg.mid);
-          px(15, 11, 18, 38, cfg.top);
-          px(16, 17, 16, 22, cfg.bot);
-          px(19, 21, 10, 14, cfg.mid);
-          px(21, 24, 6, 8, '#0891b2'); px(22, 26, 4, 4, cfg.accent);
-          px(12, 22, 4, 4, cfg.fin); px(24, 13, 4, 4, cfg.fin);
-          for (let ti = 0; ti < 4; ti++) {
-            const ty = 21 + ti * 7 + (ti % 2 ? wag : -wag);
-            px(37, ty, 19, 2, ti % 2 === 0 ? cfg.bot : '#9c7853');
-            px(52, ty, 4, 2, cfg.accent);
-          }
-          px(37, 23, 5, 5, '#140b0e'); px(38, 24, 3, 3, cfg.eye);
-          return;
-        }
-
-        if (cfg.body === 'lantern') {
-          // Humpbacked Abyssal Lanternfish + toothed jaw + arching rune angler lure ahead of snout!
-          px(6, 25 + wag, 11, 14, out);
-          px(15, 19, 30, 26, out);
-          px(22, 13 + finLift, 12, 8, out);
-          // Arching antenna & bulb
-          px(38, 12, 16, 4, out);
-          px(52, 14, 4, 11, out);
-          px(50, 23, 8, 8, out);
-          if (silOnly) {
-            px(7, 27 + wag, 9, 10, '#1d3266');
-            px(17, 21, 26, 22, '#1d3266');
-            px(39, 13, 14, 2, '#2d4b94');
-            px(51, 24, 6, 6, '#2d4b94');
-            return;
-          }
-          px(7, 27 + wag, 9, 10, cfg.fin);
-          px(17, 21, 26, 22, cfg.mid);
-          px(17, 21, 26, 8, cfg.top);
-          px(17, 37, 26, 6, cfg.bot);
-          px(23, 15 + finLift, 10, 6, cfg.fin);
-          // Fangs & glowing abyssal eye
-          px(41, 35, 6, 7, '#140b0e');
-          px(42, 35, 2, 3, '#f8fafc'); px(45, 37, 2, 3, '#f8fafc');
-          px(35, 25, 5, 5, '#140b0e'); px(36, 26, 3, 3, cfg.eye);
-          // Arching illicium + bright cyan-gold rune lure bulb
-          px(39, 13, 14, 2, '#67e8f9');
-          px(53, 15, 2, 9, '#67e8f9');
-          px(51, 24, 6, 6, cfg.accent); px(52, 25, 4, 4, '#fef08a');
-          [22, 28, 34].forEach(ox => px(ox, 31, 3, 3, cfg.accent));
-          return;
-        }
-
-        if (cfg.body === 'eel') {
-          const segs = [
-            [4, 26 + wag, 14, 8],
-            [16, 23 - wag, 15, 9],
-            [29, 27 + wag, 15, 9],
-            [42, 24 - Math.round(wag * 0.5), 16, 10]
-          ];
-          segs.forEach(([sx, sy, sw, sh]) => {
-            px(sx - 2, sy - 4, sw + 4, sh + 6, out);
-            if (!silOnly) px(sx + 2, sy - 3, sw - 4, 3, cfg.fin);
+        // Shared pixel-stepped fin triangle/fan builder
+        const drawFinFan = (pts, col, edgeCol = out, hiCol = null) => {
+          let minX = 128, maxX = 0, minY = 128, maxY = 0;
+          pts.forEach(([x, y]) => {
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
           });
-          segs.forEach(([sx, sy, sw, sh]) => drawBody(sx, sy, sw, sh, cfg.top, cfg.mid, cfg.bot));
+          const xStart = Math.max(0, Math.floor(minX) - 2);
+          const xEnd = Math.min(126, Math.ceil(maxX) + 2);
+          const scanTri = (fn) => {
+            for (let y = Math.max(2, Math.floor(minY)); y <= Math.min(125, Math.ceil(maxY)); y += 2) {
+              let lx = 999, rx = -999;
+              for (let i = 0; i < pts.length; i++) {
+                const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length];
+                if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
+                  const ix = x1 + ((y - y1) / (y2 - y1)) * (x2 - x1);
+                  if (ix < lx) lx = ix; if (ix > rx) rx = ix;
+                }
+              }
+              if (rx >= lx) fn(Math.max(xStart, Math.round(lx)), y, Math.min(xEnd - lx, Math.max(2, Math.round(rx - lx))));
+            }
+          };
+          scanTri((sx, sy, sw) => px(sx - 2, sy - 2, sw + 4, 6, edgeCol));
+          scanTri((sx, sy, sw) => {
+            px(sx, sy, sw, 2, silOnly ? silD : col);
+            if (!silOnly && hiCol && sw > 4) px(sx + 2, sy, Math.max(2, Math.round(sw * 0.45)), 1, hiCol);
+          });
+        };
+
+        const drawEye = (ex, ey, r = 5, cEye = cfg.eye, cRing = '#140b0e') => {
+          if (silOnly) return;
+          px(ex - r, ey - r, r * 2, r * 2, cRing);
+          px(ex - r + 2, ey - r + 2, Math.max(2, r * 2 - 4), Math.max(2, r * 2 - 4), cEye);
+          px(ex - 1, ey - 1, Math.max(2, Math.round(r * 0.6)), Math.max(2, Math.round(r * 0.6)), '#0f172a');
+          px(ex - r + 2, ey - r + 2, 2, 2, '#ffffff');
+        };
+
+        // ---- 1. RAYS / MANTAS (ether_manta, raia_veu_cinzento) ----
+        if (spId === 'ether_manta' || spId === 'raia_veu_cinzento') {
+          const isVeil = spId === 'raia_veu_cinzento';
+          const wingY = finLift * 2;
+          // Whip tail + crystal barb (Raia) or rune node (Manta)
+          for (let tx = 8; tx <= 42; tx += 2) {
+            const tt = (tx - 8) / 34;
+            const ty = Math.round(64 + Math.sin(tt * 3.8 + frame * 1.4) * (4 + (1 - tt) * 4) + wag * (1 - tt));
+            px(tx - 2, ty - 2, 5, 5, out);
+          }
+          if (isVeil) {
+            // Crystal-tipped whip tail + soft scalloped cloak wings + luminous dots & ruin scroll motifs
+            drawFinFan([[4, 64 + wag], [16, 59 + wag], [14, 69 + wag]], cfg.accent, out, '#ffffff');
+            for (let tx = 14; tx <= 42; tx += 2) {
+              const tt = (tx - 14) / 28;
+              const ty = Math.round(64 + Math.sin(tt * 3.8 + frame * 1.4) * 4 + wag * (1 - tt));
+              px(tx, ty - 1, 3, 2, silOnly ? silD : cfg.top);
+            }
+            drawFinFan([[40, 62], [68, 16 + wingY], [96, 46], [88, 70]], cfg.top, out, cfg.mid);
+            drawFinFan([[40, 66], [88, 60], [98, 80], [64, 112 - wingY]], cfg.mid, out, cfg.bot);
+            drawTaperedBody(36, 102, () => 64, (t) => 10 + Math.sin(t * Math.PI) * 14, (t, x, cy, hh) => {
+              px(x, cy + hh - 6, 3, 6, cfg.bot);
+              if (x % 12 === 0 && t > 0.15 && t < 0.8) px(x, cy - 3, 4, 4, cfg.accent);
+            });
+            if (!silOnly) {
+              // Flowing white mantle under-edge + cyan bioluminescent dots + subtle ruin linework
+              [[58, 30 + wingY], [68, 24 + wingY], [76, 34 + wingY], [60, 96 - wingY], [72, 92 - wingY], [80, 82 - wingY]].forEach(([dx, dy]) => {
+                px(dx - 2, dy - 2, 5, 5, '#0e7490');
+                px(dx - 1, dy - 1, 3, 3, cfg.accent);
+              });
+              px(52, 58, 22, 2, '#94a3b8'); px(58, 54, 2, 12, '#94a3b8');
+              px(56, 70, 18, 2, '#e2e8f0');
+              drawEye(90, 56, 4, cfg.eye);
+            }
+            return;
+          }
+          // Ether Manta
+          for (let tx = 8; tx <= 42; tx += 2) {
+            const tt = (tx - 8) / 34;
+            const ty = Math.round(64 + Math.sin(tt * 4.2 + frame * 1.6) * 5 + wag * (1 - tt));
+            px(tx, ty - 1, 3, 2, silOnly ? silD : cfg.fin);
+            if (!silOnly && tx % 10 === 0) px(tx - 1, ty - 2, 4, 4, cfg.accent);
+          }
+          drawFinFan([[38, 62], [62, 12 + wingY], [88, 52]], cfg.top, out, '#60a5fa');
+          drawFinFan([[38, 66], [88, 76], [62, 116 - wingY]], cfg.mid, out, cfg.bot);
+          drawTaperedBody(36, 102, () => 64, (t) => 10 + Math.sin(t * Math.PI) * 16);
+          // Cephalic horns
+          drawFinFan([[96, 52], [114, 44], [104, 58]], cfg.mid, out, cfg.accent);
+          drawFinFan([[96, 76], [114, 84], [104, 70]], cfg.mid, out, cfg.accent);
           if (!silOnly) {
-            [9, 21, 34, 46].forEach((rx, idx) => {
-              px(rx, 27 + (idx % 2 ? -wag : wag), 4, 2, '#22f7e0');
-              px(rx + 1, 27 + (idx % 2 ? -wag : wag), 2, 1, '#cffafe');
-            });
-            px(52, 26 - Math.round(wag * 0.5), 3, 3, cfg.eye);
+            px(60, 56, 20, 16, '#0891b2');
+            px(64, 59, 12, 10, cfg.accent);
+            px(68, 62, 4, 4, '#cffafe');
+            drawEye(96, 55, 4, cfg.eye);
+            drawEye(96, 72, 4, cfg.eye);
           }
           return;
         }
 
-        if (cfg.body === 'catfish') {
-          px(4, 24 + wag, 12, 15, out);
-          px(26, 17 + finLift, 10, 8, out);
-          px(18, 37, 10, 6, out);
-          drawBody(12, 24, 28, 15, cfg.top, cfg.mid, cfg.bot);
-          drawBody(38, 22, 18, 17, cfg.top, cfg.mid, cfg.bot);
+        // ---- 2. BRONZE NAUTILUS ----
+        if (spId === 'bronze_nautilus') {
+          const cx = 52, cy = 62, rad = 38;
+          for (let y = cy - rad - 3; y <= cy + rad + 3; y += 2) {
+            for (let x = cx - rad - 3; x <= cx + rad + 3; x += 2) {
+              const d = Math.hypot((x - cx) * 0.96, (y - cy) * 0.92);
+              if (d <= rad + 3) px(x, y, 2, 2, out);
+            }
+          }
+          for (let ti = 0; ti < 5; ti++) {
+            const sway = ti % 2 === 0 ? wag : -wag;
+            const tyBase = 44 + ti * 11;
+            for (let tx = 80; tx <= 118; tx += 2) {
+              const tt = (tx - 80) / 38;
+              const ty = Math.round(tyBase + Math.sin(tt * 3.4 + ti + frame * 1.4) * (3 + tt * 3) + sway * tt);
+              px(tx - 2, ty - 4, 5, 8, out);
+            }
+          }
           if (silOnly) {
-            px(55, 33, 6, 2, out); px(53, 36, 7, 2, out); px(55, 28, 5, 2, out);
-          } else {
-            px(5, 25 + wag, 9, 12, cfg.fin);
-            px(27, 18 + finLift, 8, 6, cfg.fin);
-            px(19, 38, 8, 4, cfg.fin);
-            px(55, 33, 6, 2, '#140b0e'); px(56, 33, 5, 1, cfg.accent);
-            px(53, 36, 7, 2, '#140b0e'); px(54, 36, 6, 1, cfg.accent);
-            px(55, 28, 5, 2, '#140b0e'); px(56, 28, 4, 1, cfg.accent);
-            [18, 25, 32, 41].forEach((sx, i) => px(sx, 28 + (i % 2) * 3, 2, 2, cfg.top));
-            px(49, 25, 3, 3, '#140b0e'); px(50, 26, 2, 2, cfg.eye);
+            for (let y = cy - rad; y <= cy + rad; y += 2) {
+              for (let x = cx - rad; x <= cx + rad; x += 2) {
+                if (Math.hypot((x - cx) * 0.96, (y - cy) * 0.92) <= rad) px(x, y, 2, 2, x > cx ? silL : silD);
+              }
+            }
+            for (let ti = 0; ti < 5; ti++) {
+              const sway = ti % 2 === 0 ? wag : -wag;
+              for (let tx = 80; tx <= 118; tx += 2) {
+                const tt = (tx - 80) / 38;
+                const ty = Math.round(44 + ti * 11 + Math.sin(tt * 3.4 + ti + frame * 1.4) * (3 + tt * 3) + sway * tt);
+                px(tx, ty - 2, 3, 4, silD);
+              }
+            }
+            return;
+          }
+          for (let y = cy - rad; y <= cy + rad; y += 2) {
+            for (let x = cx - rad; x <= cx + rad; x += 2) {
+              const d = Math.hypot((x - cx) * 0.96, (y - cy) * 0.92);
+              if (d <= rad) {
+                const col = d > 28 ? cfg.top : d > 17 ? cfg.mid : d > 8 ? cfg.bot : '#0891b2';
+                px(x, y, 2, 2, col);
+              }
+            }
+          }
+          // Brass chamber suture arcs & verdigris oxidation seams
+          for (let a = 0; a < 7; a++) {
+            const ang = a * 0.85;
+            px(cx + Math.cos(ang) * 20, cy + Math.sin(ang) * 20, 4, 4, cfg.fin);
+            px(cx + Math.cos(ang + 0.3) * 31, cy + Math.sin(ang + 0.3) * 31, 4, 4, '#2d6a62');
+          }
+          px(cx - 5, cy - 5, 10, 10, cfg.accent);
+          px(cx - 2, cy - 2, 4, 4, '#cffafe');
+          for (let ti = 0; ti < 5; ti++) {
+            const sway = ti % 2 === 0 ? wag : -wag;
+            for (let tx = 80; tx <= 118; tx += 2) {
+              const tt = (tx - 80) / 38;
+              const ty = Math.round(44 + ti * 11 + Math.sin(tt * 3.4 + ti + frame * 1.4) * (3 + tt * 3) + sway * tt);
+              px(tx, ty - 2, 3, 4, tx > 110 ? cfg.accent : (ti % 2 === 0 ? cfg.bot : '#b47b44'));
+            }
+          }
+          drawEye(78, 49, 6, cfg.eye);
+          return;
+        }
+
+        // ---- 3. ABYSS LANTERN ----
+        if (spId === 'abyss_lantern') {
+          drawFinFan([[12, 64 + wag], [32, 46 + wag], [32, 82 + wag]], cfg.fin, out, '#818cf8');
+          drawFinFan([[44, 34 + finLift], [62, 22 + finLift], [72, 38]], cfg.fin, out, '#818cf8');
+          // Arching antenna & radiant lure bulb
+          for (let lx = 70; lx <= 108; lx += 2) {
+            const lt = (lx - 70) / 38;
+            const ly = Math.round(32 - Math.sin(lt * Math.PI) * 14 + lt * 18);
+            px(lx - 2, ly - 2, 5, 5, out);
+          }
+          px(100, 42, 16, 16, out);
+          drawTaperedBody(28, 92, (t) => 64 + (t - 0.5) * 4, (t) => 12 + Math.sin(Math.pow(t, 0.72) * Math.PI) * 20, (t, x, cy, hh) => {
+            if (x % 14 === 0 && t > 0.25 && t < 0.78) px(x, cy + 4, 5, 5, cfg.accent);
+          });
+          if (!silOnly) {
+            for (let lx = 70; lx <= 108; lx += 2) {
+              const lt = (lx - 70) / 38;
+              const ly = Math.round(32 - Math.sin(lt * Math.PI) * 14 + lt * 18);
+              px(lx, ly, 3, 2, '#67e8f9');
+            }
+            px(102, 44, 12, 12, cfg.accent);
+            px(105, 47, 6, 6, '#fef08a');
+            // Toothed abyssal jaw
+            px(82, 69, 14, 15, '#140b0e');
+            px(85, 69, 3, 6, '#f8fafc'); px(91, 70, 3, 6, '#f8fafc');
+            px(88, 78, 3, 5, '#e2e8f0');
+            drawEye(76, 52, 6, cfg.eye);
           }
           return;
         }
 
-        const isSleek = cfg.body === 'sleek';
-        const isGiant = cfg.body === 'giant';
-        const isLegend = cfg.body === 'legendary';
-        const bx = isLegend ? 13 : (isGiant ? 12 : 14);
-        const bw = isLegend ? 41 : (isGiant ? 40 : (isSleek ? 36 : 34));
-        const by = isSleek ? 24 : (isLegend ? 21 : 20);
-        const bh = isSleek ? 14 : (isLegend ? 20 : (isGiant ? 21 : 20));
-
-        // Tail fin
-        px(bx - 11, by + 2 + wag, 11, bh - 4, out);
-        px(bx - 13, by - 1 + wag, 7, 6, out);
-        px(bx - 13, by + bh - 5 + wag, 7, 6, out);
-        // Dorsal & pectoral fins
-        px(bx + 8, by - 7 + finLift, Math.floor(bw * 0.48), 8, out);
-        px(bx + 12, by + bh - 2, 10, 6, out);
-        if (silOnly && spId === 'leviathan') {
-          [6, 14, 22, 30].forEach(ox => px(bx + ox, by - 9 + finLift, 3, 4, out));
-        } else if (silOnly && spId === 'stone_guardian') {
-          px(bx + 12, by - 9 + finLift, 16, 4, out);
-          px(bx + 4, by + bh - 1, 14, 5, out);
-        }
-
-        if (!silOnly) {
-          px(bx - 10, by + 3 + wag, 10, bh - 6, cfg.fin);
-          px(bx - 12, by + wag, 6, 4, cfg.accent);
-          px(bx - 12, by + bh - 4 + wag, 6, 4, cfg.accent);
-          px(bx + 9, by - 5 + finLift, Math.floor(bw * 0.44), 6, cfg.fin);
-          px(bx + 13, by + bh - 1, 8, 4, cfg.fin);
-        }
-
-        // Main body + tapered snout
-        drawBody(bx, by, bw, bh, cfg.top, cfg.mid, cfg.bot);
-        drawBody(bx + bw - 4, by + 3, 8, bh - 6, cfg.top, cfg.mid, cfg.bot);
-
-        if (!silOnly) {
-          if (cfg.pattern === 'stripe') {
-            px(bx + 6, by + 6, bw - 8, 2, cfg.accent);
-          } else if (cfg.pattern === 'rainbow') {
-            px(bx + 4, by + 6, bw - 6, 3, cfg.accent);
-            [8, 15, 22, 28].forEach(ox => px(bx + ox, by + 3, 2, 2, '#140b0e'));
-          } else if (cfg.pattern === 'bars') {
-            [6, 13, 20, 27].forEach(ox => px(bx + ox, by + 2, 3, bh - 6, cfg.accent));
-          } else if (cfg.pattern === 'blotch') {
-            [5, 11, 18, 24].forEach((ox, i) => px(bx + ox, by + 7 + (i % 2), 4, 4, cfg.accent));
-          } else if (cfg.pattern === 'scales' || cfg.pattern === 'gold') {
-            [6, 12, 18, 24, 30].forEach((ox, i) => {
-              px(bx + ox, by + 6 + (i % 2) * 3, 4, 3, '#fef9c3');
-              px(bx + ox + 1, by + 9 + (i % 2) * 3, 3, 2, cfg.accent);
-            });
-          } else if (cfg.pattern === 'mineral') {
-            px(bx + 6, by + 2, 10, 6, '#7c2d12'); px(bx + 18, by + 5, 11, 7, '#b45309');
-            px(bx + 10, by + 8, 6, 4, '#facc15');
-          } else if (cfg.pattern === 'armor') {
-            px(bx + 2, by + 3, 18, bh - 6, '#991b1b');
-            px(bx + 4, by + 5, 14, bh - 10, '#ef4444');
-            px(bx + 22, by + 2, 12, 7, '#475569');
-          } else if (cfg.pattern === 'crest') {
-            [6, 14, 22, 30].forEach(ox => {
-              px(bx + ox, by - 8 + finLift, 3, 5, '#fef08a');
-              px(bx + ox, by + 6, 4, 4, '#b45309');
-            });
-            px(bx + 16, by + 7, 5, 5, '#22f7e0');
-          } else if (cfg.pattern === 'golem') {
-            px(bx + 10, by + 2, 2, bh - 4, '#2b2e33');
-            px(bx + 24, by + 2, 2, bh - 4, '#2b2e33');
-            px(bx + 14, by + 5, 8, 8, '#0891b2');
-            px(bx + 16, by + 7, 4, 4, '#22f7e0');
-            px(bx + 17, by + 8, 2, 2, '#cffafe');
-            px(bx + 4, by + 7, 4, 3, '#22f7e0');
+        // ---- 4. RUNE EEL ----
+        if (spId === 'rune_eel') {
+          const midY = (t) => 64 + Math.sin(t * Math.PI * 3.1 + frame * 1.45) * (10 - t * 3);
+          const halfH = (t) => 5 + t * 8;
+          // Continuous undulating dorsal ribbon
+          for (let x = 14; x <= 110; x += 2) {
+            const t = (x - 14) / 96;
+            const cy = Math.round(midY(t));
+            const hh = Math.round(halfH(t));
+            px(x - 2, cy - hh - 9 + finLift * 0.4, 4, 9, out);
           }
-          const ex = bx + bw - 3, ey = by + Math.floor(bh * 0.28);
-          px(bx + bw - 9, by + 4, 2, bh - 8, out);
-          px(ex, ey, 4, 4, '#140b0e');
-          px(ex + 1, ey + 1, 2, 2, cfg.eye);
-          px(ex + 1, ey + 1, 1, 1, '#ffffff');
+          drawTaperedBody(10, 114, midY, halfH, (t, x, cy, hh) => {
+            px(x, cy - hh - 6 + finLift * 0.4, 3, 5, cfg.fin);
+            if (x % 18 === 0 && t > 0.12 && t < 0.86) {
+              px(x - 2, cy - 3, 7, 5, cfg.accent);
+              px(x, cy - 1, 3, 2, '#cffafe');
+            }
+          });
+          if (!silOnly) {
+            px(108, midY(0.95) + 4, 10, 3, cfg.accent);
+            drawEye(104, midY(0.92) - 2, 4, cfg.eye);
+          }
+          return;
+        }
+
+        // ---- 5. COROA DE AMBAR (Único: golden pearl body, sweeping dorsal crown rays, cheek filaments, inscribed scales) ----
+        if (spId === 'coroa_de_ambar') {
+          // Crown Dorsal Fin: 6 long radiating golden-amber spines fanning upward like a Filgaia royal diadem
+          const crownTips = [[36, 30 + finLift], [46, 20 + finLift], [58, 13 + finLift], [72, 11 + finLift], [84, 18 + finLift], [94, 28 + finLift]];
+          crownTips.forEach(([tx, ty], i) => {
+            const bx = 46 + i * 9;
+            drawFinFan([[bx - 3, 46], [tx, ty], [bx + 5, 44]], i % 2 === 0 ? '#fde047' : cfg.fin, out, '#fffbeb');
+          });
+          drawFinFan([[12, 64 + wag], [30, 42 + wag], [34, 64], [30, 86 + wag]], cfg.fin, out, '#fef9c3');
+          drawFinFan([[44, 80], [32, 99 - finLift], [58, 86]], cfg.fin, out, '#fef3c7');
+          drawTaperedBody(28, 112, (t) => 64 - Math.sin(t * Math.PI) * 2, (t) => 7 + Math.sin(Math.pow(t, 0.72) * Math.PI) * 16, (t, x, cy, hh) => {
+            // Subtle geometric Filgaia inscription diamonds on pearlescent flank
+            if (x % 12 === 0 && t > 0.22 && t < 0.78) {
+              px(x - 1, cy - 5, 5, 5, '#fef08a');
+              px(x + 1, cy - 3, 2, 2, '#b45309');
+            }
+            if (x % 8 === 0 && t > 0.16 && t < 0.8) px(x, cy + hh - 6, 4, 2, '#ffffff');
+          });
+          if (!silOnly) {
+            // Delicate flowing cheek filaments
+            for (let fi = 0; fi < 2; fi++) {
+              for (let fx = 66 - fi * 8; fx <= 88 - fi * 2; fx += 2) {
+                const fy = Math.round(74 + fi * 5 + Math.sin((88 - fx) * 0.22 + frame * 1.4) * 3);
+                px(fx, fy - 1, 3, 2, '#fef08a');
+              }
+            }
+            px(92, 54, 2, 20, '#92400e');
+            drawEye(99, 57, 5, cfg.eye, '#78350f');
+          }
+          return;
+        }
+
+        // ---- 6. SOBERANO DO SINO AFOGADO (Lendário: Prehistoric colossal armored catfish/coelacanth, broken crown plates, ancient glowing inscriptions) ----
+        if (spId === 'soberano_sino_afogado') {
+          // Massive swept paddle tail & broad pectoral/pelvic lobed fins
+          drawFinFan([[6, 62 + wag], [24, 34 + wag], [30, 62], [24, 90 + wag]], '#1e293b', out, '#64748b');
+          // Broken-crown armored dorsal crest: jagged asymmetric bronze/iron monolith plates along neck & spine
+          drawFinFan([[44, 42], [49, 24], [58, 36]], '#b45309', out, '#fde68a');
+          drawFinFan([[58, 39], [66, 16 + finLift], [75, 34]], '#92400e', out, '#fbbf24');
+          drawFinFan([[77, 36], [85, 22], [93, 38]], '#78350f', out, '#d97706');
+          drawFinFan([[92, 41], [98, 28], [105, 44]], '#b45309', out, '#fcd34d');
+          drawFinFan([[34, 80], [24, 102 - finLift], [54, 88]], '#1e293b', out, '#64748b');
+          drawFinFan([[66, 78], [48, 108 - finLift], [82, 86]], '#92400e', out, '#fbbf24');
+
+          // Massive deep prehistoric body + flat armored bottom-dweller shovel head
+          drawTaperedBody(24, 114, (t) => 64 + (t > 0.72 ? (t - 0.72) * 8 : 0), (t) => {
+            if (t > 0.72) return 26 - (t - 0.72) * 32;
+            return 10 + Math.sin(Math.pow(t, 0.75) * Math.PI) * 20;
+          }, (t, x, cy, hh) => {
+            // Armored carapace scutes & ancient glowing blue Filgaia inscription lines
+            if (x % 16 === 0 && t > 0.14 && t < 0.72) px(x, cy - hh + 4, 2, hh * 2 - 8, '#020617');
+            if (t > 0.16 && t < 0.76) {
+              px(x, cy - 3, 3, 4, cfg.accent);
+              if (x % 14 === 0) px(x - 1, cy - 9, 4, 4, '#cffafe');
+            }
+          });
+          if (!silOnly) {
+            // Engraved drowned-bell glowing sigil on mid-flank
+            px(58, 52, 14, 16, '#92400e');
+            px(61, 55, 8, 10, '#0891b2');
+            px(63, 57, 4, 6, '#38bdf8');
+            px(64, 66, 2, 3, '#cffafe');
+            // Broad weathered bronze head carapace + 4 majestic long sensory barbels
+            px(86, 46, 24, 14, '#78350f');
+            px(90, 48, 16, 4, '#b45309');
+            px(86, 56, 2, 22, '#020617');
+            [0, 1].forEach((bi) => {
+              for (let bx = 110; bx <= 125; bx += 2) {
+                const bt = (bx - 110) / 15;
+                const by = Math.round(70 + bi * 7 + Math.sin(bt * 3 + frame * 1.3 + bi) * 3);
+                px(bx - 1, by - 1, 3, 3, '#140b0e');
+                px(bx, by, 2, 2, bi === 0 ? '#fde68a' : '#38bdf8');
+              }
+            });
+            drawEye(102, 56, 5, cfg.eye, '#0f172a');
+          } else {
+            // Silhouetted long barbels so showcase/bestiary silhouette looks monumental
+            px(110, 68, 14, 3, out); px(110, 76, 12, 3, out);
+          }
+          return;
+        }
+
+        // ---- 7. CASCUDO CAMPANARIO (Comum: flattened armored plates, bell markings, rounded dorsal sail, bottom sucker barbels) ----
+        if (spId === 'cascudo_campanario') {
+          drawFinFan([[12, 68 + wag], [28, 50 + wag], [28, 86 + wag]], cfg.fin, out, '#fbbf24');
+          drawFinFan([[50, 46], [56, 26 + finLift], [74, 24 + finLift], [82, 46]], cfg.fin, out, '#e7c89b');
+          drawFinFan([[66, 82], [54, 96], [78, 86]], cfg.top, out, '#d6c2a8');
+          // Flat ventral profile + arched armored back
+          drawTaperedBody(26, 108, (t) => 70 - Math.sin(Math.pow(t, 0.7) * Math.PI) * 8, (t) => 6 + Math.sin(Math.pow(t, 0.72) * Math.PI) * 14, (t, x, cy, hh) => {
+            // Overlapping rock-brown and aged-copper armor scutes
+            if (x % 12 === 0 && t > 0.14 && t < 0.8) {
+              px(x, cy - hh + 2, 2, hh * 2 - 4, '#29201a');
+              if (x % 24 === 0) {
+                px(x + 2, cy - 5, 7, 7, '#b45309');
+                px(x + 4, cy - 3, 3, 3, '#fde68a');
+              }
+            }
+          });
+          if (!silOnly) {
+            px(96, 75, 10, 3, '#140b0e');
+            px(102, 77, 8, 2, '#d6c2a8'); px(100, 80, 7, 2, '#d6c2a8');
+            drawEye(93, 60, 4, cfg.eye);
+          }
+          return;
+        }
+
+        // ---- 8. LUCIO DE VIDRALUME (Raro: Sleek silver-lavender pike, tall pointed crystal-veined dorsal/anal blades, duckbill predator snout) ----
+        if (spId === 'lucio_vidralume') {
+          drawFinFan([[10, 64 + wag], [26, 44 + wag], [22, 64], [26, 84 + wag]], cfg.fin, out, '#cffafe');
+          // Signature tall pointed dorsal & matching sharp rear anal blade
+          drawFinFan([[42, 52], [44, 20 + finLift], [62, 50]], cfg.fin, out, '#ffffff');
+          drawFinFan([[42, 74], [46, 98 - finLift], [60, 74]], cfg.fin, out, '#cffafe');
+          drawFinFan([[78, 72], [68, 92], [86, 76]], '#38bdf8', out, '#ffffff');
+          drawTaperedBody(24, 116, () => 64, (t) => (t > 0.78 ? 14 - (t - 0.78) * 38 : 6 + Math.sin(Math.pow(t, 0.85) * Math.PI) * 10), (t, x, cy, hh) => {
+            if (t > 0.15 && t < 0.85) {
+              if (x % 10 === 0) px(x, cy - 4, 5, 3, '#e0f2fe');
+              if (x % 16 === 0) px(x + 2, cy + 1, 4, 2, '#c084fc');
+            }
+          });
+          if (!silOnly) {
+            px(98, 64, 16, 2, '#1e293b');
+            px(92, 54, 2, 18, '#475569');
+            drawEye(99, 58, 4, cfg.eye);
+          }
+          return;
+        }
+
+        // ---- 9. RISCAFIO (Comum: Narrow swift petrol-blue stream runner, vivid glowing orange stripe, golden translucent fins, big curious eye) ----
+        if (spId === 'riscafio') {
+          drawFinFan([[14, 64 + wag], [30, 48 + wag], [26, 64], [30, 80 + wag]], cfg.fin, out, '#fde047');
+          drawFinFan([[56, 52], [62, 34 + finLift], [74, 52]], '#93c5fd', out, '#facc15');
+          drawFinFan([[66, 74], [58, 86], [76, 76]], '#93c5fd', out, '#fde047');
+          drawTaperedBody(28, 108, () => 64, (t) => 4 + Math.sin(Math.pow(t, 0.72) * Math.PI) * 9, (t, x, cy, hh) => {
+            if (t > 0.12 && t < 0.88) {
+              px(x, cy - 2, 3, 4, cfg.accent);
+              if (x % 10 === 0) px(x, cy - 2, 3, 2, '#fef08a');
+            }
+          });
+          if (!silOnly) {
+            px(86, 57, 2, 13, '#083344');
+            // Expressive large curious eye
+            drawEye(94, 61, 6, cfg.eye);
+          }
+          return;
+        }
+
+        // ---- 10. CLASSIC CATFISH ----
+        if (spId === 'catfish') {
+          drawFinFan([[12, 64 + wag], [28, 46 + wag], [28, 82 + wag]], cfg.fin, out, '#facc15');
+          drawFinFan([[54, 48 + finLift], [64, 34 + finLift], [76, 48]], cfg.fin, out);
+          drawFinFan([[36, 78], [46, 92], [58, 78]], cfg.fin, out);
+          drawTaperedBody(24, 110, (t) => 65 + (t > 0.7 ? (t - 0.7) * 5 : 0), (t) => 8 + Math.sin(Math.pow(t, 0.72) * Math.PI) * 14, (t, x, cy, hh) => {
+            if (x % 14 === 0 && t > 0.16 && t < 0.74) px(x, cy - 4, 4, 4, cfg.top);
+          });
+          if (!silOnly) {
+            px(92, 54, 2, 18, '#291a10');
+            [68, 74].forEach((by, bi) => {
+              for (let bx = 108; bx <= 122; bx += 2) {
+                const ty = Math.round(by + Math.sin((bx - 108) * 0.25 + frame + bi) * 2);
+                px(bx - 1, ty - 1, 3, 3, '#140b0e');
+                px(bx, ty, 2, 2, bi === 0 ? '#facc15' : '#e7c89b');
+              }
+            });
+            drawEye(99, 57, 4, cfg.eye);
+          } else {
+            px(108, 67, 13, 3, out); px(108, 73, 11, 3, out);
+          }
+          return;
+        }
+
+        // ---- 11..21 REMAINING BESPOKE ANATOMIES (lambari, trout, tilapia, bass, carp, sand_trout, dorado, pirarucu, leviathan, stone_guardian) ----
+        const isPredator = spId === 'dorado' || spId === 'bass' || spId === 'pirarucu';
+        const isDeep = spId === 'tilapia' || spId === 'carp' || spId === 'stone_guardian' || spId === 'leviathan';
+        const xStart = spId === 'pirarucu' || spId === 'leviathan' ? 24 : 28;
+        const xEnd = spId === 'dorado' || spId === 'pirarucu' ? 112 : 108;
+        const maxHH = spId === 'lambari' ? 13 : (spId === 'trout' ? 15 : (isDeep ? 24 : 19));
+
+        // Tail silhouette
+        if (spId === 'pirarucu') {
+          drawFinFan([[12, 64 + wag], [28, 46 + wag], [28, 82 + wag]], cfg.fin, out, '#fca5a5');
+        } else {
+          drawFinFan([[10, 44 + wag], [28, 58 + wag * 0.4], [28, 70 + wag * 0.4], [10, 84 + wag]], cfg.fin, out, cfg.accent);
+        }
+
+        // Dorsal & ventral fins per species
+        if (spId === 'leviathan') {
+          [44, 58, 72, 86].forEach((dx, i) => drawFinFan([[dx, 42], [dx + 5, 21 + finLift + i * 2], [dx + 11, 42]], i % 2 === 0 ? '#facc15' : cfg.fin, out, '#fef08a'));
+        } else if (spId === 'stone_guardian') {
+          drawFinFan([[46, 40], [50, 26], [84, 24], [88, 40]], '#8c6239', out, '#22f7e0');
+        } else if (spId === 'dorado') {
+          drawFinFan([[42, 46], [52, 25 + finLift], [72, 46]], cfg.fin, out, '#fef08a');
+        } else {
+          drawFinFan([[48, 44], [58, 28 + finLift], [78, 44]], cfg.fin, out, cfg.accent);
+        }
+        drawFinFan([[56, 78], [46, 94 - finLift * 0.5], [72, 82]], cfg.fin, out);
+
+        drawTaperedBody(
+          xStart, xEnd,
+          (t) => 64 - (spId === 'carp' || spId === 'tilapia' ? Math.sin(t * Math.PI) * 3 : 0),
+          (t) => 6 + Math.sin(Math.pow(t, spId === 'pirarucu' ? 0.55 : 0.74) * Math.PI) * maxHH,
+          (t, x, cy, hh) => {
+            if (spId === 'lambari' && t > 0.14 && t < 0.85) {
+              px(x, cy - 2, 3, 4, '#e0f2fe');
+            } else if (spId === 'trout' && t > 0.14 && t < 0.85) {
+              px(x, cy - 2, 3, 4, cfg.accent);
+              if (x % 10 === 0) px(x, cy - 9, 3, 3, '#140b0e');
+            } else if (spId === 'tilapia' && x % 14 === 0 && t > 0.14 && t < 0.78) {
+              px(x, cy - hh + 4, 4, hh * 2 - 8, cfg.accent);
+            } else if (spId === 'bass' && x % 14 === 0 && t > 0.14 && t < 0.78) {
+              px(x, cy - 5 + ((x / 14) % 2) * 4, 7, 7, cfg.accent);
+            } else if ((spId === 'carp' || spId === 'dorado') && x % 10 === 0 && t > 0.16 && t < 0.8) {
+              px(x, cy - 4 + ((x / 10) % 2) * 5, 5, 4, '#fef9c3');
+            } else if (spId === 'sand_trout' && t > 0.2 && t < 0.76) {
+              if (x % 16 === 0) { px(x, cy - hh + 2, 8, 8, '#7c2d12'); px(x + 2, cy - 2, 5, 5, cfg.accent); }
+            } else if (spId === 'pirarucu' && t > 0.08 && t < 0.52) {
+              px(x, cy - hh + 6, 3, hh * 2 - 12, '#b91c1c');
+              if (x % 10 === 0) px(x, cy - 4, 5, 5, '#fca5a5');
+            } else if (spId === 'leviathan' && x % 14 === 0 && t > 0.18 && t < 0.78) {
+              px(x, cy - 5, 6, 6, cfg.accent);
+              px(x + 2, cy - 3, 2, 2, '#cffafe');
+            } else if (spId === 'stone_guardian') {
+              if (x % 18 === 0 && t > 0.18 && t < 0.76) px(x, cy - hh + 3, 2, hh * 2 - 6, '#14171c');
+            }
+          }
+        );
+
+        if (!silOnly) {
+          if (spId === 'stone_guardian') {
+            px(56, 52, 16, 16, '#0891b2'); px(59, 55, 10, 10, cfg.accent); px(62, 58, 4, 4, '#cffafe');
+          }
+          if (isPredator) px(xEnd - 12, 66, 10, 3, '#140b0e');
+          px(xEnd - 20, 52, 2, 22, '#140b0e');
+          drawEye(xEnd - 11, 57, spId === 'dorado' || spId === 'leviathan' ? 5 : 4, cfg.eye);
         }
       };
 
-      const makeSwim = (frame) => makeTexRect(64, 64, (g) => {
-        g.clearRect(0, 0, 64, 64);
-        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-        const wag = frame === 1 ? 3 : -2;
-        const finSway = frame === 1 ? 2 : -1;
+      const makeSwim = (frame) => makeTexRect(128, 128, (g) => {
+        g.clearRect(0, 0, 128, 128);
+        const px = (x, y, w, h, c) => {
+          const rw = Math.round(w), rh = Math.round(h);
+          if (rw <= 0 || rh <= 0) return;
+          g.fillStyle = c;
+          g.fillRect(Math.round(x), Math.round(y), rw, rh);
+        };
         const edgeCol = '#050c18';
+        const wag = frame === 1 ? 5 : -3;
+        const finSway = frame === 1 ? 4 : -2;
 
-        if (spId === 'rune_eel') {
-          const segs = [
-            [4, 28 + wag, 13, 8],
-            [14, 24 - wag, 14, 10],
-            [25, 28 + wag, 14, 10],
-            [36, 25 - wag, 14, 11],
-            [47, 26 + Math.round(wag * 0.4), 13, 12]
-          ];
-          segs.forEach(([sx, sy, sw, sh]) => px(sx - 2, sy - 2, sw + 4, sh + 4, edgeCol));
-          segs.forEach(([sx, sy, sw, sh]) => px(sx, sy, sw, sh, '#0f3f58'));
-          segs.forEach(([sx, sy, sw, sh], i) => {
-            if (i < 4) px(sx + 3, sy + Math.floor(sh / 2) - 2, 7, 4, '#22f7e0');
-          });
-          px(55, 28 + Math.round(wag * 0.4), 3, 3, '#cffafe');
-          px(55, 34 + Math.round(wag * 0.4), 3, 3, '#cffafe');
-          return;
-        }
-
-        if (spId === 'catfish') {
-          // Broad shovel-head + wide swept pectoral spines + 4 bold whiskers
-          const y0 = 21;
-          px(6, 26 + wag, 12, 12, edgeCol);
-          px(14, 24, 22, 16, edgeCol);
-          px(33, y0 - 2, 16, 24, edgeCol);
-          px(32, 12 - finSway, 9, 10, edgeCol);
-          px(32, 42 + finSway, 9, 10, edgeCol);
-          px(4, 25 + wag, 8, 5, '#6b4d32'); px(4, 34 + wag, 8, 5, '#6b4d32');
-          px(8, 28 + wag, 10, 8, '#543c26');
-          px(15, 25, 21, 14, '#63472d');
-          px(34, y0, 14, 20, '#543c26');
-          px(34, 14 - finSway, 6, 8, '#7c5b3b');
-          px(34, 42 + finSway, 6, 8, '#7c5b3b');
-          px(22, 30, 20, 4, '#9c7853');
-          // Thick prominent barbels/whiskers
-          px(48, 22, 13, 3, '#e7c89b'); px(57, 20, 5, 3, '#fde047');
-          px(48, 39, 13, 3, '#e7c89b'); px(57, 41, 5, 3, '#fde047');
-          px(47, 26, 9, 2, '#c8aa80');
-          px(47, 36, 9, 2, '#c8aa80');
-          return;
-        }
-
-        if (spId === 'lambari') {
-          const x = 16, y = 27, w = 28, h = 10;
-          px(x - 10, y + 2 + wag, 10, 6, edgeCol);
-          px(x - 13, y - 2 + wag, 6, 4, edgeCol); px(x - 13, y + 8 + wag, 6, 4, edgeCol);
-          px(x - 2, y - 2, w + 6, h + 4, edgeCol);
-          px(x - 9, y + 3 + wag, 9, 4, '#38bdf8');
-          px(x - 12, y - 1 + wag, 5, 3, '#7dd3fc'); px(x - 12, y + 8 + wag, 5, 3, '#7dd3fc');
-          px(x, y, w, h, '#286496');
-          px(x + w - 1, y + 2, 6, 6, '#286496');
-          px(x + 12, y - 4 - finSway, 6, 4, '#60a5fa');
-          px(x + 12, y + h + finSway, 6, 4, '#60a5fa');
-          px(x + 2, y + 3, w - 3, 4, '#bae6fd');
-          return;
-        }
-
-        if (spId === 'trout') {
-          const x = 14, y = 25, w = 33, h = 13;
-          px(x - 10, y + 1 + wag, 11, 11, edgeCol);
-          px(x - 2, y - 2, w + 8, h + 4, edgeCol);
-          px(x - 9, y + 2 + wag, 10, 9, '#2a6e68');
-          px(x, y, w, h, '#215751');
-          px(x + 4, y - 1, w - 8, h + 2, '#2b7068');
-          px(x + w - 2, y + 2, 7, h - 4, '#215751');
-          px(x + 14, y - 5 - finSway, 8, 4, '#41998e');
-          px(x + 14, y + h + 1 + finSway, 8, 4, '#41998e');
-          px(x + 3, y + 5, w - 5, 3, '#f9a8d4');
-          [8, 16, 24].forEach(ox => px(x + ox, y + 2, 3, 3, '#0b2220'));
-          return;
-        }
-
-        if (spId === 'tilapia') {
-          const x = 16, y = 21, w = 29, h = 21;
-          px(x - 10, y + 3 + wag, 11, 15, edgeCol);
-          px(x - 2, y - 3, w + 7, h + 6, edgeCol);
-          px(x - 9, y + 4 + wag, 9, 13, '#993333');
-          px(x, y, w, h, '#345c3c');
-          px(x + 4, y - 2, w - 8, h + 4, '#44754e');
-          px(x + w - 2, y + 4, 7, h - 8, '#345c3c');
-          px(x + 11, y - 6 - finSway, 8, 5, '#599665');
-          px(x + 11, y + h + 1 + finSway, 8, 5, '#599665');
-          [4, 11, 18, 24].forEach(ox => px(x + ox, y + 1, 3, h - 2, '#132618'));
-          px(x + 4, y + 9, w - 8, 3, '#a3e635');
-          return;
-        }
-
-        if (spId === 'bass') {
-          const x = 14, y = 23, w = 32, h = 18;
-          px(x - 10, y + 2 + wag, 11, 14, edgeCol);
-          px(x - 2, y - 3, w + 9, h + 6, edgeCol);
-          px(x - 9, y + 3 + wag, 10, 12, '#1a5c39');
-          px(x, y, w, h, '#1d6b43');
-          px(x + 5, y - 2, w - 10, h + 4, '#248251');
-          px(x + w - 2, y + 3, 9, h - 6, '#1d6b43');
-          px(x + 15, y - 6 - finSway, 9, 5, '#34a869');
-          px(x + 15, y + h + 1 + finSway, 9, 5, '#34a869');
-          [6, 13, 21].forEach((ox, i) => px(x + ox, y + 4 + (i % 2) * 4, 4, 5, '#0b2919'));
-          px(x + 5, y + 7, w - 7, 3, '#6ee7b7');
-          return;
-        }
-
-        if (spId === 'carp') {
-          const x = 14, y = 21, w = 32, h = 21;
-          px(x - 11, y + 2 + wag, 12, 17, edgeCol);
-          px(x - 2, y - 3, w + 8, h + 6, edgeCol);
-          px(x - 10, y + 3 + wag, 10, 15, '#c2511a');
-          px(x, y, w, h, '#8c5116');
-          px(x + 4, y - 2, w - 8, h + 4, '#ad661c');
-          px(x + w - 2, y + 4, 7, h - 8, '#8c5116');
-          px(x + 14, y - 6 - finSway, 8, 5, '#d97724');
-          px(x + 14, y + h + 1 + finSway, 8, 5, '#d97724');
-          [6, 14, 22].forEach(ox => px(x + ox, y + 7, 5, 6, '#f59e0b'));
-          px(x + 8, y + 8, 17, 4, '#fef08a');
-          return;
-        }
-
-        if (spId === 'sand_trout') {
-          const x = 14, y = 23, w = 32, h = 17;
-          px(x - 10, y + 2 + wag, 11, 13, edgeCol);
-          px(x - 2, y - 3, w + 9, h + 6, edgeCol);
-          px(x - 9, y + 3 + wag, 9, 11, '#9a3412');
-          px(x, y, w, h, '#752e14');
-          px(x + 5, y - 2, w - 10, h + 4, '#963b18');
-          px(x + w - 2, y + 3, 8, h - 6, '#752e14');
-          px(x + 14, y - 6 - finSway, 8, 5, '#d97706');
-          px(x + 14, y + h + 1 + finSway, 8, 5, '#d97706');
-          px(x + 7, y + 4, 9, 8, '#f97316');
-          px(x + 18, y + 6, 8, 5, '#fde047');
-          px(x + 21, y + 7, 3, 3, '#67e8f9');
-          return;
-        }
-
-        if (spId === 'dorado') {
-          const x = 13, y = 24, w = 36, h = 15;
-          px(x - 12, y + 1 + wag, 13, 13, edgeCol);
-          px(x - 2, y - 3, w + 10, h + 6, edgeCol);
-          px(x - 11, y + 2 + wag, 11, 11, '#ef4444');
-          px(x - 12, y - 1 + wag, 6, 4, '#f87171'); px(x - 12, y + 12 + wag, 6, 4, '#f87171');
-          px(x, y, w, h, '#995c0d');
-          px(x + 5, y - 1, w - 10, h + 2, '#ba7110');
-          px(x + w - 2, y + 2, 9, h - 4, '#995c0d');
-          px(x + 18, y - 6 - finSway, 9, 5, '#f59e0b');
-          px(x + 18, y + h + 1 + finSway, 9, 5, '#f59e0b');
-          px(x + 4, y + 5, w - 6, 5, '#fef08a');
-          return;
-        }
-
-        if (spId === 'pirarucu') {
-          const x = 11, y = 21, w = 41, h = 21;
-          px(x - 11, y + 2 + wag, 12, 17, edgeCol);
-          px(x - 2, y - 3, w + 9, h + 6, edgeCol);
-          px(x - 10, y + 3 + wag, 11, 15, '#dc2626');
-          px(x - 11, y + 5 + wag, 7, 11, '#f87171');
-          px(x, y, w, h, '#2c384f');
-          px(x + 5, y - 2, w - 10, h + 4, '#3b4a69');
-          px(x + w - 2, y + 3, 8, h - 6, '#2c384f');
-          px(x + 18, y - 6 - finSway, 10, 5, '#64748b');
-          px(x + 18, y + h + 1 + finSway, 10, 5, '#64748b');
-          px(x + 4, y + 5, 17, 11, '#b91c1c');
-          px(x + 6, y + 7, 13, 7, '#f87171');
-          px(x + 24, y + 6, 11, 8, '#64748b');
-          px(x + 28, y + 8, 4, 4, '#fca5a5');
-          return;
-        }
-
-        if (spId === 'ether_manta') {
-          // Wide diamond manta wings + rune whip tail
-          px(3, 30 + wag, 16, 4, edgeCol);
-          px(17, 20, 28, 24, edgeCol);
-          px(23, 8 - finSway, 16, 48 + finSway * 2, edgeCol);
-          px(43, 24, 12, 16, edgeCol);
-          px(4, 31 + wag, 15, 2, '#0284c7');
-          px(5, 31 + wag, 5, 2, '#22f7e0');
-          px(19, 22, 26, 20, '#1e3a8a');
-          px(25, 10 - finSway, 12, 44 + finSway * 2, '#2563eb');
-          px(28, 15 - finSway, 6, 34 + finSway * 2, '#38bdf8');
-          px(44, 26, 9, 12, '#38bdf8');
-          px(52, 24, 4, 3, '#22f7e0'); px(52, 37, 4, 3, '#22f7e0');
-          px(28, 29, 9, 6, '#22f7e0'); px(31, 30, 4, 4, '#cffafe');
+        if (spId === 'ether_manta' || spId === 'raia_veu_cinzento') {
+          const isVeil = spId === 'raia_veu_cinzento';
+          px(6, 61 + wag, 34, 6, edgeCol);
+          px(34, 40, 54, 48, edgeCol);
+          px(48, 14 - finSway, 28, 100 + finSway * 2, edgeCol);
+          px(86, 46, 22, 36, edgeCol);
+          px(8, 62 + wag, 30, 4, isVeil ? cfg.top : cfg.fin);
+          if (isVeil) px(6, 61 + wag, 8, 6, cfg.accent);
+          px(36, 42, 50, 44, cfg.top);
+          px(50, 16 - finSway, 24, 96 + finSway * 2, cfg.mid);
+          px(56, 24 - finSway, 12, 80 + finSway * 2, isVeil ? '#cbd5e1' : '#38bdf8');
+          px(88, 48, 18, 32, cfg.top);
+          px(60, 58, 14, 12, cfg.accent);
           return;
         }
 
         if (spId === 'bronze_nautilus') {
-          // Round spiral bronze shell + 4 undulating tentacles
-          px(9, 15, 30, 34, edgeCol);
-          px(14, 11, 20, 42, edgeCol);
-          [20, 27, 34, 41].forEach((ty, i) => px(37, ty + (i % 2 ? wag : -wag), 21, 4, edgeCol));
-          px(11, 17, 26, 30, '#8f5216');
-          px(16, 13, 16, 38, '#b46b22');
-          px(17, 19, 14, 24, '#d9964e');
-          px(20, 25, 8, 12, '#0891b2'); px(22, 27, 4, 8, '#22f7e0');
-          [21, 28, 35, 42].forEach((ty, i) => {
-            px(38, ty + (i % 2 ? wag : -wag), 18, 2, '#e7c89b');
-            px(52, ty + (i % 2 ? wag : -wag), 4, 2, '#22f7e0');
-          });
+          px(18, 30, 60, 68, edgeCol);
+          for (let ti = 0; ti < 4; ti++) px(74, 40 + ti * 13 + (ti % 2 ? wag : -wag), 40, 6, edgeCol);
+          px(22, 34, 52, 60, cfg.mid);
+          px(32, 38, 32, 52, cfg.bot);
+          px(40, 52, 16, 24, cfg.accent);
+          for (let ti = 0; ti < 4; ti++) px(76, 41 + ti * 13 + (ti % 2 ? wag : -wag), 36, 4, ti % 2 ? cfg.bot : '#9c7853');
           return;
         }
 
-        if (spId === 'abyss_lantern') {
-          // Chubby indigo abyssal body + glowing lantern rune bobbing ahead of jaws
-          const x = 13, y = 20, w = 28, h = 24;
-          px(x - 10, y + 4 + wag, 11, 16, edgeCol);
-          px(x - 2, y - 2, w + 6, h + 4, edgeCol);
-          px(x + w, 29, 18, 6, edgeCol);
-          px(x - 9, y + 5 + wag, 9, 14, '#4338ca');
-          px(x, y, w, h, '#1e1b4b');
-          px(x + 4, y - 1, w - 8, h + 2, '#312e81');
-          px(x + 12, y - 6 - finSway, 7, 5, '#4f46e5');
-          px(x + 12, y + h + 1 + finSway, 7, 5, '#4f46e5');
-          [8, 16].forEach(ox => px(x + ox, y + 8, 4, 8, '#67e8f9'));
-          px(x + w + 1, 31, 11, 2, '#67e8f9');
-          px(x + w + 10, 28, 7, 8, '#22f7e0'); px(x + w + 12, 30, 3, 4, '#fef08a');
+        if (spId === 'rune_eel') {
+          for (let i = 0; i < 5; i++) {
+            const sx = 10 + i * 21, sy = 56 + (i % 2 ? wag : -wag);
+            px(sx - 2, sy - 2, 24, 16, edgeCol);
+          }
+          for (let i = 0; i < 5; i++) {
+            const sx = 10 + i * 21, sy = 56 + (i % 2 ? wag : -wag);
+            px(sx, sy, 20, 12, cfg.mid);
+            px(sx + 6, sy + 4, 8, 4, cfg.accent);
+          }
           return;
         }
 
-        if (spId === 'leviathan') {
-          const x = 11, y = 22, w = 43, h = 20;
-          px(x - 12, y + 1 + wag, 13, 18, edgeCol);
-          px(x - 2, y - 3, w + 10, h + 6, edgeCol);
-          px(x - 11, y + 2 + wag, 11, 16, '#991b1b');
-          px(x, y, w, h, '#593b14');
-          px(x + 5, y - 2, w - 10, h + 4, '#784f1b');
-          px(x + w - 2, y + 3, 9, h - 6, '#593b14');
-          [10, 20, 31].forEach(ox => {
-            px(x + ox, y - 7 - finSway, 6, 6, '#facc15');
-            px(x + ox, y + h + 1 + finSway, 6, 6, '#facc15');
-          });
-          px(x + 8, y + 8, 26, 4, '#fde047');
-          px(x + 18, y + 6, 7, 7, '#22f7e0');
-          return;
-        }
+        // Dorsal top-down swim silhouette proportional to body type
+        const isHuge = spId === 'soberano_sino_afogado' || spId === 'leviathan' || spId === 'stone_guardian' || spId === 'pirarucu';
+        const isNarrow = spId === 'lambari' || spId === 'riscafio' || spId === 'lucio_vidralume' || spId === 'trout';
+        const x = isHuge ? 22 : 28;
+        const w = spId === 'lucio_vidralume' ? 80 : (isHuge ? 84 : 68);
+        const h = isHuge ? 38 : (isNarrow ? 22 : (spId === 'cascudo_campanario' ? 36 : 32));
+        const y = Math.round(64 - h / 2);
 
-        const x = 11, y = 20, w = 42, h = 23;
-        px(x - 11, y + 2 + wag, 12, 19, edgeCol);
-        px(x - 2, y - 3, w + 9, h + 6, edgeCol);
-        px(x - 10, y + 3 + wag, 11, 17, '#5c554e');
-        px(x, y, w, h, '#383d47');
-        px(x + 4, y - 2, w - 8, h + 4, '#4a505c');
-        px(x + w - 2, y + 3, 8, h - 6, '#383d47');
-        px(x + 22, y - 7 - finSway, 11, 6, '#8f6b40');
-        px(x + 22, y + h + 1 + finSway, 11, 6, '#8f6b40');
-        px(x + 11, y + 2, 2, h - 4, '#14171c');
-        px(x + 27, y + 2, 2, h - 4, '#14171c');
-        px(x + 15, y + 6, 11, 11, '#0891b2');
-        px(x + 17, y + 8, 7, 7, '#22f7e0');
-        px(x + 19, y + 10, 3, 3, '#cffafe');
+        px(x - 20, y + 4 + wag, 22, h - 8, edgeCol);
+        px(x - 2, y - 3, w + 12, h + 6, edgeCol);
+        px(x + w * 0.45, y - 10 - finSway, 16, 10, edgeCol);
+        px(x + w * 0.45, y + h + finSway, 16, 10, edgeCol);
+
+        px(x - 18, y + 6 + wag, 18, h - 12, cfg.fin);
+        px(x, y, w, h, cfg.top);
+        px(x + 6, y + 4, w - 12, h - 8, cfg.mid);
+        px(x + w - 2, y + Math.round(h * 0.18), 10, Math.round(h * 0.64), cfg.top);
+        px(x + w * 0.47, y - 8 - finSway, 12, 8, cfg.fin);
+        px(x + w * 0.47, y + h + finSway, 12, 8, cfg.fin);
+        px(x + 12, Math.round(62), w - 22, 4, spId === 'riscafio' || cfg.em ? cfg.accent : cfg.bot);
+        if (spId === 'catfish' || spId === 'soberano_sino_afogado') {
+          px(x + w + 6, 46, 16, 4, cfg.accent);
+          px(x + w + 6, 78, 16, 4, cfg.accent);
+        }
       }, false, false);
 
-      const caught0Obj = makeTexWithUrl(64, (g) => drawProfile(g, 0, false), false);
-      const caught1 = makeTexRect(64, 64, (g) => drawProfile(g, 1, false), false, false);
-      const silUrl = makeTexWithUrl(64, (g) => drawProfile(g, 0, true), false).url;
+      const caught0Obj = makeTexWithUrl(128, (g) => drawProfile(g, 0, false), false);
+      const caught1 = makeTexRect(128, 128, (g) => drawProfile(g, 1, false), false, false);
+      const silUrl = makeTexWithUrl(128, (g) => drawProfile(g, 0, true), false).url;
 
       return {
         swim0: makeSwim(0),
@@ -1591,13 +1729,22 @@ window.WildApp = window.WildApp || {};
     }, false);
 
     const fishAssets = {};
-    ['lambari', 'trout', 'tilapia', 'bass', 'carp', 'catfish', 'sand_trout', 'dorado', 'rune_eel', 'pirarucu', 'ether_manta', 'bronze_nautilus', 'abyss_lantern', 'leviathan', 'stone_guardian']
-      .forEach(id => { fishAssets[id] = makeFishSpeciesAssets(id); });
+    [
+      'lambari', 'trout', 'tilapia', 'bass', 'carp', 'catfish', 'sand_trout',
+      'dorado', 'rune_eel', 'pirarucu', 'ether_manta',
+      'bronze_nautilus', 'abyss_lantern', 'leviathan', 'stone_guardian',
+      'riscafio', 'cascudo_campanario', 'lucio_vidralume', 'raia_veu_cinzento',
+      'coroa_de_ambar', 'soberano_sino_afogado'
+    ].forEach(id => { fishAssets[id] = makeFishSpeciesAssets(id); });
 
     const heroCharge1 = makeHeroSprite('CHARGE1');
     const heroPull0 = makeHeroSprite('PULL0');
+    const heroShowcaseSmall = makeHeroSprite('SHOWCASE_SMALL');
+    const heroShowcaseMedium = makeHeroSprite('SHOWCASE_MEDIUM');
+    const heroShowcaseGiant = makeHeroSprite('SHOWCASE_GIANT');
     const reliefCharge1 = makeHeroReliefSprite('CHARGE1');
     const reliefPull0 = makeHeroReliefSprite('PULL0');
+    const reliefShowcaseSmall = makeHeroReliefSprite('SHOWCASE_SMALL');
     const heroRelief = {
       IDLE0: makeHeroReliefSprite('IDLE0'),
       IDLE1: makeHeroReliefSprite('IDLE1'),
@@ -1618,7 +1765,10 @@ window.WildApp = window.WildApp || {};
       PULL0: reliefPull0,
       PULL1: makeHeroReliefSprite('PULL1'),
       PULL: reliefPull0,
-      SHOWCASE: makeHeroReliefSprite('SHOWCASE')
+      SHOWCASE: reliefShowcaseSmall,
+      SHOWCASE_SMALL: reliefShowcaseSmall,
+      SHOWCASE_MEDIUM: makeHeroReliefSprite('SHOWCASE_MEDIUM'),
+      SHOWCASE_GIANT: makeHeroReliefSprite('SHOWCASE_GIANT')
     };
     const rods = {
       bamboo: makeRodAssets('bamboo'),
@@ -1650,7 +1800,10 @@ window.WildApp = window.WildApp || {};
       heroPull0,
       heroPull1: makeHeroSprite('PULL1'),
       heroPull: heroPull0,
-      heroShowcase: makeHeroSprite('SHOWCASE'),
+      heroShowcase: heroShowcaseSmall,
+      heroShowcaseSmall,
+      heroShowcaseMedium,
+      heroShowcaseGiant,
       heroRelief,
       rods,
       lures,

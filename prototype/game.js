@@ -126,13 +126,36 @@ window.WildApp = window.WildApp || {};
   ];
 
   const BESTIARY_MILESTONES = [
-    { id: 'sp_3',  kind: 'species', req: 3,  title: 'Catalogador',   coins: 90,  xp: 50 },
-    { id: 'sp_6',  kind: 'species', req: 6,  title: 'Ictiologista',  coins: 180, xp: 95 },
-    { id: 'sp_9',  kind: 'species', req: 9,  title: 'Explorador',    coins: 300, xp: 150 },
-    { id: 'sp_12', kind: 'species', req: 12, title: 'Enciclopédia',  coins: 600, xp: 280 },
-    { id: 'sp_15', kind: 'species', req: 15, title: 'Mestre Filgaia',coins: 900, xp: 400 },
-    { id: 'tr_4',  kind: 'trophies', req: 4, title: '4 Troféus 👑',  coins: 260, xp: 140 }
+    { id: 'sp_3',  kind: 'species', req: 3,  title: 'Catalogador',   coins: 90,   xp: 50 },
+    { id: 'sp_6',  kind: 'species', req: 6,  title: 'Ictiologista',  coins: 180,  xp: 95 },
+    { id: 'sp_9',  kind: 'species', req: 9,  title: 'Explorador',    coins: 300,  xp: 150 },
+    { id: 'sp_12', kind: 'species', req: 12, title: 'Enciclopédia',  coins: 600,  xp: 280 },
+    { id: 'sp_15', kind: 'species', req: 15, title: 'Mestre Filgaia',coins: 900,  xp: 400 },
+    { id: 'sp_21', kind: 'species', req: 21, title: 'Soberano ARMS', coins: 1500, xp: 650 },
+    { id: 'tr_4',  kind: 'trophies', req: 4, title: '4 Troféus 👑',  coins: 260,  xp: 140 }
   ];
+
+  const SHOWCASE_POSE_LIMITS = {
+    smallMaxCm: 35,
+    mediumMaxCm: 100,
+    raySmallMaxCm: 48,
+    rayMediumMaxCm: 105
+  };
+
+  function getShowcasePoseTier(sp, cm) {
+    const size = Math.max(1, Number(cm) || (sp && (sp.avgCm || sp.baseCm)) || 20);
+    const isRay = Boolean(sp && (sp.bodyShape === 'ray' || sp.id === 'ether_manta' || sp.id === 'raia_veu_cinzento'));
+    const smallLim = isRay ? SHOWCASE_POSE_LIMITS.raySmallMaxCm : SHOWCASE_POSE_LIMITS.smallMaxCm;
+    const medLim = isRay ? SHOWCASE_POSE_LIMITS.rayMediumMaxCm : SHOWCASE_POSE_LIMITS.mediumMaxCm;
+    if (size <= smallLim) return 'SMALL';
+    if (size <= medLim) return 'MEDIUM';
+    return 'GIANT';
+  }
+
+  function formatFishWeight(kg) {
+    const val = Math.max(0.01, Number(kg) || 0.1);
+    return val < 1 ? `${Math.round(val * 1000)}g` : `${val.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')}kg`;
+  }
 
   const TIER_CFG = {
     EASY:   { calmChance: 0.46, reelRate: 3.90, penReel: 17, penIdle: 7, dragPull: 0.58 },
@@ -190,25 +213,31 @@ window.WildApp = window.WildApp || {};
   }
 
   const SPECIES = [
-    // COMUNS (1 técnica, alternando entre os estilos)
-    { id:'lambari', name:'Lambari Prateado', type:'COMUM', tier:'EASY', val:25, baseCm:14, baseKg:0.12, tex:tex.fishSleek, caughtTex:tex.caughtSleek, tint:[0.85,0.92,1.0], big:false, canFightJump:false, biteMin:0.85, biteMax:1.30, scale:[0.58,0.52], y:-0.30, speed:0.75, power:0.85, reqTech:'TWITCHING', techOrder:['TWITCHING'], reqTechLv:1, time:'BOTH', behavior:{ profile:'NIBBLER', nibbles:[2,4], fakeBites:[0,0], observeDur:[0.30,0.55] }, zoneHint:'Superfície • 1 técnica' },
-    { id:'trout', name:'Truta Arco-Íris', type:'COMUM', tier:'EASY', val:45, baseCm:36, baseKg:0.9, tex:tex.fishSleek, caughtTex:tex.caughtSleek, tint:[0.95,0.68,0.75], big:false, canFightJump:true, biteMin:0.95, biteMax:1.45, scale:[0.75,0.65], y:-0.38, speed:0.80, power:1.0, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO'], reqTechLv:1, time:'BOTH', behavior:{ profile:'AGGRESSIVE', nibbles:[0,1], fakeBites:[0,0], observeDur:[0.20,0.45] }, zoneHint:'Superfície • 1 técnica' },
-    { id:'tilapia', name:'Tilápia do Cânion', type:'COMUM', tier:'EASY', val:55, baseCm:32, baseKg:1.1, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.75,0.82,0.62], big:false, canFightJump:false, biteMin:1.05, biteMax:1.60, scale:[0.82,0.75], y:-0.48, speed:0.70, power:1.0, reqTech:'ONDA_TRIPLA', techOrder:['ONDA_TRIPLA'], reqTechLv:1, time:'DAY', behavior:{ profile:'NIBBLER', nibbles:[2,3], fakeBites:[0,1], observeDur:[0.55,0.95] }, zoneHint:'Meia-Água • Dia • 1 técnica' },
-    { id:'bass', name:'Black Bass do Cânion', type:'COMUM', tier:'EASY', val:75, baseCm:44, baseKg:1.8, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.48,0.88,0.45], big:false, canFightJump:true, biteMin:1.10, biteMax:1.65, scale:[0.95,0.9], y:-0.55, speed:0.85, power:1.1, reqTech:'TWITCHING', techOrder:['TWITCHING'], reqTechLv:1, time:'DAY', behavior:{ profile:'AGGRESSIVE', approachSpeedMult:1.55, nibbles:[0,0], fakeBites:[0,1], observeDur:[0.15,0.35] }, zoneHint:'Meia-Água • Dia • 1 técnica' },
-    // RAROS (2 ou 3 técnicas em ordem)
-    { id:'carp', name:'Carpa Dourada', type:'RARO', tier:'MEDIUM', val:110, baseCm:58, baseKg:3.4, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[1.0,0.82,0.28], big:false, canFightJump:false, biteMin:1.30, biteMax:2.00, scale:[1.05,0.95], y:-0.70, speed:0.75, power:1.25, reqTech:'TWITCHING', techOrder:['TWITCHING', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', behavior:{ profile:'CAUTIOUS', observeDur:[1.15,1.95], nibbles:[1,2], fakeBites:[1,1], spookOnEarly:'FLEE' }, zoneHint:'Meia-Água • 2 técnicas' },
-    { id:'catfish', name:'Bagre de Canal', type:'RARO', tier:'MEDIUM', val:125, baseCm:76, baseKg:6.8, tex:tex.fishCatfish, caughtTex:tex.caughtCatfish, tint:[0.78,0.62,0.46], big:true, canFightJump:false, biteMin:1.65, biteMax:2.55, scale:[1.25,1.1], y:-1.05, speed:0.55, power:1.35, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.60, observeDur:[1.30,2.10], nibbles:[1,2], fakeBites:[0,1], spookOnEarly:'FLEE' }, zoneHint:'Fundo • 2 técnicas' },
-    { id:'dorado', name:'Dourado das Corredeiras', type:'RARO', tier:'HARD', val:240, baseCm:82, baseKg:8.5, tex:tex.fishSleek, caughtTex:tex.caughtSleek, tint:[1.0,0.78,0.18], big:true, canFightJump:true, biteMin:1.60, biteMax:2.40, scale:[1.35,1.15], y:-0.62, speed:1.15, power:1.65, reqTech:'TWITCHING', techOrder:['TWITCHING', 'PULO_DUPLO', 'ONDA_TRIPLA'], reqTechLv:3, time:'DAY', behavior:{ profile:'AGGRESSIVE', approachSpeedMult:1.65, observeDur:[0.25,0.55], nibbles:[0,1], fakeBites:[1,1], spookOnEarly:'FLEE' }, zoneHint:'Meia-Água • Dia • 3 técnicas' },
-    // ÚNICOS (Wild ARMs 2 — 3 técnicas em ordem + brilho sutil na silhueta + golpe especial)
-    { id:'sand_trout', name:'Truta de Arenito', type:'ÚNICO', tier:'MEDIUM', val:195, baseCm:48, baseKg:2.2, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[1.0,0.65,0.3], big:false, canFightJump:true, biteMin:1.40, biteMax:2.10, scale:[1.1,1.0], y:-0.52, speed:1.05, power:1.45, reqTech:'TWITCHING', techOrder:['TWITCHING', 'QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:3, time:'DAY', behavior:{ profile:'CAUTIOUS', observeDur:[1.10,1.75], nibbles:[1,2], fakeBites:[1,2], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[1.0, 0.72, 0.32], zoneHint:'Único • Dia • 3 técnicas' },
-    { id:'rune_eel', name:'Enguia-Runa', type:'ÚNICO', tier:'HARD', val:310, baseCm:115, baseKg:9.2, tex:tex.fishEel, caughtTex:tex.caughtEel, tint:[0.22,0.98,0.92], big:true, canFightJump:true, biteMin:1.85, biteMax:2.85, scale:[1.45,0.85], y:-0.82, speed:1.20, power:1.75, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'TWITCHING', 'QUEDA_FUNDO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', circleSpeed:1.75, observeDur:[1.20,2.00], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'RUNIC_SHOCK', glowTint:[0.22, 0.96, 0.92], zoneHint:'Único • Noite • 3 técnicas' },
-    { id:'pirarucu', name:'Pirarucu Couraçado', type:'ÚNICO', tier:'HARD', val:420, baseCm:145, baseKg:26.0, tex:tex.fishGiant, caughtTex:tex.caughtGiant, tint:[0.92,0.38,0.32], big:true, canFightJump:true, biteMin:1.90, biteMax:2.90, scale:[1.65,1.35], y:-1.10, speed:0.95, power:1.85, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', approachSpeedMult:0.72, observeDur:[1.45,2.30], nibbles:[1,1], fakeBites:[1,2] }, specialMove:'ARMOR_BRACE', glowTint:[0.98, 0.45, 0.36], zoneHint:'Único • Fundo Noite • 3 técnicas' },
-    { id:'ether_manta', name:'Arraia de Éter', type:'ÚNICO', tier:'HARD', val:280, baseCm:105, baseKg:14.5, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.32,0.84,1.0], big:true, canFightJump:true, biteMin:1.70, biteMax:2.55, scale:[1.42,1.25], y:-0.76, speed:1.05, power:1.68, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'ONDA_TRIPLA', 'TWITCHING'], reqTechLv:3, time:'BOTH', behavior:{ profile:'APEX', circleRadius:0.88, circleSpeed:1.45, observeDur:[1.25,2.05], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'ETHER_GLIDE', glowTint:[0.35, 0.88, 1.0], zoneHint:'Único • Meia-Água • 3 técnicas' },
-    { id:'bronze_nautilus', name:'Náutilo de Bronze', type:'ÚNICO', tier:'HARD', val:340, baseCm:64, baseKg:11.2, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.92,0.68,0.32], big:false, canFightJump:false, biteMin:1.75, biteMax:2.65, scale:[1.18,1.08], y:-0.96, speed:0.72, power:1.72, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:3, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.58, observeDur:[1.50,2.35], nibbles:[2,3], fakeBites:[1,1], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[0.95, 0.78, 0.38], zoneHint:'Único • Fundo • 3 técnicas' },
-    { id:'abyss_lantern', name:'Peixe-Lanterna Abissal', type:'ÚNICO', tier:'HARD', val:390, baseCm:92, baseKg:15.8, tex:tex.fishGiant, caughtTex:tex.caughtGiant, tint:[0.58,0.48,1.0], big:true, canFightJump:true, biteMin:1.80, biteMax:2.75, scale:[1.36,1.18], y:-1.12, speed:0.88, power:1.80, reqTech:'ONDA_TRIPLA', techOrder:['ONDA_TRIPLA', 'QUEDA_FUNDO', 'PULO_DUPLO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', observeDur:[1.35,2.20], nibbles:[1,3], fakeBites:[1,2] }, specialMove:'RUNIC_SHOCK', glowTint:[0.52, 0.85, 1.0], zoneHint:'Único • Fundo Noite • 3 técnicas' },
-    // LENDÁRIOS (4 técnicas em ordem + brilho sutil na silhueta)
-    { id:'leviathan', name:'Lúcio Guardião de Meria', type:'LENDÁRIO', tier:'HARD', val:560, baseCm:185, baseKg:34.0, tex:tex.fishLegendary, caughtTex:tex.caughtLegendary, tint:[1.0,0.86,0.28], big:true, canFightJump:true, biteMin:2.05, biteMax:3.10, scale:[1.75,1.5], y:-0.90, speed:1.30, power:2.0, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'TWITCHING', 'ONDA_TRIPLA', 'QUEDA_FUNDO'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:1.05, circleRadius:0.86, observeDur:[1.50,2.45], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'DOUBLE_JUMP', glowTint:[1.0, 0.86, 0.34], zoneHint:'Lendário • Ruínas • 4 técnicas' },
-    { id:'stone_guardian', name:'Guardião Abissal de Pedra', type:'LENDÁRIO', tier:'HARD', val:720, baseCm:215, baseKg:48.0, tex:tex.fishLegendary, caughtTex:tex.caughtLegendary, tint:[0.35,0.96,0.88], big:true, canFightJump:true, biteMin:2.00, biteMax:3.05, scale:[1.85,1.55], y:-1.04, speed:1.25, power:2.15, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'PULO_DUPLO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:4, time:'BOTH', zone:'golem_pool', golemOnly:true, behavior:{ profile:'APEX', approachSpeedMult:0.78, circleRadius:0.82, observeDur:[1.65,2.60], nibbles:[1,2], fakeBites:[2,2] }, specialMove:'HEAVY_DIVE', glowTint:[0.28, 0.96, 0.92], zoneHint:'Lendário • Cachoeira • 4 técnicas' }
+    // COMUNS (1 técnica)
+    { id:'lambari', name:'Lambari Prateado', type:'COMUM', tier:'EASY', val:25, baseCm:14, minCm:10, avgCm:14, maxCm:20, baseKg:0.12, minKg:0.05, maxKg:0.28, tex:tex.fishSleek, caughtTex:tex.caughtSleek, tint:[0.85,0.92,1.0], big:false, canFightJump:false, biteMin:0.85, biteMax:1.30, scale:[0.58,0.52], y:-0.30, speed:0.75, power:0.85, spawnWeight:1.20, reqTech:'TWITCHING', techOrder:['TWITCHING'], reqTechLv:1, time:'BOTH', behavior:{ profile:'NIBBLER', nibbles:[2,4], fakeBites:[0,0], observeDur:[0.30,0.55] }, lore:'Cardumes velozes cujas escamas prateadas cintilam sob a correnteza do cânion.', zoneHint:'Superfície • 1 técnica' },
+    { id:'riscafio', name:'Riscafio', type:'COMUM', tier:'EASY', val:32, baseCm:21, minCm:14, avgCm:21, maxCm:29, baseKg:0.20, minKg:0.08, maxKg:0.35, tex:tex.fishSleek, caughtTex:tex.caughtSleek, tint:[0.28,0.88,0.92], big:false, canFightJump:false, biteMin:0.80, biteMax:1.25, scale:[0.62,0.56], y:-0.24, speed:0.95, power:0.88, spawnWeight:1.30, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO'], reqTechLv:1, time:'DAY', behavior:{ profile:'NIBBLER', approachSpeedMult:1.35, nibbles:[2,4], fakeBites:[0,1], observeDur:[0.22,0.48] }, lore:'Dizem que os reflexos alaranjados de seu corpo são mais intensos durante o nascer do sol.', zoneHint:'Superfície • Dia • 1 técnica' },
+    { id:'trout', name:'Truta Arco-Íris', type:'COMUM', tier:'EASY', val:45, baseCm:36, minCm:25, avgCm:36, maxCm:52, baseKg:0.90, minKg:0.40, maxKg:2.10, tex:tex.fishSleek, caughtTex:tex.caughtSleek, tint:[0.95,0.68,0.75], big:false, canFightJump:true, biteMin:0.95, biteMax:1.45, scale:[0.75,0.65], y:-0.38, speed:0.80, power:1.0, spawnWeight:1.05, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO'], reqTechLv:1, time:'BOTH', behavior:{ profile:'AGGRESSIVE', nibbles:[0,1], fakeBites:[0,0], observeDur:[0.20,0.45] }, lore:'Ágil nadadora de águas frias que salta contra as corredeiras próximas à cascata.', zoneHint:'Superfície • 1 técnica' },
+    { id:'cascudo_campanario', name:'Cascudo Campanário', type:'COMUM', tier:'EASY', val:62, baseCm:34, minCm:24, avgCm:34, maxCm:47, baseKg:0.75, minKg:0.30, maxKg:1.50, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.72,0.58,0.44], big:false, canFightJump:false, biteMin:1.10, biteMax:1.65, scale:[0.90,0.84], y:-0.88, speed:0.55, power:1.08, spawnWeight:1.15, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO'], reqTechLv:1, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.65, nibbles:[2,3], fakeBites:[0,1], observeDur:[0.95,1.55] }, lore:'Seu nome vem do som abafado produzido quando grupos movimentam suas placas em regiões rochosas.', zoneHint:'Fundo • 1 técnica' },
+    { id:'tilapia', name:'Tilápia do Cânion', type:'COMUM', tier:'EASY', val:55, baseCm:32, minCm:22, avgCm:32, maxCm:46, baseKg:1.10, minKg:0.45, maxKg:2.30, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.75,0.82,0.62], big:false, canFightJump:false, biteMin:1.05, biteMax:1.60, scale:[0.82,0.75], y:-0.48, speed:0.70, power:1.0, spawnWeight:1.00, reqTech:'ONDA_TRIPLA', techOrder:['ONDA_TRIPLA'], reqTechLv:1, time:'DAY', behavior:{ profile:'NIBBLER', nibbles:[2,3], fakeBites:[0,1], observeDur:[0.55,0.95] }, lore:'De dorso listado como junco de margem, patrulha águas calmas ao meio-dia.', zoneHint:'Meia-Água • Dia • 1 técnica' },
+    { id:'bass', name:'Black Bass do Cânion', type:'COMUM', tier:'EASY', val:75, baseCm:44, minCm:30, avgCm:44, maxCm:64, baseKg:1.80, minKg:0.75, maxKg:4.20, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.48,0.88,0.45], big:false, canFightJump:true, biteMin:1.10, biteMax:1.65, scale:[0.95,0.9], y:-0.55, speed:0.85, power:1.1, spawnWeight:1.00, reqTech:'TWITCHING', techOrder:['TWITCHING'], reqTechLv:1, time:'DAY', behavior:{ profile:'AGGRESSIVE', approachSpeedMult:1.55, nibbles:[0,0], fakeBites:[0,1], observeDur:[0.15,0.35] }, lore:'Predador territorial de esmeralda escura que ataca iscas em movimento sem hesitar.', zoneHint:'Meia-Água • Dia • 1 técnica' },
+    // RAROS (2 ou 3 técnicas)
+    { id:'carp', name:'Carpa Dourada', type:'RARO', tier:'MEDIUM', val:110, baseCm:58, minCm:40, avgCm:58, maxCm:84, baseKg:3.40, minKg:1.40, maxKg:7.80, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[1.0,0.82,0.28], big:false, canFightJump:false, biteMin:1.30, biteMax:2.00, scale:[1.05,0.95], y:-0.70, speed:0.75, power:1.25, spawnWeight:0.72, reqTech:'TWITCHING', techOrder:['TWITCHING', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', behavior:{ profile:'CAUTIOUS', observeDur:[1.15,1.95], nibbles:[1,2], fakeBites:[1,1], spookOnEarly:'FLEE' }, lore:'Suas escamas cobreadas lembram moedas antigas forjadas nas fundições de Filgaia.', zoneHint:'Meia-Água • 2 técnicas' },
+    { id:'lucio_vidralume', name:'Lúcio de Vidralume', type:'RARO', tier:'MEDIUM', val:185, baseCm:65, minCm:45, avgCm:65, maxCm:88, baseKg:3.40, minKg:1.50, maxKg:6.50, tex:tex.fishSleek, caughtTex:tex.caughtSleek, tint:[0.72,0.86,1.0], big:true, canFightJump:true, biteMin:1.45, biteMax:2.20, scale:[1.24,1.08], y:-0.48, speed:1.18, power:1.45, spawnWeight:0.65, reqTech:'TWITCHING', techOrder:['TWITCHING', 'PULO_DUPLO'], reqTechLv:2, time:'BOTH', behavior:{ profile:'AGGRESSIVE', approachSpeedMult:0.88, circleRadius:0.78, circleSpeed:1.55, nibbles:[0,1], fakeBites:[1,2], observeDur:[0.85,1.35], spookOnEarly:'FLEE' }, lore:'Pescadores afirmam que seus reflexos prismáticos podem ser vistos nas águas antes mesmo de o peixe aparecer.', zoneHint:'Meia-Água • 2 técnicas' },
+    { id:'catfish', name:'Bagre de Canal', type:'RARO', tier:'MEDIUM', val:125, baseCm:76, minCm:52, avgCm:76, maxCm:112, baseKg:6.80, minKg:2.80, maxKg:14.50, tex:tex.fishCatfish, caughtTex:tex.caughtCatfish, tint:[0.78,0.62,0.46], big:true, canFightJump:false, biteMin:1.65, biteMax:2.55, scale:[1.25,1.1], y:-1.05, speed:0.55, power:1.35, spawnWeight:0.68, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.60, observeDur:[1.30,2.10], nibbles:[1,2], fakeBites:[0,1], spookOnEarly:'FLEE' }, lore:'Com barbilhões dourados e couro pesado, vasculha o leito barrento atrás de presas lentas.', zoneHint:'Fundo • 2 técnicas' },
+    { id:'raia_veu_cinzento', name:'Raia do Véu Cinzento', type:'RARO', tier:'HARD', val:220, baseCm:90, minCm:65, avgCm:90, maxCm:125, baseKg:5.60, minKg:2.00, maxKg:11.00, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.78,0.88,0.96], big:true, canFightJump:false, biteMin:1.60, biteMax:2.45, scale:[1.36,1.22], y:-1.02, speed:0.74, power:1.62, spawnWeight:0.55, bodyShape:'ray', sizeLabel:'Envergadura', preferWest:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.66, circleRadius:0.92, circleSpeed:1.18, nibbles:[2,3], fakeBites:[1,2], observeDur:[1.40,2.30], spookOnEarly:'FLEE' }, lore:'Há relatos de que grupos dessas criaturas silenciosas se reúnem onde antigas construções desapareceram sob a água.', zoneHint:'Fundo • 2 técnicas' },
+    { id:'dorado', name:'Dourado das Corredeiras', type:'RARO', tier:'HARD', val:240, baseCm:82, minCm:58, avgCm:82, maxCm:118, baseKg:8.50, minKg:3.60, maxKg:18.50, tex:tex.fishSleek, caughtTex:tex.caughtSleek, tint:[1.0,0.78,0.18], big:true, canFightJump:true, biteMin:1.60, biteMax:2.40, scale:[1.35,1.15], y:-0.62, speed:1.15, power:1.65, spawnWeight:0.56, reqTech:'TWITCHING', techOrder:['TWITCHING', 'PULO_DUPLO', 'ONDA_TRIPLA'], reqTechLv:3, time:'DAY', behavior:{ profile:'AGGRESSIVE', approachSpeedMult:1.65, observeDur:[0.25,0.55], nibbles:[0,1], fakeBites:[1,1], spookOnEarly:'FLEE' }, lore:'Chamado de rei dourado das torrentes, golpeia com violência fulminante sob a luz do sol.', zoneHint:'Meia-Água • Dia • 3 técnicas' },
+    // ÚNICOS (Wild ARMs 2 — 3 técnicas)
+    { id:'sand_trout', name:'Truta de Arenito', type:'ÚNICO', tier:'MEDIUM', val:195, baseCm:48, minCm:34, avgCm:48, maxCm:68, baseKg:2.20, minKg:1.00, maxKg:4.80, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[1.0,0.65,0.3], big:false, canFightJump:true, biteMin:1.40, biteMax:2.10, scale:[1.1,1.0], y:-0.52, speed:1.05, power:1.45, spawnWeight:0.42, reqTech:'TWITCHING', techOrder:['TWITCHING', 'QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:3, time:'DAY', behavior:{ profile:'CAUTIOUS', observeDur:[1.10,1.75], nibbles:[1,2], fakeBites:[1,2], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[1.0, 0.72, 0.32], lore:'Escamas minerais preservadas como relíquias dos desfiladeiros secos do oeste.', zoneHint:'Único • Dia • 3 técnicas' },
+    { id:'coroa_de_ambar', name:'Coroa de Âmbar', type:'ÚNICO', tier:'HARD', val:410, baseCm:110, minCm:80, avgCm:110, maxCm:150, baseKg:12.50, minKg:5.00, maxKg:24.00, tex:tex.fishGiant, caughtTex:tex.caughtGiant, tint:[1.0,0.82,0.35], big:true, canFightJump:true, biteMin:1.80, biteMax:2.75, scale:[1.52,1.32], y:-0.78, speed:1.10, power:1.86, spawnWeight:0.24, preferWest:true, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'ONDA_TRIPLA', 'QUEDA_FUNDO'], reqTechLv:3, time:'BOTH', behavior:{ profile:'APEX', approachSpeedMult:0.70, circleRadius:0.88, circleSpeed:1.42, nibbles:[1,2], fakeBites:[2,3], observeDur:[1.65,2.55], spookOnEarly:'FLEE' }, specialMove:'ETHER_GLIDE', glowTint:[1.0, 0.78, 0.28], lore:'Uma antiga lenda diz que sua coroa reflete a luz de lugares que já não existem.', zoneHint:'Único • Ruínas • 3 técnicas' },
+    { id:'rune_eel', name:'Enguia-Runa', type:'ÚNICO', tier:'HARD', val:310, baseCm:115, minCm:84, avgCm:115, maxCm:158, baseKg:9.20, minKg:4.20, maxKg:18.00, tex:tex.fishEel, caughtTex:tex.caughtEel, tint:[0.22,0.98,0.92], big:true, canFightJump:true, biteMin:1.85, biteMax:2.85, scale:[1.45,0.85], y:-0.82, speed:1.20, power:1.75, spawnWeight:0.38, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'TWITCHING', 'QUEDA_FUNDO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', circleSpeed:1.75, observeDur:[1.20,2.00], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'RUNIC_SHOCK', glowTint:[0.22, 0.96, 0.92], lore:'Desliza entre as pedras submersas à noite emitindo glifos etéreos pelo corpo sinuoso.', zoneHint:'Único • Noite • 3 técnicas' },
+    { id:'pirarucu', name:'Pirarucu Couraçado', type:'ÚNICO', tier:'HARD', val:420, baseCm:145, minCm:105, avgCm:145, maxCm:198, baseKg:26.00, minKg:12.00, maxKg:54.00, tex:tex.fishGiant, caughtTex:tex.caughtGiant, tint:[0.92,0.38,0.32], big:true, canFightJump:true, biteMin:1.90, biteMax:2.90, scale:[1.65,1.35], y:-1.10, speed:0.95, power:1.85, spawnWeight:0.34, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', approachSpeedMult:0.72, observeDur:[1.45,2.30], nibbles:[1,1], fakeBites:[1,2] }, specialMove:'ARMOR_BRACE', glowTint:[0.98, 0.45, 0.36], lore:'Colosso escamado de cauda carmesim que defende os canais profundos sob o luar.', zoneHint:'Único • Fundo Noite • 3 técnicas' },
+    { id:'ether_manta', name:'Arraia de Éter', type:'ÚNICO', tier:'HARD', val:280, baseCm:105, minCm:74, avgCm:105, maxCm:145, baseKg:14.50, minKg:6.50, maxKg:28.00, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.32,0.84,1.0], big:true, canFightJump:true, biteMin:1.70, biteMax:2.55, scale:[1.42,1.25], y:-0.76, speed:1.05, power:1.68, spawnWeight:0.36, bodyShape:'ray', sizeLabel:'Envergadura', reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'ONDA_TRIPLA', 'TWITCHING'], reqTechLv:3, time:'BOTH', behavior:{ profile:'APEX', circleRadius:0.88, circleSpeed:1.45, observeDur:[1.25,2.05], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'ETHER_GLIDE', glowTint:[0.35, 0.88, 1.0], lore:'Planadora azul-celeste cujo brasão dorsal pulsa em sintonia com o fluxo mágico da água.', zoneHint:'Único • Meia-Água • 3 técnicas' },
+    { id:'bronze_nautilus', name:'Náutilo de Bronze', type:'ÚNICO', tier:'HARD', val:340, baseCm:64, minCm:44, avgCm:64, maxCm:90, baseKg:11.20, minKg:5.00, maxKg:21.50, tex:tex.fishChunky, caughtTex:tex.caughtChunky, tint:[0.92,0.68,0.32], big:false, canFightJump:false, biteMin:1.75, biteMax:2.65, scale:[1.18,1.08], y:-0.96, speed:0.72, power:1.72, spawnWeight:0.36, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:3, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.58, observeDur:[1.50,2.35], nibbles:[2,3], fakeBites:[1,1], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[0.95, 0.78, 0.38], lore:'Concha espiralada oxidada por eras antigas que guarda engrenagens orgânicas vivas.', zoneHint:'Único • Fundo • 3 técnicas' },
+    { id:'abyss_lantern', name:'Peixe-Lanterna Abissal', type:'ÚNICO', tier:'HARD', val:390, baseCm:92, minCm:65, avgCm:92, maxCm:128, baseKg:15.80, minKg:7.20, maxKg:31.00, tex:tex.fishGiant, caughtTex:tex.caughtGiant, tint:[0.58,0.48,1.0], big:true, canFightJump:true, biteMin:1.80, biteMax:2.75, scale:[1.36,1.18], y:-1.12, speed:0.88, power:1.80, spawnWeight:0.35, reqTech:'ONDA_TRIPLA', techOrder:['ONDA_TRIPLA', 'QUEDA_FUNDO', 'PULO_DUPLO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', observeDur:[1.35,2.20], nibbles:[1,3], fakeBites:[1,2] }, specialMove:'RUNIC_SHOCK', glowTint:[0.52, 0.85, 1.0], lore:'Atrai incautos com um fanal rúnico suspenso diante de suas presas luminescentes.', zoneHint:'Único • Fundo Noite • 3 técnicas' },
+    // LENDÁRIOS (4 técnicas)
+    { id:'leviathan', name:'Lúcio Guardião de Meria', type:'LENDÁRIO', tier:'HARD', val:560, baseCm:185, minCm:140, avgCm:185, maxCm:248, baseKg:34.00, minKg:18.00, maxKg:68.00, tex:tex.fishLegendary, caughtTex:tex.caughtLegendary, tint:[1.0,0.86,0.28], big:true, canFightJump:true, biteMin:2.05, biteMax:3.10, scale:[1.75,1.5], y:-0.90, speed:1.30, power:2.0, spawnWeight:0.44, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'TWITCHING', 'ONDA_TRIPLA', 'QUEDA_FUNDO'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:1.05, circleRadius:0.86, observeDur:[1.50,2.45], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'DOUBLE_JUMP', glowTint:[1.0, 0.86, 0.34], lore:'Soberano solar das antigas muralhas de Meria, coroado por espinhos dourados.', zoneHint:'Lendário • Ruínas • 4 técnicas' },
+    { id:'stone_guardian', name:'Guardião Abissal de Pedra', type:'LENDÁRIO', tier:'HARD', val:720, baseCm:215, minCm:165, avgCm:215, maxCm:285, baseKg:48.00, minKg:26.00, maxKg:96.00, tex:tex.fishLegendary, caughtTex:tex.caughtLegendary, tint:[0.35,0.96,0.88], big:true, canFightJump:true, biteMin:2.00, biteMax:3.05, scale:[1.85,1.55], y:-1.04, speed:1.25, power:2.15, spawnWeight:0.34, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'PULO_DUPLO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:4, time:'BOTH', zone:'golem_pool', golemOnly:true, behavior:{ profile:'APEX', approachSpeedMult:0.78, circleRadius:0.82, observeDur:[1.65,2.60], nibbles:[1,2], fakeBites:[2,2] }, specialMove:'HEAVY_DIVE', glowTint:[0.28, 0.96, 0.92], lore:'Peixe-relíquia moldado em rocha viva e bronze que desperta junto ao golem da cachoeira.', zoneHint:'Lendário • Cachoeira • 4 técnicas' },
+    { id:'soberano_sino_afogado', name:'Soberano do Sino Afogado', type:'LENDÁRIO', tier:'HARD', val:850, baseCm:240, minCm:180, avgCm:240, maxCm:320, baseKg:92.00, minKg:40.00, maxKg:160.00, tex:tex.fishLegendary, caughtTex:tex.caughtLegendary, tint:[0.42,0.82,1.0], big:true, canFightJump:true, biteMin:2.15, biteMax:3.25, scale:[2.05,1.72], y:-1.14, speed:1.16, power:2.28, spawnWeight:0.22, heavyWake:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO', 'TWITCHING'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:0.62, circleRadius:0.96, circleSpeed:1.25, nibbles:[1,3], fakeBites:[2,3], observeDur:[1.85,2.85] }, specialMove:'HEAVY_DIVE', glowTint:[0.30, 0.88, 1.0], lore:'Existem histórias sobre o som grave de suas placas ósseas confundido com sinos vindos do fundo dos lagos.', zoneHint:'Lendário • Abismo • 4 técnicas' }
   ];
 
   function getFishAsset(sp) {
@@ -285,7 +314,7 @@ window.WildApp = window.WildApp || {};
       specialCooldown: 4.5, runicShock: false, shockTimer: 0,
       armorBrace: false, braceTimer: 0, braceDir: 1
     },
-    showcase: { sp: null, catchData: null, rec: null, timer: 0 },
+    showcase: { active: false, sp: null, catchData: null, rec: null, timer: 0, elapsed: 0, camYaw: 0, wasFpMode: false, poseTier: 'SMALL' },
     hookStar: { x: 0, y: 0, z: 0, timer: 0 },
     hookWave: 0,
     jumpTimer: 3.2,
@@ -789,7 +818,7 @@ window.WildApp = window.WildApp || {};
           const sp = SPECIES.find(s => s.id === b.spId);
           if (!sp) return null;
           return {
-            sp, tex: sp.tex, cm: b.cm || sp.baseCm, kg: b.kg || sp.baseKg,
+            sp, tex: sp.tex, cm: b.cm || sp.avgCm || sp.baseCm, kg: b.kg || sp.baseKg,
             grade: b.grade || 'Normal', badge: b.badge || sp.type,
             val: b.val || sp.val, scaleMult: b.scaleMult || 1.0
           };
@@ -820,6 +849,7 @@ window.WildApp = window.WildApp || {};
     game.golemEvent = { phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0, runeGlow: 0.15, dustTimer: 0 };
     game.legendary = { cooldown: 11 + Math.random() * 8, rippleTimer: 0 };
     game.inHotspot = false;
+    if (game.state === 'SHOWCASE') { game.state = 'IDLE'; game.showcase.active = false; }
     spawnFishes(false);
     updateAimReqPower();
     updateHUD();
@@ -880,14 +910,22 @@ window.WildApp = window.WildApp || {};
     const id = cd.sp.id;
     const prev = game.bestiary[id];
     const isNew = !prev || !prev.count;
-    const isRecord = !isNew && (cd.cm > prev.maxCm || cd.kg > prev.maxKg);
+    const prevMaxCm = prev && prev.maxCm ? Number(prev.maxCm) : 0;
+    const isRecord = !isNew && cd.cm > prevMaxCm;
+    const newMaxCm = Math.max(prevMaxCm, cd.cm);
     game.bestiary[id] = {
       count: (prev ? prev.count : 0) + 1,
-      maxCm: Math.max(prev ? prev.maxCm : 0, cd.cm),
-      maxKg: Math.max(prev ? prev.maxKg : 0, cd.kg),
+      maxCm: newMaxCm,
+      maxKg: Math.max(prev ? (prev.maxKg || 0) : 0, cd.kg),
       trophy: (prev ? prev.trophy : false) || cd.grade === 'Troféu 👑'
     };
-    return { isNew, isRecord };
+    return {
+      isNew,
+      isRecord,
+      prevMaxCm,
+      maxCm: newMaxCm,
+      recordDeltaCm: isRecord ? Math.max(1, cd.cm - prevMaxCm) : 0
+    };
   }
 
   function getBestiaryCounts() {
@@ -994,8 +1032,10 @@ window.WildApp = window.WildApp || {};
       right.className = 'bestiary-stats';
 
       if (found) {
-        info.innerHTML = `<b>${sp.type === 'LENDÁRIO' ? '👑 ' : ''}${sp.name}</b><span class="rod-meta">${sp.type} • ${sp.zoneHint || ''}</span>${formatBestiarySeqHtml(sp.techOrder)}`;
-        right.innerHTML = `<div>${rec.maxCm}cm • ${rec.maxKg}kg</div><div>x${rec.count} ${rec.trophy ? '👑' : ''}</div>`;
+        const loreLine = sp.lore ? `<div class="rod-meta" style="font-style:italic;opacity:0.86">${sp.lore}</div>` : '';
+        const szTag = sp.sizeLabel || 'Recorde';
+        info.innerHTML = `<b>${sp.type === 'LENDÁRIO' ? '👑 ' : ''}${sp.name}</b><span class="rod-meta">${sp.type} • ${sp.zoneHint || ''}</span>${loreLine}${formatBestiarySeqHtml(sp.techOrder)}`;
+        right.innerHTML = `<div>${szTag}: <b>${rec.maxCm}cm</b></div><div>${formatFishWeight(rec.maxKg)} • x${rec.count} ${rec.trophy ? '👑' : ''}</div>`;
       } else {
         const sealed = sp.golemOnly && game.golemEvent.phase !== 'AWAKENED';
         const hint = sealed
@@ -1034,21 +1074,41 @@ window.WildApp = window.WildApp || {};
 
   function rollFishCatch(sp, isPerfect, inHotspot = false) {
     const rankLuck = game.rankLv >= 5 ? 0.06 : 0;
-    const r = Math.min(1, Math.random() + (inHotspot ? 0.07 : 0) + rankLuck);
-    const factor = Math.max(0.72, Math.min(1.48, 0.75 + r * 0.56 + (isPerfect ? 0.14 : 0)));
-    let grade = 'Normal', badge = sp.type, valMult = 1.0, scaleMult = 1.0;
-    if (factor < 0.90) { grade = 'Pequeno'; badge = 'PEQUENO'; valMult = 0.85; scaleMult = 0.85; }
-    else if (factor >= 1.29) { grade = 'Troféu 👑'; badge = '👑 TROFÉU'; valMult = 1.85; scaleMult = 1.35; }
-    else if (factor >= 1.13) { grade = 'Grande ★'; badge = '★ GRANDE'; valMult = 1.35; scaleMult = 1.18; }
+    const campLuck = game.campBuff === 'canyon_roast' ? 0.03 : 0;
+    const luck = (inHotspot ? 0.08 : 0) + (isPerfect ? 0.14 : 0) + rankLuck + campLuck;
+    const bell = (Math.random() + Math.random()) * 0.5;
+    const trophyPush = Math.random() < (0.07 + luck * 0.45) ? (0.76 + Math.random() * 0.24) : null;
+    const norm = Math.max(0.02, Math.min(1.0, trophyPush !== null ? trophyPush : bell * (0.86 + luck * 0.35) + luck * 0.14));
+
+    const minCm = sp.minCm || Math.max(8, Math.round(sp.baseCm * 0.72));
+    const avgCm = sp.avgCm || sp.baseCm;
+    const maxCm = sp.maxCm || Math.round(sp.baseCm * 1.42);
+    const cmRaw = norm <= 0.5
+      ? minCm + (avgCm - minCm) * (norm * 2)
+      : avgCm + (maxCm - avgCm) * ((norm - 0.5) * 2);
+    const cm = Math.max(8, Math.round(cmRaw));
+
+    const minKg = sp.minKg || Math.max(0.04, +(sp.baseKg * 0.42).toFixed(2));
+    const maxKg = sp.maxKg || +(sp.baseKg * 2.15).toFixed(2);
+    const kgRaw = minKg + (maxKg - minKg) * Math.pow(norm, 2.15);
+    const kg = Math.max(0.04, +(kgRaw < 1 ? kgRaw.toFixed(3) : kgRaw.toFixed(2)));
+
+    let grade = 'Normal', badge = sp.type, valMult = 1.0;
+    if (norm < 0.28) { grade = 'Pequeno'; badge = 'PEQUENO'; valMult = 0.85; }
+    else if (norm >= 0.86) { grade = 'Troféu 👑'; badge = '👑 TROFÉU'; valMult = 1.90; }
+    else if (norm >= 0.66) { grade = 'Grande ★'; badge = '★ GRANDE'; valMult = 1.38; }
+    const scaleMult = +(0.78 + norm * 0.60).toFixed(3);
+
     return {
       sp,
       tex: sp.tex,
-      cm: Math.max(8, Math.round(sp.baseCm * factor)),
-      kg: Math.max(0.05, +(sp.baseKg * factor * factor).toFixed(2)),
+      cm,
+      kg,
       grade,
       badge,
       val: Math.round(sp.val * valMult),
-      scaleMult
+      scaleMult,
+      poseTier: getShowcasePoseTier(sp, cm)
     };
   }
 
@@ -1570,13 +1630,29 @@ window.WildApp = window.WildApp || {};
     return { x: bestX, z: bestZ };
   }
 
+  function pickWeightedSpecies(pool) {
+    if (!pool || !pool.length) return SPECIES[0];
+    let total = 0;
+    for (let i = 0; i < pool.length; i++) total += (pool[i].spawnWeight || 1);
+    let r = Math.random() * total;
+    for (let i = 0; i < pool.length; i++) {
+      r -= (pool[i].spawnWeight || 1);
+      if (r <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+  }
+
   function spawnFishes(keepLegendary = false) {
     const kept = keepLegendary ? game.fishes.filter(f => f.isLegendary) : [];
     game.fishes = kept;
     const pool = SPECIES.filter(s => s.type !== 'LENDÁRIO' && (s.time === 'BOTH' || (game.isNight ? s.time === 'NIGHT' : s.time === 'DAY')));
     while (game.fishes.filter(f => !f.isLegendary).length < NORMAL_FISH_CAP && game.fishes.length < MAX_ACTIVE_FISH) {
-      const sp = pool[Math.floor(Math.random() * pool.length)];
-      const pt = pickSpawnPoint(false);
+      const sp = pickWeightedSpecies(pool);
+      let pt = pickSpawnPoint(false);
+      if (sp.preferWest) {
+        const alt = pickSpawnPoint(false);
+        if (alt.x < pt.x) pt = alt;
+      }
       game.fishes.push({
         sp, x: pt.x, y: sp.y, z: pt.z,
         dir: Math.random() < 0.5 ? 1 : -1,
@@ -1591,8 +1667,12 @@ window.WildApp = window.WildApp || {};
     const normalCount = game.fishes.filter(f => !f.isLegendary).length;
     if (normalCount >= NORMAL_FISH_CAP || game.fishes.length >= MAX_ACTIVE_FISH) return false;
     const pool = SPECIES.filter(s => s.type !== 'LENDÁRIO' && (s.time === 'BOTH' || (game.isNight ? s.time === 'NIGHT' : s.time === 'DAY')));
-    const sp = pool[Math.floor(Math.random() * pool.length)];
-    const pt = pickSpawnPoint(visibleBias);
+    const sp = pickWeightedSpecies(pool);
+    let pt = pickSpawnPoint(visibleBias);
+    if (sp.preferWest) {
+      const alt = pickSpawnPoint(visibleBias);
+      if (alt.x < pt.x) pt = alt;
+    }
     game.fishes.push({
       sp, x: pt.x, y: sp.y, z: pt.z,
       dir: Math.random() < 0.5 ? 1 : -1,
@@ -1713,6 +1793,76 @@ window.WildApp = window.WildApp || {};
     }
   }
 
+  function enterShowcase(sp, catchData, rec = null, xpGain = 0) {
+    if (!sp || !catchData) return;
+    const poseTier = catchData.poseTier || getShowcasePoseTier(sp, catchData.cm);
+    const wasFpMode = Boolean(fpMode);
+    if (!game.savedCam) {
+      game.savedCam = { yaw: camYaw, pitch: camPitch, dist: camDist, target: [...camTarget] };
+    }
+    if (wasFpMode) {
+      fpMode = false;
+      camYaw = 0.42;
+      camPitch = 0.24;
+      camDist = 6.2;
+      camTarget = [game.player.x, game.player.y + 0.9, game.player.z];
+      const btnCam = document.getElementById('btnCamPreset');
+      if (btnCam) btnCam.innerText = '🎥 Câmera';
+    }
+    const baseYaw = wasFpMode ? 0.42 : (Math.abs(camYaw) > 1.35 ? 0.44 : camYaw);
+    const recSafe = rec || {
+      isNew: false,
+      isRecord: false,
+      prevMaxCm: 0,
+      maxCm: catchData.cm,
+      recordDeltaCm: 0
+    };
+    hideBanner();
+    clearTechFloatTexts();
+    game.state = 'SHOWCASE';
+    game.reeling = false;
+    game.rodTilt = 0;
+    game.padY = 0;
+    game.camRestoreTimer = 0;
+    game.showcase = {
+      active: true,
+      sp,
+      catchData,
+      rec: recSafe,
+      xpGain: xpGain || 0,
+      poseTier,
+      timer: 0,
+      elapsed: 0,
+      camYaw: baseYaw,
+      wasFpMode
+    };
+    Audio.playVictoryFanfare();
+    if (recSafe.isRecord && Audio.playRecordChime) {
+      setTimeout(() => {
+        if (game.state === 'SHOWCASE' && Audio.playRecordChime) Audio.playRecordChime();
+      }, 420);
+    }
+    updateHUD();
+  }
+
+  function exitShowcase() {
+    if (game.state !== 'SHOWCASE') return false;
+    const restoreFp = Boolean(game.showcase && game.showcase.wasFpMode);
+    if (game.showcase) game.showcase.active = false;
+    game.state = 'IDLE';
+    game.reeling = false;
+    game.camRestoreTimer = restoreFp ? 0 : 1.2;
+    if (restoreFp) {
+      fpMode = true;
+      camPreset = 3;
+      const btnCam = document.getElementById('btnCamPreset');
+      if (btnCam) btnCam.innerText = '👁️ 1ª Pessoa';
+    }
+    Audio.playUiBlip(620);
+    updateHUD();
+    return true;
+  }
+
   function updateHUD() {
     document.getElementById('timeBadge').innerText = game.isNight ? '🌙 Noite' : '☀️ Dia';
     const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva', ETHER_RAIN: '✨ Chuva de Éter' };
@@ -1771,11 +1921,11 @@ window.WildApp = window.WildApp || {};
     const ccard = document.getElementById('catchSideCard');
     const rIcon = document.getElementById('reelIcon');
     const rLbl = document.getElementById('reelLabel');
+    const isShowcase = game.state === 'SHOWCASE';
 
     cwrap.classList.toggle('hidden', game.state !== 'CHARGING');
     bwrap.classList.toggle('hidden', game.state !== 'BITE');
     fbox.classList.toggle('hidden', game.state !== 'FIGHTING');
-    ccard.classList.toggle('hidden', game.state !== 'SHOWCASE');
     const fpCh = document.getElementById('fpCrosshair');
     const showFpCh = fpMode && (game.state === 'IDLE' || game.state === 'CHARGING');
     fpCh.classList.toggle('hidden', !showFpCh);
@@ -1783,19 +1933,88 @@ window.WildApp = window.WildApp || {};
       const kCls = (game.fpAimKind && game.fpAimKind !== 'water') ? `fp-crosshair-${game.fpAimKind}` : '';
       fpCh.className = `fp-crosshair ${kCls}`;
     }
+
     const catchIcon = document.getElementById('catchFishIcon');
-    if (game.state === 'SHOWCASE' && game.showcase.sp && game.showcase.catchData) {
-      const fa = getFishAsset(game.showcase.sp);
+    if (isShowcase && game.showcase.sp && game.showcase.catchData) {
+      const spS = game.showcase.sp;
+      const cdS = game.showcase.catchData;
+      const recS = game.showcase.rec || {};
+      const rarityCls = {
+        COMUM: 'catch-rarity-comum',
+        RARO: 'catch-rarity-raro',
+        'ÚNICO': 'catch-rarity-unico',
+        'LENDÁRIO': 'catch-rarity-lendario'
+      }[spS.type] || 'catch-rarity-comum';
+      ccard.className = `catch-side-card ${rarityCls}`;
+
+      const recBanner = document.getElementById('catchRecordBanner');
+      if (recBanner) {
+        if (recS.isRecord) {
+          recBanner.innerText = '🏆 NOVO RECORDE DA ESPÉCIE!';
+          recBanner.className = 'catch-record-banner is-record';
+        } else if (recS.isNew) {
+          recBanner.innerText = '✨ NOVA ESPÉCIE CATALOGADA!';
+          recBanner.className = 'catch-record-banner is-new';
+        } else {
+          recBanner.className = 'catch-record-banner hidden';
+        }
+      }
+
+      const rarBadge = document.getElementById('catchRarityBadge');
+      if (rarBadge) rarBadge.innerText = spS.type;
+
+      const gradeBadge = document.getElementById('catchGradeBadge');
+      if (gradeBadge) {
+        if (cdS.grade && cdS.grade !== 'Normal') {
+          gradeBadge.innerText = cdS.badge || cdS.grade;
+          gradeBadge.classList.remove('hidden');
+        } else {
+          gradeBadge.classList.add('hidden');
+        }
+      }
+
+      const fa = getFishAsset(spS);
       if (catchIcon) {
         if (fa) { catchIcon.src = fa.iconUrl; catchIcon.classList.remove('hidden'); }
         else catchIcon.classList.add('hidden');
       }
-      document.getElementById('catchFishName').innerText = game.showcase.sp.name;
-      const xpTag = game.showcase.xpGain ? ` • +${game.showcase.xpGain} XP` : '';
-      document.getElementById('catchFishSize').innerText = `${game.showcase.catchData.cm} cm${xpTag}`;
-    } else if (catchIcon) {
-      catchIcon.classList.add('hidden');
+      document.getElementById('catchFishName').innerText = spS.name;
+
+      const loreEl = document.getElementById('catchFishLore');
+      if (loreEl) {
+        if (spS.lore) { loreEl.innerText = spS.lore; loreEl.classList.remove('hidden'); }
+        else loreEl.classList.add('hidden');
+      }
+
+      const sizeLbl = document.getElementById('catchSizeLabel');
+      if (sizeLbl) sizeLbl.innerText = (spS.sizeLabel || 'Tamanho').toUpperCase();
+      document.getElementById('catchFishSize').innerText = `${cdS.cm} cm`;
+
+      const weightEl = document.getElementById('catchFishWeight');
+      if (weightEl) weightEl.innerText = formatFishWeight(cdS.kg);
+
+      const recMeta = document.getElementById('catchRecordMeta');
+      if (recMeta) {
+        if (recS.isRecord) {
+          recMeta.innerText = `Anterior: ${recS.prevMaxCm} cm (+${recS.recordDeltaCm} cm)`;
+        } else if (recS.isNew) {
+          recMeta.innerText = `Primeiro registro • ${cdS.cm} cm`;
+        } else {
+          const bestCm = recS.maxCm || (game.bestiary[spS.id] && game.bestiary[spS.id].maxCm) || cdS.cm;
+          recMeta.innerText = `Recorde: ${bestCm} cm`;
+        }
+      }
+
+      const xpLine = document.getElementById('catchXpLine');
+      if (xpLine) {
+        const xpV = game.showcase.xpGain || 0;
+        xpLine.innerText = xpV ? `+${xpV} XP • +🪙${cdS.val}` : `+🪙${cdS.val}`;
+      }
+    } else {
+      ccard.classList.add('hidden');
+      if (catchIcon) catchIcon.classList.add('hidden');
     }
+
     const showFishHud = (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE');
     document.getElementById('leftMetersDock').classList.toggle('hidden', game.state !== 'FIGHTING');
     document.getElementById('tensionCol').classList.toggle('vmeter-dim', game.state !== 'FIGHTING');
@@ -1804,12 +2023,17 @@ window.WildApp = window.WildApp || {};
       tf.style.height = '0%';
       tf.className = 'vmeter-fill bg-emerald';
     }
+    const rodPadEl = document.getElementById('rodPad');
+    if (rodPadEl) rodPadEl.classList.toggle('hidden', isShowcase);
+    if (hudToggleBtn) hudToggleBtn.classList.toggle('hidden', isShowcase);
+    if (statusMenuBtn) statusMenuBtn.classList.toggle('hidden', isShowcase);
+    if (reelBtn) reelBtn.classList.toggle('hidden', isShowcase);
     document.getElementById('sonarDock').classList.toggle('hidden', !(showFishHud && game.showSonar));
     document.getElementById('btnQuickRecast').classList.toggle('hidden', !(game.rodEquipped && (game.state === 'FISHING' || game.state === 'FAKE_BITE')));
     updateSincBarHUD();
     if (showFishHud) updateDepthHUD();
 
-    if (game.state !== 'FIGHTING') reelBtn.className = 'reel-btn';
+    if (game.state !== 'FIGHTING') reelBtn.className = isShowcase ? 'reel-btn hidden' : 'reel-btn';
 
     if (isWalk) {
       if (near === 'robot') { rIcon.innerText = '🤖'; rLbl.innerText = 'LOJA'; }
@@ -1823,7 +2047,7 @@ window.WildApp = window.WildApp || {};
     else if (game.state === 'FAKE_BITE') { rIcon.innerText = '❓'; rLbl.innerText = 'AGUARDE!'; }
     else if (game.state === 'BITE') { rIcon.innerText = '❗'; rLbl.innerText = 'FISGAR!'; }
     else if (game.state === 'FIGHTING') { rIcon.innerText = '⚙️'; rLbl.innerText = 'RECOLHER'; }
-    else if (game.state === 'SHOWCASE') { rIcon.innerText = '🏆'; rLbl.innerText = 'CAPTURADO!'; }
+    else if (isShowcase) { rIcon.innerText = '🏆'; rLbl.innerText = 'CAPTURADO!'; }
   }
 
   function castPowerToDist(p, maxD = game.equippedRod.maxDist) {
@@ -2834,10 +3058,8 @@ window.WildApp = window.WildApp || {};
     } else if (game.state === 'FIGHTING') {
       tryJumpCrit();
       game.reeling = true;
-    } else if (game.state === 'SHOWCASE' && (game.showcase.elapsed || 0) > 0.45) {
-      game.state = 'IDLE';
-      game.camRestoreTimer = 1.2;
-      updateHUD();
+    } else if (game.state === 'SHOWCASE' && (game.showcase.elapsed || 0) > 0.55) {
+      exitShowcase();
     }
   }
 
@@ -3508,6 +3730,12 @@ window.WildApp = window.WildApp || {};
       if (e.code === 'Escape') { Audio.playUiBlip(540); closeModal(); }
       return;
     }
+    if (game.state === 'SHOWCASE') {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') {
+        if ((game.showcase.elapsed || 0) > 0.55) exitShowcase();
+      }
+      return;
+    }
     if (e.code === 'KeyQ') { toggleRodMode(); return; }
     if (e.code === 'KeyV') { Audio.initAudio(() => game.isNight); toggleFirstPerson(); return; }
     if (e.code === 'KeyR') { Audio.initAudio(() => game.isNight); quickRecast(); return; }
@@ -3590,6 +3818,7 @@ window.WildApp = window.WildApp || {};
       return;
     }
     if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) downPos.moved = true;
+    if (game.state === 'SHOWCASE') { lx = e.clientX; ly = e.clientY; return; }
     if (fpMode) {
       fpYaw -= (e.clientX - lx) * 0.0065;
       fpPitch = Math.max(-1.02, Math.min(0.68, fpPitch - (e.clientY - ly) * 0.0055));
@@ -3606,7 +3835,7 @@ window.WildApp = window.WildApp || {};
     if (!wasClick || isModalOpen()) return;
     if (game.state === 'BITE') { pressAction(); return; }
     if (game.state === 'FIGHTING') { tryJumpCrit(); return; }
-    if (game.state === 'SHOWCASE' && (game.showcase.elapsed || 0) > 0.45) { pressAction(); return; }
+    if (game.state === 'SHOWCASE') { if ((game.showcase.elapsed || 0) > 0.55) exitShowcase(); return; }
     if (game.state === 'IDLE') {
       const hit = raycastExploration(e.clientX, e.clientY);
       if (hit) {
@@ -3661,6 +3890,13 @@ window.WildApp = window.WildApp || {};
   document.getElementById('btnQuickRecast').addEventListener('click', e => {
     e.stopPropagation(); Audio.initAudio(() => game.isNight); quickRecast();
   });
+  const btnShowcaseContinueEl = document.getElementById('btnShowcaseContinue');
+  if (btnShowcaseContinueEl) {
+    btnShowcaseContinueEl.addEventListener('click', e => {
+      e.stopPropagation(); Audio.initAudio(() => game.isNight);
+      if (game.state === 'SHOWCASE') exitShowcase();
+    });
+  }
   document.getElementById('btnStatusMenu').addEventListener('click', e => {
     e.stopPropagation(); Audio.initAudio(() => game.isNight);
     if (game.state === 'IDLE') openStatusModal();
@@ -3929,8 +4165,11 @@ window.WildApp = window.WildApp || {};
         lf.stayTimer -= dt;
         game.legendary.rippleTimer -= dt;
         if (game.legendary.rippleTimer <= 0) {
-          game.legendary.rippleTimer = 4.2;
+          game.legendary.rippleTimer = lf.sp.heavyWake ? 2.6 : 4.2;
           game.extraRings.push({ x: lf.x, z: lf.z, life: 1.0, decay: 0.7, tint: [0.22, 0.78, 0.88] });
+          if (lf.sp.heavyWake) {
+            game.extraRings.push({ x: lf.x + 0.32, z: lf.z - 0.22, life: 1.15, decay: 0.55, tint: [0.35, 0.92, 1.0] });
+          }
         }
         if (lf.stayTimer <= 0) {
           game.fishes = game.fishes.filter(f => f !== lf);
@@ -3947,12 +4186,7 @@ window.WildApp = window.WildApp || {};
     if (game.legendary.cooldown <= 0) {
       const cands = SPECIES.filter(s => s.type === 'LENDÁRIO' && (!s.golemOnly || game.golemEvent.phase === 'AWAKENED'));
       if (!cands.length) return;
-      let sp = cands[0];
-      if (cands.length > 1) {
-        const sg = cands.find(s => s.id === 'stone_guardian');
-        const lv = cands.find(s => s.id === 'leviathan');
-        sp = (sg && Math.random() < 0.55) ? sg : (lv || cands[0]);
-      }
+      const sp = pickWeightedSpecies(cands);
       if (game.fishes.length >= MAX_ACTIVE_FISH) {
         const idx = game.fishes.findIndex(f => !f.isLegendary && f !== game.fight.fish);
         if (idx >= 0) game.fishes.splice(idx, 1);
@@ -3965,13 +4199,16 @@ window.WildApp = window.WildApp || {};
         isLegendary: true, fadeAlpha: 0.05, stayTimer: 44 + Math.random() * 16,
         techOk: false, interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6
       });
-      game.legendary.rippleTimer = 3.5;
+      game.legendary.rippleTimer = sp.heavyWake ? 2.4 : 3.5;
       game.extraRings.push({ x: sx, z: sz, life: 1.2, decay: 0.65, tint: [0.22, 0.92, 0.88] });
       game.extraRings.push({ x: sx + 0.3, z: sz - 0.25, life: 1.0, decay: 0.75, tint: [0.95, 0.88, 0.35] });
       Audio.playLegendaryStir();
-      showBanner(sp.zone === 'golem_pool'
-        ? '🌊 As águas sob o Golem agitam-se profundamente...'
-        : '🌊 Uma sombra ancestral surgiu no Abismo das Ruínas...', 2.2);
+      const legBanner = sp.id === 'soberano_sino_afogado'
+        ? '🔔 Um som grave de sino ecoa do Abismo das Ruínas...'
+        : (sp.zone === 'golem_pool'
+          ? '🌊 As águas sob o Golem agitam-se profundamente...'
+          : '🌊 Uma sombra ancestral surgiu no Abismo das Ruínas...');
+      showBanner(legBanner, 2.2);
     }
   }
 
@@ -4448,8 +4685,11 @@ window.WildApp = window.WildApp || {};
                 f.x += (dx / dist) * appSpd * dt;
                 f.z += (dz / dist) * appSpd * dt;
               }
-              if (dist < 1.2 && Math.random() < dt * 2.2) {
-                game.extraRings.push({ x: f.x, z: f.z, life: 0.48, tint: [0.76, 0.94, 1.0] });
+              if (dist < (f.sp.heavyWake ? 2.2 : 1.2) && Math.random() < dt * (f.sp.heavyWake ? 4.2 : 2.2)) {
+                game.extraRings.push({ x: f.x, z: f.z, life: f.sp.heavyWake ? 0.72 : 0.48, tint: [0.76, 0.94, 1.0] });
+                if (f.sp.heavyWake) {
+                  game.extraRings.push({ x: f.x + 0.25, z: f.z - 0.18, life: 0.85, decay: 0.65, tint: [0.35, 0.92, 1.0] });
+                }
               }
               f.interest = Math.min(0.65, (f.interest || 0.25) + dt * 0.28);
               if (dist <= cRad + 0.08) {
@@ -4575,7 +4815,10 @@ window.WildApp = window.WildApp || {};
         } else if (f.y <= -0.88) {
           f.depthFxTimer = (f.depthFxTimer ?? (1.8 + Math.random() * 2.8)) - dt;
           if (f.depthFxTimer <= 0) {
-            f.depthFxTimer = 2.8 + Math.random() * 2.6;
+            f.depthFxTimer = f.sp.heavyWake ? (1.6 + Math.random() * 1.4) : (2.8 + Math.random() * 2.6);
+            if (f.sp.heavyWake) {
+              game.extraRings.push({ x: f.x, z: f.z, life: 0.92, decay: 0.72, tint: [0.30, 0.88, 1.0] });
+            }
             game.particles.push({
               x: f.x + (Math.random() - 0.5) * 0.25, y: f.y + 0.15, z: f.z + (Math.random() - 0.5) * 0.25,
               vx: 0, vy: 0.95 + Math.random() * 0.4, vz: 0,
@@ -5180,14 +5423,14 @@ window.WildApp = window.WildApp || {};
         let xpGain = baseXp + gradeXp + typeXp + (wasPerfect ? 10 : 0) + (rec.isNew ? 40 : 0) + (rec.isRecord ? 15 : 0);
         if (wasPerfectSeq) xpGain = Math.round(xpGain * 1.20);
         grantXp(xpGain, 'catch');
-        game.state = 'SHOWCASE'; game.reeling = false; game.showcase = { sp: f.sp, catchData, rec, xpGain, timer: 2.8, elapsed: 0 };
         flashVignette('#fbbf24', 0.4);
-        if (catchData.grade === 'Troféu 👑' || f.sp.type === 'LENDÁRIO') triggerImpactFlash('gold', 0.50);
+        if (catchData.grade === 'Troféu 👑' || f.sp.type === 'LENDÁRIO' || f.sp.type === 'ÚNICO' || rec.isRecord) {
+          triggerImpactFlash('gold', 0.50);
+        }
         spawnSplashBurst(game.lure.x, 0.08, game.lure.z, 12, [0.85, 0.96, 1.0], 2.5, 'drop');
-        if (catchData.grade !== 'Normal' || f.sp.type === 'LENDÁRIO') {
+        if (catchData.grade !== 'Normal' || f.sp.type !== 'COMUM' || rec.isRecord) {
           spawnSplashBurst(game.lure.x, 0.14, game.lure.z, 10, f.sp.type === 'LENDÁRIO' ? [0.45, 0.98, 0.95] : [1.0, 0.90, 0.35], 2.9, 'star');
         }
-        Audio.playVictoryFanfare();
         game.bucket.push(catchData);
         game.fishes = game.fishes.filter(x => x !== f);
         if (f.isLegendary) game.legendary.cooldown = 22 + Math.random() * 14;
@@ -5195,7 +5438,7 @@ window.WildApp = window.WildApp || {};
         checkBestiaryMilestones();
         saveProgress();
         setTimeout(() => { replenishOneFish(true); replenishOneFish(true); }, 550);
-        updateHUD();
+        enterShowcase(f.sp, catchData, rec, xpGain);
       } else if (game.fight.tension >= 100) {
         Audio.setBattleMusic(false);
         Audio.updateLineTensionAudio(false, 0, false, false);
@@ -5212,30 +5455,28 @@ window.WildApp = window.WildApp || {};
     } else if (game.state === 'SHOWCASE') {
       Audio.updateLineTensionAudio(false, 0, false, false);
       game.showcase.elapsed = (game.showcase.elapsed || 0) + dt;
-      game.showcase.timer -= dt;
       const cdNow = game.showcase.catchData;
       const spNow = (cdNow && cdNow.sp) || game.showcase.sp;
-      if (cdNow) {
-        const isHigh = cdNow.grade === 'Troféu 👑' || (spNow && spNow.type === 'LENDÁRIO');
-        const isMid = cdNow.grade === 'Grande ★';
-        game.showcaseSparkTimer -= dt;
-        if (game.showcaseSparkTimer <= 0) {
-          game.showcaseSparkTimer = isHigh ? 0.09 : (isMid ? 0.16 : 0.28);
-          const sTint = (spNow && spNow.type === 'LENDÁRIO') ? [0.42, 0.98, 0.96]
-            : ((isHigh || isMid) ? [1.0, 0.88, 0.32] : [0.85, 0.96, 1.0]);
-          game.particles.push({
-            x: game.player.x + (Math.random() - 0.5) * 1.15,
-            y: game.player.y + 0.55 + Math.random() * 0.55,
-            z: game.player.z + (Math.random() - 0.5) * 1.15,
-            vx: (Math.random() - 0.5) * 0.5, vy: 1.25 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.5,
-            life: 0.65, maxLife: 0.65, ember: true, star: true, tint: sTint
-          });
+      const recNow = game.showcase.rec;
+      if (cdNow && spNow) {
+        const isHigh = cdNow.grade === 'Troféu 👑' || spNow.type === 'LENDÁRIO' || (recNow && recNow.isRecord);
+        const isMid = cdNow.grade === 'Grande ★' || spNow.type === 'ÚNICO' || spNow.type === 'RARO';
+        if (isHigh || isMid) {
+          game.showcaseSparkTimer -= dt;
+          if (game.showcaseSparkTimer <= 0) {
+            game.showcaseSparkTimer = isHigh ? 0.10 : (spNow.type === 'ÚNICO' ? 0.18 : 0.30);
+            const sTint = spNow.type === 'LENDÁRIO'
+              ? [0.42, 0.98, 0.96]
+              : (spNow.type === 'RARO' && !isHigh ? [0.42, 0.88, 1.0] : [1.0, 0.88, 0.32]);
+            game.particles.push({
+              x: game.player.x + (Math.random() - 0.5) * 1.15,
+              y: game.player.y + 0.55 + Math.random() * 0.75,
+              z: game.player.z + (Math.random() - 0.5) * 1.15,
+              vx: (Math.random() - 0.5) * 0.45, vy: 1.15 + Math.random() * 0.55, vz: (Math.random() - 0.5) * 0.45,
+              life: 0.62, maxLife: 0.62, ember: true, star: true, tint: sTint
+            });
+          }
         }
-      }
-      if (game.showcase.timer <= 0) {
-        game.state = 'IDLE';
-        game.camRestoreTimer = 1.2;
-        updateHUD();
       }
     } else {
       Audio.updateLineTensionAudio(false, 0, false, false);
@@ -5378,11 +5619,30 @@ window.WildApp = window.WildApp || {};
         camDist += (desiredDist - camDist) * camK;
         camPitch += (targetPitch - camPitch) * camK;
       } else if (game.state === 'SHOWCASE') {
-        camTarget[0] += ((game.player.x - 0.30) - camTarget[0]) * k;
-        camTarget[1] += ((game.player.y + 0.85) - camTarget[1]) * k;
-        camTarget[2] += ((game.player.z + 0.05) - camTarget[2]) * k;
-        camDist += (3.7 - camDist) * k;
-        camPitch += (0.18 - camPitch) * k;
+        const cdCam = game.showcase.catchData;
+        const spCam = game.showcase.sp;
+        const cmCam = (cdCam && cdCam.cm) || (spCam && (spCam.avgCm || spCam.baseCm)) || 30;
+        const pTier = game.showcase.poseTier || getShowcasePoseTier(spCam, cmCam);
+        const tYaw = game.showcase.camYaw !== undefined ? game.showcase.camYaw : 0.44;
+        const srX = Math.cos(tYaw), srZ = -Math.sin(tYaw);
+        let shiftR = 0.38, tY = game.player.y + 0.96, tDist = 3.15, tPitch = 0.14;
+        if (pTier === 'MEDIUM') {
+          shiftR = 0.44;
+          tY = game.player.y + 0.88;
+          tDist = 3.70 + Math.min(0.65, Math.max(0, cmCam - 35) * 0.008);
+          tPitch = 0.15;
+        } else if (pTier === 'GIANT') {
+          shiftR = 0.34;
+          tY = game.player.y + 1.12 + Math.min(0.45, Math.max(0, cmCam - 100) * 0.0022);
+          tDist = 4.95 + Math.min(1.35, Math.max(0, cmCam - 100) * 0.0055);
+          tPitch = 0.14;
+        }
+        camTarget[0] += ((game.player.x + srX * shiftR) - camTarget[0]) * k;
+        camTarget[1] += (tY - camTarget[1]) * k;
+        camTarget[2] += ((game.player.z + srZ * shiftR) - camTarget[2]) * k;
+        camDist += (tDist - camDist) * k;
+        camPitch += (tPitch - camPitch) * k;
+        camYaw = lerpAngle(camYaw, tYaw, k);
       } else if (!game.rodEquipped) {
         camTarget[0] += (game.player.x - camTarget[0]) * k;
         camTarget[1] += ((game.player.y + 0.85) - camTarget[1]) * k;
@@ -5400,9 +5660,13 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    const desiredFov = (game.state === 'FIGHTING')
-      ? ((game.fight.isJumping || game.fight.tension > 70) ? 40.5 : 43.0)
-      : 50.0;
+    let desiredFov = 50.0;
+    if (game.state === 'FIGHTING') {
+      desiredFov = (game.fight.isJumping || game.fight.tension > 70) ? 40.5 : 43.0;
+    } else if (game.state === 'SHOWCASE') {
+      const sTier = game.showcase.poseTier || 'SMALL';
+      desiredFov = sTier === 'GIANT' ? 44.5 : (sTier === 'MEDIUM' ? 43.0 : 42.0);
+    }
     camFov += (desiredFov - camFov) * Math.min(1, rawDt * 4.5);
 
     const isRain = game.weather.type === 'RAIN';
@@ -5684,8 +5948,21 @@ window.WildApp = window.WildApp || {};
       qScaleX = 1.0 - Math.abs(Math.sin(game.player.walkPhase)) * 0.03 * spdN;
       qRoll = (game.player.lean || 0);
     } else if (game.state === 'SHOWCASE') {
-      heroTex = tex.heroShowcase; poseKey = 'SHOWCASE'; handOffset = -0.44; handHeight = 1.02;
-      qScaleY = 1.03 + Math.sin(t * 4) * 0.015;
+      const pTier = game.showcase.poseTier || getShowcasePoseTier(game.showcase.sp, game.showcase.catchData && game.showcase.catchData.cm);
+      if (pTier === 'GIANT') {
+        heroTex = tex.heroShowcaseGiant || tex.heroShowcase;
+        poseKey = 'SHOWCASE_GIANT';
+        handOffset = -0.10; handHeight = 0.88;
+      } else if (pTier === 'MEDIUM') {
+        heroTex = tex.heroShowcaseMedium || tex.heroShowcase;
+        poseKey = 'SHOWCASE_MEDIUM';
+        handOffset = -0.16; handHeight = 0.78;
+      } else {
+        heroTex = tex.heroShowcaseSmall || tex.heroShowcase;
+        poseKey = 'SHOWCASE_SMALL';
+        handOffset = -0.44; handHeight = 1.02;
+      }
+      qScaleY = 1.02 + Math.sin(t * 3.6) * 0.012;
     } else if (game.state === 'CASTING') {
       heroTex = tex.heroCastSwing; poseKey = 'CAST_SWING'; handOffset = -0.45; handHeight = 1.08;
       qScaleX = 1.06; qScaleY = 0.96; qRoll = 0.06;
@@ -5835,7 +6112,7 @@ window.WildApp = window.WildApp || {};
       }
     });
 
-    if (game.rodEquipped) {
+    if (game.rodEquipped && game.state !== 'SHOWCASE') {
       let hx, hy, hz, tipX, tipY, tipZ, rodBend = 0.22;
       if (fpMode) {
         hx = cp.ex + cp.fx * 0.52 - cp.ux * 0.42 + cp.rx * (game.rodTilt * 0.08);
@@ -5945,34 +6222,62 @@ window.WildApp = window.WildApp || {};
       drawRodLine(hx, hy, hz, tipX, tipY, tipZ, rodBend, isTaut, game.equippedRod.tint, lineVib, lineTint, [ex, ey, ez], t);
     }
 
+    let showcaseFx = hPos[0], showcaseFy = hPos[1] + 0.9, showcaseFz = hPos[2];
+    let showcaseGantryShadow = null;
     if (game.state === 'SHOWCASE' && game.showcase.sp) {
       const sp = game.showcase.sp;
+      const cd = game.showcase.catchData;
+      const cm = (cd && cd.cm) || sp.avgCm || sp.baseCm || 30;
+      const pTier = game.showcase.poseTier || getShowcasePoseTier(sp, cm);
+      const isRay = sp.bodyShape === 'ray' || sp.id === 'ether_manta' || sp.id === 'raia_veu_cinzento';
+      const isTall = isRay || sp.id === 'coroa_de_ambar' || sp.id === 'soberano_sino_afogado' || sp.id === 'bronze_nautilus' || sp.id === 'abyss_lantern' || sp.id === 'stone_guardian';
       const fa = getFishAsset(sp);
-      const sTex = fa ? (Math.floor(t * 7) % 2 === 0 ? fa.caught0 : fa.caught1) : sp.caughtTex;
+      const sTex = fa ? (Math.floor(t * 6) % 2 === 0 ? fa.caught0 : fa.caught1) : sp.caughtTex;
       const sTint = fa ? [1, 1, 1] : sp.tint;
-      const smMult = game.showcase.catchData ? game.showcase.catchData.scaleMult : 1.0;
-      if (fpMode) {
-        const distF = sp.big ? 1.55 : 1.20;
-        const fx = ex + cp.fx * distF - cp.ux * 0.06;
-        const fy = ey + cp.fy * distF - cp.uy * 0.06;
-        const fz = ez + cp.fz * distF - cp.uz * 0.06;
-        const fYaw = Math.atan2(ex - fx, ez - fz);
-        const rotZ = sp.big ? Math.sin(t * 10) * 0.08 : (0.32 + Math.sin(t * 14) * 0.14);
-        const sc = sp.big ? 0.72 : 0.85;
-        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(fYaw), M.mul(M.rz(rotZ), M.sc(sp.scale[0] * sc * smMult, sp.scale[1] * sc * smMult, 1))));
+      const fwdX = Math.sin(billA), fwdZ = Math.cos(billA);
+      const latX = Math.cos(billA), latZ = -Math.sin(billA);
+
+      if (pTier === 'GIANT') {
+        const gantryScale = Math.max(1.0, Math.min(1.42, 0.94 + Math.max(0, cm - 100) / 380));
+        const sideDist = -(1.14 + Math.min(0.24, Math.max(0, cm - 100) / 900));
+        const gx = hPos[0] + latX * sideDist + fwdX * 0.04;
+        const gy = hPos[1];
+        const gz = hPos[2] + latZ * sideDist + fwdZ * 0.04;
+        const gMat = M.mul(M.tr(gx, gy, gz), M.mul(M.ry(billA), M.sc(gantryScale, gantryScale, gantryScale)));
+        drawMesh(meshes.showcaseGantryWood, tex.wood, gMat, 1, 0, 0, [0, 0], [0.95, 0.88, 0.78]);
+        drawMesh(meshes.showcaseGantryMetal, tex.rust, gMat, 1, 0, 0, [0, 0], [0.90, 0.92, 0.96]);
+        showcaseGantryShadow = [gx - latX * 0.25 * gantryScale, gy + 0.035, gz - latZ * 0.25 * gantryScale, 1.35 * gantryScale, 0.85 * gantryScale];
+
+        const fishLen = Math.max(1.30, Math.min(gantryScale * 1.66, 1.18 + (Math.max(0, cm - 100) / 220) * 1.15));
+        const fishThick = fishLen * (isRay ? 1.42 : (isTall ? 1.24 : 1.04));
+        const hookY = gy + 1.96 * gantryScale;
+        const fy = Math.max(gy + 0.65, hookY - fishLen * 0.40);
+        const fx = gx + fwdX * 0.14;
+        const fz = gz + fwdZ * 0.14;
+        const rotZ = Math.PI / 2 + Math.sin(t * 2.6) * 0.045;
+        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(fishLen, fishThick, 1))));
         drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        showcaseFx = fx; showcaseFy = fy; showcaseFz = fz;
+      } else if (pTier === 'MEDIUM') {
+        const len = Math.max(0.82, Math.min(1.42, 0.74 + (Math.max(0, cm - 35) / 65) * 0.62));
+        const hSc = len * (isRay ? 1.45 : (isTall ? 1.25 : 1.08));
+        const fx = hPos[0] + latX * (-0.16) + fwdX * 0.28;
+        const fy = hPos[1] + 0.78;
+        const fz = hPos[2] + latZ * (-0.16) + fwdZ * 0.28;
+        const rotZ = -0.06 + Math.sin(t * 6.5) * 0.045;
+        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(len, hSc, 1))));
+        drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        showcaseFx = fx; showcaseFy = fy; showcaseFz = fz;
       } else {
-        const hx = hPos[0] + Math.cos(billA) * handOffset;
-        const hy = hPos[1] + handHeight;
-        const hz = hPos[2] - Math.sin(billA) * handOffset;
-        const fwd = sp.big ? 0.28 : 0.24;
-        const fx = hx + Math.sin(billA) * fwd;
-        const fy = hy + (sp.big ? 0.04 : 0.10);
-        const fz = hz + Math.cos(billA) * fwd;
-        const rotZ = sp.big ? Math.sin(t * 10) * 0.08 : (0.42 + Math.sin(t * 14) * 0.14);
-        const sc = sp.big ? 0.95 : 1.15;
-        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(sp.scale[0] * sc * smMult, sp.scale[1] * sc * smMult, 1))));
+        const len = Math.max(0.44, Math.min(0.86, 0.32 + (Math.min(48, cm) / 35) * 0.46));
+        const hSc = len * (isRay ? 1.45 : (isTall ? 1.25 : 1.08));
+        const fx = hPos[0] + latX * (-0.44) + fwdX * 0.22;
+        const fy = hPos[1] + 1.04;
+        const fz = hPos[2] + latZ * (-0.44) + fwdZ * 0.22;
+        const rotZ = 0.36 + Math.sin(t * 11) * 0.11;
+        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(len, hSc, 1))));
         drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        showcaseFx = fx; showcaseFy = fy; showcaseFz = fz;
       }
     }
 
@@ -6067,6 +6372,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.shadowQuad, tex.shadow, M.mul(M.tr(sx0, sy0, sz0), M.mul(M.rx(-Math.PI / 2), M.sc(rxS, rzS, 1))), alpha, 0);
     };
     if (!fpMode && !inSouthBoat) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
+    if (showcaseGantryShadow) drawShadow(showcaseGantryShadow[0], showcaseGantryShadow[1], showcaseGantryShadow[2], showcaseGantryShadow[3], showcaseGantryShadow[4], 0.65);
     drawShadow(BOAT_POS.x, 0.03, BOAT_POS.z, 1.35, 2.05, 0.55);
     drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
     drawShadow(10.05, 1.345, -4.75, 2.9, 2.9, 0.65);
@@ -6174,25 +6480,28 @@ window.WildApp = window.WildApp || {};
       }
     });
 
-    // 5. Rarity-scaled Showcase Aura (Normal subtle cyan, Grande gold, Troféu/Lendário double aura)
+    // 5. Rarity-scaled Showcase Aura (COMUM subtle unless record, RARO soft cyan, ÚNICO gold, LENDÁRIO/Troféu double aura)
     if (game.state === 'SHOWCASE' && game.showcase.catchData) {
       const cdA = game.showcase.catchData;
       const spA = cdA.sp || game.showcase.sp;
+      const recA = game.showcase.rec;
       if (spA) {
-        const ax = fpMode ? (ex + cp.fx * 1.45) : (hPos[0] + Math.cos(billA) * handOffset);
-        const ay = fpMode ? (ey + cp.fy * 1.45 - 0.06) : (hPos[1] + handHeight);
-        const az = fpMode ? (ez + cp.fz * 1.45) : (hPos[2] - Math.sin(billA) * handOffset);
-        const pulseA = 1.0 + Math.sin(t * 8) * 0.14;
-        const isHigh = cdA.grade === 'Troféu 👑' || spA.type === 'LENDÁRIO';
-        const isMid = cdA.grade === 'Grande ★';
+        const ax = showcaseFx, ay = showcaseFy, az = showcaseFz;
+        const pulseA = 1.0 + Math.sin(t * 7.5) * 0.12;
+        const isHigh = cdA.grade === 'Troféu 👑' || spA.type === 'LENDÁRIO' || (recA && recA.isRecord);
+        const isUnique = spA.type === 'ÚNICO' || cdA.grade === 'Grande ★';
+        const isRare = spA.type === 'RARO';
+        const giantMul = game.showcase.poseTier === 'GIANT' ? 1.32 : 1.0;
         if (isHigh) {
           const outerT = spA.type === 'LENDÁRIO' ? [0.35, 0.98, 0.96] : [1.0, 0.84, 0.24];
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 2.0 * pulseA, 3.0 * pulseA, 0.56, outerT);
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.2 * pulseA, 1.8 * pulseA, 0.44, [1.0, 0.96, 0.68]);
-        } else if (isMid) {
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.65 * pulseA, 2.45 * pulseA, 0.48, [1.0, 0.86, 0.28]);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.95 * pulseA * giantMul, 2.75 * pulseA * giantMul, 0.52, outerT);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.15 * pulseA * giantMul, 1.65 * pulseA * giantMul, 0.40, [1.0, 0.96, 0.68]);
+        } else if (isUnique) {
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.55 * pulseA * giantMul, 2.25 * pulseA * giantMul, 0.42, [1.0, 0.86, 0.28]);
+        } else if (isRare) {
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.35 * pulseA * giantMul, 1.85 * pulseA * giantMul, 0.30, [0.42, 0.90, 1.0]);
         } else {
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.25 * pulseA, 1.85 * pulseA, 0.28, [0.75, 0.96, 1.0]);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, ax, ay, az, 1.05 * pulseA, 1.35 * pulseA, 0.16, [0.75, 0.96, 1.0]);
         }
       }
     }
@@ -6299,11 +6608,11 @@ window.WildApp = window.WildApp || {};
   window.WildApp.game = game;
   window.WildApp.Debug = {
     game, SPECIES, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
-    RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES, BEHAVIOR_PROFILES,
+    RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES, BEHAVIOR_PROFILES, SHOWCASE_POSE_LIMITS,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
     pressAction, releaseAction, triggerTech, acquireFishFocus, getSpeciesBehavior,
     beginFishStalk, acquireStalkFish, beginEffectiveAttack, triggerFishEscape, triggerFishBackoff,
-    hookAndStartFight, updateTechHUD,
+    hookAndStartFight, updateTechHUD, getShowcasePoseTier, enterShowcase, exitShowcase, rollFishCatch, formatFishWeight,
     toggleRodMode, openRobotShop, goToBase, resetSaveProgress, cookCampfireRecipe, setWeather, applyGfxMode,
     computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist,
     initTitleScreen, startGameFromTitle, switchTitleScene,

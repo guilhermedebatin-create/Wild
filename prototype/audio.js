@@ -1284,6 +1284,26 @@ window.WildApp = window.WildApp || {};
     }, 680);
   }
 
+  function playRecordChime() {
+    if (!audioOn || !audioCtx) return;
+    try {
+      [
+        [587.33, 0, 0.9, 0.030],
+        [783.99, 70, 0.9, 0.032],
+        [880.00, 140, 1.0, 0.034],
+        [1174.66, 220, 1.15, 0.038],
+        [1479.98, 320, 1.35, 0.040]
+      ].forEach(([fr, ms, dur, vol]) => {
+        setTimeout(() => playStarBell(fr, dur, vol), ms);
+      });
+      setTimeout(() => {
+        playPluck(587.33, 0.95, 0.045);
+        playPluck(880.00, 0.95, 0.045);
+        playPluck(1174.66, 1.05, 0.05);
+      }, 240);
+    } catch (e) {}
+  }
+
   function playLeverActivate() {
     if (!audioOn || !audioCtx) return;
     try {
@@ -1874,6 +1894,7 @@ window.WildApp = window.WildApp || {};
     setBattleTension,
     setWeatherAudio,
     playVictoryFanfare,
+    playRecordChime,
     playLeverActivate,
     playStoneRumble,
     playGolemAwaken,

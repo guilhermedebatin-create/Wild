@@ -486,31 +486,286 @@ button {
 
 .catch-side-card {
   position: absolute;
-  right: 12px;
-  top: 46%;
+  right: 14px;
+  top: 50%;
   transform: translateY(-50%);
-  border-radius: 6px;
-  padding: 9px 14px;
-  text-align: right;
-  pointer-events: none;
-  min-width: 138px;
+  width: 264px;
+  max-width: calc(100% - 28px);
+  border-radius: 7px;
+  padding: 11px 13px;
+  text-align: left;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 26;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-.catch-fish-name {
+.catch-side-card.catch-rarity-comum {
+  border-color: #bfa56a;
+}
+
+.catch-side-card.catch-rarity-raro {
+  border-color: #67e8f9;
+  box-shadow:
+    inset 0 0 0 1px rgba(103, 232, 249, 0.45),
+    0 0 0 1px #164e63,
+    0 8px 24px rgba(8, 51, 68, 0.72),
+    0 0 16px rgba(56, 189, 248, 0.24);
+}
+
+.catch-side-card.catch-rarity-unico {
+  border-color: #fbbf24;
+  box-shadow:
+    inset 0 0 0 1px rgba(253, 224, 71, 0.55),
+    0 0 0 1px #78350f,
+    0 8px 26px rgba(69, 26, 3, 0.78),
+    0 0 22px rgba(251, 191, 36, 0.34);
+}
+
+.catch-side-card.catch-rarity-lendario {
+  border-color: #c084fc;
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 114, 182, 0.52),
+    0 0 0 1px #4c1d95,
+    0 10px 30px rgba(15, 23, 42, 0.88),
+    0 0 28px rgba(168, 85, 247, 0.42);
+}
+
+@keyframes recordPopPulse {
+  0% {
+    transform: scale(0.88);
+    filter: brightness(1);
+    box-shadow: 0 0 0 rgba(251, 191, 36, 0);
+  }
+  45% {
+    transform: scale(1.04);
+    filter: brightness(1.22);
+    box-shadow: 0 0 16px rgba(251, 191, 36, 0.65);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1.05);
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.38);
+  }
+}
+
+.catch-record-banner,
+#catchRecordBanner {
+  padding: 4px 8px;
+  border-radius: 4px;
   font-family: var(--font-western);
-  font-size: 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+  color: #1f1302;
+  background: linear-gradient(90deg, #f59e0b, #fde047, #f59e0b);
+  border: 1px solid #fef3c7;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.catch-record-banner.is-record,
+#catchRecordBanner.is-record {
+  animation: recordPopPulse 1.35s ease-in-out infinite alternate;
+}
+
+.catch-record-banner.is-new,
+#catchRecordBanner.is-new {
+  color: #ecfeff;
+  background: linear-gradient(90deg, #0e7490, #06b6d4, #0e7490);
+  border-color: #a5f3fc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.catch-top-meta,
+.catch-top-badges,
+.catch-badges-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#catchRarityBadge,
+#catchGradeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid rgba(253, 230, 166, 0.45);
+  background: rgba(12, 18, 42, 0.75);
+  color: #fde6a6;
+}
+
+.catch-rarity-raro #catchRarityBadge {
+  border-color: #67e8f9;
+  color: #a5f3fc;
+}
+
+.catch-rarity-unico #catchRarityBadge {
+  border-color: #fbbf24;
+  color: #fde047;
+}
+
+.catch-rarity-lendario #catchRarityBadge {
+  border-color: #e879f9;
+  color: #f5d0fe;
+}
+
+.catch-identity,
+.catch-hero-row,
+.catch-head-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.catch-name-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#catchFishIcon {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  object-fit: contain;
+  border-radius: 5px;
+  padding: 3px;
+  background: radial-gradient(circle, rgba(30, 58, 138, 0.55), rgba(10, 15, 36, 0.85));
+  border: 1px solid rgba(242, 207, 126, 0.45);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.catch-fish-name,
+#catchFishName {
+  font-family: var(--font-western);
+  font-size: 15px;
   font-weight: 700;
   color: #fde6a6;
-  line-height: 1.25;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  line-height: 1.2;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
-.catch-fish-size {
-  margin-top: 3px;
+#catchFishLore {
+  font-size: 10.5px;
+  line-height: 1.32;
+  color: #cbd5e1;
+  font-style: italic;
+  border-left: 2px solid rgba(242, 207, 126, 0.45);
+  padding-left: 7px;
+}
+
+.catch-metrics,
+.catch-metrics-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(9, 14, 34, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.catch-size-hero {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.catch-sub-metrics {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+#catchSizeLabel {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.catch-fish-size,
+#catchFishSize {
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 800;
+  color: #67e8f9;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+#catchFishWeight {
   font-family: var(--font-mono);
   font-size: 12.5px;
   font-weight: 700;
-  color: #67e8f9;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+#catchRecordMeta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #fcd34d;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+#catchXpLine {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #86efac;
+  font-weight: 700;
+}
+
+.catch-continue-btn,
+#btnShowcaseContinue {
+  margin-top: 2px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(242, 207, 126, 0.65);
+  background: linear-gradient(180deg, rgba(30, 58, 138, 0.92), rgba(15, 23, 42, 0.96));
+  color: #fef3c7;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.catch-continue-btn:hover,
+#btnShowcaseContinue:hover {
+  border-color: #fde047;
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.95), rgba(30, 41, 59, 0.98));
+  transform: translateY(-1px);
+}
+
+.catch-continue-btn:active,
+#btnShowcaseContinue:active {
+  transform: translateY(0);
 }
 
 .fp-crosshair {

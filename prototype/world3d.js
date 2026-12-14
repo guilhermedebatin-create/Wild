@@ -818,6 +818,20 @@ window.WildApp = window.WildApp || {};
     }
     const windmillBlades = createMesh(wmBladesD.pos, wmBladesD.norm, wmBladesD.uv, wmBladesD.em);
 
+    // Showcase Wooden Weighing Gantry (anchored at ground y=0, hook hangs at local x=0)
+    const gantryWoodD = { pos:[], norm:[], uv:[], em:[] };
+    const gantryMetalD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(gantryWoodD, -0.38, 0.06, 0, 0.44, 0.12, 0.40, 0.8);
+    pushBox(gantryWoodD, -0.38, 1.22, 0, 0.14, 2.32, 0.14, 0.7);
+    pushBox(gantryWoodD, -0.14, 2.34, 0, 0.68, 0.12, 0.14, 0.7);
+    pushRotatedBox(gantryWoodD, -0.22, 2.08, 0, 0.42, 0.08, 0.09, 0, 0, 0.72, 0.8);
+    pushBox(gantryMetalD, 0.0, 2.34, 0, 0.14, 0.16, 0.18, 1.0);
+    pushBox(gantryMetalD, 0.0, 2.15, 0, 0.045, 0.28, 0.045, 1.0);
+    pushBox(gantryMetalD, 0.0, 2.00, 0, 0.10, 0.06, 0.06, 1.0);
+    pushBox(gantryMetalD, 0.04, 1.96, 0, 0.04, 0.08, 0.05, 1.0);
+    const showcaseGantryWood = createMesh(gantryWoodD.pos, gantryWoodD.norm, gantryWoodD.uv, gantryWoodD.em);
+    const showcaseGantryMetal = createMesh(gantryMetalD.pos, gantryMetalD.norm, gantryMetalD.uv, gantryMetalD.em);
+
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern,
@@ -825,6 +839,7 @@ window.WildApp = window.WildApp || {};
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
       campfireTripod, campfirePot,
       windmillTower, windmillBlades, etherCrystals,
+      showcaseGantryWood, showcaseGantryMetal,
       flameQuad: pushQuad(0.88, 1.05, 1.0),
       robotBody, robotGlow, robotScarf,
       waterfallRuins, golemPit, golemDoorL, golemDoorR,
