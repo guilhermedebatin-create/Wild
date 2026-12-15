@@ -21,6 +21,11 @@ window.WildApp = window.WildApp || {};
   const CARTOGRAPHER_POS = { x: 5.25, y: 1.31, z: 1.75 };
   const RUIN_CLUE_POS = { x: -14.3, y: 1.15, z: 10.4 };
   const BELL_CHIME_POS = { x: -9.5, y: 0.85, z: -4.75 };
+  const WATERFALL_POS = { x: -2.2, y: 0.08, z: -9.15 };
+
+  function initGameAudio() {
+    Audio.initAudio(() => getTimePhase(), () => game.biome);
+  }
 
   const BOF_SPAM_SEC = 0.34;
   const BOF_SWEET_MIN = 0.58;
@@ -718,6 +723,16 @@ window.WildApp = window.WildApp || {};
       tint: opts.tint || [0.72, 0.94, 1.0],
       alpha: opts.alpha || 0.85
     });
+    if (!game.titleScreen && Audio.playWaterSignCue) {
+      const dx = x - game.player.x, dz = z - game.player.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 10.5) {
+        const yawNow = fpMode ? fpYaw : camYaw;
+        const rx = Math.cos(yawNow), rz = -Math.sin(yawNow);
+        const pan = Math.max(-0.88, Math.min(0.88, (dx * rx + dz * rz) / Math.max(0.65, d)));
+        Audio.playWaterSignCue(kind, d, pan);
+      }
+    }
   }
 
   function updateWaterSigns(dt) {
@@ -1528,8 +1543,11 @@ window.WildApp = window.WildApp || {};
   }
 
   function openCartographerModal() {
+    initGameAudio();
+    const firstVesperClue = !(game.campaign && game.campaign.vesperMet);
     discoverAmberClue('vesper');
-    if (Audio.playClueChime) Audio.playClueChime();
+    if (Audio.playVesperTalk) Audio.playVesperTalk();
+    if (firstVesperClue && Audio.playClueChime) setTimeout(() => Audio.playClueChime(), 220);
     const btns = [];
     if (getTimePhase() !== 'DUSK') {
       btns.push({
@@ -3512,8 +3530,8 @@ window.WildApp = window.WildApp || {};
   function openRobotShop(tab = game.shopTab || 'upgrades', silent = false) {
     game.shopTab = tab;
     if (!silent) {
+      initGameAudio();
       Audio.playRobotTalk();
-      Audio.playRobotReaction('greet');
       game.robotAnim.waveT = 1.2;
     }
     document.getElementById('modalCard').classList.add('modal-card-lg');
@@ -3680,7 +3698,8 @@ window.WildApp = window.WildApp || {};
     [
       { id: 'status', label: '🎒 Status & Balde' },
       { id: 'chronicle', label: '📜 Crônica' },
-      { id: 'guide', label: '📖 Técnicas & Controles' }
+      { id: 'guide', label: '📖 Técnicas & Controles' },
+      { id: 'audio', label: '🔊 Áudio' }
     ].forEach(tb => {
       const b = document.createElement('button');
       b.className = `modal-tab ${tab === tb.id ? 'modal-tab-active' : ''}`;
@@ -3694,7 +3713,92 @@ window.WildApp = window.WildApp || {};
     const useGrid = (tab === 'guide') || (tab === 'chronicle') || (tab === 'status' && game.bucket.length > 0);
     list.classList.toggle('modal-list-grid', useGrid);
 
-    if (tab === 'guide') {
+    if (tab === 'audio') {
+      const vols = Audio.getVolumes ? Audio.getVolumes() : { enabled: true, master: 0.9, music: 0.78, ambience: 0.85, sfx: 0.92 };
+      const st = Audio.getAudioState ? Audio.getAudioState() : { samplesLoaded: 0, samplesTotal: 27, arkVoiceCount: 6 };
+      document.getElementById('modalBody').innerHTML =
+        `<b>Mixagem &amp; Áudio Espacial de Filgaia:</b> ajuste os canais separadamente (salvo automaticamente) ou teste os efeitos de cenário.`;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'audio-mixer-wrap';
+
+      const topBar = document.createElement('div');
+      topBar.className = 'audio-status-bar';
+      topBar.innerHTML =
+        `<span id="audioSampleSummary">🎧 Amostras CC0: <b>${st.samplesLoaded}/${st.samplesTotal}</b> • Vozes do Ark: <b>${st.arkVoiceCount || 6}</b></span>` +
+        `<button id="btnAudioModalToggle" type="button" class="${vols.enabled ? 'btn-primary' : 'btn-tool'}">${vols.enabled ? '🔊 Som: ON' : '🔇 Som: OFF'}</button>`;
+      wrap.appendChild(topBar);
+
+      const sliderGrid = document.createElement('div');
+      sliderGrid.className = 'audio-slider-grid';
+      [
+        { key: 'master', id: 'volSliderMaster', label: '🎚️ Volume Geral (Master)', val: vols.master },
+        { key: 'music', id: 'volSliderMusic', label: '🎵 Música & Violão', val: vols.music },
+        { key: 'ambience', id: 'volSliderAmbience', label: '🌊 Ambiente (Fogo, Água, Clima)', val: vols.ambience },
+        { key: 'sfx', id: 'volSliderSfx', label: '🔔 Efeitos & Vozes', val: vols.sfx }
+      ].forEach(cfg => {
+        const card = document.createElement('div');
+        card.className = 'audio-slider-card';
+        const pct = Math.round((cfg.val || 0) * 100);
+        card.innerHTML =
+          `<div class="audio-slider-head"><span>${cfg.label}</span><span id="${cfg.id}Pct" class="audio-slider-pct">${pct}%</span></div>` +
+          `<input id="${cfg.id}" class="audio-range" type="range" min="0" max="100" step="1" value="${pct}" />`;
+        const inp = card.querySelector('input');
+        const pctEl = card.querySelector('.audio-slider-pct');
+        inp.addEventListener('input', () => {
+          initGameAudio();
+          const nVal = Math.max(0, Math.min(100, parseInt(inp.value || '0', 10) || 0));
+          pctEl.innerText = `${nVal}%`;
+          if (Audio.setVolume) Audio.setVolume(cfg.key, nVal / 100);
+        });
+        sliderGrid.appendChild(card);
+      });
+      wrap.appendChild(sliderGrid);
+
+      const testGrid = document.createElement('div');
+      testGrid.className = 'audio-test-grid';
+      testGrid.innerHTML =
+        `<button id="btnTestArkVoice" type="button" class="btn-tool">🤖 Testar Voz Ark</button>` +
+        `<button id="btnTestCampfire" type="button" class="btn-tool">🔥 Testar Fogueira</button>` +
+        `<button id="btnTestBucket" type="button" class="btn-tool">🪣 Testar Balde</button>`;
+      wrap.appendChild(testGrid);
+
+      const fb = document.createElement('div');
+      fb.id = 'audioTestFeedback';
+      fb.className = 'audio-status-bar';
+      fb.innerHTML = `<span>Clique em qualquer botão acima para ouvir um som no canal correspondente.</span>`;
+      wrap.appendChild(fb);
+      list.appendChild(wrap);
+
+      const btnMuteModal = document.getElementById('btnAudioModalToggle');
+      btnMuteModal.addEventListener('click', () => {
+        initGameAudio();
+        const on = Audio.toggleAudio();
+        btnMuteModal.className = on ? 'btn-primary' : 'btn-tool';
+        btnMuteModal.innerText = on ? '🔊 Som: ON' : '🔇 Som: OFF';
+        const topBtn = document.getElementById('btnAudio');
+        if (topBtn) topBtn.innerText = on ? '🔊 Som: ON' : '🔇 Som: OFF';
+        if (on) Audio.playUiBlip();
+      });
+
+      document.getElementById('btnTestArkVoice').addEventListener('click', () => {
+        initGameAudio();
+        const v = Audio.testArkVoice ? Audio.testArkVoice() : Audio.playRobotTalk();
+        const cur = Audio.getAudioState ? Audio.getAudioState() : st;
+        fb.innerHTML = `<span>🤖 Ark emitiu voz #${(v ? v.index : 0) + 1}/6: <b>${v ? v.label : 'OK'}</b></span><span>Amostras: ${cur.samplesLoaded}/${cur.samplesTotal}</span>`;
+      });
+      document.getElementById('btnTestCampfire').addEventListener('click', () => {
+        initGameAudio();
+        if (Audio.testCampfireCue) Audio.testCampfireCue();
+        else Audio.playCampfireCrackle(1.2);
+        fb.innerHTML = `<span>🔥 Reproduzindo estalo de brasa &amp; fogueira no canal Ambiente.</span>`;
+      });
+      document.getElementById('btnTestBucket').addEventListener('click', () => {
+        initGameAudio();
+        if (Audio.testFishBucketCue) Audio.testFishBucketCue();
+        fb.innerHTML = `<span>🪣 Reproduzindo peixes se debatendo dentro do balde.</span>`;
+      });
+    } else if (tab === 'guide') {
       document.getElementById('modalBody').innerHTML =
         `<b>Ritmo estilo Breath of Fire IV:</b> acompanhe o pulso verde na isca ou na barra <b>SINC</b> e <b>varie</b> os estilos abaixo após atingir TECH 1 para subir até <b>TECH 4 ★</b>.`;
       [
@@ -3719,7 +3823,7 @@ window.WildApp = window.WildApp || {};
         `<div class="status-order-box">` +
           `<b>📜 Crônica de Filgaia (${doneCaps}/${STORY_CONTRACTS.length} Capítulos)</b><br>` +
           `<span class="rod-meta">${sonarTxt}</span><br>` +
-          `<span class="rod-meta">🔍 Pistas & Rituais: ${cluesTxt}</span>` +
+          `<span class="rod-meta">🔍 Pistas &amp; Rituais: ${cluesTxt}</span>` +
         `</div>`;
 
       const renderArc = (hdrText, contracts) => {
@@ -4023,7 +4127,7 @@ window.WildApp = window.WildApp || {};
     game.titleFadePhase = 'IDLE';
     setTimePhase(game.titleSavedPhase || (game.titleSavedNight ? 'NIGHT' : 'DAY'), true);
     Audio.setTitleMusic(false);
-    Audio.initAudio(() => game.isNight);
+    initGameAudio();
     if (!silent) Audio.playTitleStartChime();
     if (appShellEl) appShellEl.classList.remove('is-title');
     if (titleFadeEl) titleFadeEl.classList.remove('active');
@@ -4073,7 +4177,7 @@ window.WildApp = window.WildApp || {};
 
   function toggleRodMode() {
     if (game.titleScreen) startGameFromTitle(true);
-    Audio.initAudio(() => game.isNight);
+    initGameAudio();
     if (game.rodEquipped) {
       if (['BITE', 'FIGHTING', 'SHOWCASE', 'CASTING', 'CHARGING'].includes(game.state)) {
         Audio.playErrorBeep();
@@ -4306,7 +4410,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function pressAction() {
-    Audio.initAudio(() => game.isNight);
+    initGameAudio();
     if (!game.rodEquipped) {
       const near = getActiveInteract();
       if (near) triggerInteraction(near);
@@ -5032,7 +5136,7 @@ window.WildApp = window.WildApp || {};
   }
 
   rodPad.addEventListener('pointerdown', e => {
-    Audio.initAudio(() => game.isNight); e.stopPropagation(); padActive = true; rodPad.setPointerCapture(e.pointerId);
+    initGameAudio(); e.stopPropagation(); padActive = true; rodPad.setPointerCapture(e.pointerId);
     const r = rodPad.getBoundingClientRect();
     padStart = { x: e.clientX, y: e.clientY, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
     lastSwipe = null;
@@ -5079,29 +5183,29 @@ window.WildApp = window.WildApp || {};
       return;
     }
     if (e.code === 'KeyQ') { toggleRodMode(); return; }
-    if (e.code === 'KeyG') { Audio.initAudio(() => game.isNight); openExpeditionMap(); return; }
-    if (e.code === 'KeyV') { Audio.initAudio(() => game.isNight); toggleFirstPerson(); return; }
-    if (e.code === 'KeyR') { Audio.initAudio(() => game.isNight); quickRecast(); return; }
+    if (e.code === 'KeyG') { initGameAudio(); openExpeditionMap(); return; }
+    if (e.code === 'KeyV') { initGameAudio(); toggleFirstPerson(); return; }
+    if (e.code === 'KeyR') { initGameAudio(); quickRecast(); return; }
     if (e.code === 'KeyB') {
-      Audio.initAudio(() => game.isNight);
+      initGameAudio();
       if (game.state === 'IDLE') openBestiaryModal();
       else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para abrir o Bestiário!', 1.2); }
       return;
     }
     if (e.code === 'KeyM') {
-      Audio.initAudio(() => game.isNight);
+      initGameAudio();
       if (game.state === 'IDLE') openStatusModal();
       else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para abrir o Menu!', 1.2); }
       return;
     }
-    if (e.code === 'KeyL') { Audio.initAudio(() => game.isNight); cycleOwnedLure(); return; }
+    if (e.code === 'KeyL') { initGameAudio(); cycleOwnedLure(); return; }
     if (/^Digit[1-7]$/.test(e.code)) {
-      Audio.initAudio(() => game.isNight);
+      initGameAudio();
       equipLureByIndex(parseInt(e.code.slice(5), 10) - 1);
       return;
     }
     if (e.code === 'KeyE') {
-      Audio.initAudio(() => game.isNight);
+      initGameAudio();
       const near = getActiveInteract();
       if (near) triggerInteraction(near);
       return;
@@ -5129,7 +5233,7 @@ window.WildApp = window.WildApp || {};
   let dragging = false, waterHold = false, lx = 0, ly = 0, downPos = { x: 0, y: 0, moved: false };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
-    Audio.initAudio(() => game.isNight); canvas.setPointerCapture(e.pointerId);
+    initGameAudio(); canvas.setPointerCapture(e.pointerId);
     game.camRestoreTimer = 0;
     downPos = { x: e.clientX, y: e.clientY, moved: false };
     if (!isModalOpen() && !game.biomeTravel.active && !fpMode && e.button === 0 && game.rodEquipped && game.state === 'IDLE' && canFishHere()) {
@@ -5254,53 +5358,53 @@ window.WildApp = window.WildApp || {};
   hudToggleBtn.addEventListener('click', e => { e.stopPropagation(); toggleRodMode(); });
   if (expeditionMapBtn) {
     expeditionMapBtn.addEventListener('click', e => {
-      e.stopPropagation(); Audio.initAudio(() => game.isNight);
+      e.stopPropagation(); initGameAudio();
       openExpeditionMap();
     });
   }
   document.getElementById('btnQuickRecast').addEventListener('click', e => {
-    e.stopPropagation(); Audio.initAudio(() => game.isNight); quickRecast();
+    e.stopPropagation(); initGameAudio(); quickRecast();
   });
   const btnShowcaseContinueEl = document.getElementById('btnShowcaseContinue');
   if (btnShowcaseContinueEl) {
     btnShowcaseContinueEl.addEventListener('click', e => {
-      e.stopPropagation(); Audio.initAudio(() => game.isNight);
+      e.stopPropagation(); initGameAudio();
       if (game.state === 'SHOWCASE') exitShowcase();
     });
   }
   document.getElementById('btnStatusMenu').addEventListener('click', e => {
-    e.stopPropagation(); Audio.initAudio(() => game.isNight);
+    e.stopPropagation(); initGameAudio();
     if (game.state === 'IDLE') openStatusModal();
     else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para abrir o Menu!', 1.2); }
   });
   const rankBadgeEl = document.getElementById('rankBadge');
   if (rankBadgeEl) {
     rankBadgeEl.addEventListener('click', e => {
-      e.stopPropagation(); Audio.initAudio(() => game.isNight);
+      e.stopPropagation(); initGameAudio();
       if (game.state === 'IDLE') openStatusModal('status');
       else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para ver a Patente!', 1.2); }
     });
   }
   interactPrompt.addEventListener('click', e => {
-    e.stopPropagation(); Audio.initAudio(() => game.isNight);
+    e.stopPropagation(); initGameAudio();
     const near = getActiveInteract();
     if (near) triggerInteraction(near);
   });
 
   document.getElementById('btnAudio').addEventListener('click', () => {
-    Audio.initAudio(() => game.isNight);
+    initGameAudio();
     const on = Audio.toggleAudio();
     if (on) Audio.playUiBlip();
     document.getElementById('btnAudio').innerText = on ? '🔊 Som: ON' : '🔇 Som: OFF';
   });
   document.getElementById('btnPs1').addEventListener('click', () => {
-    Audio.initAudio(() => game.isNight); Audio.playUiBlip();
+    initGameAudio(); Audio.playUiBlip();
     const order = ['HD_RETRO', 'PS1_CLASSIC', 'CLEAN_HD'];
     const idx = order.indexOf(game.gfxMode);
     applyGfxMode(order[(idx + 1) % order.length]);
   });
   document.getElementById('btnCamPreset').addEventListener('click', () => {
-    Audio.initAudio(() => game.isNight); Audio.playUiBlip();
+    initGameAudio(); Audio.playUiBlip();
     applyCamPreset((camPreset + 1) % 4);
     updateHUD();
   });
@@ -5749,7 +5853,7 @@ window.WildApp = window.WildApp || {};
     w.type = valid;
     w.timer = duration;
     w.dropTimer = 0;
-    Audio.setWeatherAudio(valid === 'ETHER_RAIN' ? 'RAIN' : valid);
+    Audio.setWeatherAudio(valid);
     const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva', ETHER_RAIN: '✨ Chuva de Éter' };
     const wb = document.getElementById('weatherBadge');
     if (wb) wb.innerText = wMap[valid] || '🌤️ Limpo';
@@ -5967,34 +6071,36 @@ window.WildApp = window.WildApp || {};
 
     updatePlayerMovement(dt);
 
-    // Ark reactive animations (greet, cheer, shoulder steam valve puffs + hiss SFX)
+    // Ark reactive animations (greet, cheer, shoulder steam valve puffs + hiss SFX — Canyon only)
     const ra = game.robotAnim;
-    const distRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
-    if (!isModalOpen()) {
-      if (distRobot < 3.4 && !ra.wasNear) {
-        ra.wasNear = true;
-        ra.waveT = 1.35;
-        Audio.playRobotReaction('greet');
-      } else if (distRobot > 4.4) {
-        ra.wasNear = false;
+    if (!isSanctuary()) {
+      const distRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
+      if (!isModalOpen()) {
+        if (distRobot < 3.4 && !ra.wasNear) {
+          ra.wasNear = true;
+          ra.waveT = 1.35;
+          Audio.playRobotReaction('greet');
+        } else if (distRobot > 4.4) {
+          ra.wasNear = false;
+        }
       }
-    }
-    if (ra.waveT > 0) ra.waveT = Math.max(0, ra.waveT - dt);
-    if (ra.cheerT > 0) ra.cheerT = Math.max(0, ra.cheerT - dt);
-    ra.steamTimer -= dt;
-    if (ra.steamTimer <= 0) {
-      ra.steamTimer = ra.cheerT > 0 ? 0.65 : (3.0 + Math.random() * 1.6);
-      Audio.playArkSteam(distRobot);
-      const puffCount = ra.cheerT > 0 ? 4 : 3;
-      for (let pi = 0; pi < puffCount; pi++) {
-        game.particles.push({
-          x: ROBOT_POS.x - 0.18 + (Math.random() - 0.5) * 0.16,
-          y: ROBOT_POS.y + 1.54 + pi * 0.05,
-          z: ROBOT_POS.z - 0.14 + (Math.random() - 0.5) * 0.16,
-          vx: (Math.random() - 0.5) * 0.42, vy: 0.85 + Math.random() * 0.45, vz: (Math.random() - 0.5) * 0.42,
-          life: 0.95 + Math.random() * 0.25, maxLife: 1.2, mist: true,
-          tint: ra.cheerT > 0 ? [1.0, 0.94, 0.68] : [0.90, 0.96, 1.0]
-        });
+      if (ra.waveT > 0) ra.waveT = Math.max(0, ra.waveT - dt);
+      if (ra.cheerT > 0) ra.cheerT = Math.max(0, ra.cheerT - dt);
+      ra.steamTimer -= dt;
+      if (ra.steamTimer <= 0) {
+        ra.steamTimer = ra.cheerT > 0 ? 0.65 : (3.0 + Math.random() * 1.6);
+        Audio.playArkSteam(distRobot);
+        const puffCount = ra.cheerT > 0 ? 4 : 3;
+        for (let pi = 0; pi < puffCount; pi++) {
+          game.particles.push({
+            x: ROBOT_POS.x - 0.18 + (Math.random() - 0.5) * 0.16,
+            y: ROBOT_POS.y + 1.54 + pi * 0.05,
+            z: ROBOT_POS.z - 0.14 + (Math.random() - 0.5) * 0.16,
+            vx: (Math.random() - 0.5) * 0.42, vy: 0.85 + Math.random() * 0.45, vz: (Math.random() - 0.5) * 0.42,
+            life: 0.95 + Math.random() * 0.25, maxLife: 1.2, mist: true,
+            tint: ra.cheerT > 0 ? [1.0, 0.94, 0.68] : [0.90, 0.96, 1.0]
+          });
+        }
       }
     }
 
@@ -6012,24 +6118,20 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    // Campfire embers & crackle ambience
-    game.emberTimer -= dt;
-    if (game.emberTimer <= 0) {
-      game.emberTimer = 0.22 + Math.random() * 0.18;
-      game.particles.push({
-        x: CAMPFIRE_POS.x + (Math.random() - 0.5) * 0.35,
-        y: CAMPFIRE_POS.y + 0.35,
-        z: CAMPFIRE_POS.z + (Math.random() - 0.5) * 0.35,
-        vx: (Math.random() - 0.5) * 0.45, vy: 1.4 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 0.45,
-        life: 0.75 + Math.random() * 0.35, maxLife: 1.1, ember: true,
-        tint: Math.random() < 0.5 ? [1.0, 0.55, 0.15] : [1.0, 0.9, 0.35]
-      });
-    }
-    game.crackleTimer -= dt;
-    if (game.crackleTimer <= 0) {
-      game.crackleTimer = 0.35 + Math.random() * 0.45;
-      const distFire = Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z);
-      Audio.playCampfireCrackle(distFire);
+    // Campfire embers (Canyon only; fire sound handled continuously by spatial ambience)
+    if (!isSanctuary()) {
+      game.emberTimer -= dt;
+      if (game.emberTimer <= 0) {
+        game.emberTimer = 0.22 + Math.random() * 0.18;
+        game.particles.push({
+          x: CAMPFIRE_POS.x + (Math.random() - 0.5) * 0.35,
+          y: CAMPFIRE_POS.y + 0.35,
+          z: CAMPFIRE_POS.z + (Math.random() - 0.5) * 0.35,
+          vx: (Math.random() - 0.5) * 0.45, vy: 1.4 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 0.45,
+          life: 0.75 + Math.random() * 0.35, maxLife: 1.1, ember: true,
+          tint: Math.random() < 0.5 ? [1.0, 0.55, 0.15] : [1.0, 0.9, 0.35]
+        });
+      }
     }
 
     game.particles.forEach(p => {
@@ -7453,6 +7555,31 @@ window.WildApp = window.WildApp || {};
     if (game.shakeTimer > 0) { sx = (Math.random() - 0.5) * game.shakePower; sy = (Math.random() - 0.5) * game.shakePower; }
     else if (game.state === 'FIGHTING' && game.fight.tension > 78) { sx = (Math.random() - 0.5) * 0.04; sy = (Math.random() - 0.5) * 0.04; }
     const cp = getCameraPose(t, sx, sy);
+    if (Audio.updateSpatialAmbience) {
+      const bucketWeight = game.bucket.reduce((acc, c) => acc + (c.kg || 0.4), 0);
+      const inBoatAudio = isSanctuary() || (!isSanctuary() && game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80);
+      Audio.updateSpatialAmbience({
+        biome: game.biome,
+        timePhase: getTimePhase(),
+        weather: game.weather.type,
+        dt: rawDt,
+        playerX: game.player.x,
+        playerZ: game.player.z,
+        camRx: cp.rx,
+        camRz: cp.rz,
+        campfirePos: CAMPFIRE_POS,
+        bucketPos: BUCKET_POS,
+        waterfallPos: WATERFALL_POS,
+        bellPos: BELL_TOWER_POS,
+        bucketCount: game.bucket.length,
+        bucketWeight,
+        inBoat: inBoatAudio,
+        boatSpeed: game.boat ? (game.boat.speed || 0) : 0,
+        isTitle: game.titleScreen,
+        isFighting: game.state === 'FIGHTING',
+        isShowcase: game.state === 'SHOWCASE'
+      });
+    }
     const ex = cp.ex, ey = cp.ey, ez = cp.ez;
     const viewMat = M.look([cp.ex, cp.ey, cp.ez], [cp.tx, cp.ty, cp.tz], [0, 1, 0]);
     const projMat = M.persp(camFov, canvas.width / canvas.height, 0.2, 115.0);
@@ -8521,6 +8648,11 @@ window.WildApp = window.WildApp || {};
   };
 
   loadProgress();
+  if (Audio.getVolumes) {
+    const av = Audio.getVolumes();
+    const btnAudioEl = document.getElementById('btnAudio');
+    if (btnAudioEl) btnAudioEl.innerText = av.enabled ? '🔊 Som: ON' : '🔇 Som: OFF';
+  }
   spawnFishes();
   initTitleScreen();
   applyGfxMode(game.gfxMode);
