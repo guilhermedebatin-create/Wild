@@ -1121,12 +1121,40 @@ window.WildApp = window.WildApp || {};
     const tbStage9Fins = createMesh(tb9FinsD.pos, tb9FinsD.norm, tb9FinsD.uv, tb9FinsD.em);
     const tbStage9Lamp = createMesh(tb9LampD.pos, tb9LampD.norm, tb9LampD.uv, tb9LampD.em);
     const tbStage10Core = createMesh(tb10CoreD.pos, tb10CoreD.norm, tb10CoreD.uv, tb10CoreD.em);
+    // 10. Barco de Madeira danificado (antes de entregar 4 tábuas), Tábuas Flutuantes & Boias de Passagem (1.0 <-> 1.1)
+    const boatBrkD = mkMeshAcc();
+    // Broken partial floor & missing port/starboard planks + snapped ribs
+    pushBox(boatBrkD, 0, 0.02, 0.12, 0.88, 0.07, 1.32, 0.55);
+    pushRotatedBox(boatBrkD, -0.46, 0.14, 0.34, 0.08, 0.22, 0.88, 0.08, 0.06, 0.24, 0.55);
+    pushRotatedBox(boatBrkD,  0.47, 0.13, -0.26, 0.08, 0.22, 0.78, -0.07, -0.05, -0.26, 0.55);
+    pushBox(boatBrkD, 0, 0.14, 0.74, 0.94, 0.22, 0.09, 0.55);
+    pushRotatedBox(boatBrkD, -0.22, 0.15, -0.72, 0.08, 0.20, 0.44, 0.05, -0.58, 0.18, 0.55);
+    pushRotatedBox(boatBrkD, 0.08, 0.16, 0.05, 0.76, 0.06, 0.20, 0.12, 0.18, -0.14, 0.55);
+    const boatBrokenHull = createMesh(boatBrkD.pos, boatBrkD.norm, boatBrkD.uv, boatBrkD.em);
+
+    // Floating wooden plank to fish easily in Area 1.0
+    const plankD = mkMeshAcc();
+    pushBox(plankD, 0, 0.03, 0, 0.76, 0.08, 0.26, 0.75);
+    pushRotatedBox(plankD, 0.04, 0.08, 0.05, 0.58, 0.06, 0.16, 0, 0.22, 0, 0.80);
+    const floatingPlank = createMesh(plankD.pos, plankD.norm, plankD.uv, plankD.em);
+
+    // Water passage marker buoy (wood post + glowing lantern top)
+    const pBuoyWoodD = mkMeshAcc();
+    const pBuoyGlowD = mkMeshAcc();
+    pushPrism(pBuoyWoodD, 0, -0.18, 0, 0.36, 0.36, 0.28, 0.28, 0.34, 6, 0.2, 0.75);
+    pushBox(pBuoyWoodD, 0, 0.52, 0, 0.16, 1.04, 0.16, 0.75);
+    pushBox(pBuoyWoodD, 0, 1.04, 0, 0.32, 0.09, 0.32, 0.85);
+    pushBox(pBuoyGlowD, 0, 1.24, 0, 0.24, 0.30, 0.24, 1.0, 1.0);
+    const passageBuoyWood = createMesh(pBuoyWoodD.pos, pBuoyWoodD.norm, pBuoyWoodD.uv, pBuoyWoodD.em);
+    const passageBuoyGlow = createMesh(pBuoyGlowD.pos, pBuoyGlowD.norm, pBuoyGlowD.uv, pBuoyGlowD.em);
+
     const relicCrystal = createMesh(relicCrystD.pos, relicCrystD.norm, relicCrystD.uv, relicCrystD.em);
     const relicRing = createMesh(relicRingD.pos, relicRingD.norm, relicRingD.uv, relicRingD.em);
 
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
-      boatHull, boatTrim, boatOars, boatLantern,
+      boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
+      floatingPlank, passageBuoyWood, passageBuoyGlow,
       shipyardBase, shipyardBlueprint,
       tbStage1Keel, tbStage2Hull, tbStage3Prow,
       tbStage4HelmWood, tbStage4HelmMetal,

@@ -24,6 +24,11 @@ window.WildApp = window.WildApp || {};
   const WATERFALL_POS = { x: -2.2, y: 0.08, z: -9.15 };
   const SHIPYARD_POS = { x: 6.15, y: 1.31, z: -3.25 };
   const SHIPYARD_YAW = 1.24;
+  const ENTRANCE_POS = { x: 11.75, y: 1.31, z: 0.25 };
+  const BOAT_DOCK_SIDE = { x: 1.42, y: 0.54, z: 5.35 };
+  const CANYON_SOUTH_PASSAGE = { x: -4.2, z: 8.65 };
+  const SANCTUARY_RETURN_PASSAGE = { x: 11.4, z: 13.8 };
+  const WOOD_PLANKS_NEEDED = 4;
 
   function initGameAudio() {
     Audio.initAudio(() => getTimePhase(), () => game.biome);
@@ -407,17 +412,20 @@ window.WildApp = window.WildApp || {};
   const BIOMES = {
     canyon: {
       id: 'canyon',
-      name: 'Cânion de Filgaia',
-      shortName: 'Cânion',
+      areaCode: '1.0',
+      name: 'Área 1.0 • Cânion de Filgaia',
+      shortName: '1.0 Cânion',
       waterBounds: { minX: -16.6, maxX: 0.35, minZ: -9.8, maxZ: 9.8 },
       clampBounds: { minX: -15.95, maxX: -0.35, minZ: -9.15, maxZ: 9.15 },
+      boatBounds: { minX: -14.8, maxX: -0.55, minZ: -7.8, maxZ: 9.1 },
       normalZone: NORMAL_ZONE,
       legendZones: LEGEND_ZONES
     },
     sunken_bell: {
       id: 'sunken_bell',
-      name: 'Santuário do Sino Afogado',
-      shortName: 'Sino Afogado',
+      areaCode: '1.1',
+      name: 'Área 1.1 • Santuário do Sino Afogado',
+      shortName: '1.1 Sino Afogado',
       waterBounds: { minX: -24.5, maxX: 17.5, minZ: -21.0, maxZ: 17.0 },
       clampBounds: { minX: -23.6, maxX: 16.4, minZ: -20.0, maxZ: 16.0 },
       boatBounds: { minX: -22.6, maxX: 15.0, minZ: -19.0, maxZ: 15.0 },
@@ -430,10 +438,11 @@ window.WildApp = window.WildApp || {};
   };
 
   function isSanctuary() { return game.biome === 'sunken_bell'; }
+  function isSailingBoat() { return isSanctuary() || Boolean(game.canyonBoatMode); }
   function getBiomeCfg() { return BIOMES[game.biome] || BIOMES.canyon; }
-  function canFishHere() { return isSanctuary() || game.player.x <= 4.2; }
+  function canFishHere() { return isSailingBoat() || game.player.x <= 4.2; }
   function getLureAnchor(tx = game.aim.x, tz = game.aim.z) {
-    if (isSanctuary()) {
+    if (isSailingBoat()) {
       const bx = game.boat.x, bz = game.boat.z;
       const dx = tx - bx, dz = tz - bz;
       const dl = Math.hypot(dx, dz) || 1;
@@ -561,8 +570,23 @@ window.WildApp = window.WildApp || {};
     }
   ];
 
+  // 4 Lotes de Pistas sequenciais (3 em 3 + a última) que fazem os Fragmentos aparecerem no mapa
+  const FRAGMENT_CLUE_PACKS = [
+    { pack: 1, title: 'Lote 1 • Pistas #1–#3', stages: [1, 2, 3], price: 120, desc: 'Revela no mapa: Quilha, Casco e Proa (Área 1.0).' },
+    { pack: 2, title: 'Lote 2 • Pistas #4–#6', stages: [4, 5, 6], price: 320, desc: 'Revela no mapa: Leme e as 2 Turbinas (Área 1.0).' },
+    { pack: 3, title: 'Lote 3 • Pistas #7–#9', stages: [7, 8, 9], price: 650, desc: 'Revela no mapa: Rotores, Caldeira e Aletas (Área 1.1).' },
+    { pack: 4, title: 'Lote 4 • Pista Final #10', stages: [10], price: 1200, desc: 'Revela no mapa o Núcleo de Éter da Cachoeira.' }
+  ];
+
   const game = {
     biome: 'canyon',
+    canyonBoatMode: false,
+    passageCooldown: 0,
+    arkIntroDone: false,
+    woodPlanks: 0,
+    woodBoatRepaired: false,
+    unlockedCluePacks: 0,
+    floatingPlanks: [],
     boat: {
       x: 8.8, y: 0.08, z: 10.6,
       vx: 0, vz: 0, speed: 0, yaw: Math.PI * 0.5,
@@ -574,9 +598,9 @@ window.WildApp = window.WildApp || {};
     ps1Filter: true, gfxMode: 'HD_RETRO', planetCurve: 0.00825, showSonar: false, coins: 0, bucket: [],
     rods: RODS, equippedRod: RODS[0],
     lures: LURES, equippedLure: LURES[1],
-    rodEquipped: true,
+    rodEquipped: false,
     player: {
-      x: 1.65, y: 0.54, z: 0.05, facing: 1,
+      x: ENTRANCE_POS.x, y: ENTRANCE_POS.y, z: ENTRANCE_POS.z, facing: 1,
       walkPhase: 0, lastStepIdx: 0, moving: false,
       vx: 0, vz: 0, speed: 0, lean: 0, stuckTimer: 0, bestTargetD: Infinity,
       moveTarget: null, pendingInteract: null
@@ -1326,6 +1350,11 @@ window.WildApp = window.WildApp || {};
           installed: [...game.pastFragments.installed],
           lastDeliveredId: game.pastFragments.lastDeliveredId || null
         },
+        arkIntroDone: Boolean(game.arkIntroDone),
+        woodPlanks: Math.max(0, Math.min(WOOD_PLANKS_NEEDED, Math.floor(game.woodPlanks || 0))),
+        woodBoatRepaired: Boolean(game.woodBoatRepaired),
+        unlockedCluePacks: Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(game.unlockedCluePacks || 0))),
+        canyonBoatMode: Boolean(game.canyonBoatMode),
         biome: game.biome,
         boatX: game.boat.x,
         boatZ: game.boat.z,
@@ -1345,7 +1374,10 @@ window.WildApp = window.WildApp || {};
     try {
       if (typeof localStorage === 'undefined') return;
       const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
+      if (!raw) {
+        ensureFloatingPlanks();
+        return;
+      }
       const data = JSON.parse(raw);
       if (!data || typeof data !== 'object') return;
       if (typeof data.coins === 'number') game.coins = Math.max(0, Math.floor(data.coins));
@@ -1416,18 +1448,37 @@ window.WildApp = window.WildApp || {};
           lastDeliveredId: validIds.has(data.pastFragments.lastDeliveredId) ? data.pastFragments.lastDeliveredId : null
         };
       }
+      // Backwards-compatible migration for legacy saves
+      const legacyProgress = data.biome === 'sunken_bell' || game.storyStep >= 1 || game.pastFragments.found.length > 0;
+      game.arkIntroDone = typeof data.arkIntroDone === 'boolean' ? data.arkIntroDone : legacyProgress;
+      game.woodBoatRepaired = typeof data.woodBoatRepaired === 'boolean' ? data.woodBoatRepaired : legacyProgress;
+      game.woodPlanks = typeof data.woodPlanks === 'number'
+        ? Math.max(0, Math.min(WOOD_PLANKS_NEEDED, Math.floor(data.woodPlanks)))
+        : (game.woodBoatRepaired ? WOOD_PLANKS_NEEDED : 0);
+      if (typeof data.unlockedCluePacks === 'number') {
+        game.unlockedCluePacks = Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(data.unlockedCluePacks)));
+      } else if (game.pastFragments.found.length > 0) {
+        const maxStage = game.pastFragments.found.reduce((mx, id) => {
+          const fr = PAST_FRAGMENTS.find(f => f.id === id);
+          return Math.max(mx, fr ? fr.stage : 0);
+        }, 0);
+        game.unlockedCluePacks = maxStage >= 10 ? 4 : (maxStage >= 7 ? 3 : (maxStage >= 4 ? 2 : (maxStage >= 1 ? 1 : 0)));
+      }
+      game.canyonBoatMode = Boolean(data.canyonBoatMode) && game.woodBoatRepaired;
       if (game.storyStep >= 7) game.campaign.sonarCalibrated = true;
       if (game.storyStep >= 10) game.campaign.chronicleDone = true;
-      game.biome = (data.biome === 'sunken_bell' || data.biome === 'canyon') ? data.biome : 'canyon';
+      game.biome = (data.biome === 'sunken_bell' && game.woodBoatRepaired) ? 'sunken_bell' : 'canyon';
       if (typeof data.boatX === 'number' && typeof data.boatZ === 'number') {
-        const bb = BIOMES.sunken_bell.boatBounds;
+        const bb = isSanctuary() ? BIOMES.sunken_bell.boatBounds : BIOMES.canyon.boatBounds;
         game.boat.x = Math.max(bb.minX, Math.min(bb.maxX, data.boatX));
         game.boat.z = Math.max(bb.minZ, Math.min(bb.maxZ, data.boatZ));
       } else {
-        game.boat.x = 8.8; game.boat.z = 10.6;
+        game.boat.x = isSanctuary() ? 8.8 : BOAT_POS.x;
+        game.boat.z = isSanctuary() ? 10.6 : BOAT_POS.z;
       }
       if (typeof data.boatYaw === 'number') game.boat.yaw = data.boatYaw;
       if (isSanctuary()) {
+        game.canyonBoatMode = false;
         game.player.x = game.boat.x;
         game.player.y = 0.24;
         game.player.z = game.boat.z;
@@ -1436,6 +1487,14 @@ window.WildApp = window.WildApp || {};
           game.aim.x = Math.max(-23.0, Math.min(16.0, game.boat.x - 4.2));
           game.aim.z = Math.max(-19.5, Math.min(15.5, game.boat.z));
         }
+      } else if (game.canyonBoatMode) {
+        game.player.x = game.boat.x;
+        game.player.y = 0.24;
+        game.player.z = game.boat.z;
+        game.rodEquipped = false;
+      } else if (game.arkIntroDone) {
+        game.player.x = 1.65; game.player.y = 0.54; game.player.z = 0.05;
+        game.rodEquipped = true;
       }
       if (data.bestiary && typeof data.bestiary === 'object') {
         game.bestiary = data.bestiary;
@@ -1467,19 +1526,27 @@ window.WildApp = window.WildApp || {};
           };
         }).filter(Boolean);
       }
+      ensureFloatingPlanks();
     } catch (e) {}
   }
 
   function resetSaveProgress() {
     try { if (typeof localStorage !== 'undefined') localStorage.removeItem(SAVE_KEY); } catch (e) {}
     game.biome = 'canyon';
-    game.boat.x = 8.8; game.boat.z = 10.6; game.boat.vx = 0; game.boat.vz = 0;
+    game.canyonBoatMode = false;
+    game.passageCooldown = 0;
+    game.arkIntroDone = false;
+    game.woodPlanks = 0;
+    game.woodBoatRepaired = false;
+    game.unlockedCluePacks = 0;
+    game.floatingPlanks = [];
+    game.boat.x = BOAT_POS.x; game.boat.z = BOAT_POS.z; game.boat.vx = 0; game.boat.vz = 0;
     game.boat.speed = 0; game.boat.yaw = Math.PI * 0.5;
     game.boat.moveTarget = null; game.boat.pendingInteract = null;
-    game.player.x = 1.65; game.player.y = 0.54; game.player.z = 0.05;
+    game.player.x = ENTRANCE_POS.x; game.player.y = ENTRANCE_POS.y; game.player.z = ENTRANCE_POS.z;
     game.player.vx = 0; game.player.vz = 0; game.player.speed = 0;
     game.player.moveTarget = null; game.player.pendingInteract = null;
-    game.rodEquipped = true;
+    game.rodEquipped = false;
     if (game.aim) { game.aim.x = -5.5; game.aim.z = 0; }
     game.coins = 0;
     game.xp = 0;
@@ -1514,11 +1581,209 @@ window.WildApp = window.WildApp || {};
     game.waterSignT = 0;
     game.inHotspot = false;
     if (game.state === 'SHOWCASE') { game.state = 'IDLE'; game.showcase.active = false; }
+    ensureFloatingPlanks();
     spawnFishes(false);
     updateAimReqPower();
     updateHUD();
     closeModal();
-    showBanner('🗑️ Progresso reiniciado!', 1.5);
+    showBanner('🗑️ Progresso reiniciado! Fale com o Ark (!) no acampamento.', 2.0);
+  }
+
+  // --- Progressão Sequencial, Tábuas de Madeira, Pistas (3+3+3+1) & Barco Navegável 1.0 ---
+  function isRodUnlocked(idx) {
+    if (idx <= 0) return true;
+    const prev = game.rods[idx - 1];
+    return Boolean(prev && prev.owned);
+  }
+  function isLureUnlocked(idx) {
+    if (idx <= 0) return true;
+    const prev = game.lures[idx - 1];
+    return Boolean(prev && prev.owned);
+  }
+  function getFragmentPackIndex(stage) {
+    if (stage <= 3) return 1;
+    if (stage <= 6) return 2;
+    if (stage <= 9) return 3;
+    return 4;
+  }
+  function isFragmentClueUnlocked(frag) {
+    if (!frag) return false;
+    return (game.unlockedCluePacks || 0) >= getFragmentPackIndex(frag.stage);
+  }
+  function shouldShowArkBang() {
+    if (!game.arkIntroDone) return true;
+    if (!game.woodBoatRepaired && game.woodPlanks >= WOOD_PLANKS_NEEDED) return true;
+    if (getCarriedFragments().length > 0) return true;
+    return false;
+  }
+  function buyCluePack(packNum) {
+    const def = FRAGMENT_CLUE_PACKS.find(p => p.pack === packNum);
+    if (!def) return false;
+    if (game.unlockedCluePacks >= packNum) return false;
+    if (packNum !== game.unlockedCluePacks + 1) {
+      Audio.playErrorBeep();
+      showBanner(`🔒 Compre antes o Lote ${packNum - 1} de pistas!`, 1.6);
+      return false;
+    }
+    const price = getShopPrice(def.price);
+    if (game.coins < price) {
+      Audio.playErrorBeep();
+      showBanner(`🪙 Precisa de ${price} moedas para o ${def.title}!`, 1.5);
+      return false;
+    }
+    game.coins -= price;
+    game.unlockedCluePacks = packNum;
+    if (Audio.playSonarCalibrate) Audio.playSonarCalibrate();
+    else Audio.playUpgradeBuy();
+    Audio.playRobotReaction('cheer');
+    game.robotAnim.cheerT = 1.5;
+    flashVignette('#c084fc', 0.36);
+    spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 14, [0.92, 0.72, 1.0], 2.7, 'star');
+    showBanner(`🗺️ ${def.title} desbloqueado! Novos Fragmentos do Passado surgiram no mapa!`, 2.6);
+    saveProgress();
+    updateHUD();
+    return true;
+  }
+  const PLANK_SPOTS = [
+    { x: -1.8, z: -0.9 }, { x: -2.6, z: 0.7 }, { x: -1.7, z: 1.7 },
+    { x: -3.2, z: -0.3 }, { x: -2.4, z: -2.4 }, { x: -2.9, z: 2.8 }
+  ];
+  function ensureFloatingPlanks() {
+    if (game.woodBoatRepaired || game.woodPlanks >= WOOD_PLANKS_NEEDED) {
+      game.floatingPlanks = [];
+      return;
+    }
+    const need = Math.min(3, WOOD_PLANKS_NEEDED - game.woodPlanks);
+    while (game.floatingPlanks.length > need) game.floatingPlanks.pop();
+    let tries = 0;
+    while (game.floatingPlanks.length < need && tries < 24) {
+      tries++;
+      const sp = PLANK_SPOTS[(game.floatingPlanks.length + tries) % PLANK_SPOTS.length];
+      const px = sp.x + (Math.random() - 0.5) * 0.55;
+      const pz = sp.z + (Math.random() - 0.5) * 0.55;
+      if (game.floatingPlanks.some(p => Math.hypot(p.x - px, p.z - pz) < 1.15)) continue;
+      game.floatingPlanks.push({
+        id: `plank_${Date.now()}_${tries}_${Math.floor(Math.random() * 999)}`,
+        x: px, z: pz, rot: Math.random() * Math.PI * 2, phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  function getFloatingPlankAt(x, z) {
+    if (isSanctuary() || game.woodBoatRepaired || game.woodPlanks >= WOOD_PLANKS_NEEDED) return null;
+    for (let i = 0; i < game.floatingPlanks.length; i++) {
+      const pl = game.floatingPlanks[i];
+      if (Math.hypot(x - pl.x, z - pl.z) <= 1.48) return pl;
+    }
+    return null;
+  }
+  function awardWoodPlank(wx = game.lure.x, wz = game.lure.z, source = 'drift') {
+    if (game.woodBoatRepaired || game.woodPlanks >= WOOD_PLANKS_NEEDED) return false;
+    game.woodPlanks = Math.min(WOOD_PLANKS_NEEDED, (game.woodPlanks || 0) + 1);
+    if (Audio.playClueChime) Audio.playClueChime();
+    else Audio.playUiBlip(820);
+    spawnSplashBurst(wx, 0.12, wz, 10, [1.0, 0.84, 0.36], 2.2, 'star');
+    flashVignette('#f59e0b', 0.25);
+    const done = game.woodPlanks >= WOOD_PLANKS_NEEDED;
+    showBanner(
+      done
+        ? `🪵 Tábua de Madeira (${game.woodPlanks}/${WOOD_PLANKS_NEEDED})! Todas coletadas — leve ao Ark (!) para reparar o barco!`
+        : `🪵 Pescou Tábua de Madeira! (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} p/ reparar o barco)`,
+      2.6
+    );
+    ensureFloatingPlanks();
+    saveProgress();
+    updateHUD();
+    return true;
+  }
+  function collectFloatingPlank(plank) {
+    if (!plank) return false;
+    game.floatingPlanks = game.floatingPlanks.filter(p => p !== plank);
+    return awardWoodPlank(plank.x, plank.z, 'drift');
+  }
+  function deliverWoodPlanks() {
+    if (game.woodBoatRepaired) return false;
+    if ((game.woodPlanks || 0) < WOOD_PLANKS_NEEDED) {
+      Audio.playErrorBeep();
+      showBanner(`🪵 Faltam ${WOOD_PLANKS_NEEDED - (game.woodPlanks || 0)} tábua(s) de madeira! Pesque as tábuas perto do píer.`, 1.8);
+      return false;
+    }
+    game.woodBoatRepaired = true;
+    game.arkIntroDone = true;
+    game.floatingPlanks = [];
+    grantXp(90, 'wood_boat_repair');
+    initGameAudio();
+    if (Audio.playBoatAssemble) Audio.playBoatAssemble(4, false);
+    else Audio.playUpgradeBuy();
+    Audio.playRobotTalk();
+    game.robotAnim.cheerT = 2.0;
+    flashVignette('#facc15', 0.45);
+    triggerImpactFlash('gold', 0.45);
+    spawnSplashBurst(BOAT_POS.x, BOAT_POS.y + 0.55, BOAT_POS.z, 20, [1.0, 0.88, 0.34], 2.8, 'star');
+    spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [0.45, 0.96, 1.0], 2.4, 'star');
+    showBanner('⛵ BARCO DE MADEIRA REPARADO! Embarque no píer sul para navegar na Área 1.0 e seguir ao sul rumo à Área 1.1!', 3.8);
+    saveProgress();
+    updateHUD();
+    return true;
+  }
+  function boardCanyonBoat() {
+    if (isSanctuary() || game.canyonBoatMode) return false;
+    if (!game.woodBoatRepaired) {
+      Audio.playErrorBeep();
+      showBanner(`🪵 Barco de Madeira danificado! Pesque e entregue 4 tábuas ao Ark (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}).`, 2.2);
+      return false;
+    }
+    game.canyonBoatMode = true;
+    game.rodEquipped = false;
+    game.passageCooldown = 1.2;
+    game.boat.x = -0.65; game.boat.y = 0.08; game.boat.z = BOAT_POS.z;
+    game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
+    game.boat.yaw = Math.PI * 0.5;
+    game.boat.moveTarget = null; game.boat.pendingInteract = null;
+    game.player.x = game.boat.x; game.player.y = 0.24; game.player.z = game.boat.z;
+    game.player.moveTarget = null; game.player.pendingInteract = null;
+    Audio.playBoatOarStroke();
+    showBanner('⛵ Navegando na Área 1.0! Use WASD/clique na água • Navegue ao SUL para entrar na Área 1.1 ou [Q] para pescar.', 2.6);
+    saveProgress();
+    updateHUD();
+    return true;
+  }
+  function disembarkCanyonBoat() {
+    if (!game.canyonBoatMode) return false;
+    game.canyonBoatMode = false;
+    game.rodEquipped = false;
+    game.boat.x = BOAT_POS.x; game.boat.z = BOAT_POS.z;
+    game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
+    game.boat.moveTarget = null; game.boat.pendingInteract = null;
+    const dest = clampPlayerPos(BOAT_DOCK_SIDE.x, BOAT_DOCK_SIDE.z);
+    game.player.x = dest.x; game.player.z = dest.z; game.player.y = getTerrainY(dest.x, dest.z);
+    game.player.vx = 0; game.player.vz = 0; game.player.speed = 0;
+    game.player.moveTarget = null; game.player.pendingInteract = null;
+    Audio.playFootstep(true);
+    showBanner('🪵 Atracou o barco de madeira e desembarcou no píer sul!', 1.8);
+    saveProgress();
+    updateHUD();
+    return true;
+  }
+  function openArkIntroModal() {
+    initGameAudio();
+    Audio.playRobotTalk();
+    game.robotAnim.waveT = 1.6;
+    game.arkIntroDone = true;
+    ensureFloatingPlanks();
+    saveProgress();
+    updateHUD();
+    const html = `
+      <div class="shop-counter-bar">
+        <span><b>"Bip-bop! Bem-vindo à Área 1.0 — Deserto de Filgaia!"</b></span>
+        <span class="rod-meta">Sou o <b>Ark</b>, mecânico do acampamento. Aqui você pesca no píer usando <b>[Q]</b> para sacar a vara, <b>Espaço / clique na água</b> para arremessar e as técnicas <b>W / A / S / D</b> no ritmo da barra <b>SINC</b>!</span>
+        <span class="rod-meta">🪵 <b>Primeira Missão — Reparar o Barco de Madeira:</b> nosso barco no píer sul está quebrado. Vá até o píer e <b>pesque 4 Tábuas de Madeira</b> (há tábuas boiando bem perto da margem e peixes também trazem madeira!). Traga as 4 tábuas para eu consertar o barco e liberar a navegação até a <b>Área 1.1</b>!</span>
+      </div>`;
+    showSimpleModal('🤖 Ark — Boas-vindas a Filgaia', 'ÁREA 1.0 • INTRODUÇÃO', html, [
+      { label: '⚙️ Ver Oficina do Ark', fn: () => { closeModal(); openRobotShop('upgrades', true); } },
+      { label: '🪵 Ir pescar 4 Tábuas!', primary: true, fn: () => { closeModal(); showBanner('🪵 Vá até o píer, saque a vara [Q] e pesque 4 Tábuas de Madeira!', 2.6); } }
+    ]);
+    drawRobotPortrait();
+    document.getElementById('modalPortrait').classList.remove('hidden');
   }
 
   // --- Fragmentos do Passado & Estaleiro do Ark (Barco com 2 Turbinas) ---
@@ -1543,6 +1808,7 @@ window.WildApp = window.WildApp || {};
   function isFragmentConditionMet(frag) {
     if (!frag || frag.biome !== game.biome) return false;
     if (isFragmentFound(frag.id)) return false;
+    if (!isFragmentClueUnlocked(frag)) return false;
     if (!frag.phases && !frag.weather) return true;
     const ph = getTimePhase();
     const w = game.weather ? game.weather.type : 'CLEAR';
@@ -1554,7 +1820,7 @@ window.WildApp = window.WildApp || {};
     return PAST_FRAGMENTS.filter(f => f.mode === 'fish' && isFragmentConditionMet(f));
   }
   function getActiveExploreRelics() {
-    return PAST_FRAGMENTS.filter(f => f.mode === 'explore' && f.biome === game.biome && !isFragmentFound(f.id));
+    return PAST_FRAGMENTS.filter(f => f.mode === 'explore' && f.biome === game.biome && !isFragmentFound(f.id) && isFragmentClueUnlocked(f));
   }
   function getEchoAt(x, z) {
     const r = getEchoDetectRadius();
@@ -2946,7 +3212,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function getTerrainY(x, z = game.player.z) {
-    if (isSanctuary()) return 0.24;
+    if (isSailingBoat()) return 0.24;
     if (x <= 0.92 && z >= 4.90 && z <= 5.80) return 0.24;
     if (x <= 2.95) return 0.54;
     if (x >= 4.05) return 1.31;
@@ -2983,20 +3249,32 @@ window.WildApp = window.WildApp || {};
     if (isSanctuary()) {
       const candsS = [];
       const dDock = Math.hypot(game.boat.x - SANCTUARY_DOCK_POS.x, game.boat.z - SANCTUARY_DOCK_POS.z);
+      const dRet = Math.hypot(game.boat.x - SANCTUARY_RETURN_PASSAGE.x, game.boat.z - SANCTUARY_RETURN_PASSAGE.z);
       const dBellTower = Math.hypot(game.boat.x - BELL_TOWER_POS.x, game.boat.z - BELL_TOWER_POS.z);
       const dBellChime = Math.hypot(game.boat.x - BELL_CHIME_POS.x, game.boat.z - BELL_CHIME_POS.z);
       const dStele = Math.hypot(game.boat.x - RUIN_CLUE_POS.x, game.boat.z - RUIN_CLUE_POS.z);
       if (dDock <= 4.35) candsS.push({ id: 'expedition_dock', score: dDock });
+      if (dRet <= 3.8) candsS.push({ id: 'sanctuary_return_passage', score: dRet - 0.5 });
       if (dBellTower <= 6.4 || dBellChime <= 3.6) candsS.push({ id: 'bell_chime', score: Math.min(dBellChime, dBellTower - 2.0) });
       if (dStele <= 5.4) candsS.push({ id: 'ruin_stele', score: dStele - 0.1 });
       const sancRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_boiler');
-      if (sancRelic && !isFragmentFound(sancRelic.id)) {
+      if (sancRelic && !isFragmentFound(sancRelic.id) && isFragmentClueUnlocked(sancRelic)) {
         const dRelS = Math.hypot(game.boat.x - sancRelic.spot.x, game.boat.z - sancRelic.spot.z);
         if (dRelS <= 4.6) candsS.push({ id: 'relic_sanctuary', score: dRelS - 0.85 });
       }
       if (!candsS.length) return null;
       candsS.sort((a, b) => a.score - b.score);
       return candsS[0].id;
+    }
+    if (game.canyonBoatMode) {
+      const candsB = [];
+      const dPierDock = Math.hypot(game.boat.x - BOAT_POS.x, game.boat.z - BOAT_POS.z);
+      const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
+      if (dPierDock <= 2.55) candsB.push({ id: 'canyon_dock', score: dPierDock - 0.3 });
+      if (dSouthPass <= 3.8) candsB.push({ id: 'canyon_south_passage', score: dSouthPass - 0.4 });
+      if (!candsB.length) return null;
+      candsB.sort((a, b) => a.score - b.score);
+      return candsB[0].id;
     }
     const dRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
     const dShipyard = Math.hypot(game.player.x - SHIPYARD_POS.x, game.player.z - SHIPYARD_POS.z);
@@ -3010,9 +3288,9 @@ window.WildApp = window.WildApp || {};
     if (dCarto < 2.5) cands.push({ id: 'cartographer', score: dCarto - 0.25 });
     if (dFire < 2.6) cands.push({ id: 'campfire', score: dFire });
     if (dTrophy < 2.25) cands.push({ id: 'trophy', score: dTrophy - 0.15 });
-    if (dBoat < 1.95) cands.push({ id: 'boat', score: dBoat - 0.10 });
+    if (dBoat < 2.15) cands.push({ id: 'boat', score: dBoat - 0.15 });
     const canyonRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_turb_l');
-    if (canyonRelic && !isFragmentFound(canyonRelic.id)) {
+    if (canyonRelic && !isFragmentFound(canyonRelic.id) && isFragmentClueUnlocked(canyonRelic)) {
       const dRelC = Math.hypot(game.player.x - canyonRelic.spot.x, game.player.z - canyonRelic.spot.z);
       if (dRelC < 2.35) cands.push({ id: 'relic_canyon', score: dRelC - 0.9 });
     }
@@ -3028,10 +3306,14 @@ window.WildApp = window.WildApp || {};
   const expeditionMapBtn = document.getElementById('btnExpeditionMap');
 
   function getAimZoneInfo(x, z) {
-    const px = isSanctuary() ? game.boat.x : game.player.x;
-    const pz = isSanctuary() ? game.boat.z : game.player.z;
+    const px = isSailingBoat() ? game.boat.x : game.player.x;
+    const pz = isSailingBoat() ? game.boat.z : game.player.z;
     if (Math.hypot(x - px, z - pz) > game.equippedRod.maxDist + 0.04) {
       return { text: `⛔ Fora do alcance (${game.equippedRod.short}: ${game.equippedRod.maxDist}m) — melhore a vara!`, cls: 'aim-zone-oos' };
+    }
+    const plankHit = getFloatingPlankAt(x, z);
+    if (plankHit) {
+      return { text: `🪵 Tábua Flutuante (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}) — Arremesse aqui p/ recolher!`, cls: 'aim-zone-plank' };
     }
     const echoHit = getEchoAt(x, z);
     if (echoHit) {
@@ -3195,12 +3477,12 @@ window.WildApp = window.WildApp || {};
     updateAimZoneHUD();
 
     if (expeditionMapBtn) {
-      expeditionMapBtn.innerText = isSanctuary() ? '⛵ Sino Afogado' : '⛵ Cânion';
+      expeditionMapBtn.innerText = isSanctuary() ? '⛵ 1.1 Sino Afogado' : '⛵ 1.0 Cânion';
       expeditionMapBtn.classList.toggle('badge-map-sanctuary', isSanctuary());
     }
 
     const isWalk = !game.rodEquipped;
-    if (isSanctuary()) {
+    if (isSailingBoat()) {
       toggleBtn.innerText = isWalk ? '🎣 Ancorar e Pescar (Q)' : '🚣 Navegar Barco (Q)';
       hudToggleBtn.innerText = isWalk ? '🎣 Ancorar' : '🚣 Navegar';
     } else {
@@ -3213,8 +3495,8 @@ window.WildApp = window.WildApp || {};
     const padLbl = document.getElementById('padLabel');
     const rodKnob = document.getElementById('rodKnob');
     if (isWalk) {
-      padLbl.innerText = isSanctuary() ? 'NAVEGAR' : 'ANDAR';
-      rodKnob.innerText = isSanctuary() ? '⛵' : '🚶';
+      padLbl.innerText = isSailingBoat() ? 'NAVEGAR' : 'ANDAR';
+      rodKnob.innerText = isSailingBoat() ? '⛵' : '🚶';
     } else {
       padLbl.innerText = 'SWIPE/VARA';
       rodKnob.innerText = '🎣';
@@ -3224,9 +3506,15 @@ window.WildApp = window.WildApp || {};
     const carryCnt = getCarriedFragments().length;
     const boatStageNow = getInstalledBoatStage();
     if (near === 'robot') {
-      interactPrompt.innerText = carryCnt > 0
-        ? `🤖 [E] Ark — Entregar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''}! (${boatStageNow}/10)`
-        : '🤖 [E] Ark (Oficina & Barco)';
+      if (!game.arkIntroDone) {
+        interactPrompt.innerText = '❗ [E] Falar com Ark (Introdução!)';
+      } else if (!game.woodBoatRepaired && game.woodPlanks >= WOOD_PLANKS_NEEDED) {
+        interactPrompt.innerText = `🔨 [E] Ark — Entregar ${WOOD_PLANKS_NEEDED} Tábuas (Reparar Barco!)`;
+      } else if (carryCnt > 0) {
+        interactPrompt.innerText = `🤖 [E] Ark — Entregar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''}! (${boatStageNow}/10)`;
+      } else {
+        interactPrompt.innerText = '🤖 [E] Ark (Oficina & Barco)';
+      }
       interactPrompt.classList.remove('hidden');
     } else if (near === 'shipyard') {
       if (carryCnt > 0) {
@@ -3251,11 +3539,23 @@ window.WildApp = window.WildApp || {};
       interactPrompt.innerText = '🏆 [E] Mural de Troféus (Bestiário)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'boat') {
-      const inBoat = game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80;
-      interactPrompt.innerText = inBoat ? '⛵ [E] Mapa de Expedição / Zarpar' : '🚣 [E] Embarcar no Barco Sul';
+      if (!game.woodBoatRepaired) {
+        interactPrompt.innerText = `🪵 [E] Barco Danificado (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} Tábuas p/ Ark)`;
+      } else {
+        interactPrompt.innerText = '⛵ [E] Embarcar e Navegar (Área 1.0 → Sul p/ 1.1)';
+      }
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'canyon_dock') {
+      interactPrompt.innerText = '🪵 [E] Atracamento — Desembarcar ao lado do Barco';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'canyon_south_passage') {
+      interactPrompt.innerText = '⛵ [E] Passagem Sul → Área 1.1 (Sino Afogado)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'sanctuary_return_passage') {
+      interactPrompt.innerText = '⛵ [E] Passagem de Retorno → Área 1.0 (Cânion)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'expedition_dock') {
-      interactPrompt.innerText = '⛵ [E] Ancoradouro (Mapa / Voltar ao Cânion)';
+      interactPrompt.innerText = '⛵ [E] Ancoradouro (Mapa / Voltar à Área 1.0)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'bell_chime') {
       interactPrompt.innerText = '🔔 [E] Tocar Sino Afogado (Invocar Soberano)';
@@ -3420,8 +3720,8 @@ window.WildApp = window.WildApp || {};
   }
 
   function updateAimReqPower() {
-    const px = isSanctuary() ? game.boat.x : game.player.x;
-    const pz = isSanctuary() ? game.boat.z : game.player.z;
+    const px = isSailingBoat() ? game.boat.x : game.player.x;
+    const pz = isSailingBoat() ? game.boat.z : game.player.z;
     const d = Math.hypot(game.aim.x - px, game.aim.z - pz);
     game.aim.outOfRange = d > game.equippedRod.maxDist + 0.04;
     game.aim.reqPower = distToCastPower(d, game.equippedRod.maxDist);
@@ -3438,7 +3738,20 @@ window.WildApp = window.WildApp || {};
 
   function clampToRiver(x, z) {
     if (!isSanctuary()) {
-      return { x: Math.max(-16.0, Math.min(0.1, x)), z: Math.max(-9.2, Math.min(9.2, z)) };
+      let cx = Math.max(-16.0, Math.min(0.1, x));
+      let cz = Math.max(-9.2, Math.min(9.2, z));
+      if (game.canyonBoatMode) {
+        const dx = cx - game.boat.x, dz = cz - game.boat.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 1.35) {
+          const inv = d > 0.01 ? (1 / d) : 1;
+          const ux = d > 0.01 ? dx * inv : -Math.sin(game.boat.yaw);
+          const uz = d > 0.01 ? dz * inv : -Math.cos(game.boat.yaw);
+          cx = Math.max(-16.0, Math.min(0.1, game.boat.x + ux * 1.45));
+          cz = Math.max(-9.2, Math.min(9.2, game.boat.z + uz * 1.45));
+        }
+      }
+      return { x: cx, z: cz };
     }
     const cb = BIOMES.sunken_bell.clampBounds;
     let cx = Math.max(cb.minX, Math.min(cb.maxX, x));
@@ -3456,6 +3769,21 @@ window.WildApp = window.WildApp || {};
   }
 
   function clampBoatPos(x, z) {
+    if (!isSanctuary()) {
+      const bb = BIOMES.canyon.boatBounds;
+      let cx = Math.max(bb.minX, Math.min(bb.maxX, x));
+      let cz = Math.max(bb.minZ, Math.min(bb.maxZ, z));
+      // Allow docking gently into the South Pier boat alcove (z around 5.35)
+      if (cz >= 4.45 && cz <= 6.20 && x > bb.maxX) {
+        cx = Math.min(0.10, x);
+      }
+      // Keep boat clear of the Golem pit / waterfall cliff corner
+      if (cx < -7.2 && cz < -6.2) {
+        if (Math.abs(cx + 7.2) < Math.abs(cz + 6.2)) cx = -7.2;
+        else cz = -6.2;
+      }
+      return { x: cx, z: cz };
+    }
     const bb = BIOMES.sunken_bell.boatBounds;
     const boatR = 0.95;
     let cx = Math.max(bb.minX, Math.min(bb.maxX, x));
@@ -3655,7 +3983,7 @@ window.WildApp = window.WildApp || {};
     const hx = ray.ex + tHit * ray.dx, hz = ray.ez + tHit * ray.dz;
     const wb = getBiomeCfg().waterBounds;
     if (hx > wb.maxX || hx < wb.minX || hz < wb.minZ || hz > wb.maxZ) return null;
-    if (isSanctuary() && Math.hypot(hx - game.boat.x, hz - game.boat.z) < 1.25) return null;
+    if (isSailingBoat() && Math.hypot(hx - game.boat.x, hz - game.boat.z) < 1.25) return null;
     return clampToRiver(hx, hz);
   }
 
@@ -3663,16 +3991,18 @@ window.WildApp = window.WildApp || {};
     const ray = getCamRay(clientX, clientY);
     if (isSanctuary()) {
       const tDock = raySphere(ray, SANCTUARY_DOCK_POS.x, 1.0, SANCTUARY_DOCK_POS.z, 2.75);
+      const tRet = raySphere(ray, SANCTUARY_RETURN_PASSAGE.x, 0.9, SANCTUARY_RETURN_PASSAGE.z, 2.65);
       const tChime = raySphere(ray, BELL_CHIME_POS.x, 1.0, BELL_CHIME_POS.z, 1.55);
       const tTower = raySphere(ray, BELL_TOWER_POS.x, 2.2, BELL_TOWER_POS.z, 2.8);
       const tBell = (tChime !== null && (tTower === null || tChime <= tTower)) ? tChime : tTower;
       const tStele = raySphere(ray, RUIN_CLUE_POS.x, 1.15, RUIN_CLUE_POS.z, 1.85);
       const sancHits = [];
       if (tDock !== null && tDock < 65) sancHits.push({ t: tDock, res: { hitType: 'expedition_dock', x: 9.2, z: 10.6 } });
+      if (tRet !== null && tRet < 65) sancHits.push({ t: tRet, res: { hitType: 'sanctuary_return_passage', x: SANCTUARY_RETURN_PASSAGE.x, z: SANCTUARY_RETURN_PASSAGE.z } });
       if (tBell !== null && tBell < 65) sancHits.push({ t: tBell, res: { hitType: 'bell_chime', x: -7.8, z: -2.8 } });
       if (tStele !== null && tStele < 65) sancHits.push({ t: tStele, res: { hitType: 'ruin_stele', x: -10.6, z: 7.2 } });
       const sancRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_boiler');
-      if (sancRelic && !isFragmentFound(sancRelic.id)) {
+      if (sancRelic && !isFragmentFound(sancRelic.id) && isFragmentClueUnlocked(sancRelic)) {
         const tRelS = raySphere(ray, sancRelic.spot.x, (sancRelic.spot.y || 0.42) + 0.45, sancRelic.spot.z, 1.45);
         if (tRelS !== null && tRelS < 65) sancHits.push({ t: tRelS, res: { hitType: 'relic_sanctuary', x: sancRelic.spot.x, z: sancRelic.spot.z + 2.1 } });
       }
@@ -3693,6 +4023,29 @@ window.WildApp = window.WildApp || {};
       }
       return null;
     }
+    if (game.canyonBoatMode) {
+      const tDockC = raySphere(ray, BOAT_DOCK_SIDE.x, 0.75, BOAT_DOCK_SIDE.z, 1.65);
+      const tSouthP = raySphere(ray, CANYON_SOUTH_PASSAGE.x, 0.85, CANYON_SOUTH_PASSAGE.z, 2.65);
+      const boatHits = [];
+      if (tDockC !== null && tDockC < 65) boatHits.push({ t: tDockC, res: { hitType: 'canyon_dock', x: -0.35, z: BOAT_POS.z } });
+      if (tSouthP !== null && tSouthP < 65) boatHits.push({ t: tSouthP, res: { hitType: 'canyon_south_passage', x: CANYON_SOUTH_PASSAGE.x, z: CANYON_SOUTH_PASSAGE.z } });
+      if (boatHits.length) {
+        boatHits.sort((a, b) => a.t - b.t);
+        return boatHits[0].res;
+      }
+      if (ray.dy < -0.03) {
+        const tw = (0.08 - ray.ey) / ray.dy;
+        if (tw > 0 && tw < 75) {
+          const hx = ray.ex + tw * ray.dx, hz = ray.ez + tw * ray.dz;
+          const wb = BIOMES.canyon.waterBounds;
+          if (hx >= wb.minX && hx <= wb.maxX && hz >= wb.minZ && hz <= wb.maxZ) {
+            const cl = clampBoatPos(hx, hz);
+            return { hitType: 'walk', x: cl.x, y: 0.08, z: cl.z };
+          }
+        }
+      }
+      return null;
+    }
     const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95);
     const tShipyard = raySphere(ray, SHIPYARD_POS.x, SHIPYARD_POS.y + 0.72, SHIPYARD_POS.z, 1.38);
     const tCarto = isCartographerPresent() ? raySphere(ray, CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.85, CARTOGRAPHER_POS.z, 0.85) : null;
@@ -3705,9 +4058,9 @@ window.WildApp = window.WildApp || {};
     if (tCarto !== null) campHits.push({ t: tCarto, res: { hitType: 'cartographer', x: CARTOGRAPHER_POS.x - 0.85, z: CARTOGRAPHER_POS.z + 0.35 } });
     if (tFire !== null) campHits.push({ t: tFire, res: { hitType: 'campfire', x: CAMPFIRE_POS.x - 1.15, z: CAMPFIRE_POS.z } });
     if (tTrophy !== null) campHits.push({ t: tTrophy, res: { hitType: 'trophy', x: TROPHY_POS.x - 1.05, z: TROPHY_POS.z + 0.45 } });
-    if (tBoat !== null) campHits.push({ t: tBoat, res: { hitType: 'boat', x: BOAT_POS.x + 0.05, z: BOAT_POS.z } });
+    if (tBoat !== null) campHits.push({ t: tBoat, res: { hitType: 'boat', x: BOAT_DOCK_SIDE.x, z: BOAT_DOCK_SIDE.z } });
     const canyonRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_turb_l');
-    if (canyonRelic && !isFragmentFound(canyonRelic.id)) {
+    if (canyonRelic && !isFragmentFound(canyonRelic.id) && isFragmentClueUnlocked(canyonRelic)) {
       const tRelC = raySphere(ray, canyonRelic.spot.x, (canyonRelic.spot.y || 0.54) + 0.55, canyonRelic.spot.z, 0.85);
       if (tRelC !== null) campHits.push({ t: tRelC, res: { hitType: 'relic_canyon', x: canyonRelic.spot.x + 0.45, z: canyonRelic.spot.z + 0.25 } });
     }
@@ -3814,10 +4167,12 @@ window.WildApp = window.WildApp || {};
   }
 
   function renderRodCards(list, onRefresh) {
-    game.rods.forEach(rod => {
+    game.rods.forEach((rod, idx) => {
       const isEq = game.equippedRod.id === rod.id;
+      const unlocked = rod.owned || isRodUnlocked(idx);
+      const prevRod = idx > 0 ? game.rods[idx - 1] : null;
       const card = document.createElement('div');
-      card.className = `rod-card ${isEq ? 'rod-card-active' : ''}`;
+      card.className = `rod-card ${isEq ? 'rod-card-active' : ''} ${!unlocked ? 'rod-card-locked' : ''}`;
       if (tex.rods && tex.rods[rod.id]) {
         const ic = document.createElement('img');
         ic.className = 'rod-card-icon pixelated';
@@ -3828,7 +4183,10 @@ window.WildApp = window.WildApp || {};
       const info = document.createElement('div');
       info.className = 'rod-info';
       const tensPct = Math.round((1 - rod.tensionMult) * 100);
-      info.innerHTML = `<b>${rod.name}</b><span class="rod-meta">${rod.desc}</span><span class="rod-meta">Alcance: ${rod.maxDist}m • Alívio Tensão: +${tensPct}% • Carretilha: ${Math.round(rod.reelMult * 100)}%</span>`;
+      const lockHtml = !unlocked && prevRod
+        ? `<span class="rod-lock-note">🔒 Compre antes: ${prevRod.name}</span>`
+        : '';
+      info.innerHTML = `<b>${rod.name}</b><span class="rod-meta">${rod.desc}</span><span class="rod-meta">Alcance: ${rod.maxDist}m • Alívio Tensão: +${tensPct}% • Carretilha: ${Math.round(rod.reelMult * 100)}%</span>${lockHtml}`;
 
       const btn = document.createElement('button');
       if (isEq) {
@@ -3836,11 +4194,18 @@ window.WildApp = window.WildApp || {};
       } else if (rod.owned) {
         btn.className = 'btn-primary'; btn.innerText = 'Equipar';
         btn.onclick = () => { Audio.playUiBlip(820); game.equippedRod = rod; updateAimReqPower(); updateHUD(); saveProgress(); onRefresh(); };
+      } else if (!unlocked) {
+        btn.className = 'btn-tool'; btn.innerText = '🔒 Bloqueada'; btn.disabled = true;
       } else {
         const pPrice = getShopPrice(rod.price);
         btn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
         btn.innerText = `🪙 ${pPrice}`;
         btn.onclick = () => {
+          if (!isRodUnlocked(idx)) {
+            Audio.playErrorBeep();
+            showBanner(`🔒 Compre antes: ${prevRod ? prevRod.name : 'vara anterior'}!`, 1.4);
+            return;
+          }
           if (game.coins >= pPrice) {
             game.coins -= pPrice; rod.owned = true; game.equippedRod = rod;
             Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
@@ -3859,10 +4224,12 @@ window.WildApp = window.WildApp || {};
   }
 
   function renderLureCards(list, onRefresh) {
-    game.lures.forEach(lure => {
+    game.lures.forEach((lure, idx) => {
       const isEq = game.equippedLure.id === lure.id;
+      const unlocked = lure.owned || isLureUnlocked(idx);
+      const prevLure = idx > 0 ? game.lures[idx - 1] : null;
       const card = document.createElement('div');
-      card.className = `rod-card ${isEq ? 'rod-card-active' : ''}`;
+      card.className = `rod-card ${isEq ? 'rod-card-active' : ''} ${!unlocked ? 'rod-card-locked' : ''}`;
       if (tex.lures && tex.lures[lure.id]) {
         const ic = document.createElement('img');
         ic.className = 'rod-card-icon pixelated';
@@ -3874,7 +4241,10 @@ window.WildApp = window.WildApp || {};
       info.className = 'rod-info';
       const attPct = Math.round((lure.attractMult - 1) * 100);
       const traitHtml = lure.behaviorTrait ? `<span class="lure-trait-badge ${lure.behaviorTrait.css || ''}">${lure.behaviorTrait.badge}</span>` : '';
-      info.innerHTML = `<b>${lure.name}${traitHtml}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}</span>`;
+      const lockHtml = !unlocked && prevLure
+        ? `<span class="rod-lock-note">🔒 Compre antes: ${prevLure.name}</span>`
+        : '';
+      info.innerHTML = `<b>${lure.name}${traitHtml}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}</span>${lockHtml}`;
 
       const btn = document.createElement('button');
       if (isEq) {
@@ -3882,11 +4252,18 @@ window.WildApp = window.WildApp || {};
       } else if (lure.owned) {
         btn.className = 'btn-primary'; btn.innerText = 'Equipar';
         btn.onclick = () => { Audio.playUiBlip(820); game.equippedLure = lure; updateHUD(); saveProgress(); onRefresh(); };
+      } else if (!unlocked) {
+        btn.className = 'btn-tool'; btn.innerText = '🔒 Bloqueada'; btn.disabled = true;
       } else {
         const pPrice = getShopPrice(lure.price);
         btn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
         btn.innerText = `🪙 ${pPrice}`;
         btn.onclick = () => {
+          if (!isLureUnlocked(idx)) {
+            Audio.playErrorBeep();
+            showBanner(`🔒 Compre antes: ${prevLure ? prevLure.name : 'isca anterior'}!`, 1.4);
+            return;
+          }
           if (game.coins >= pPrice) {
             game.coins -= pPrice; lure.owned = true; game.equippedLure = lure;
             Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
@@ -3924,6 +4301,10 @@ window.WildApp = window.WildApp || {};
   }
 
   function openRobotShop(tab = game.shopTab || 'upgrades', silent = false) {
+    if (!game.arkIntroDone && !silent) {
+      openArkIntroModal();
+      return;
+    }
     game.shopTab = tab;
     if (!silent) {
       initGameAudio();
@@ -3944,11 +4325,26 @@ window.WildApp = window.WildApp || {};
     const greetLine = oDef.arkIntro
       ? `"${oDef.arkIntro}"`
       : `"Caldeiras aquecidas! Aqui é o Ark — escolha seu equipamento de fronteira:${discNote}"`;
+    const woodReady = !game.woodBoatRepaired && (game.woodPlanks || 0) >= WOOD_PLANKS_NEEDED;
+    const woodRepairHtml = !game.woodBoatRepaired
+      ? `<div class="wood-repair-bar">` +
+          `<span>🪵 <b>Barco de Madeira (Área 1.0 → 1.1):</b> ${game.woodPlanks}/${WOOD_PLANKS_NEEDED} tábuas coletadas ${woodReady ? '— pronto para reparar!' : '— pesque tábuas flutuantes perto do píer!'}</span>` +
+          `<button id="btnRepairWoodBoat" type="button" class="${woodReady ? 'btn-primary' : 'btn-tool'}" ${woodReady ? '' : 'disabled'}>${woodReady ? '🔨 Reparar Barco de Madeira' : `🪵 ${game.woodPlanks}/${WOOD_PLANKS_NEEDED}`}</button>` +
+        `</div>`
+      : '';
     document.getElementById('modalBody').innerHTML =
       `<div class="shop-counter-bar">` +
         `<span>${greetLine}</span>` +
         `<span class="rod-meta">${orderIconHtml}📜 <b>${capTag} — ${oDef.title}:</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward} • +${oDef.xp || 60} XP)${getOrderSubgoalsHtml(oDef)}</span>` +
-      `</div>`;
+      `</div>` +
+      woodRepairHtml;
+
+    const btnWoodRep = document.getElementById('btnRepairWoodBoat');
+    if (btnWoodRep) {
+      btnWoodRep.addEventListener('click', () => {
+        if (deliverWoodPlanks()) openRobotShop(tab, true);
+      });
+    }
 
     const tabsEl = document.getElementById('modalTabs');
     tabsEl.classList.remove('hidden');
@@ -4061,7 +4457,7 @@ window.WildApp = window.WildApp || {};
           `<div class="boat-progress-track"><div class="boat-progress-fill" style="width:${pct}%"></div></div>` +
           `<div class="rod-meta">${isDone
             ? '<b>Montagem concluída!</b> O barco de madeira com 2 turbinas metálicas está pronto no estaleiro para escalar a cachoeira rumo ao <b>Mundo 2: Gruta Celestial</b>.'
-            : 'Reúna os <b>10 Fragmentos do Passado</b> (8 pescando em Ecos do Passado + 2 explorando o cenário) e entregue ao Ark para montar o barco peça a peça no estaleiro.'}</div>` +
+            : 'Compre os <b>Lotes de Pistas (3 em 3 + Final)</b> abaixo para fazer os Fragmentos do Passado surgirem no mapa e entregue ao Ark para montar o barco no estaleiro.'}</div>` +
           `<div class="boat-milestones">` +
             `<span class="boat-ms-chip ${boatStage >= 3 ? 'is-done' : ''}">${boatStage >= 3 ? '✓' : '○'} 3/10 Radar de Ecos</span>` +
             `<span class="boat-ms-chip ${boatStage >= 6 ? 'is-done' : ''}">${boatStage >= 6 ? '✓' : '○'} 6/10 2ª Turbina & Ignição</span>` +
@@ -4078,23 +4474,64 @@ window.WildApp = window.WildApp || {};
         `</div>`;
       wrap.appendChild(top);
 
+      // 4 Lotes de Pistas sequenciais (3 + 3 + 3 + 1)
+      const packSec = document.createElement('div');
+      packSec.className = 'clue-pack-section';
+      packSec.innerHTML = `<div class="clue-pack-title"><span>🗺️ Pistas dos Artefatos (3 em 3 + Final)</span><span>Desbloqueados: ${game.unlockedCluePacks}/4</span></div>`;
+      const packGrid = document.createElement('div');
+      packGrid.className = 'clue-pack-grid';
+      FRAGMENT_CLUE_PACKS.forEach(pk => {
+        const owned = game.unlockedCluePacks >= pk.pack;
+        const isNext = pk.pack === game.unlockedCluePacks + 1;
+        const pPrice = getShopPrice(pk.price);
+        const pc = document.createElement('div');
+        pc.className = `clue-pack-card ${owned ? 'is-owned' : (isNext ? 'is-next' : 'is-locked')}`;
+        pc.innerHTML = `<div><b>${pk.title}</b><div class="rod-meta">${pk.desc}</div></div>`;
+        const pBtn = document.createElement('button');
+        pBtn.id = `btnBuyCluePack${pk.pack}`;
+        pBtn.type = 'button';
+        if (owned) {
+          pBtn.className = 'btn-tool'; pBtn.innerText = '✓ Ativo no Mapa'; pBtn.disabled = true;
+        } else if (isNext) {
+          pBtn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
+          pBtn.innerText = `🗺️ 🪙 ${pPrice}`;
+          pBtn.onclick = () => { if (buyCluePack(pk.pack)) openRobotShop('boat', true); };
+        } else {
+          pBtn.className = 'btn-tool'; pBtn.innerText = `🔒 Lote ${pk.pack - 1}`; pBtn.disabled = true;
+        }
+        pc.appendChild(pBtn);
+        packGrid.appendChild(pc);
+      });
+      packSec.appendChild(packGrid);
+      wrap.appendChild(packSec);
+
       const fragGrid = document.createElement('div');
       fragGrid.className = 'boat-frag-grid';
       PAST_FRAGMENTS.forEach(fr => {
         const inst = isFragmentInstalled(fr.id);
         const fnd = isFragmentFound(fr.id);
         const carried = fnd && !inst;
+        const clueOpen = fnd || isFragmentClueUnlocked(fr);
+        const pIdx = getFragmentPackIndex(fr.stage);
         const card = document.createElement('div');
-        card.className = `boat-frag-card ${inst ? 'is-installed' : (carried ? 'is-carried' : '')}`;
+        card.className = `boat-frag-card ${inst ? 'is-installed' : (carried ? 'is-carried' : (!clueOpen ? 'rod-card-locked' : ''))}`;
         const stBadge = inst
           ? `<span class="boat-frag-status st-installed">✓ Montado</span>`
           : (carried
             ? `<span class="boat-frag-status st-carried">🎒 Na Bolsa</span>`
-            : `<span class="boat-frag-status st-missing">${fr.mode === 'explore' ? '🧭 Exploração' : '🎣 Pesca'}</span>`);
+            : (!clueOpen
+              ? `<span class="boat-frag-status st-missing">🔒 Lote ${pIdx}</span>`
+              : `<span class="boat-frag-status st-missing">${fr.mode === 'explore' ? '🧭 Exploração' : '🎣 Pesca'}</span>`));
         card.innerHTML =
-          `<div class="boat-frag-head"><span>${fr.icon} #${fr.stage} ${fr.name}</span>${stBadge}</div>` +
+          `<div class="boat-frag-head"><span>${fr.icon} #${fr.stage} ${clueOpen ? fr.name : 'Fragmento Desconhecido'}</span>${stBadge}</div>` +
           `<div class="boat-frag-part">${fr.partLabel}</div>` +
-          `<div class="boat-frag-clue">${inst ? fr.lore : (carried ? 'Entregue ao Ark para instalar esta peça no estaleiro!' : `📍 <b>${fr.regionLabel}:</b> ${fr.clue}`)}</div>`;
+          `<div class="boat-frag-clue">${inst
+            ? fr.lore
+            : (carried
+              ? 'Entregue ao Ark para instalar esta peça no estaleiro!'
+              : (!clueOpen
+                ? `🔒 Compre o <b>Lote ${pIdx} de Pistas</b> acima para revelar este fragmento no mapa.`
+                : `📍 <b>${fr.regionLabel}:</b> ${fr.clue}`))}</div>`;
         fragGrid.appendChild(card);
       });
       wrap.appendChild(fragGrid);
@@ -4110,6 +4547,13 @@ window.WildApp = window.WildApp || {};
 
     const act = document.getElementById('modalActions');
     act.innerHTML = '';
+    if (woodReady) {
+      const quickWood = document.createElement('button');
+      quickWood.className = 'btn-primary';
+      quickWood.innerText = '🔨 Reparar Barco de Madeira (4/4)';
+      quickWood.onclick = () => { if (deliverWoodPlanks()) openRobotShop(tab, true); };
+      act.appendChild(quickWood);
+    }
     if (carriedFrags.length > 0 && tab !== 'boat') {
       const quickDel = document.createElement('button');
       quickDel.className = 'btn-primary';
@@ -4607,12 +5051,25 @@ window.WildApp = window.WildApp || {};
       titleOverlayEl.classList.add('title-closing');
       setTimeout(() => { if (!game.titleScreen) titleOverlayEl.classList.add('hidden'); }, 450);
     }
-    game.savedCam = isSanctuary()
-      ? { yaw: 0.72, pitch: 0.42, dist: 11.4, target: [game.boat.x, 1.0, game.boat.z] }
-      : { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
+    ensureFloatingPlanks();
+    if (isSailingBoat()) {
+      game.savedCam = { yaw: 0.72, pitch: 0.42, dist: 11.4, target: [game.boat.x, 1.0, game.boat.z] };
+    } else if (!game.arkIntroDone) {
+      camYaw = -0.82; camPitch = 0.46; camDist = 9.4; camTarget = [10.4, 1.85, -0.4];
+      game.savedCam = { yaw: -0.82, pitch: 0.46, dist: 9.4, target: [10.4, 1.85, -0.4] };
+    } else {
+      game.savedCam = { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
+    }
     game.camRestoreTimer = 1.1;
     updateHUD();
-    if (!silent) showBanner(isSanctuary() ? '🔔 Bem-vindo ao Santuário do Sino Afogado!' : '🎣 Bem-vindo ao Cânion de Filgaia!', 1.8);
+    if (!silent) {
+      const welcomeMsg = isSanctuary()
+        ? '🔔 Área 1.1 • Santuário do Sino Afogado!'
+        : (!game.arkIntroDone
+          ? '✨ Área 1.0 • Cânion de Filgaia! Fale com o Ark (!) no acampamento.'
+          : '🎣 Área 1.0 • Bem-vindo ao Cânion de Filgaia!');
+      showBanner(welcomeMsg, 2.2);
+    }
   }
 
   if (btnTitleSwitchEl) {
@@ -4671,7 +5128,7 @@ window.WildApp = window.WildApp || {};
       game.boat.pendingInteract = null;
       Audio.playRodToggle(false);
       flashVignette('#22d3ee', 0.25);
-      showBanner(isSanctuary() ? '🚣 Âncora recolhida! Navegue com WASD ou clicando na água.' : '🎒 Vara guardada! Explore o acampamento.', 1.4);
+      showBanner(isSailingBoat() ? '🚣 Âncora recolhida! Navegue com WASD ou clicando na água.' : '🎒 Vara guardada! Explore o acampamento.', 1.4);
     } else {
       game.rodEquipped = true;
       game.player.moveTarget = null;
@@ -4681,7 +5138,7 @@ window.WildApp = window.WildApp || {};
       game.player.facing = 1;
       Audio.playRodToggle(true);
       flashVignette('#fbbf24', 0.25);
-      if (isSanctuary()) {
+      if (isSailingBoat()) {
         game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
         game.boat.moveTarget = null; game.boat.pendingInteract = null;
         const bx = game.boat.x, bz = game.boat.z;
@@ -4719,6 +5176,8 @@ window.WildApp = window.WildApp || {};
   function applyBiomeSwitch(targetBiome) {
     const dest = targetBiome === 'sunken_bell' ? 'sunken_bell' : 'canyon';
     game.biome = dest;
+    game.canyonBoatMode = false;
+    game.passageCooldown = 1.8;
     game.state = 'IDLE';
     game.reeling = false;
     game.perfectCast = false;
@@ -4757,14 +5216,18 @@ window.WildApp = window.WildApp || {};
       if (fpMode) { fpYaw = game.boat.yaw; fpPitch = -0.22; }
       Audio.playSunkenBellToll(146.83, 2.2, 0.075);
     } else {
-      game.player.x = 1.65; game.player.y = 0.54; game.player.z = 0.05;
+      game.boat.x = BOAT_POS.x; game.boat.y = BOAT_POS.y; game.boat.z = BOAT_POS.z;
+      game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0; game.boat.yaw = 0.06;
+      game.boat.moveTarget = null; game.boat.pendingInteract = null;
+      game.player.x = BOAT_DOCK_SIDE.x; game.player.y = BOAT_DOCK_SIDE.y; game.player.z = BOAT_DOCK_SIDE.z;
       game.player.vx = 0; game.player.vz = 0; game.player.speed = 0; game.player.moving = false;
       game.player.moveTarget = null; game.player.pendingInteract = null;
-      game.rodEquipped = true;
-      game.aim.x = -5.5; game.aim.z = 0.0;
-      camTarget = [-2.2, 0.9, -0.8]; camYaw = 0.44; camPitch = 0.38; camDist = 12.6;
+      game.rodEquipped = false;
+      game.aim.x = -5.5; game.aim.z = 4.8;
+      camTarget = [0.85, 0.95, 5.25]; camYaw = -0.58; camPitch = 0.44; camDist = 8.6;
       game.camRestoreTimer = 0;
       if (fpMode) { fpYaw = 1.38; fpPitch = -0.30; }
+      ensureFloatingPlanks();
       Audio.playBoatOarStroke();
     }
     spawnFishes(false);
@@ -4774,8 +5237,8 @@ window.WildApp = window.WildApp || {};
     saveProgress();
     showBanner(
       dest === 'sunken_bell'
-        ? '🔔 Santuário do Sino Afogado! Navegue com WASD/clique e pressione [Q] para ancorar e pescar.'
-        : '🏞️ Retornou ao Cânion de Filgaia!',
+        ? '🔔 Área 1.1 • Santuário do Sino Afogado! Navegue com WASD/clique e [Q] ancora para pescar.'
+        : '🏞️ Área 1.0 • Retornou ao Cânion de Filgaia (ao lado do barco)!',
       2.4
     );
   }
@@ -4784,6 +5247,11 @@ window.WildApp = window.WildApp || {};
     const dest = targetBiome === 'sunken_bell' ? 'sunken_bell' : 'canyon';
     if (dest === game.biome) return false;
     if (game.titleScreen) startGameFromTitle(true);
+    if (dest === 'sunken_bell' && !game.woodBoatRepaired) {
+      Audio.playErrorBeep();
+      showBanner(`🪵 O Barco de Madeira está quebrado! Pesque ${WOOD_PLANKS_NEEDED} tábuas e entregue ao Ark (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}).`, 2.4);
+      return false;
+    }
     if (game.state !== 'IDLE' || (game.biomeTravel.active && !instant)) {
       Audio.playErrorBeep();
       showBanner('⚠️ Termine a ação atual antes de viajar!', 1.2);
@@ -4813,41 +5281,44 @@ window.WildApp = window.WildApp || {};
     const boatSt = getInstalledBoatStage();
     const boatReady = boatSt >= PAST_FRAGMENTS.length;
     const carryCnt = getCarriedFragments().length;
+    const woodReady = Boolean(game.woodBoatRepaired);
     const html = `
       <div class="expedition-grid">
         <div class="expedition-card ${loc === 'canyon' ? 'is-current' : ''}">
           <div>
             <div class="expedition-head">
-              <span class="expedition-title">🏞️ Cânion de Filgaia</span>
+              <span class="expedition-title">🏞️ Área 1.0 • Cânion de Filgaia</span>
               <span class="expedition-state">${loc === 'canyon' ? 'Local Atual' : 'Acessível'}</span>
             </div>
-            <p class="expedition-desc">Acampamento base do Mundo 1 (Deserto de Filgaia) com oficina &amp; estaleiro do Ark, fogueira, mural de troféus, cachoeira e Golem.</p>
+            <p class="expedition-desc">Acampamento base do Mundo 1 (Deserto de Filgaia) com oficina &amp; estaleiro do Ark, barco de madeira navegável, fogueira, mural e cachoeira. Navegue ao sul para a Área 1.1!</p>
             <div class="expedition-tags">
               <span class="expedition-tag">Oficina &amp; Estaleiro Ark</span>
-              <span class="expedition-tag">Cachoeira &amp; Golem</span>
-              <span class="expedition-tag">Píer &amp; Barco Sul</span>
+              <span class="expedition-tag">Barco Navegável 1.0</span>
+              <span class="expedition-tag">Passagem Sul → 1.1</span>
             </div>
           </div>
           <button class="expedition-go-btn" data-biome-go="canyon" ${loc === 'canyon' ? 'disabled' : ''}>
-            ${loc === 'canyon' ? '✓ Você está aqui' : '⛵ Retornar ao Cânion'}
+            ${loc === 'canyon' ? '✓ Você está aqui' : '⛵ Retornar à Área 1.0 (Píer do Barco)'}
           </button>
         </div>
         <div class="expedition-card ${loc === 'sunken_bell' ? 'is-current' : ''}">
           <div>
             <div class="expedition-head">
-              <span class="expedition-title">🔔 Santuário do Sino Afogado</span>
-              <span class="expedition-state">${loc === 'sunken_bell' ? 'Local Atual' : 'Novo Bioma'}</span>
+              <span class="expedition-title">🔔 Área 1.1 • Santuário do Sino Afogado</span>
+              <span class="expedition-state">${loc === 'sunken_bell' ? 'Local Atual' : (woodReady ? 'Desbloqueada' : `🔒 Barco ${game.woodPlanks}/${WOOD_PLANKS_NEEDED}`)}</span>
             </div>
             ${isSancQuest ? `<span class="expedition-quest-pill">📜 Missão Ativa • Cap.${getCurrentOrderDef().cap}</span>` : ''}
-            <p class="expedition-desc">Bacia alagada com torre submersa, arco de pedra e colunata antiga. Navegue livremente de barco e pesque em 360°!</p>
+            <p class="expedition-desc">${woodReady
+              ? 'Bacia alagada com torre submersa, arco de pedra e colunata antiga. Navegue livremente de barco, pesque em 360° ou cruze a Passagem de Retorno ao sudeste para voltar à Área 1.0.'
+              : `O Barco de Madeira no píer sul está avariado. Pesque ${WOOD_PLANKS_NEEDED} Tábuas de Madeira (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}) e entregue ao Ark para reparar o barco e navegar até a Área 1.1.`}</p>
             <div class="expedition-tags">
               <span class="expedition-tag">Navegação Livre de Barco</span>
               <span class="expedition-tag">Pesca 360°</span>
-              <span class="expedition-tag">Soberano • Coroa de Âmbar • Raia</span>
+              <span class="expedition-tag">Retorno Sudeste → 1.0</span>
             </div>
           </div>
-          <button class="expedition-go-btn" data-biome-go="sunken_bell" ${loc === 'sunken_bell' ? 'disabled' : ''}>
-            ${loc === 'sunken_bell' ? '✓ Você está aqui' : '⛵ Zarpar para o Santuário'}
+          <button class="expedition-go-btn" data-biome-go="sunken_bell" ${(loc === 'sunken_bell' || !woodReady) ? 'disabled' : ''}>
+            ${loc === 'sunken_bell' ? '✓ Você está aqui' : (woodReady ? '⛵ Zarpar para a Área 1.1' : `🔒 Requer Barco Reparado (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} tábuas)`)}
           </button>
         </div>
         <div class="expedition-card expedition-card-next ${boatReady ? 'is-ready' : ''}">
@@ -4858,7 +5329,7 @@ window.WildApp = window.WildApp || {};
             </div>
             <p class="expedition-desc">${boatReady
               ? 'O Barco Escalador de Cachoeira (2 turbinas metálicas) está 100% montado! Próxima expedição: caverna cristalina com fábrica abandonada de mineração de cristais junto ao lago interno e um redemoinho misterioso para a Fase 3.'
-              : `Acima da grande cachoeira do Deserto de Filgaia repousa uma caverna cristalina com uma antiga fábrica abandonada. Reúna os 10 Fragmentos do Passado (${boatSt}/10 montados${carryCnt > 0 ? `, ${carryCnt} na bolsa` : ''}) para o Ark concluir o barco com 2 turbinas.`}</p>
+              : `Acima da grande cachoeira do Deserto de Filgaia repousa uma caverna cristalina com uma antiga fábrica abandonada. Compre pistas com o Ark e reúna os 10 Fragmentos do Passado (${boatSt}/10 montados${carryCnt > 0 ? `, ${carryCnt} na bolsa` : ''}).`}</p>
             <div class="expedition-tags">
               <span class="expedition-tag">Caverna Cristalina</span>
               <span class="expedition-tag">Fábrica Abandonada</span>
@@ -4870,12 +5341,12 @@ window.WildApp = window.WildApp || {};
           </button>
         </div>
       </div>`;
-    showSimpleModal('⛵ Mapa de Expedição', 'MUNDO 1: DESERTO DE FILGAIA', html, [{ label: 'Fechar', fn: closeModal }]);
+    showSimpleModal('⛵ Mapa de Expedição', 'MUNDO 1: DESERTO DE FILGAIA (1.0 & 1.1)', html, [{ label: 'Fechar', fn: closeModal }]);
     document.getElementById('modalCard').classList.add('modal-card-lg');
     document.querySelectorAll('[data-biome-go]').forEach(btn => {
       btn.addEventListener('click', () => {
         const dest = btn.getAttribute('data-biome-go');
-        if (!dest || dest === game.biome) return;
+        if (!dest || dest === game.biome || btn.disabled) return;
         closeModal();
         travelToBiome(dest, false);
       });
@@ -4886,7 +5357,7 @@ window.WildApp = window.WildApp || {};
         closeModal();
         if (boatReady) {
           if (isSanctuary()) {
-            showBanner('🚀 Retorne ao Cânion para testar as turbinas do Barco no Estaleiro do Ark!', 2.4);
+            showBanner('🚀 Retorne à Área 1.0 para testar as turbinas do Barco no Estaleiro do Ark!', 2.4);
           } else {
             triggerTurbineTest(true);
           }
@@ -4899,8 +5370,14 @@ window.WildApp = window.WildApp || {};
 
   function triggerInteraction(target) {
     if (target === 'expedition_dock') openExpeditionMap();
-    else if (target === 'robot') openRobotShop(getCarriedFragments().length > 0 ? 'boat' : game.shopTab);
-    else if (target === 'shipyard') {
+    else if (target === 'canyon_dock') disembarkCanyonBoat();
+    else if (target === 'canyon_south_passage') travelToBiome('sunken_bell', false);
+    else if (target === 'sanctuary_return_passage') travelToBiome('canyon', false);
+    else if (target === 'robot') {
+      if (!game.arkIntroDone) openArkIntroModal();
+      else if (!game.woodBoatRepaired && game.woodPlanks >= WOOD_PLANKS_NEEDED) openRobotShop('upgrades');
+      else openRobotShop(getCarriedFragments().length > 0 ? 'boat' : game.shopTab);
+    } else if (target === 'shipyard') {
       if (getCarriedFragments().length > 0) {
         deliverPastFragments(false);
       } else {
@@ -4916,17 +5393,12 @@ window.WildApp = window.WildApp || {};
     else if (target === 'campfire') goToBase(true);
     else if (target === 'trophy') openBestiaryModal();
     else if (target === 'boat') {
-      const inBoat = game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80;
-      if (inBoat) {
-        openExpeditionMap();
+      if (!game.woodBoatRepaired) {
+        Audio.playErrorBeep();
+        showBanner(`🪵 Barco de Madeira avariado! Pesque ${WOOD_PLANKS_NEEDED} tábuas e entregue ao Ark (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}).`, 2.2);
         return;
       }
-      const dest = clampPlayerPos(BOAT_POS.x + 0.03, BOAT_POS.z);
-      game.player.x = dest.x; game.player.z = dest.z; game.player.y = getTerrainY(dest.x, dest.z);
-      game.player.moveTarget = null; game.player.pendingInteract = null;
-      Audio.playFootstep(true);
-      showBanner('🚣 Embarcou no Barco Sul! Pressione [E] ou [G] para o Mapa de Expedição, ou [Q] para pescar.', 1.6);
-      updateHUD();
+      boardCanyonBoat();
     }
   }
 
@@ -4937,7 +5409,7 @@ window.WildApp = window.WildApp || {};
       if (near) triggerInteraction(near);
       else {
         Audio.playUiBlip(540);
-        showBanner(isSanctuary() ? '🚣 Use WASD ou clique na água para navegar! [Q] ancora para pescar.' : '🚶 Use WASD ou clique no chão p/ explorar!', 1.2);
+        showBanner(isSailingBoat() ? '🚣 Use WASD ou clique na água para navegar! [Q] ancora para pescar.' : '🚶 Use WASD ou clique no chão p/ explorar!', 1.2);
       }
       return;
     }
@@ -5111,8 +5583,8 @@ window.WildApp = window.WildApp || {};
     game.reeling = false;
     if (game.state === 'CHARGING') {
       const zone = getCastZone();
-      const px = isSanctuary() ? game.boat.x : game.player.x;
-      const pz = isSanctuary() ? game.boat.z : game.player.z;
+      const px = isSailingBoat() ? game.boat.x : game.player.x;
+      const pz = isSailingBoat() ? game.boat.z : game.player.z;
       const dx = game.aim.x - px, dz = game.aim.z - pz;
       const dAim = Math.hypot(dx, dz) || 1;
       const ux = dx / dAim, uz = dz / dAim;
@@ -5120,7 +5592,7 @@ window.WildApp = window.WildApp || {};
       let landX = game.aim.x, landZ = game.aim.z;
       if (dAim > maxD) { landX = px + ux * maxD; landZ = pz + uz * maxD; }
       if (zone === 'YELLOW') {
-        const sd = Math.max(isSanctuary() ? 1.55 : 1.1, Math.min(maxD, castPowerToDist(game.castPower, maxD)));
+        const sd = Math.max(isSailingBoat() ? 1.55 : 1.1, Math.min(maxD, castPowerToDist(game.castPower, maxD)));
         landX = px + ux * sd; landZ = pz + uz * sd;
         showBanner('🟡 Faltou força! Caiu curto.', 1.2);
       } else if (zone === 'RED') {
@@ -5129,10 +5601,10 @@ window.WildApp = window.WildApp || {};
         showBanner('🔴 Passou da força! Foi além.', 1.2);
       } else {
         flashVignette('#10b981', 0.25);
-        spawnSplashBurst(px + (isSanctuary() ? ux * 0.85 : -0.8), game.player.y + 1.4, pz + (isSanctuary() ? uz * 0.85 : 0), 6, [0.4, 1.0, 0.6], 1.8);
+        spawnSplashBurst(px + (isSailingBoat() ? ux * 0.85 : -0.8), game.player.y + 1.4, pz + (isSailingBoat() ? uz * 0.85 : 0), 6, [0.4, 1.0, 0.6], 1.8);
         showBanner('🟢 Lançamento Perfeito!', 1.0);
       }
-      if (isSanctuary() && Math.hypot(landX - px, landZ - pz) < 1.45) {
+      if (isSailingBoat() && Math.hypot(landX - px, landZ - pz) < 1.45) {
         landX = px + ux * 1.55;
         landZ = pz + uz * 1.55;
       }
@@ -5811,13 +6283,16 @@ window.WildApp = window.WildApp || {};
         if (game.rodEquipped) toggleRodMode();
         if (isSanctuary()) {
           const dDock = Math.hypot(game.boat.x - SANCTUARY_DOCK_POS.x, game.boat.z - SANCTUARY_DOCK_POS.z);
+          const dRet = Math.hypot(game.boat.x - SANCTUARY_RETURN_PASSAGE.x, game.boat.z - SANCTUARY_RETURN_PASSAGE.z);
           const dBellTower = Math.hypot(game.boat.x - BELL_TOWER_POS.x, game.boat.z - BELL_TOWER_POS.z);
           const dBellChime = Math.hypot(game.boat.x - BELL_CHIME_POS.x, game.boat.z - BELL_CHIME_POS.z);
           const dStele = Math.hypot(game.boat.x - RUIN_CLUE_POS.x, game.boat.z - RUIN_CLUE_POS.z);
           const sancRel = PAST_FRAGMENTS.find(f => f.id === 'frag_boiler');
-          const dRelS = (sancRel && !isFragmentFound(sancRel.id)) ? Math.hypot(game.boat.x - sancRel.spot.x, game.boat.z - sancRel.spot.z) : 999;
+          const dRelS = (sancRel && !isFragmentFound(sancRel.id) && isFragmentClueUnlocked(sancRel)) ? Math.hypot(game.boat.x - sancRel.spot.x, game.boat.z - sancRel.spot.z) : 999;
           if (hit.hitType === 'expedition_dock' && dDock <= 4.35) {
             triggerInteraction('expedition_dock');
+          } else if (hit.hitType === 'sanctuary_return_passage' && dRet <= 3.8) {
+            triggerInteraction('sanctuary_return_passage');
           } else if (hit.hitType === 'bell_chime' && (dBellTower <= 6.4 || dBellChime <= 3.6)) {
             triggerInteraction('bell_chime');
           } else if (hit.hitType === 'ruin_stele' && dStele <= 5.4) {
@@ -5827,14 +6302,30 @@ window.WildApp = window.WildApp || {};
           } else {
             const clB = clampBoatPos(hit.x, hit.z);
             game.boat.moveTarget = { x: clB.x, z: clB.z };
-            game.boat.pendingInteract = (hit.hitType === 'expedition_dock' || hit.hitType === 'bell_chime' || hit.hitType === 'ruin_stele' || hit.hitType === 'relic_sanctuary') ? hit.hitType : null;
+            game.boat.pendingInteract = (hit.hitType === 'expedition_dock' || hit.hitType === 'sanctuary_return_passage' || hit.hitType === 'bell_chime' || hit.hitType === 'ruin_stele' || hit.hitType === 'relic_sanctuary') ? hit.hitType : null;
+            game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
+            Audio.playUiBlip(540);
+          }
+          return;
+        }
+        if (game.canyonBoatMode) {
+          const dPierDock = Math.hypot(game.boat.x - BOAT_POS.x, game.boat.z - BOAT_POS.z);
+          const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
+          if (hit.hitType === 'canyon_dock' && dPierDock <= 2.55) {
+            triggerInteraction('canyon_dock');
+          } else if (hit.hitType === 'canyon_south_passage' && dSouthPass <= 3.8) {
+            triggerInteraction('canyon_south_passage');
+          } else {
+            const clB = clampBoatPos(hit.x, hit.z);
+            game.boat.moveTarget = { x: clB.x, z: clB.z };
+            game.boat.pendingInteract = (hit.hitType === 'canyon_dock' || hit.hitType === 'canyon_south_passage') ? hit.hitType : null;
             game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
             Audio.playUiBlip(540);
           }
           return;
         }
         const canyonRel = PAST_FRAGMENTS.find(f => f.id === 'frag_turb_l');
-        const dRelC = (canyonRel && !isFragmentFound(canyonRel.id)) ? Math.hypot(game.player.x - canyonRel.spot.x, game.player.z - canyonRel.spot.z) : 999;
+        const dRelC = (canyonRel && !isFragmentFound(canyonRel.id) && isFragmentClueUnlocked(canyonRel)) ? Math.hypot(game.player.x - canyonRel.spot.x, game.player.z - canyonRel.spot.z) : 999;
         if (hit.hitType === 'robot' && Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) < 2.9) {
           triggerInteraction('robot');
         } else if (hit.hitType === 'shipyard' && Math.hypot(game.player.x - SHIPYARD_POS.x, game.player.z - SHIPYARD_POS.z) < 2.75) {
@@ -5847,7 +6338,7 @@ window.WildApp = window.WildApp || {};
           triggerInteraction('campfire');
         } else if (hit.hitType === 'trophy' && Math.hypot(game.player.x - TROPHY_POS.x, game.player.z - TROPHY_POS.z) < 2.3) {
           triggerInteraction('trophy');
-        } else if (hit.hitType === 'boat' && Math.hypot(game.player.x - BOAT_POS.x, game.player.z - BOAT_POS.z) < 1.95) {
+        } else if (hit.hitType === 'boat' && Math.hypot(game.player.x - BOAT_POS.x, game.player.z - BOAT_POS.z) < 2.15) {
           triggerInteraction('boat');
         } else {
           const cl = clampPlayerPos(hit.x, hit.z);
@@ -5858,7 +6349,7 @@ window.WildApp = window.WildApp || {};
         }
         return;
       }
-      if (!game.rodEquipped && !isSanctuary() && game.player.x <= 4.15) {
+      if (!game.rodEquipped && !isSailingBoat() && game.player.x <= 4.15) {
         const wHit = raycastWater(e.clientX, e.clientY);
         if (wHit) {
           game.aim.x = wHit.x; game.aim.z = wHit.z;
@@ -6060,6 +6551,7 @@ window.WildApp = window.WildApp || {};
   function updatePlayerMovement(dt) {
     const pl = game.player;
     const modalOpen = isModalOpen();
+    game.passageCooldown = Math.max(0, (game.passageCooldown || 0) - dt);
     let inX = 0, inZ = 0;
     if (!modalOpen && !game.biomeTravel.active) {
       if (keys['KeyW'] || keys['ArrowUp']) inZ -= 1;
@@ -6069,7 +6561,7 @@ window.WildApp = window.WildApp || {};
       if (padActive) { inX += game.rodTilt; inZ += game.padY; }
     }
 
-    if (isSanctuary()) {
+    if (isSailingBoat()) {
       const boat = game.boat;
       if (game.rodEquipped || game.state !== 'IDLE' || modalOpen || game.biomeTravel.active) {
         const kd = Math.exp(-6.5 * dt);
@@ -6147,6 +6639,23 @@ window.WildApp = window.WildApp || {};
       boat.speed = spd;
       pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
       pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
+
+      if (game.passageCooldown <= 0 && !game.biomeTravel.active && !modalOpen) {
+        if (!isSanctuary() && game.canyonBoatMode && game.woodBoatRepaired) {
+          if (boat.z >= 8.15 && boat.x >= -7.4 && boat.x <= -0.9) {
+            game.passageCooldown = 2.0;
+            travelToBiome('sunken_bell', false);
+            return;
+          }
+        } else if (isSanctuary()) {
+          if (Math.hypot(boat.x - SANCTUARY_RETURN_PASSAGE.x, boat.z - SANCTUARY_RETURN_PASSAGE.z) <= 2.35) {
+            game.passageCooldown = 2.0;
+            travelToBiome('canyon', false);
+            return;
+          }
+        }
+      }
+
       const nowNear = getActiveInteract();
       if (nowNear !== prevNear) updateHUD();
       return;
@@ -7100,14 +7609,21 @@ window.WildApp = window.WildApp || {};
       } else if (game.lure.y <= 0.0) {
         const frac = prevY > 0 ? Math.max(0, Math.min(1, prevY / (prevY - game.lure.y))) : 1;
         const hitCl = clampToRiver(prevX + (game.lure.x - prevX) * frac, prevZ + (game.lure.z - prevZ) * frac);
-        game.lure.x = isSanctuary() ? hitCl.x : Math.min(-0.05, hitCl.x); game.lure.z = hitCl.z;
+        game.lure.x = isSailingBoat() ? hitCl.x : Math.min(-0.05, hitCl.x); game.lure.z = hitCl.z;
         game.lure.y = -0.05; game.lure.vx = 0; game.lure.vy = 0; game.lure.vz = 0; game.lure.splash = 1.0;
         spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1, 'drop');
         Audio.playLureSplash(game.equippedLure.id);
+        const hitPlank = (!isSanctuary() && !game.woodBoatRepaired) ? getFloatingPlankAt(game.lure.x, game.lure.z) : null;
         if (!isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.2) {
           activateWaterfallLever();
         } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.75) {
           ringSunkenBell('cast');
+        } else if (hitPlank) {
+          collectFloatingPlank(hitPlank);
+          game.state = 'IDLE';
+          game.reeling = false;
+          game.perfectCast = false;
+          updateHUD();
         } else {
           game.inHotspot = game.hotspot.active && Math.hypot(game.lure.x - game.hotspot.x, game.lure.z - game.hotspot.z) < 1.55;
           const echoHit = getEchoAt(game.lure.x, game.lure.z);
@@ -7250,7 +7766,7 @@ window.WildApp = window.WildApp || {};
       game.lure.vx *= wDrag;
       game.lure.vz *= wDrag;
       const clL = clampToRiver(game.lure.x, game.lure.z);
-      if (isSanctuary()) {
+      if (isSailingBoat()) {
         game.lure.x = clL.x;
         game.lure.z = clL.z;
       } else {
@@ -7272,7 +7788,7 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      const ancS = isSanctuary() ? { x: game.boat.x, z: game.boat.z } : getLureAnchor(game.lure.x, game.lure.z);
+      const ancS = isSailingBoat() ? { x: game.boat.x, z: game.boat.z } : getLureAnchor(game.lure.x, game.lure.z);
       const targetShoreX = ancS.x, targetShoreZ = ancS.z;
       const dx = targetShoreX - game.lure.x, dz = targetShoreZ - game.lure.z, distShore = Math.hypot(dx, dz) || 1;
       const lr = game.equippedLure;
@@ -7334,7 +7850,7 @@ window.WildApp = window.WildApp || {};
         game.lure.vibTimer = 0.6;
       }
       updateDepthHUD();
-      if (distShore < (isSanctuary() ? 1.28 : 0.28)) {
+      if (distShore < (isSailingBoat() ? 1.28 : 0.28)) {
         game.state = 'IDLE'; game.reeling = false;
         game.perfectCast = false; game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
         resetTechState();
@@ -7669,7 +8185,7 @@ window.WildApp = window.WildApp || {};
       game.fight.tension = Math.max(0, Math.min(100, game.fight.tension));
       game.fight.dist = Math.max(0, Math.min(Math.max(35, (game.fight.startDist || 12) + 8), game.fight.dist));
       const wd = game.fight.startDist > 0.01 ? game.fight.startWDist * (game.fight.dist / game.fight.startDist) : game.fight.dist;
-      const ancF = isSanctuary()
+      const ancF = isSailingBoat()
         ? { x: game.boat.x + game.fight.dirX * 0.95, z: game.boat.z + game.fight.dirZ * 0.95 }
         : getLureAnchor(game.lure.x, game.lure.z);
       const rawLureX = ancF.x + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
@@ -7727,6 +8243,11 @@ window.WildApp = window.WildApp || {};
         if (echoIdNow && !isFragmentFound(echoIdNow)) {
           const foundFrag = collectPastFragment(echoIdNow, 'fish');
           if (foundFrag) catchData.foundFragment = foundFrag;
+        }
+        if (!isSanctuary() && !game.woodBoatRepaired && game.woodPlanks < WOOD_PLANKS_NEEDED && Math.random() < 0.80) {
+          if (awardWoodPlank(game.lure.x, game.lure.z, 'fish')) {
+            catchData.foundWoodPlank = true;
+          }
         }
         const rec = recordBestiary(catchData);
         const baseXp = f.sp.tier === 'HARD' ? 75 : (f.sp.tier === 'MEDIUM' ? 45 : 25);
@@ -8051,12 +8572,12 @@ window.WildApp = window.WildApp || {};
         camPitch += (tPitch - camPitch) * k;
         camYaw = lerpAngle(camYaw, tYaw, k);
       } else if (!game.rodEquipped) {
-        const txP = isSanctuary() ? game.boat.x : game.player.x;
-        const tzP = isSanctuary() ? game.boat.z : game.player.z;
+        const txP = isSailingBoat() ? game.boat.x : game.player.x;
+        const tzP = isSailingBoat() ? game.boat.z : game.player.z;
         camTarget[0] += (txP - camTarget[0]) * k;
         camTarget[1] += ((game.player.y + 0.85) - camTarget[1]) * k;
         camTarget[2] += (tzP - camTarget[2]) * k;
-        const tgtD = isSanctuary() ? Math.max(9.5, Math.min(13.5, camDist)) : Math.max(7.2, Math.min(10.5, camDist));
+        const tgtD = isSailingBoat() ? Math.max(9.5, Math.min(13.5, camDist)) : Math.max(7.2, Math.min(10.5, camDist));
         camDist += (tgtD - camDist) * k * 0.3;
       } else if (game.camRestoreTimer > 0 && game.savedCam) {
         game.camRestoreTimer = Math.max(0, game.camRestoreTimer - dt);
@@ -8170,7 +8691,7 @@ window.WildApp = window.WildApp || {};
     const cp = getCameraPose(t, sx, sy);
     if (Audio.updateSpatialAmbience) {
       const bucketWeight = game.bucket.reduce((acc, c) => acc + (c.kg || 0.4), 0);
-      const inBoatAudio = isSanctuary() || (!isSanctuary() && game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80);
+      const inBoatAudio = isSailingBoat();
       Audio.updateSpatialAmbience({
         biome: game.biome,
         timePhase: getTimePhase(),
@@ -8340,6 +8861,15 @@ window.WildApp = window.WildApp || {};
       const liveOarMat = M.mul(liveBoatMat, M.rx(oarDip));
       drawMesh(meshes.boatOars, tex.wood, liveOarMat);
       drawMesh(meshes.boatLantern, tex.lantern, liveBoatMat, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.82 + 0.14 * lc.nightK, 0.74 - 0.12 * lc.nightK]);
+
+      // Boias da Passagem de Retorno -> Area 1.0
+      [[9.8, 13.8], [13.0, 13.8]].forEach(([bx, bz], bi) => {
+        const bBob = Math.sin(t * 2.5 + bi * 1.4) * 0.04;
+        const bMat = M.mul(M.tr(bx, 0.08 + bBob, bz), M.rz(Math.sin(t * 1.9 + bi) * 0.06));
+        drawMesh(meshes.passageBuoyWood, tex.wood, bMat);
+        const gPulse = 0.88 + 0.24 * Math.sin(t * 4.2 + bi);
+        drawMesh(meshes.passageBuoyGlow, tex.lantern, bMat, 1, 0, 0, [0, 0], [1.15 * gPulse, 0.92 * gPulse, 0.42]);
+      });
     } else {
       // 1b. Distant Horizon Mesas & Colossal Forgotten Monuments
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 40.0 : 54.0);
@@ -8360,11 +8890,42 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.bucket, tex.bucket, id);
       drawMesh(meshes.rust, tex.rust, id);
       drawMesh(meshes.lantern, tex.lantern, id);
-      const boatMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y + boatBob, BOAT_POS.z), M.mul(M.ry(0.06), M.mul(M.rx(boatPitch), M.rz(boatRoll))));
-      drawMesh(meshes.boatHull, tex.wood, boatMat);
-      drawMesh(meshes.boatTrim, tex.ancientBronze, boatMat);
-      drawMesh(meshes.boatOars, tex.wood, boatMat);
-      drawMesh(meshes.boatLantern, tex.lantern, boatMat, 1, 0, 0, [0, 0], [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK]);
+      if (game.canyonBoatMode) {
+        const sailRollC = boatRoll + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.032 : 0);
+        const sailPitchC = boatPitch - Math.min(0.055, game.boat.speed * 0.011);
+        const liveBoatMatC = M.mul(M.tr(game.boat.x, game.boat.y + boatBob, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitchC), M.rz(sailRollC))));
+        drawMesh(meshes.boatHull, tex.wood, liveBoatMatC);
+        drawMesh(meshes.boatTrim, tex.ancientBronze, liveBoatMatC);
+        const oarDipC = game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.14 : 0;
+        drawMesh(meshes.boatOars, tex.wood, M.mul(liveBoatMatC, M.rx(oarDipC)));
+        drawMesh(meshes.boatLantern, tex.lantern, liveBoatMatC, 1, 0, 0, [0, 0], [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK]);
+      } else if (!game.woodBoatRepaired) {
+        const brokenMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y - 0.05 + boatBob * 0.6, BOAT_POS.z), M.mul(M.ry(0.14), M.mul(M.rx(boatPitch + 0.06), M.rz(0.14 + boatRoll))));
+        drawMesh(meshes.boatBrokenHull, tex.wood, brokenMat, 1, 0, 0, [0, 0], [0.76, 0.72, 0.68]);
+      } else {
+        const boatMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y + boatBob, BOAT_POS.z), M.mul(M.ry(0.06), M.mul(M.rx(boatPitch), M.rz(boatRoll))));
+        drawMesh(meshes.boatHull, tex.wood, boatMat);
+        drawMesh(meshes.boatTrim, tex.ancientBronze, boatMat);
+        drawMesh(meshes.boatOars, tex.wood, boatMat);
+        drawMesh(meshes.boatLantern, tex.lantern, boatMat, 1, 0, 0, [0, 0], [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK]);
+      }
+      if (!game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
+        game.floatingPlanks.forEach((p, pi) => {
+          const pBob = Math.sin(t * 2.6 + (p.phase || pi)) * 0.032;
+          const pMat = M.mul(M.tr(p.x, 0.04 + pBob, p.z), M.mul(M.ry((p.rot || 0) + Math.sin(t * 0.7 + pi) * 0.12), M.rz(Math.sin(t * 2.1 + pi) * 0.08)));
+          drawMesh(meshes.floatingPlank, tex.wood, pMat, 1, 0, 0, [0, 0], [1.12, 0.96, 0.74]);
+        });
+      }
+      if (game.woodBoatRepaired) {
+        // Boias da Passagem Sul -> Area 1.1
+        [[-5.6, 8.65], [-2.8, 8.65]].forEach(([bx, bz], bi) => {
+          const bBob = Math.sin(t * 2.5 + bi * 1.4) * 0.04;
+          const bMat = M.mul(M.tr(bx, 0.08 + bBob, bz), M.rz(Math.sin(t * 1.9 + bi) * 0.06));
+          drawMesh(meshes.passageBuoyWood, tex.wood, bMat);
+          const gPulse = 0.88 + 0.24 * Math.sin(t * 4.2 + bi);
+          drawMesh(meshes.passageBuoyGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.38 * gPulse, 1.15 * gPulse, 1.25 * gPulse]);
+        });
+      }
       drawMesh(meshes.cacti, tex.cactus, id);
       drawMesh(meshes.trunks, tex.wood, id);
       drawMesh(meshes.leaves, tex.pine, id);
@@ -8546,10 +9107,12 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.robotGlow, tex.robotCore, roboMat, 1, 0, 0, [0, 0], coreTintR);
       drawMesh(meshes.robotScarf, tex.robotScarf, roboMat);
 
-      // Floating upgrade prompt icon above the robot
-      const iconY = ROBOT_POS.y + 2.08 + Math.sin(t * 3.4) * 0.07;
+      // Floating upgrade / quest (!) prompt icon above Ark
+      const arkBang = shouldShowArkBang();
+      const iconY = ROBOT_POS.y + (arkBang ? 2.22 : 2.08) + Math.sin(t * (arkBang ? 5.2 : 3.4)) * (arkBang ? 0.12 : 0.07);
       const iconYaw = Math.atan2(ex - ROBOT_POS.x, ez - ROBOT_POS.z);
-      drawMesh(meshes.shopIcon, tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.ry(iconYaw)), 1, 1);
+      const iconSc = arkBang ? (1.18 + Math.sin(t * 5.2) * 0.08) : 1.0;
+      drawMesh(meshes.shopIcon, arkBang ? tex.questBangIcon : tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.mul(M.ry(iconYaw), M.sc(iconSc, iconSc, 1))), 1, 1);
 
       if (isCartographerPresent()) {
         const cartTex = (Math.floor(t * 2.1) % 2 === 0) ? tex.cartographer0 : tex.cartographer1;
@@ -8572,15 +9135,14 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    const inSouthBoat = !isSanctuary() && game.player.x <= 0.92 && game.player.z >= 4.90 && game.player.z <= 5.80;
-    const inBoatNow = isSanctuary() || inSouthBoat;
+    const inBoatNow = isSailingBoat();
     const hPos = [game.player.x, game.player.y + (inBoatNow ? boatBob : 0), game.player.z], billA = Math.atan2(ex - hPos[0], ez - hPos[2]);
     const blinkCycle = (t % 3.6) > 3.45;
     let heroTex = blinkCycle ? tex.heroIdle2 : ((Math.floor(t * 2.4) % 2 === 0) ? tex.heroIdle0 : tex.heroIdle1);
     let poseKey = blinkCycle ? 'IDLE2' : ((Math.floor(t * 2.4) % 2 === 0) ? 'IDLE0' : 'IDLE1');
     let handOffset = -0.36, handHeight = 0.94;
     let qScaleX = 1.0, qScaleY = 1.0, qRoll = 0.0;
-    if (!isSanctuary() && !game.rodEquipped && game.player.moving) {
+    if (!inBoatNow && !game.rodEquipped && game.player.moving) {
       const wIdx = Math.floor((game.player.walkPhase / Math.PI) * 2) % 4;
       heroTex = [tex.heroWalk0, tex.heroWalk1, tex.heroWalk2, tex.heroWalk3][wIdx] || tex.heroWalk0;
       poseKey = ['WALK0', 'WALK1', 'WALK2', 'WALK3'][wIdx] || 'WALK0';
@@ -8657,7 +9219,7 @@ window.WildApp = window.WildApp || {};
     const tgtAimX = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.x : game.lure.x;
     const tgtAimZ = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.z : game.lure.z;
     const scrAimDot = (tgtAimX - hPos[0]) * Math.cos(billA) - (tgtAimZ - hPos[2]) * Math.sin(billA);
-    const rodFacing = isSanctuary() ? (scrAimDot > 0.15 ? -1 : 1) : 1;
+    const rodFacing = isSailingBoat() ? (scrAimDot > 0.15 ? -1 : 1) : 1;
     const heroScaleX = game.rodEquipped ? (game.state === 'SHOWCASE' ? 1 : rodFacing) : game.player.facing;
     if (!fpMode) {
       const heroRotSc = M.mul(M.ry(billA), M.mul(M.rz(qRoll), M.sc(heroScaleX * qScaleX, qScaleY, 1)));
@@ -9021,7 +9583,7 @@ window.WildApp = window.WildApp || {};
     };
     if (!fpMode && !inBoatNow) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
     if (showcaseGantryShadow) drawShadow(showcaseGantryShadow[0], showcaseGantryShadow[1], showcaseGantryShadow[2], showcaseGantryShadow[3], showcaseGantryShadow[4], 0.65);
-    drawShadow(isSanctuary() ? game.boat.x : BOAT_POS.x, 0.03, isSanctuary() ? game.boat.z : BOAT_POS.z, 1.35, 2.05, 0.55);
+    drawShadow(isSailingBoat() ? game.boat.x : BOAT_POS.x, 0.03, isSailingBoat() ? game.boat.z : BOAT_POS.z, 1.35, 2.05, 0.55);
     if (!isSanctuary()) {
       drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
       if (isCartographerPresent()) drawShadow(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.035, CARTOGRAPHER_POS.z, 1.05, 0.72, 0.72);
@@ -9239,8 +9801,8 @@ window.WildApp = window.WildApp || {};
     if (!game.titleScreen && game.rodEquipped && canFishHere() && (game.state === 'IDLE' || game.state === 'CHARGING')) {
       const reachR = game.equippedRod.maxDist;
       const arcTint = game.aim.outOfRange ? [1.0, 0.35, 0.35] : [0.95, 0.82, 0.42];
-      if (isSanctuary()) {
-        const cb = BIOMES.sunken_bell.clampBounds;
+      if (isSailingBoat()) {
+        const cb = getBiomeCfg().clampBounds;
         for (let ai = 0; ai < 24; ai++) {
           const ang = (ai / 24) * Math.PI * 2;
           const ax = game.boat.x + Math.cos(ang) * reachR;
@@ -9261,19 +9823,42 @@ window.WildApp = window.WildApp || {};
       }
       const nearLever = !isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.aim.x - LEVER_POS.x, game.aim.z - LEVER_POS.z) < 1.25;
       const nearBellChime = isSanctuary() && Math.hypot(game.aim.x - BELL_CHIME_POS.x, game.aim.z - BELL_CHIME_POS.z) < 1.75;
+      const nearPlank = !game.aim.outOfRange && Boolean(getFloatingPlankAt(game.aim.x, game.aim.z));
       const nearEcho = !game.aim.outOfRange && Boolean(getEchoAt(game.aim.x, game.aim.z));
       let tint = game.aim.outOfRange
         ? [1.0, 0.24, 0.28]
-        : (nearEcho
-          ? [0.95, 0.65, 1.0]
-          : ((nearLever || nearBellChime) ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15]));
-      let ringScale = game.aim.outOfRange ? 0.85 : (((nearLever || nearBellChime || nearEcho) ? 1.16 : 0.92) + Math.sin(t * 5) * 0.06);
+        : (nearPlank
+          ? [1.0, 0.78, 0.25]
+          : (nearEcho
+            ? [0.95, 0.65, 1.0]
+            : ((nearLever || nearBellChime) ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15])));
+      let ringScale = game.aim.outOfRange ? 0.85 : (((nearLever || nearBellChime || nearEcho || nearPlank) ? 1.16 : 0.92) + Math.sin(t * 5) * 0.06);
       if (game.state === 'CHARGING') {
         const z = getCastZone();
         if (z === 'GREEN') { tint = [0.15, 0.98, 0.38]; ringScale = 1.08 + Math.sin(t * 10) * 0.08; }
         else if (z === 'RED') { tint = [1.0, 0.22, 0.22]; ringScale = 0.85; }
       }
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(game.aim.x, 0.08, game.aim.z), M.mul(M.rx(-Math.PI / 2), M.sc(ringScale, ringScale, 1))), 0.95, 0, 0, [0, 0], tint);
+    }
+
+    // Tábuas flutuantes: anéis dourados sutis para fácil localização a partir do píer
+    if (!isSanctuary() && !game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
+      game.floatingPlanks.forEach((p, pi) => {
+        const pSc = 0.95 + Math.sin(t * 3.4 + pi) * 0.10;
+        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(p.x, 0.062, p.z), M.mul(M.rx(-Math.PI / 2), M.sc(pSc, pSc, 1))), 0.62, 0, 0, [0, 0], [1.0, 0.78, 0.28]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, p.x, 0.24 + Math.sin(t * 3.0 + pi) * 0.05, p.z, 0.82, 0.82, 0.26, [1.0, 0.82, 0.35]);
+      });
+    }
+
+    // Marcadores luminosos das Passagens Náuticas (Área 1.0 <-> Área 1.1)
+    if (!isSanctuary() && game.woodBoatRepaired) {
+      const pSc = 1.95 + Math.sin(t * 2.8) * 0.14;
+      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(CANYON_SOUTH_PASSAGE.x, 0.064, CANYON_SOUTH_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.55), M.sc(pSc, pSc, 1)))), 0.52, 0, 0, [0, 0], [0.28, 0.96, 1.0]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, CANYON_SOUTH_PASSAGE.x, 0.42, CANYON_SOUTH_PASSAGE.z, 2.4, 1.6, 0.24 + 0.08 * Math.sin(t * 3.5), [0.35, 0.95, 1.0]);
+    } else if (isSanctuary()) {
+      const rSc = 2.05 + Math.sin(t * 2.8) * 0.14;
+      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(SANCTUARY_RETURN_PASSAGE.x, 0.064, SANCTUARY_RETURN_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 0.55), M.sc(rSc, rSc, 1)))), 0.56, 0, 0, [0, 0], [1.0, 0.82, 0.32]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, SANCTUARY_RETURN_PASSAGE.x, 0.44, SANCTUARY_RETURN_PASSAGE.z, 2.5, 1.7, 0.26 + 0.08 * Math.sin(t * 3.5), [1.0, 0.84, 0.36]);
     }
 
     if (game.hotspot.active) {
@@ -9373,8 +9958,12 @@ window.WildApp = window.WildApp || {};
     TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, SPECIES_ECOLOGY,
     BIOMES, SANCTUARY_DOCK_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
+    ENTRANCE_POS, BOAT_DOCK_SIDE, CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE,
     CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, SHIPYARD_POS,
-    WORLD_ROADMAP, PAST_FRAGMENTS,
+    WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, WOOD_PLANKS_NEEDED,
+    isSailingBoat, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked,
+    shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt,
+    awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal,
     isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete,
     getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, deliverPastFragments, triggerTurbineTest, openShipyardModal,
     pressAction, releaseAction, triggerTech, acquireFishFocus, getSpeciesBehavior,
@@ -9396,6 +9985,7 @@ window.WildApp = window.WildApp || {};
   };
 
   loadProgress();
+  ensureFloatingPlanks();
   if (Audio.getVolumes) {
     const av = Audio.getVolumes();
     const btnAudioEl = document.getElementById('btnAudio');

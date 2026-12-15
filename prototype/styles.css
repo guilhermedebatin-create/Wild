@@ -2794,4 +2794,98 @@ button {
   }
 }
 
+/* Progressão Sequencial, Lotes de Pistas (3+3+3+1) & Reparo do Barco de Madeira */
+.rod-card-locked {
+  opacity: 0.70;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  background: rgba(10, 16, 30, 0.72) !important;
+}
+
+.rod-lock-note {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.aim-zone-plank {
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.94), rgba(161, 98, 7, 0.92)) !important;
+  border-color: rgba(253, 224, 71, 0.88) !important;
+  color: #fef9c3 !important;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.42);
+}
+
+.wood-repair-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, rgba(69, 26, 3, 0.85), rgba(30, 41, 59, 0.90));
+  border: 1px solid rgba(251, 191, 36, 0.62);
+  font-size: 11.5px;
+  color: #fef3c7;
+}
+
+.clue-pack-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(192, 132, 252, 0.36);
+}
+
+.clue-pack-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #e9d5ff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.clue-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.clue-pack-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(12, 20, 40, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  font-size: 10.5px;
+}
+
+.clue-pack-card.is-owned {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(6, 78, 59, 0.25);
+}
+
+.clue-pack-card.is-next {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: rgba(66, 32, 6, 0.42);
+}
+
+.clue-pack-card.is-locked {
+  opacity: 0.65;
+}
+
+@media (max-width: 720px) {
+  .clue-pack-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
 

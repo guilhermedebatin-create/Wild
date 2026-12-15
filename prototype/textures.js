@@ -1920,6 +1920,18 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#22f7e0'; g.fillRect(7, 11, 2, 4); g.fillRect(23, 11, 2, 4);
     }, false);
 
+    const questBangIcon = makeTex(32, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      // Warm glowing golden diamond-badge with bold RPG "!"
+      g.fillStyle = '#0f172a'; g.fillRect(7, 2, 18, 22); g.fillRect(12, 24, 8, 6);
+      g.fillStyle = '#f59e0b'; g.fillRect(8, 3, 16, 20); g.fillRect(13, 24, 6, 4);
+      g.fillStyle = '#1e1b4b'; g.fillRect(10, 5, 12, 16);
+      // Crisp bright yellow "!" stem and dot
+      g.fillStyle = '#fef08a'; g.fillRect(14, 6, 4, 9);
+      g.fillStyle = '#fde047'; g.fillRect(14, 17, 4, 3);
+      g.fillStyle = '#ffffff'; g.fillRect(15, 7, 2, 4);
+    }, false);
+
     const rods = {
       bamboo: makeRodAssets('bamboo'),
       filgaia: makeRodAssets('filgaia'),
@@ -1980,7 +1992,7 @@ window.WildApp = window.WildApp || {};
       tent, tentDark, stone,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),
-      robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, walkRing,
+      robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,
       sun, moon, cloud, star, shadow, glowOrb,
       ruinStone, ancientBronze, vaultAbyss
     };
