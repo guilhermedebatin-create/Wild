@@ -22,6 +22,8 @@ window.WildApp = window.WildApp || {};
   const RUIN_CLUE_POS = { x: -14.3, y: 1.15, z: 10.4 };
   const BELL_CHIME_POS = { x: -9.5, y: 0.85, z: -4.75 };
   const WATERFALL_POS = { x: -2.2, y: 0.08, z: -9.15 };
+  const SHIPYARD_POS = { x: 6.15, y: 1.31, z: -3.25 };
+  const SHIPYARD_YAW = 1.24;
 
   function initGameAudio() {
     Audio.initAudio(() => getTimePhase(), () => game.biome);
@@ -440,6 +442,125 @@ window.WildApp = window.WildApp || {};
     return { x: Math.min(-0.05, game.player.x - 1.2), z: game.player.z };
   }
 
+  const WORLD_ROADMAP = {
+    world1: {
+      id: 'filgaia_desert',
+      title: 'Mundo 1 • Deserto de Filgaia',
+      areas: ['canyon', 'sunken_bell']
+    },
+    world2: {
+      id: 'celestial_grotto',
+      title: 'Mundo 2 • Gruta Celestial',
+      status: 'UPCOMING',
+      requiredArtifact: 'Barco Escalador de Cachoeira (2 Turbinas)',
+      concept: 'Caverna cristalina com lago interno, fábrica abandonada de mineração/processamento de cristais e um redemoinho inacessível reservado para a passagem à Fase 3.'
+    }
+  };
+
+  // 10 Fragmentos do Passado: 8 de Pesca ("Ecos do Passado") + 2 de Exploração no cenário
+  const PAST_FRAGMENTS = [
+    {
+      id: 'frag_keel', stage: 1, icon: '🪵', mode: 'fish',
+      name: 'Quilha de Cedro Fóssil',
+      partLabel: 'Peça 1 • Quilha & Cavernas de Madeira',
+      biome: 'canyon', phases: null, weather: null,
+      spot: { x: -2.1, z: -1.8 },
+      regionLabel: 'Cânion • Margem Norte do Píer',
+      clue: 'Pesque no Eco do Passado nas águas rasas logo ao norte do píer (qualquer horário).',
+      lore: 'Madeira petrificada das antigas barcaças de Filgaia — flexível o bastante para aguentar quedas d\'água.'
+    },
+    {
+      id: 'frag_hull', stage: 2, icon: '🛶', mode: 'fish',
+      name: 'Tábuas de Casco Reforçado',
+      partLabel: 'Peça 2 • Casco de Madeira Curvada',
+      biome: 'canyon', phases: null, weather: null,
+      spot: { x: -3.1, z: 2.0 },
+      regionLabel: 'Cânion • Fundo Rochoso do Píer',
+      clue: 'Pesque no Eco do Passado próximo ao fundo rochoso ao sul do píer (qualquer horário).',
+      lore: 'Pranchas encaixadas a calor com resina mineral que impede infiltrações em alta velocidade.'
+    },
+    {
+      id: 'frag_prow', stage: 3, icon: '🛡️', mode: 'fish',
+      name: 'Bico de Proa em Bronze',
+      partLabel: 'Peça 3 • Proa Corta-Correnteza (Marco 3/10)',
+      biome: 'canyon', phases: ['DAWN'], weather: null,
+      spot: { x: -5.6, z: -5.8 },
+      regionLabel: 'Cânion • Corredeiras (Amanhecer)',
+      clue: 'Pesque no Eco que desperta nas corredeiras ao Amanhecer (use a Fogueira p/ trocar o horário).',
+      lore: 'Cunha de bronze antigo projetada para fender a espuma pesada da cachoeira.'
+    },
+    {
+      id: 'frag_helm', stage: 4, icon: '☸️', mode: 'fish',
+      name: 'Bancada & Leme Articulado',
+      partLabel: 'Peça 4 • Bancos, Timão & Leme',
+      biome: 'canyon', phases: ['DAY', 'DUSK'], weather: null,
+      spot: { x: -8.2, z: 0.4 },
+      regionLabel: 'Cânion • Canal Central (Dia / Entardecer)',
+      clue: 'Pesque no Eco nas águas abertas a oeste do píer durante o Dia ou Entardecer.',
+      lore: 'Sistema de direção com engrenagens compensadas para manter o rumo na subida vertical.'
+    },
+    {
+      id: 'frag_turb_l', stage: 5, icon: '⚙️', mode: 'explore',
+      name: 'Arcabouço da Turbina Bombordo',
+      partLabel: 'Peça 5 • 1ª Turbina Metálica (Esquerda)',
+      biome: 'canyon', phases: null, weather: null,
+      spot: { x: 2.35, y: 0.54, z: -4.65 },
+      regionLabel: 'Cânion • Mirante Norte (Exploração)',
+      clue: 'Guarde a vara [Q], caminhe até o Mirante Norte (perto da vista da cachoeira) e colete a relíquia brilhante.',
+      lore: 'Carcaça cilíndrica de ferro antigo deixada pelos exploradores que tentaram alcançar a Gruta Celestial.'
+    },
+    {
+      id: 'frag_turb_r', stage: 6, icon: '🔩', mode: 'fish',
+      name: 'Arcabouço da Turbina Boreste',
+      partLabel: 'Peça 6 • 2ª Turbina Metálica (Marco 6/10)',
+      biome: 'canyon', phases: ['NIGHT'], weather: ['RAIN', 'ETHER_RAIN'],
+      spot: { x: -10.8, z: -1.8 },
+      regionLabel: 'Cânion • Abismo das Ruínas (Noite ou Chuva)',
+      clue: 'Pesque no Eco sobre o Abismo das Ruínas à Noite ou durante Chuva / Chuva de Éter.',
+      lore: 'Turbina gêmea selada para suportar pressão dupla — junto à primeira, equilibra o empuxo.'
+    },
+    {
+      id: 'frag_rotors', stage: 7, icon: '🌀', mode: 'fish',
+      name: 'Rotores de Liga Antiga',
+      partLabel: 'Peça 7 • Hélices Giratórias das 2 Turbinas',
+      biome: 'sunken_bell', phases: null, weather: null,
+      spot: { x: 5.4, z: -6.6 },
+      regionLabel: 'Santuário • Arco de Pedra Leste',
+      clue: 'Navegue até o Santuário do Sino Afogado e pesque no Eco diante do Arco de Pedra Leste.',
+      lore: 'Pás metálicas balanceadas com precisão milimétrica que cortam tanto água quanto vapor.'
+    },
+    {
+      id: 'frag_boiler', stage: 8, icon: '🛢️', mode: 'explore',
+      name: 'Caldeira & Dutos de Pressão',
+      partLabel: 'Peça 8 • Caldeira Central & Dutos de Cobre',
+      biome: 'sunken_bell', phases: null, weather: null,
+      spot: { x: 5.5, y: 0.42, z: -10.6 },
+      regionLabel: 'Santuário • Sob o Arco Leste (Exploração)',
+      clue: 'Navegue de barco até debaixo do Arco de Pedra Leste no Santuário e recolha a relíquia cintilante.',
+      lore: 'Reservatório de cobre e ferro que distribui pressão uniforme para ambas as turbinas metálicas.'
+    },
+    {
+      id: 'frag_fins', stage: 9, icon: '💠', mode: 'fish',
+      name: 'Estabilizadores & Farol de Proa',
+      partLabel: 'Peça 9 • Aletas de Subida & Farol Âmbar',
+      biome: 'sunken_bell', phases: ['DUSK', 'NIGHT'], weather: null,
+      spot: { x: -5.6, z: -7.2 },
+      regionLabel: 'Santuário • Torre do Sino (Entardecer / Noite)',
+      clue: 'Pesque no Eco nas águas próximas à Torre do Sino Afogado ao Entardecer ou à Noite.',
+      lore: 'Aletas hidrodinâmicas e farol de cristal âmbar indispensáveis para cavernas escuras.'
+    },
+    {
+      id: 'frag_core', stage: 10, icon: '✨', mode: 'fish',
+      name: 'Núcleo de Éter da Cachoeira',
+      partLabel: 'Peça 10 • Núcleo de Éter (Barco Completo!)',
+      biome: 'canyon', phases: ['DUSK', 'NIGHT'], weather: ['ETHER_RAIN'],
+      spot: { x: -6.2, z: -6.5 },
+      regionLabel: 'Cânion • Poço da Cachoeira (Entardecer / Noite / Éter)',
+      clue: 'Pesque no Eco lendário próximo à base da Cachoeira ao Entardecer, à Noite ou sob Chuva de Éter.',
+      lore: 'Coração azul-dourado que acorda as duas turbinas metálicas com potência para escalar a cachoeira rumo à Gruta Celestial.'
+    }
+  ];
+
   const game = {
     biome: 'canyon',
     boat: {
@@ -469,6 +590,9 @@ window.WildApp = window.WildApp || {};
     titleScreen: true, titleTimer: 0, titleFadePhase: 'IDLE', titleFadeT: 0, titleSavedNight: false,
     perfectCast: false,
     inHotspot: false,
+    inEchoId: null,
+    pastFragments: { found: [], installed: [], lastDeliveredId: null },
+    shipyardFocus: { active: false, timer: 0, total: 0, isFinal: false, revTimer: 0, rotorAngle: 0, popTimer: 0, popStage: 0, sparkTimer: 0 },
     hotspot: { active: false, x: -3.4, z: 0.6, timer: 12, pulseTimer: 0 },
     legendary: { cooldown: 11 + Math.random() * 8, rippleTimer: 0 },
     respawnTimer: 0,
@@ -1197,6 +1321,11 @@ window.WildApp = window.WildApp || {};
         equippedLureId: game.equippedLure.id,
         golemAwakened: game.golemEvent.phase === 'AWAKENED',
         campaign: { ...game.campaign },
+        pastFragments: {
+          found: [...game.pastFragments.found],
+          installed: [...game.pastFragments.installed],
+          lastDeliveredId: game.pastFragments.lastDeliveredId || null
+        },
         biome: game.biome,
         boatX: game.boat.x,
         boatZ: game.boat.z,
@@ -1272,6 +1401,20 @@ window.WildApp = window.WildApp || {};
         Object.keys(game.campaign).forEach(k => {
           if (typeof data.campaign[k] === 'boolean') game.campaign[k] = data.campaign[k];
         });
+      }
+      if (data.pastFragments && typeof data.pastFragments === 'object') {
+        const validIds = new Set(PAST_FRAGMENTS.map(f => f.id));
+        const inst = Array.isArray(data.pastFragments.installed)
+          ? Array.from(new Set(data.pastFragments.installed.filter(id => validIds.has(id))))
+          : [];
+        const fnd = Array.isArray(data.pastFragments.found)
+          ? Array.from(new Set([...inst, ...data.pastFragments.found.filter(id => validIds.has(id))]))
+          : [...inst];
+        game.pastFragments = {
+          found: fnd,
+          installed: inst,
+          lastDeliveredId: validIds.has(data.pastFragments.lastDeliveredId) ? data.pastFragments.lastDeliveredId : null
+        };
       }
       if (game.storyStep >= 7) game.campaign.sonarCalibrated = true;
       if (game.storyStep >= 10) game.campaign.chronicleDone = true;
@@ -1363,6 +1506,9 @@ window.WildApp = window.WildApp || {};
       vesperMet: false, ruinSteleRead: false, amberClueFound: false, c9AmberCaught: false,
       bellRung: false, c10SovereignCaught: false, chronicleDone: false
     };
+    game.pastFragments = { found: [], installed: [], lastDeliveredId: null };
+    game.inEchoId = null;
+    game.shipyardFocus = { active: false, timer: 0, total: 0, isFinal: false, revTimer: 0, rotorAngle: 0, popTimer: 0, popStage: 0, sparkTimer: 0 };
     game.legendary = { cooldown: 11 + Math.random() * 8, rippleTimer: 0 };
     game.waterSigns = [];
     game.waterSignT = 0;
@@ -1373,6 +1519,203 @@ window.WildApp = window.WildApp || {};
     updateHUD();
     closeModal();
     showBanner('🗑️ Progresso reiniciado!', 1.5);
+  }
+
+  // --- Fragmentos do Passado & Estaleiro do Ark (Barco com 2 Turbinas) ---
+  function isFragmentFound(id) {
+    return game.pastFragments.found.includes(id);
+  }
+  function isFragmentInstalled(id) {
+    return game.pastFragments.installed.includes(id);
+  }
+  function getInstalledBoatStage() {
+    return game.pastFragments.installed.length;
+  }
+  function getCarriedFragments() {
+    return PAST_FRAGMENTS.filter(f => isFragmentFound(f.id) && !isFragmentInstalled(f.id));
+  }
+  function isTurbineBoatComplete() {
+    return getInstalledBoatStage() >= PAST_FRAGMENTS.length;
+  }
+  function getEchoDetectRadius() {
+    return getInstalledBoatStage() >= 3 ? 2.15 : 1.75;
+  }
+  function isFragmentConditionMet(frag) {
+    if (!frag || frag.biome !== game.biome) return false;
+    if (isFragmentFound(frag.id)) return false;
+    if (!frag.phases && !frag.weather) return true;
+    const ph = getTimePhase();
+    const w = game.weather ? game.weather.type : 'CLEAR';
+    const phOk = frag.phases ? frag.phases.includes(ph) : false;
+    const wOk = frag.weather ? frag.weather.includes(w) : false;
+    return phOk || wOk;
+  }
+  function getActiveWaterEchoes() {
+    return PAST_FRAGMENTS.filter(f => f.mode === 'fish' && isFragmentConditionMet(f));
+  }
+  function getActiveExploreRelics() {
+    return PAST_FRAGMENTS.filter(f => f.mode === 'explore' && f.biome === game.biome && !isFragmentFound(f.id));
+  }
+  function getEchoAt(x, z) {
+    const r = getEchoDetectRadius();
+    const list = getActiveWaterEchoes();
+    let best = null, bestD = r;
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      const d = Math.hypot(x - f.spot.x, z - f.spot.z);
+      if (d <= bestD) { bestD = d; best = f; }
+    }
+    return best;
+  }
+  function collectPastFragment(fragId, source = 'fish') {
+    const frag = PAST_FRAGMENTS.find(f => f.id === fragId);
+    if (!frag || isFragmentFound(frag.id)) return null;
+    game.pastFragments.found.push(frag.id);
+    if (Audio.playFragmentFound) Audio.playFragmentFound();
+    else Audio.playClueChime();
+    flashVignette('#c084fc', 0.42);
+    triggerImpactFlash('gold', 0.40);
+    const sx = source === 'explore' ? frag.spot.x : game.lure.x;
+    const sy = source === 'explore' ? (frag.spot.y || 0.6) + 0.4 : 0.25;
+    const sz = source === 'explore' ? frag.spot.z : game.lure.z;
+    spawnSplashBurst(sx, sy, sz, 16, [0.95, 0.78, 1.0], 2.9, 'star');
+    spawnSplashBurst(sx, sy + 0.15, sz, 10, [1.0, 0.88, 0.30], 2.4, 'star');
+    const carryCnt = getCarriedFragments().length;
+    showBanner(`🏺 FRAGMENTO DO PASSADO: ${frag.icon} ${frag.name}! Leve ao Ark (${carryCnt} na bolsa)`, 3.2);
+    saveProgress();
+    updateHUD();
+    return frag;
+  }
+  function startShipyardFocus(durationSec = 2.6, isFinal = false, revSec = 0) {
+    if (!game.savedCam && !isSanctuary()) {
+      game.savedCam = { yaw: camYaw, pitch: camPitch, dist: camDist, target: [...camTarget] };
+    }
+    game.shipyardFocus.active = true;
+    game.shipyardFocus.timer = durationSec;
+    game.shipyardFocus.total = durationSec;
+    game.shipyardFocus.isFinal = isFinal;
+    if (revSec > 0) game.shipyardFocus.revTimer = Math.max(game.shipyardFocus.revTimer, revSec);
+  }
+  function deliverPastFragments(silentCam = false) {
+    const carried = getCarriedFragments();
+    if (!carried.length) return { delivered: [], stage: getInstalledBoatStage(), isFinal: false };
+    const prevStage = getInstalledBoatStage();
+    carried.forEach(f => {
+      if (!isFragmentInstalled(f.id)) game.pastFragments.installed.push(f.id);
+      game.pastFragments.lastDeliveredId = f.id;
+    });
+    const newStage = getInstalledBoatStage();
+    const isFinal = newStage >= PAST_FRAGMENTS.length;
+    const hitM3 = prevStage < 3 && newStage >= 3;
+    const hitM6 = prevStage < 6 && newStage >= 6;
+    const xpReward = carried.length * 45 + (isFinal ? 250 : 0);
+    grantXp(xpReward, 'shipyard');
+
+    initGameAudio();
+    if (Audio.playBoatAssemble) Audio.playBoatAssemble(newStage, isFinal);
+    else Audio.playUpgradeBuy();
+    Audio.playRobotTalk();
+    game.robotAnim.cheerT = isFinal ? 2.8 : 1.8;
+    game.shipyardFocus.popTimer = 1.25;
+    game.shipyardFocus.popStage = newStage;
+    if (hitM6) game.shipyardFocus.revTimer = Math.max(game.shipyardFocus.revTimer, 1.8);
+    if (isFinal) game.shipyardFocus.revTimer = 3.8;
+
+    flashVignette(isFinal ? '#facc15' : '#38bdf8', isFinal ? 0.55 : 0.36);
+    triggerImpactFlash(isFinal ? 'gold' : 'cyan', isFinal ? 0.65 : 0.35);
+    spawnSplashBurst(SHIPYARD_POS.x, SHIPYARD_POS.y + 0.85, SHIPYARD_POS.z, isFinal ? 26 : 16, [1.0, 0.86, 0.32], 3.2, 'star');
+    spawnSplashBurst(SHIPYARD_POS.x, SHIPYARD_POS.y + 0.70, SHIPYARD_POS.z, 12, [0.35, 0.96, 1.0], 2.5, 'star');
+    spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 10, [1.0, 0.90, 0.38], 2.3, 'star');
+
+    let msg = `🔧 Ark instalou ${carried.length} peça${carried.length > 1 ? 's' : ''} no Barco Turbina (${newStage}/10)!`;
+    if (isFinal) {
+      msg = '🚀 BARCO ESCALADOR DE CACHOEIRA 10/10 COMPLETO! As 2 turbinas estão prontas para a Gruta Celestial!';
+    } else if (hitM6) {
+      msg = `⚡ Marco 6/10! 2ª Turbina instalada + Oficina iluminada & ignição-teste (${newStage}/10)!`;
+    } else if (hitM3) {
+      msg = `📡 Marco 3/10! Proa reforçada + Radar de Ecos calibrado na água (${newStage}/10)!`;
+    }
+    showBanner(msg, isFinal ? 4.2 : 2.8);
+    saveProgress();
+    updateHUD();
+
+    if (!silentCam && !isSanctuary()) {
+      closeModal();
+      startShipyardFocus(isFinal ? 3.6 : 2.3, isFinal, isFinal ? 3.6 : (hitM6 ? 1.8 : 0));
+    }
+    return { delivered: carried.map(c => c.id), stage: newStage, isFinal };
+  }
+  function triggerTurbineTest(withCam = true) {
+    const st = getInstalledBoatStage();
+    if (st < 6) {
+      Audio.playErrorBeep();
+      showBanner('⚙️ Instale ao menos 6 peças (as 2 turbinas) para testar a ignição!', 1.8);
+      return false;
+    }
+    initGameAudio();
+    const isFull = st >= PAST_FRAGMENTS.length;
+    if (Audio.playTurbineRev) Audio.playTurbineRev(isFull ? 1.15 : 0.65);
+    Audio.playRobotReaction('cheer');
+    game.robotAnim.cheerT = 1.6;
+    game.shipyardFocus.revTimer = isFull ? 3.2 : 1.9;
+    game.shakeTimer = isFull ? 0.42 : 0.20;
+    game.shakePower = isFull ? 0.09 : 0.04;
+    spawnSplashBurst(SHIPYARD_POS.x, SHIPYARD_POS.y + 0.72, SHIPYARD_POS.z, 18, [0.42, 0.96, 1.0], 3.1, 'star');
+    showBanner(
+      isFull
+        ? '🔥 TURBINAS DUPLAS EM POTÊNCIA MÁXIMA! Barco pronto para escalar a cachoeira rumo à Gruta Celestial!'
+        : `⚡ Ignição-teste do estaleiro (${st}/10)! Faltam ${10 - st} peça(s) para potência total.`,
+      2.6
+    );
+    if (withCam && !isSanctuary()) {
+      closeModal();
+      startShipyardFocus(isFull ? 3.0 : 2.0, isFull, isFull ? 3.0 : 1.9);
+    }
+    return true;
+  }
+  function buildBoatBlueprintSvg(stageCount) {
+    const on = idx => stageCount >= idx;
+    const stStyle = (idx, fillOn, strokeOn) => on(idx)
+      ? `fill="${fillOn}" stroke="${strokeOn}" stroke-width="1.6"`
+      : `fill="rgba(15,23,42,0.45)" stroke="rgba(148,163,184,0.42)" stroke-width="1.2" stroke-dasharray="3 2"`;
+    return `<svg class="boat-blueprint-svg" viewBox="0 0 180 116" xmlns="http://www.w3.org/2000/svg">
+      <!-- Grid lines -->
+      <line x1="12" y1="58" x2="168" y2="58" stroke="rgba(56,189,248,0.16)" stroke-dasharray="3 3"/>
+      <line x1="90" y1="8" x2="90" y2="108" stroke="rgba(56,189,248,0.16)" stroke-dasharray="3 3"/>
+      <!-- Stage 9: Climbing Stabilizer Fins -->
+      <polygon points="108,33 130,22 135,34 114,40" ${stStyle(9, '#d97706', '#fde047')}/>
+      <polygon points="108,83 130,94 135,82 114,76" ${stStyle(9, '#d97706', '#fde047')}/>
+      <!-- Stage 5: Port Metallic Turbine -->
+      <rect x="44" y="12" width="46" height="17" rx="4" ${stStyle(5, '#64748b', '#e2e8f0')}/>
+      <!-- Stage 6: Starboard Metallic Turbine -->
+      <rect x="44" y="87" width="46" height="17" rx="4" ${stStyle(6, '#64748b', '#e2e8f0')}/>
+      <!-- Stage 7: Twin Spinning Rotors -->
+      <line x1="40" y1="15" x2="40" y2="26" ${stStyle(7, 'none', '#38bdf8')}/>
+      <line x1="40" y1="90" x2="40" y2="101" ${stStyle(7, 'none', '#38bdf8')}/>
+      <circle cx="88" cy="20.5" r="4" ${stStyle(7, '#38bdf8', '#e0f2fe')}/>
+      <circle cx="88" cy="95.5" r="4" ${stStyle(7, '#38bdf8', '#e0f2fe')}/>
+      <!-- Stage 2: Wooden Curved Hull -->
+      <path d="M 38 35 L 116 35 Q 146 37 160 58 Q 146 79 116 81 L 38 81 Z" ${stStyle(2, '#92400e', '#fbbf24')}/>
+      <!-- Stage 1: Fossil Cedar Keel -->
+      <rect x="44" y="54" width="102" height="8" rx="3" ${stStyle(1, '#b45309', '#fde68a')}/>
+      <!-- Stage 3: Bronze Waterfall Prow -->
+      <polygon points="140,42 167,58 140,74 147,58" ${stStyle(3, '#d97706', '#fef08a')}/>
+      <!-- Stage 4: Helm & Rudder -->
+      <rect x="24" y="53" width="14" height="10" rx="2" ${stStyle(4, '#b45309', '#facc15')}/>
+      <circle cx="118" cy="58" r="8" ${stStyle(4, '#78350f', '#fde047')}/>
+      <!-- Stage 8: Boiler & Copper Pipes -->
+      <line x1="67" y1="29" x2="67" y2="87" ${stStyle(8, 'none', '#f59e0b')}/>
+      <circle cx="67" cy="58" r="13" ${stStyle(8, '#475569', '#fbbf24')}/>
+      <!-- Stage 9: Amber Headlamp -->
+      <circle cx="163" cy="58" r="4" ${stStyle(9, '#fde047', '#ffffff')}/>
+      <!-- Stage 10: Aether Core & Twin Thruster Glow -->
+      <polygon points="67,49 75,58 67,67 59,58" ${stStyle(10, '#22d3ee', '#fef08a')}/>
+      <polygon points="43,15 31,20.5 43,26" ${stStyle(10, '#38bdf8', '#fef08a')}/>
+      <polygon points="43,90 31,95.5 43,101" ${stStyle(10, '#38bdf8', '#fef08a')}/>
+    </svg>`;
+  }
+  function openShipyardModal() {
+    openRobotShop('boat', false);
   }
 
   function isCartographerPresent() {
@@ -2646,21 +2989,33 @@ window.WildApp = window.WildApp || {};
       if (dDock <= 4.35) candsS.push({ id: 'expedition_dock', score: dDock });
       if (dBellTower <= 6.4 || dBellChime <= 3.6) candsS.push({ id: 'bell_chime', score: Math.min(dBellChime, dBellTower - 2.0) });
       if (dStele <= 5.4) candsS.push({ id: 'ruin_stele', score: dStele - 0.1 });
+      const sancRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_boiler');
+      if (sancRelic && !isFragmentFound(sancRelic.id)) {
+        const dRelS = Math.hypot(game.boat.x - sancRelic.spot.x, game.boat.z - sancRelic.spot.z);
+        if (dRelS <= 4.6) candsS.push({ id: 'relic_sanctuary', score: dRelS - 0.85 });
+      }
       if (!candsS.length) return null;
       candsS.sort((a, b) => a.score - b.score);
       return candsS[0].id;
     }
     const dRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
+    const dShipyard = Math.hypot(game.player.x - SHIPYARD_POS.x, game.player.z - SHIPYARD_POS.z);
     const dCarto = isCartographerPresent() ? Math.hypot(game.player.x - CARTOGRAPHER_POS.x, game.player.z - CARTOGRAPHER_POS.z) : 999;
     const dFire = Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z);
     const dTrophy = Math.hypot(game.player.x - TROPHY_POS.x, game.player.z - TROPHY_POS.z);
     const dBoat = Math.hypot(game.player.x - BOAT_POS.x, game.player.z - BOAT_POS.z);
     const cands = [];
     if (dRobot < 2.9) cands.push({ id: 'robot', score: dRobot - 0.3 });
+    if (dShipyard < 2.75) cands.push({ id: 'shipyard', score: dShipyard - 0.25 });
     if (dCarto < 2.5) cands.push({ id: 'cartographer', score: dCarto - 0.25 });
     if (dFire < 2.6) cands.push({ id: 'campfire', score: dFire });
     if (dTrophy < 2.25) cands.push({ id: 'trophy', score: dTrophy - 0.15 });
     if (dBoat < 1.95) cands.push({ id: 'boat', score: dBoat - 0.10 });
+    const canyonRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_turb_l');
+    if (canyonRelic && !isFragmentFound(canyonRelic.id)) {
+      const dRelC = Math.hypot(game.player.x - canyonRelic.spot.x, game.player.z - canyonRelic.spot.z);
+      if (dRelC < 2.35) cands.push({ id: 'relic_canyon', score: dRelC - 0.9 });
+    }
     if (!cands.length) return null;
     cands.sort((a, b) => a.score - b.score);
     return cands[0].id;
@@ -2677,6 +3032,10 @@ window.WildApp = window.WildApp || {};
     const pz = isSanctuary() ? game.boat.z : game.player.z;
     if (Math.hypot(x - px, z - pz) > game.equippedRod.maxDist + 0.04) {
       return { text: `⛔ Fora do alcance (${game.equippedRod.short}: ${game.equippedRod.maxDist}m) — melhore a vara!`, cls: 'aim-zone-oos' };
+    }
+    const echoHit = getEchoAt(x, z);
+    if (echoHit) {
+      return { text: `✨ Eco do Passado — Fragmento: ${echoHit.icon} ${echoHit.name}`, cls: 'aim-zone-echo' };
     }
     if (isSanctuary()) {
       if (game.hotspot.active && Math.hypot(x - game.hotspot.x, z - game.hotspot.z) < 1.55) {
@@ -2862,8 +3221,25 @@ window.WildApp = window.WildApp || {};
     }
 
     const near = getActiveInteract();
+    const carryCnt = getCarriedFragments().length;
+    const boatStageNow = getInstalledBoatStage();
     if (near === 'robot') {
-      interactPrompt.innerText = '🤖 [E] Ark (Oficina & Upgrades)';
+      interactPrompt.innerText = carryCnt > 0
+        ? `🤖 [E] Ark — Entregar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''}! (${boatStageNow}/10)`
+        : '🤖 [E] Ark (Oficina & Barco)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'shipyard') {
+      if (carryCnt > 0) {
+        interactPrompt.innerText = `🔧 [E] Estaleiro — Montar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''} (${boatStageNow}/10)`;
+      } else if (boatStageNow >= PAST_FRAGMENTS.length) {
+        interactPrompt.innerText = '🚀 [E] Barco Turbina 10/10 (Testar Turbinas / Gruta Celestial)';
+      } else {
+        interactPrompt.innerText = `⛵ [E] Estaleiro do Ark (Barco Turbina ${boatStageNow}/10)`;
+      }
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'relic_canyon' || near === 'relic_sanctuary') {
+      const rFrag = PAST_FRAGMENTS.find(f => f.id === (near === 'relic_canyon' ? 'frag_turb_l' : 'frag_boiler'));
+      interactPrompt.innerText = `🏺 [E] Coletar Fragmento: ${rFrag ? rFrag.name : 'Relíquia'}`;
       interactPrompt.classList.remove('hidden');
     } else if (near === 'cartographer') {
       interactPrompt.innerText = '🧭 [E] Vesper (Cartógrafo & Pistas)';
@@ -2958,8 +3334,15 @@ window.WildApp = window.WildApp || {};
 
       const loreEl = document.getElementById('catchFishLore');
       if (loreEl) {
-        if (spS.lore) { loreEl.innerText = spS.lore; loreEl.classList.remove('hidden'); }
-        else loreEl.classList.add('hidden');
+        if (cdS.foundFragment) {
+          loreEl.innerText = `🏺 Fragmento resgatado: ${cdS.foundFragment.icon} ${cdS.foundFragment.name} — leve ao Ark!`;
+          loreEl.classList.remove('hidden');
+        } else if (spS.lore) {
+          loreEl.innerText = spS.lore;
+          loreEl.classList.remove('hidden');
+        } else {
+          loreEl.classList.add('hidden');
+        }
       }
 
       const sizeLbl = document.getElementById('catchSizeLabel');
@@ -3126,6 +3509,7 @@ window.WildApp = window.WildApp || {};
     [1.02, 5.72, 0.24],
     [CAMPFIRE_POS.x, CAMPFIRE_POS.z, 0.88],
     [ROBOT_POS.x, ROBOT_POS.z, 0.72],
+    [SHIPYARD_POS.x, SHIPYARD_POS.z, 1.25],
     [10.05, -4.75, 1.55],
     [9.45, -2.75, 0.55],
     [9.65, -1.65, 0.46],
@@ -3287,6 +3671,11 @@ window.WildApp = window.WildApp || {};
       if (tDock !== null && tDock < 65) sancHits.push({ t: tDock, res: { hitType: 'expedition_dock', x: 9.2, z: 10.6 } });
       if (tBell !== null && tBell < 65) sancHits.push({ t: tBell, res: { hitType: 'bell_chime', x: -7.8, z: -2.8 } });
       if (tStele !== null && tStele < 65) sancHits.push({ t: tStele, res: { hitType: 'ruin_stele', x: -10.6, z: 7.2 } });
+      const sancRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_boiler');
+      if (sancRelic && !isFragmentFound(sancRelic.id)) {
+        const tRelS = raySphere(ray, sancRelic.spot.x, (sancRelic.spot.y || 0.42) + 0.45, sancRelic.spot.z, 1.45);
+        if (tRelS !== null && tRelS < 65) sancHits.push({ t: tRelS, res: { hitType: 'relic_sanctuary', x: sancRelic.spot.x, z: sancRelic.spot.z + 2.1 } });
+      }
       if (sancHits.length) {
         sancHits.sort((a, b) => a.t - b.t);
         return sancHits[0].res;
@@ -3305,16 +3694,23 @@ window.WildApp = window.WildApp || {};
       return null;
     }
     const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95);
+    const tShipyard = raySphere(ray, SHIPYARD_POS.x, SHIPYARD_POS.y + 0.72, SHIPYARD_POS.z, 1.38);
     const tCarto = isCartographerPresent() ? raySphere(ray, CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.85, CARTOGRAPHER_POS.z, 0.85) : null;
     const tFire = raySphere(ray, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.35, CAMPFIRE_POS.z, 0.85);
     const tTrophy = raySphere(ray, TROPHY_POS.x, TROPHY_POS.y + 0.85, TROPHY_POS.z, 0.90);
     const tBoat = raySphere(ray, BOAT_POS.x, BOAT_POS.y + 0.32, BOAT_POS.z, 0.95);
     const campHits = [];
     if (tRobot !== null) campHits.push({ t: tRobot, res: { hitType: 'robot', x: ROBOT_POS.x - 1.05, z: ROBOT_POS.z + 0.45 } });
+    if (tShipyard !== null) campHits.push({ t: tShipyard, res: { hitType: 'shipyard', x: SHIPYARD_POS.x, z: SHIPYARD_POS.z + 1.55 } });
     if (tCarto !== null) campHits.push({ t: tCarto, res: { hitType: 'cartographer', x: CARTOGRAPHER_POS.x - 0.85, z: CARTOGRAPHER_POS.z + 0.35 } });
     if (tFire !== null) campHits.push({ t: tFire, res: { hitType: 'campfire', x: CAMPFIRE_POS.x - 1.15, z: CAMPFIRE_POS.z } });
     if (tTrophy !== null) campHits.push({ t: tTrophy, res: { hitType: 'trophy', x: TROPHY_POS.x - 1.05, z: TROPHY_POS.z + 0.45 } });
     if (tBoat !== null) campHits.push({ t: tBoat, res: { hitType: 'boat', x: BOAT_POS.x + 0.05, z: BOAT_POS.z } });
+    const canyonRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_turb_l');
+    if (canyonRelic && !isFragmentFound(canyonRelic.id)) {
+      const tRelC = raySphere(ray, canyonRelic.spot.x, (canyonRelic.spot.y || 0.54) + 0.55, canyonRelic.spot.z, 0.85);
+      if (tRelC !== null) campHits.push({ t: tRelC, res: { hitType: 'relic_canyon', x: canyonRelic.spot.x + 0.45, z: canyonRelic.spot.z + 0.25 } });
+    }
     if (campHits.length) {
       campHits.sort((a, b) => a.t - b.t);
       return campHits[0].res;
@@ -3557,11 +3953,17 @@ window.WildApp = window.WildApp || {};
     const tabsEl = document.getElementById('modalTabs');
     tabsEl.classList.remove('hidden');
     tabsEl.innerHTML = '';
+    const boatStage = getInstalledBoatStage();
+    const carriedFrags = getCarriedFragments();
+    const boatTabLbl = carriedFrags.length > 0
+      ? `⛵ Barco (${boatStage}/10 • +${carriedFrags.length}!)`
+      : `⛵ Barco (${boatStage}/10)`;
     [
       { id: 'upgrades', label: '⚙️ Upgrades' },
       { id: 'lures', label: '🪝 Iscas' },
       { id: 'rods', label: '🎣 Varas' },
-      { id: 'materials', label: '🧂 Suprimentos' }
+      { id: 'materials', label: '🧂 Suprimentos' },
+      { id: 'boat', label: boatTabLbl }
     ].forEach(tb => {
       const b = document.createElement('button');
       b.className = `modal-tab ${tab === tb.id ? 'modal-tab-active' : ''}`;
@@ -3639,12 +4041,82 @@ window.WildApp = window.WildApp || {};
         };
         card.appendChild(info); card.appendChild(btn); list.appendChild(card);
       });
+    } else if (tab === 'boat') {
+      const wrap = document.createElement('div');
+      wrap.className = 'boat-blueprint-wrap';
+      const pct = Math.round((boatStage / PAST_FRAGMENTS.length) * 100);
+      const isDone = boatStage >= PAST_FRAGMENTS.length;
+      const top = document.createElement('div');
+      top.className = 'boat-blueprint-top';
+      top.innerHTML =
+        `<div class="boat-blueprint-svg-box">` +
+          buildBoatBlueprintSvg(boatStage) +
+          `<div class="boat-bp-caption">${isDone ? '🚀 Turbinas Prontas!' : `Planta 3D • ${boatStage}/10`}</div>` +
+        `</div>` +
+        `<div class="boat-blueprint-meta">` +
+          `<div class="boat-blueprint-head">` +
+            `<span>⛵ Barco Escalador de Cachoeira (2 Turbinas)</span>` +
+            `<span id="boatStagePct">${boatStage}/10 (${pct}%)</span>` +
+          `</div>` +
+          `<div class="boat-progress-track"><div class="boat-progress-fill" style="width:${pct}%"></div></div>` +
+          `<div class="rod-meta">${isDone
+            ? '<b>Montagem concluída!</b> O barco de madeira com 2 turbinas metálicas está pronto no estaleiro para escalar a cachoeira rumo ao <b>Mundo 2: Gruta Celestial</b>.'
+            : 'Reúna os <b>10 Fragmentos do Passado</b> (8 pescando em Ecos do Passado + 2 explorando o cenário) e entregue ao Ark para montar o barco peça a peça no estaleiro.'}</div>` +
+          `<div class="boat-milestones">` +
+            `<span class="boat-ms-chip ${boatStage >= 3 ? 'is-done' : ''}">${boatStage >= 3 ? '✓' : '○'} 3/10 Radar de Ecos</span>` +
+            `<span class="boat-ms-chip ${boatStage >= 6 ? 'is-done' : ''}">${boatStage >= 6 ? '✓' : '○'} 6/10 2ª Turbina & Ignição</span>` +
+            `<span class="boat-ms-chip ${isDone ? 'is-final' : ''}">${isDone ? '★' : '○'} 10/10 Gruta Celestial</span>` +
+          `</div>` +
+          `<div class="boat-deliver-bar">` +
+            (carriedFrags.length > 0
+              ? `<button id="btnDeliverFragments" type="button" class="btn-primary">🔧 Entregar ${carriedFrags.length} Fragmento${carriedFrags.length > 1 ? 's' : ''} ao Ark</button>`
+              : `<span class="rod-meta">🎒 Na bolsa: <b>0</b> fragmentos pendentes</span>`) +
+            (boatStage >= 6
+              ? `<button id="btnTestTurbines" type="button" class="${isDone ? 'btn-primary' : 'btn-tool'}">${isDone ? '🔥 Testar Turbinas (Potência Máx.)' : '⚡ Testar Ignição'}</button>`
+              : '') +
+          `</div>` +
+        `</div>`;
+      wrap.appendChild(top);
+
+      const fragGrid = document.createElement('div');
+      fragGrid.className = 'boat-frag-grid';
+      PAST_FRAGMENTS.forEach(fr => {
+        const inst = isFragmentInstalled(fr.id);
+        const fnd = isFragmentFound(fr.id);
+        const carried = fnd && !inst;
+        const card = document.createElement('div');
+        card.className = `boat-frag-card ${inst ? 'is-installed' : (carried ? 'is-carried' : '')}`;
+        const stBadge = inst
+          ? `<span class="boat-frag-status st-installed">✓ Montado</span>`
+          : (carried
+            ? `<span class="boat-frag-status st-carried">🎒 Na Bolsa</span>`
+            : `<span class="boat-frag-status st-missing">${fr.mode === 'explore' ? '🧭 Exploração' : '🎣 Pesca'}</span>`);
+        card.innerHTML =
+          `<div class="boat-frag-head"><span>${fr.icon} #${fr.stage} ${fr.name}</span>${stBadge}</div>` +
+          `<div class="boat-frag-part">${fr.partLabel}</div>` +
+          `<div class="boat-frag-clue">${inst ? fr.lore : (carried ? 'Entregue ao Ark para instalar esta peça no estaleiro!' : `📍 <b>${fr.regionLabel}:</b> ${fr.clue}`)}</div>`;
+        fragGrid.appendChild(card);
+      });
+      wrap.appendChild(fragGrid);
+      list.appendChild(wrap);
+
+      const delBtn = document.getElementById('btnDeliverFragments');
+      if (delBtn) delBtn.addEventListener('click', () => deliverPastFragments(false));
+      const revBtn = document.getElementById('btnTestTurbines');
+      if (revBtn) revBtn.addEventListener('click', () => triggerTurbineTest(true));
     } else {
       renderRodCards(list, () => openRobotShop('rods', true));
     }
 
     const act = document.getElementById('modalActions');
     act.innerHTML = '';
+    if (carriedFrags.length > 0 && tab !== 'boat') {
+      const quickDel = document.createElement('button');
+      quickDel.className = 'btn-primary';
+      quickDel.innerText = `🔧 Entregar ${carriedFrags.length} Fragmento${carriedFrags.length > 1 ? 's' : ''} (Barco)`;
+      quickDel.onclick = () => deliverPastFragments(false);
+      act.appendChild(quickDel);
+    }
     if (game.order.done) {
       const claimBtn = document.createElement('button');
       claimBtn.className = 'btn-primary';
@@ -3873,7 +4345,7 @@ window.WildApp = window.WildApp || {};
           `<div class="status-tile"><span class="status-tile-lbl">🪙 Moedas</span><span class="status-tile-val text-amber">${game.coins}</span></div>` +
           `<div class="status-tile"><span class="status-tile-lbl">🪣 Balde</span><span class="status-tile-val text-emerald">${game.bucket.length}/${bMax} ${sellVal > 0 ? `(+🪙${sellVal})` : ''}</span></div>` +
           `<div class="status-tile"><span class="status-tile-lbl">🎣 Equipamento</span><span class="status-tile-val">${game.equippedRod.short} • ${game.equippedLure.icon} ${game.equippedLure.short}</span></div>` +
-          `<div class="status-tile"><span class="status-tile-lbl">🌄 Cânion</span><span class="status-tile-val">${getTimePhaseBadge()} • ${wLbl}</span></div>` +
+          `<div class="status-tile"><span class="status-tile-lbl">⛵ Barco Turbina</span><span class="status-tile-val">${getInstalledBoatStage()}/10${getCarriedFragments().length > 0 ? ` (+${getCarriedFragments().length} bolsa)` : ''} • ${getTimePhaseBadge()}</span></div>` +
         `</div>` +
         `<div class="status-order-box ${game.order.done ? 'status-order-ready' : ''}">` +
           (game.order.done
@@ -4251,6 +4723,8 @@ window.WildApp = window.WildApp || {};
     game.reeling = false;
     game.perfectCast = false;
     game.inHotspot = false;
+    game.inEchoId = null;
+    game.shipyardFocus.active = false;
     game.hotspot.active = false;
     game.hotspot.timer = 9;
     game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
@@ -4336,6 +4810,9 @@ window.WildApp = window.WildApp || {};
     }
     const loc = game.biome;
     const isSancQuest = game.order && (game.order.id === 'c9_ambar' || game.order.id === 'c10_soberano') && !game.order.done;
+    const boatSt = getInstalledBoatStage();
+    const boatReady = boatSt >= PAST_FRAGMENTS.length;
+    const carryCnt = getCarriedFragments().length;
     const html = `
       <div class="expedition-grid">
         <div class="expedition-card ${loc === 'canyon' ? 'is-current' : ''}">
@@ -4344,11 +4821,11 @@ window.WildApp = window.WildApp || {};
               <span class="expedition-title">🏞️ Cânion de Filgaia</span>
               <span class="expedition-state">${loc === 'canyon' ? 'Local Atual' : 'Acessível'}</span>
             </div>
-            <p class="expedition-desc">Acampamento base com oficina do Ark, fogueira para vendas, mural de troféus, cachoeira e o Golem Ancestral.</p>
+            <p class="expedition-desc">Acampamento base do Mundo 1 (Deserto de Filgaia) com oficina &amp; estaleiro do Ark, fogueira, mural de troféus, cachoeira e Golem.</p>
             <div class="expedition-tags">
-              <span class="expedition-tag">Acampamento & Ark</span>
-              <span class="expedition-tag">Cachoeira & Golem</span>
-              <span class="expedition-tag">Píer & Barco Sul</span>
+              <span class="expedition-tag">Oficina &amp; Estaleiro Ark</span>
+              <span class="expedition-tag">Cachoeira &amp; Golem</span>
+              <span class="expedition-tag">Píer &amp; Barco Sul</span>
             </div>
           </div>
           <button class="expedition-go-btn" data-biome-go="canyon" ${loc === 'canyon' ? 'disabled' : ''}>
@@ -4373,8 +4850,27 @@ window.WildApp = window.WildApp || {};
             ${loc === 'sunken_bell' ? '✓ Você está aqui' : '⛵ Zarpar para o Santuário'}
           </button>
         </div>
+        <div class="expedition-card expedition-card-next ${boatReady ? 'is-ready' : ''}">
+          <div>
+            <div class="expedition-head">
+              <span class="expedition-title">💎 Mundo 2: Gruta Celestial</span>
+              <span class="expedition-state">${boatReady ? '🚀 Barco Pronto • Em Breve' : `🔒 Barco Turbina ${boatSt}/10`}</span>
+            </div>
+            <p class="expedition-desc">${boatReady
+              ? 'O Barco Escalador de Cachoeira (2 turbinas metálicas) está 100% montado! Próxima expedição: caverna cristalina com fábrica abandonada de mineração de cristais junto ao lago interno e um redemoinho misterioso para a Fase 3.'
+              : `Acima da grande cachoeira do Deserto de Filgaia repousa uma caverna cristalina com uma antiga fábrica abandonada. Reúna os 10 Fragmentos do Passado (${boatSt}/10 montados${carryCnt > 0 ? `, ${carryCnt} na bolsa` : ''}) para o Ark concluir o barco com 2 turbinas.`}</p>
+            <div class="expedition-tags">
+              <span class="expedition-tag">Caverna Cristalina</span>
+              <span class="expedition-tag">Fábrica Abandonada</span>
+              <span class="expedition-tag">Redemoinho • Fase 3</span>
+            </div>
+          </div>
+          <button id="btnWorld2Action" class="expedition-go-btn" type="button">
+            ${boatReady ? '🔥 Testar Turbinas no Estaleiro' : `⚙️ Abrir Estaleiro do Ark (${boatSt}/10)`}
+          </button>
+        </div>
       </div>`;
-    showSimpleModal('⛵ Mapa de Expedição', 'NAVEGAÇÃO • FILGAIA', html, [{ label: 'Fechar', fn: closeModal }]);
+    showSimpleModal('⛵ Mapa de Expedição', 'MUNDO 1: DESERTO DE FILGAIA', html, [{ label: 'Fechar', fn: closeModal }]);
     document.getElementById('modalCard').classList.add('modal-card-lg');
     document.querySelectorAll('[data-biome-go]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -4384,12 +4880,37 @@ window.WildApp = window.WildApp || {};
         travelToBiome(dest, false);
       });
     });
+    const w2Btn = document.getElementById('btnWorld2Action');
+    if (w2Btn) {
+      w2Btn.addEventListener('click', () => {
+        closeModal();
+        if (boatReady) {
+          if (isSanctuary()) {
+            showBanner('🚀 Retorne ao Cânion para testar as turbinas do Barco no Estaleiro do Ark!', 2.4);
+          } else {
+            triggerTurbineTest(true);
+          }
+        } else {
+          openRobotShop('boat', false);
+        }
+      });
+    }
   }
 
   function triggerInteraction(target) {
     if (target === 'expedition_dock') openExpeditionMap();
-    else if (target === 'robot') openRobotShop(game.shopTab);
-    else if (target === 'cartographer') openCartographerModal();
+    else if (target === 'robot') openRobotShop(getCarriedFragments().length > 0 ? 'boat' : game.shopTab);
+    else if (target === 'shipyard') {
+      if (getCarriedFragments().length > 0) {
+        deliverPastFragments(false);
+      } else {
+        openRobotShop('boat', false);
+      }
+    } else if (target === 'relic_canyon') {
+      collectPastFragment('frag_turb_l', 'explore');
+    } else if (target === 'relic_sanctuary') {
+      collectPastFragment('frag_boiler', 'explore');
+    } else if (target === 'cartographer') openCartographerModal();
     else if (target === 'ruin_stele') inspectRuinStele();
     else if (target === 'bell_chime') ringSunkenBell('interact');
     else if (target === 'campfire') goToBase(true);
@@ -4618,6 +5139,7 @@ window.WildApp = window.WildApp || {};
       const cl = clampToRiver(landX, landZ);
       game.perfectCast = (zone === 'GREEN');
       game.inHotspot = false;
+      game.inEchoId = null;
       game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
       resetTechState();
       const anc = getLureAnchor(cl.x, cl.z);
@@ -5292,23 +5814,33 @@ window.WildApp = window.WildApp || {};
           const dBellTower = Math.hypot(game.boat.x - BELL_TOWER_POS.x, game.boat.z - BELL_TOWER_POS.z);
           const dBellChime = Math.hypot(game.boat.x - BELL_CHIME_POS.x, game.boat.z - BELL_CHIME_POS.z);
           const dStele = Math.hypot(game.boat.x - RUIN_CLUE_POS.x, game.boat.z - RUIN_CLUE_POS.z);
+          const sancRel = PAST_FRAGMENTS.find(f => f.id === 'frag_boiler');
+          const dRelS = (sancRel && !isFragmentFound(sancRel.id)) ? Math.hypot(game.boat.x - sancRel.spot.x, game.boat.z - sancRel.spot.z) : 999;
           if (hit.hitType === 'expedition_dock' && dDock <= 4.35) {
             triggerInteraction('expedition_dock');
           } else if (hit.hitType === 'bell_chime' && (dBellTower <= 6.4 || dBellChime <= 3.6)) {
             triggerInteraction('bell_chime');
           } else if (hit.hitType === 'ruin_stele' && dStele <= 5.4) {
             triggerInteraction('ruin_stele');
+          } else if (hit.hitType === 'relic_sanctuary' && dRelS <= 4.6) {
+            triggerInteraction('relic_sanctuary');
           } else {
             const clB = clampBoatPos(hit.x, hit.z);
             game.boat.moveTarget = { x: clB.x, z: clB.z };
-            game.boat.pendingInteract = (hit.hitType === 'expedition_dock' || hit.hitType === 'bell_chime' || hit.hitType === 'ruin_stele') ? hit.hitType : null;
+            game.boat.pendingInteract = (hit.hitType === 'expedition_dock' || hit.hitType === 'bell_chime' || hit.hitType === 'ruin_stele' || hit.hitType === 'relic_sanctuary') ? hit.hitType : null;
             game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
             Audio.playUiBlip(540);
           }
           return;
         }
+        const canyonRel = PAST_FRAGMENTS.find(f => f.id === 'frag_turb_l');
+        const dRelC = (canyonRel && !isFragmentFound(canyonRel.id)) ? Math.hypot(game.player.x - canyonRel.spot.x, game.player.z - canyonRel.spot.z) : 999;
         if (hit.hitType === 'robot' && Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) < 2.9) {
           triggerInteraction('robot');
+        } else if (hit.hitType === 'shipyard' && Math.hypot(game.player.x - SHIPYARD_POS.x, game.player.z - SHIPYARD_POS.z) < 2.75) {
+          triggerInteraction('shipyard');
+        } else if (hit.hitType === 'relic_canyon' && dRelC < 2.35) {
+          triggerInteraction('relic_canyon');
         } else if (hit.hitType === 'cartographer' && isCartographerPresent() && Math.hypot(game.player.x - CARTOGRAPHER_POS.x, game.player.z - CARTOGRAPHER_POS.z) < 2.55) {
           triggerInteraction('cartographer');
         } else if (hit.hitType === 'campfire' && Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z) < 2.6) {
@@ -5346,6 +5878,7 @@ window.WildApp = window.WildApp || {};
     game.reeling = false;
     game.perfectCast = false;
     game.inHotspot = false;
+    game.inEchoId = null;
     game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
     resetTechState();
     game.fishes.forEach(f => { f.interest = 0; f.wasChasing = false; f.disinterestTimer = 0; });
@@ -6577,7 +7110,15 @@ window.WildApp = window.WildApp || {};
           ringSunkenBell('cast');
         } else {
           game.inHotspot = game.hotspot.active && Math.hypot(game.lure.x - game.hotspot.x, game.lure.z - game.hotspot.z) < 1.55;
-          if (game.inHotspot) showBanner('🫧 Cardume ativo! Chance de Troféu ampliada!', 1.4);
+          const echoHit = getEchoAt(game.lure.x, game.lure.z);
+          game.inEchoId = echoHit ? echoHit.id : null;
+          if (echoHit) {
+            spawnWaterSign(game.lure.x, game.lure.z, 'amber', { tint: [0.95, 0.72, 1.0], sz: 0.46, life: 1.05, alpha: 0.95 });
+            Audio.playClueChime();
+            showBanner(`✨ Eco do Passado: ${echoHit.icon} ${echoHit.name}! Fisgue um peixe aqui!`, 2.0);
+          } else if (game.inHotspot) {
+            showBanner('🫧 Cardume ativo! Chance de Troféu ampliada!', 1.4);
+          }
           if (game.order && game.order.id === 'c8_vidralume' && !game.order.done) {
             const atGlintSpot = isSanctuary()
               ? (getWaterRegion(game.lure.x, game.lure.z) === 'sunken_arch')
@@ -7181,6 +7722,12 @@ window.WildApp = window.WildApp || {};
         const wasPerfect = game.perfectCast;
         game.perfectCast = false;
         game.inHotspot = false;
+        const echoIdNow = game.inEchoId || (getEchoAt(game.lure.x, game.lure.z)?.id || null);
+        game.inEchoId = null;
+        if (echoIdNow && !isFragmentFound(echoIdNow)) {
+          const foundFrag = collectPastFragment(echoIdNow, 'fish');
+          if (foundFrag) catchData.foundFragment = foundFrag;
+        }
         const rec = recordBestiary(catchData);
         const baseXp = f.sp.tier === 'HARD' ? 75 : (f.sp.tier === 'MEDIUM' ? 45 : 25);
         const gradeXp = catchData.grade === 'Troféu 👑' ? 35 : (catchData.grade === 'Grande ★' ? 15 : 0);
@@ -7209,6 +7756,7 @@ window.WildApp = window.WildApp || {};
         Audio.updateLineTensionAudio(false, 0, false, false);
         game.fight.catchRoll = null;
         game.perfectCast = false;
+        game.inEchoId = null;
         game.shakeTimer = 0.25; game.shakePower = 0.16;
         flashVignette('#f43f5e', 0.45);
         game.state = 'IDLE'; game.reeling = false; game.camRestoreTimer = 1.2;
@@ -7363,11 +7911,68 @@ window.WildApp = window.WildApp || {};
         camDist = 13.8 + Math.cos(t * 0.12) * 0.5;
         camTarget = [-1.4, 1.05, -0.4];
       }
-    } else if (!dragging) {
+    } else {
+      // Advance Estaleiro do Ark / Barco Turbina animation, sparks & exhaust jets
+      const sf = game.shipyardFocus;
+      const boatStNow = getInstalledBoatStage();
+      if (sf.popTimer > 0) sf.popTimer = Math.max(0, sf.popTimer - dt);
+      if (sf.revTimer > 0) sf.revTimer = Math.max(0, sf.revTimer - dt);
+      if (sf.active) {
+        sf.timer -= dt;
+        if (sf.timer <= 0) {
+          sf.active = false;
+          sf.timer = 0;
+          game.camRestoreTimer = 1.1;
+        }
+      }
+      if (!isSanctuary() && boatStNow >= 7) {
+        const rpm = sf.revTimer > 0 ? 22.0 : (boatStNow >= 10 ? 11.5 : 3.2);
+        sf.rotorAngle = (sf.rotorAngle + dt * rpm) % (Math.PI * 2);
+      }
+      if (!isSanctuary() && (sf.revTimer > 0 || sf.popTimer > 0 || boatStNow >= 10)) {
+        sf.sparkTimer = (sf.sparkTimer || 0) - dt;
+        const interval = sf.revTimer > 0 ? 0.055 : (sf.popTimer > 0 ? 0.08 : 0.16);
+        if (sf.sparkTimer <= 0) {
+          sf.sparkTimer = interval;
+          const syC = Math.cos(SHIPYARD_YAW), syS = Math.sin(SHIPYARD_YAW);
+          if (sf.revTimer > 0 || boatStNow >= 10) {
+            [-0.88, 0.88].forEach(lx => {
+              const lz = 1.02;
+              const wx = SHIPYARD_POS.x + lx * syC + lz * syS;
+              const wz = SHIPYARD_POS.z - lx * syS + lz * syC;
+              const jetSpd = sf.revTimer > 0 ? 2.4 : 1.15;
+              game.particles.push({
+                x: wx + (Math.random() - 0.5) * 0.08,
+                y: SHIPYARD_POS.y + 0.64 + (Math.random() - 0.5) * 0.08,
+                z: wz + (Math.random() - 0.5) * 0.08,
+                vx: syS * jetSpd + (Math.random() - 0.5) * 0.25,
+                vy: 0.25 + Math.random() * 0.35,
+                vz: syC * jetSpd + (Math.random() - 0.5) * 0.25,
+                life: 0.48, maxLife: 0.48, ember: true, star: sf.revTimer > 0,
+                tint: sf.revTimer > 0 ? [0.42, 0.96, 1.0] : [0.78, 0.95, 1.0]
+              });
+            });
+          }
+          if (sf.popTimer > 0) {
+            game.particles.push({
+              x: SHIPYARD_POS.x + (Math.random() - 0.5) * 1.1,
+              y: SHIPYARD_POS.y + 0.72 + Math.random() * 0.45,
+              z: SHIPYARD_POS.z + (Math.random() - 0.5) * 1.1,
+              vx: (Math.random() - 0.5) * 1.1, vy: 1.4 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 1.1,
+              life: 0.52, maxLife: 0.52, ember: true, star: true, tint: [1.0, 0.86, 0.32]
+            });
+          }
+        }
+      }
+      if (!dragging) {
       const k = 1 - Math.exp(-3.4 * dt);
       if (fpMode) {
         const eyeX = game.player.x, eyeY = game.player.y + 1.38, eyeZ = game.player.z;
-        if (game.bellEvent.phase === 'TOLLING') {
+        if (sf.active && !isSanctuary()) {
+          const dx = SHIPYARD_POS.x - eyeX, dy = (SHIPYARD_POS.y + 0.72) - eyeY, dz = SHIPYARD_POS.z - eyeZ;
+          fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k);
+          fpPitch += (Math.atan2(dy, Math.hypot(dx, dz) || 1) - fpPitch) * k;
+        } else if (game.bellEvent.phase === 'TOLLING') {
           const dx = BELL_TOWER_POS.x - eyeX, dy = 2.6 - eyeY, dz = BELL_TOWER_POS.z - eyeZ;
           fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k);
           fpPitch += (Math.atan2(dy, Math.hypot(dx, dz) || 1) - fpPitch) * k;
@@ -7381,6 +7986,13 @@ window.WildApp = window.WildApp || {};
           fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k * 0.85);
           fpPitch += (targetPitch - fpPitch) * (k * 0.85);
         }
+      } else if (sf.active && !isSanctuary()) {
+        camTarget[0] += ((SHIPYARD_POS.x + 0.25) - camTarget[0]) * k;
+        camTarget[1] += ((SHIPYARD_POS.y + 0.72) - camTarget[1]) * k;
+        camTarget[2] += ((SHIPYARD_POS.z + 0.05) - camTarget[2]) * k;
+        camDist += ((sf.isFinal ? 5.6 : 5.1) - camDist) * k;
+        camPitch += (0.34 - camPitch) * k;
+        camYaw = lerpAngle(camYaw, 0.42, k);
       } else if (game.bellEvent.phase === 'TOLLING') {
         camTarget[0] += ((BELL_TOWER_POS.x + 1.2) - camTarget[0]) * k;
         camTarget[1] += (2.35 - camTarget[1]) * k;
@@ -7454,6 +8066,7 @@ window.WildApp = window.WildApp || {};
         camDist += (game.savedCam.dist - camDist) * k;
         camPitch += (game.savedCam.pitch - camPitch) * k;
         camYaw += (game.savedCam.yaw - camYaw) * k;
+      }
       }
     }
 
@@ -7706,6 +8319,12 @@ window.WildApp = window.WildApp || {};
       const bellIconY = BELL_CHIME_POS.y + 1.05 + Math.sin(t * 3.0) * 0.08;
       const bellIconYaw = Math.atan2(ex - BELL_CHIME_POS.x, ez - BELL_CHIME_POS.z);
       drawMesh(meshes.shopIcon, tex.bellIcon, M.mul(M.tr(BELL_CHIME_POS.x, bellIconY, BELL_CHIME_POS.z), M.ry(bellIconYaw)), 1, 1);
+      getActiveExploreRelics().forEach(rel => {
+        const ry = (rel.spot.y || 0.42) + 0.48 + Math.sin(t * 2.8) * 0.12;
+        const rMat = M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(t * 1.45));
+        drawMesh(meshes.relicCrystal, tex.robotCore, rMat, 1, 0, 0, [0, 0], [1.18, 0.78, 1.35]);
+        drawMesh(meshes.relicRing, tex.ancientBronze, M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(-t * 1.9)));
+      });
       if (!game.campaign.ruinSteleRead) {
         const steleIconY = RUIN_CLUE_POS.y + 1.35 + Math.sin(t * 2.8) * 0.07;
         const steleIconYaw = Math.atan2(ex - RUIN_CLUE_POS.x, ez - RUIN_CLUE_POS.z);
@@ -7805,6 +8424,80 @@ window.WildApp = window.WildApp || {};
         const gMat = M.mul(M.tr(9.90, 3.02, 2.50), M.mul(M.ry(-0.62 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
         drawMesh(meshes.tentFlag, tex.guildFlagTex, gMat, 1, 1);
       }
+
+      // Estaleiro do Ark: Barco Escalador de Cachoeira (montagem visível 0/10 -> 10/10)
+      {
+        const bStage = getInstalledBoatStage();
+        const sf = game.shipyardFocus;
+        const vib = sf.revTimer > 0 ? Math.sin(t * 58) * 0.016 : (bStage >= 10 ? Math.sin(t * 28) * 0.005 : 0);
+        const syMat = M.mul(M.tr(SHIPYARD_POS.x, SHIPYARD_POS.y + vib, SHIPYARD_POS.z), M.ry(SHIPYARD_YAW));
+        const partMat = stageNum => {
+          if (sf.popTimer > 0 && stageNum === sf.popStage) {
+            const p = 1 - Math.min(1, sf.popTimer / 1.25);
+            const bounce = 1.0 + Math.sin(p * Math.PI) * 0.22;
+            return M.mul(syMat, M.mul(M.tr(0, (1 - p) * 0.16, 0), M.sc(bounce, bounce, bounce)));
+          }
+          return syMat;
+        };
+        drawMesh(meshes.shipyardBase, tex.wood, syMat);
+        const bpTint = bStage >= 10 ? [0.65, 1.15, 1.20] : [0.55, 0.88, 1.08];
+        drawMesh(meshes.shipyardBlueprint, tex.robotCore, syMat, 1, 0, 0, [0, 0], bpTint);
+        if (bStage >= 1) drawMesh(meshes.tbStage1Keel, tex.wood, partMat(1));
+        if (bStage >= 2) drawMesh(meshes.tbStage2Hull, tex.wood, partMat(2));
+        if (bStage >= 3) drawMesh(meshes.tbStage3Prow, tex.ancientBronze, partMat(3));
+        if (bStage >= 4) {
+          const m4 = partMat(4);
+          drawMesh(meshes.tbStage4HelmWood, tex.wood, m4);
+          drawMesh(meshes.tbStage4HelmMetal, tex.ancientBronze, m4);
+        }
+        if (bStage >= 5) {
+          const m5 = partMat(5);
+          drawMesh(meshes.tbStage5TurbL, tex.stone, m5, 1, 0, 0, [0, 0], [0.78, 0.88, 1.02]);
+          drawMesh(meshes.tbStage5TurbLTrim, tex.ancientBronze, m5);
+        }
+        if (bStage >= 6) {
+          const m6 = partMat(6);
+          drawMesh(meshes.tbStage6TurbR, tex.stone, m6, 1, 0, 0, [0, 0], [0.78, 0.88, 1.02]);
+          drawMesh(meshes.tbStage6TurbRTrim, tex.ancientBronze, m6);
+          const wlTint = lc.nightK > 0.3 ? [1.2, 1.05, 0.72] : [0.75, 0.96, 1.02];
+          drawMesh(meshes.tbStage6LampOrb, tex.lantern, m6, 1, 0, 0, [0, 0], wlTint);
+        }
+        if (bStage >= 7) {
+          const rAng = sf.rotorAngle || 0;
+          [-0.88, 0.88].forEach((tx, idx) => {
+            const dir = idx === 0 ? 1 : -1;
+            const rotIn = M.mul(syMat, M.mul(M.tr(tx, 0.64, -0.14), M.rz(rAng * dir)));
+            const rotOut = M.mul(syMat, M.mul(M.tr(tx, 0.64, 0.89), M.rz(-rAng * dir)));
+            drawMesh(meshes.tbStage7Rotor, tex.ancientBronze, rotIn);
+            drawMesh(meshes.tbStage7Rotor, tex.ancientBronze, rotOut);
+          });
+        }
+        if (bStage >= 8) {
+          const m8 = partMat(8);
+          drawMesh(meshes.tbStage8Boiler, tex.stone, m8, 1, 0, 0, [0, 0], [0.74, 0.82, 0.94]);
+          drawMesh(meshes.tbStage8Pipes, tex.ancientBronze, m8);
+        }
+        if (bStage >= 9) {
+          const m9 = partMat(9);
+          drawMesh(meshes.tbStage9Fins, tex.ancientBronze, m9);
+          const hlPulse = 0.88 + 0.22 * Math.sin(t * 4.5);
+          drawMesh(meshes.tbStage9Lamp, tex.lantern, m9, 1, 0, 0, [0, 0], [1.15 * hlPulse, 0.92 * hlPulse, 0.45]);
+        }
+        if (bStage >= 10) {
+          const m10 = partMat(10);
+          const cPulse = 0.85 + 0.28 * Math.sin(t * (sf.revTimer > 0 ? 18.0 : 5.5));
+          const cTint = sf.revTimer > 0 ? [0.65 * cPulse, 1.25 * cPulse, 1.35 * cPulse] : [0.35 * cPulse + 0.25, 1.05 * cPulse, 1.18 * cPulse];
+          drawMesh(meshes.tbStage10Core, tex.robotCore, m10, 1, 0, 0, [0, 0], cTint);
+        }
+      }
+
+      // Fragmento do Passado de Exploração no Cânion (Mirante Norte)
+      getActiveExploreRelics().forEach(rel => {
+        const ry = (rel.spot.y || 0.54) + 0.52 + Math.sin(t * 2.8) * 0.11;
+        const rMat = M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(t * 1.45));
+        drawMesh(meshes.relicCrystal, tex.robotCore, rMat, 1, 0, 0, [0, 0], [1.18, 0.78, 1.35]);
+        drawMesh(meshes.relicRing, tex.ancientBronze, M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(-t * 1.9)));
+      });
 
       drawMesh(meshes.campfireStone, tex.stone, id);
       drawMesh(meshes.campfireLogs, tex.wood, id);
@@ -8409,11 +9102,46 @@ window.WildApp = window.WildApp || {};
       }
       drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.66, 1.78, 9.60, 2.0, 2.0, 0.22 + 0.28 * lc.nightK, [1.0, 0.72, 0.28]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.64 + boatBob, boatLanternWz, 1.55, 1.55, 0.18 + 0.27 * lc.nightK, [1.0, 0.76, 0.30]);
+      getActiveExploreRelics().forEach(rel => {
+        const gA = 0.42 + 0.16 * Math.sin(t * 4.2);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, rel.spot.x, (rel.spot.y || 0.42) + 0.55, rel.spot.z, 2.1, 2.1, gA, [0.88, 0.52, 1.0]);
+      });
     } else {
       [[-11.4, 1.3, -7.2], [-7.7, 0.8, -9.1], [-14.6, 0.6, 3.2]].forEach(([rx0, ry0, rz0]) => {
         drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, runePulse * (0.75 + 0.65 * lc.nightK), [0.18, 0.96, 0.92]);
       });
       drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, 0.24 + 0.24 * lc.nightK, [1.0, 0.56, 0.18]);
+      // Shipyard glowing beacons (Stage 6 work lamp, Stage 9 bow headlamp, Stage 10 Aether Core & turbines)
+      {
+        const bStGlow = getInstalledBoatStage();
+        const syC = Math.cos(SHIPYARD_YAW), syS = Math.sin(SHIPYARD_YAW);
+        const syWorld = (lx, ly, lz) => [
+          SHIPYARD_POS.x + lx * syC + lz * syS,
+          SHIPYARD_POS.y + ly,
+          SHIPYARD_POS.z - lx * syS + lz * syC
+        ];
+        if (bStGlow >= 6) {
+          const [wx, wy, wz] = syWorld(-0.78, 1.48, -0.78);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, wx, wy, wz, 1.85, 1.85, 0.24 + 0.34 * lc.nightK, [1.0, 0.82, 0.42]);
+        }
+        if (bStGlow >= 9) {
+          const [wx, wy, wz] = syWorld(0, 0.90, -1.32);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, wx, wy, wz, 1.55, 1.55, 0.32 + 0.30 * lc.nightK, [1.0, 0.86, 0.34]);
+        }
+        if (bStGlow >= 10) {
+          const revK = game.shipyardFocus.revTimer > 0 ? 1.45 : 1.0;
+          const [cx, cy, cz] = syWorld(0, 1.26, 0.54);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, cx, cy, cz, 2.0 * revK, 2.0 * revK, (0.36 + 0.14 * Math.sin(t * 6.0)) * revK, [0.35, 0.96, 1.0]);
+          [-0.88, 0.88].forEach(lx => {
+            const [tx, ty, tz] = syWorld(lx, 0.64, 0.98);
+            drawSkyBill(meshes.skyQuad, tex.glowOrb, tx, ty, tz, 1.35 * revK, 1.35 * revK, 0.34 * revK, [0.42, 0.94, 1.0]);
+          });
+        }
+      }
+      getActiveExploreRelics().forEach(rel => {
+        const gA = 0.42 + 0.16 * Math.sin(t * 4.2);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, rel.spot.x, (rel.spot.y || 0.54) + 0.56, rel.spot.z, 1.85, 1.85, gA, [0.88, 0.52, 1.0]);
+      });
       if (isCartographerPresent()) {
         drawSkyBill(meshes.skyQuad, tex.glowOrb, CARTOGRAPHER_POS.x - 0.38, CARTOGRAPHER_POS.y + 0.78, CARTOGRAPHER_POS.z + 0.12, 1.55 * flicker, 1.55 * flicker, 0.44 * flicker, [1.0, 0.76, 0.26]);
       }
@@ -8533,8 +9261,13 @@ window.WildApp = window.WildApp || {};
       }
       const nearLever = !isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.aim.x - LEVER_POS.x, game.aim.z - LEVER_POS.z) < 1.25;
       const nearBellChime = isSanctuary() && Math.hypot(game.aim.x - BELL_CHIME_POS.x, game.aim.z - BELL_CHIME_POS.z) < 1.75;
-      let tint = game.aim.outOfRange ? [1.0, 0.24, 0.28] : ((nearLever || nearBellChime) ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15]);
-      let ringScale = game.aim.outOfRange ? 0.85 : (((nearLever || nearBellChime) ? 1.16 : 0.92) + Math.sin(t * 5) * 0.06);
+      const nearEcho = !game.aim.outOfRange && Boolean(getEchoAt(game.aim.x, game.aim.z));
+      let tint = game.aim.outOfRange
+        ? [1.0, 0.24, 0.28]
+        : (nearEcho
+          ? [0.95, 0.65, 1.0]
+          : ((nearLever || nearBellChime) ? [0.22, 0.98, 0.92] : [1.0, 0.85, 0.15]));
+      let ringScale = game.aim.outOfRange ? 0.85 : (((nearLever || nearBellChime || nearEcho) ? 1.16 : 0.92) + Math.sin(t * 5) * 0.06);
       if (game.state === 'CHARGING') {
         const z = getCastZone();
         if (z === 'GREEN') { tint = [0.15, 0.98, 0.38]; ringScale = 1.08 + Math.sin(t * 10) * 0.08; }
@@ -8546,6 +9279,18 @@ window.WildApp = window.WildApp || {};
     if (game.hotspot.active) {
       const hsSc = 1.0 + Math.sin(t * 3.8) * 0.10;
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(game.hotspot.x, 0.06, game.hotspot.z), M.mul(M.rx(-Math.PI / 2), M.sc(hsSc, hsSc, 1))), 0.34, 0, 0, [0, 0], [0.65, 0.98, 1.0]);
+    }
+    // Ecos do Passado na água (anéis dourado-violeta rotativos p/ os 8 fragmentos de pesca)
+    {
+      const echoBoost = getInstalledBoatStage() >= 3 ? 1.24 : 1.0;
+      const echoesNow = getActiveWaterEchoes();
+      echoesNow.forEach((ec, ei) => {
+        const scOut = (1.18 + Math.sin(t * 3.2 + ei) * 0.12) * echoBoost;
+        const scIn = (0.72 + Math.cos(t * 4.4 + ei) * 0.08) * echoBoost;
+        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(ec.spot.x, 0.064, ec.spot.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.9), M.sc(scOut, scOut, 1)))), 0.52 * Math.min(1.25, echoBoost), 0, 0, [0, 0], [0.85, 0.45, 1.0]);
+        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(ec.spot.x, 0.072, ec.spot.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 1.4), M.sc(scIn, scIn, 1)))), 0.68, 0, 0, [0, 0], [1.0, 0.86, 0.32]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, ec.spot.x, 0.36 + Math.sin(t * 3.0 + ei) * 0.08, ec.spot.z, 1.25 * echoBoost, 1.25 * echoBoost, 0.32 + 0.12 * Math.sin(t * 4.2 + ei), [0.92, 0.62, 1.0]);
+      });
     }
     if (game.walkRing.timer > 0) {
       const ws = 0.6 + (0.65 - game.walkRing.timer) * 0.8;
@@ -8628,7 +9373,10 @@ window.WildApp = window.WildApp || {};
     TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, SPECIES_ECOLOGY,
     BIOMES, SANCTUARY_DOCK_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
-    CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS,
+    CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, SHIPYARD_POS,
+    WORLD_ROADMAP, PAST_FRAGMENTS,
+    isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete,
+    getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, deliverPastFragments, triggerTurbineTest, openShipyardModal,
     pressAction, releaseAction, triggerTech, acquireFishFocus, getSpeciesBehavior,
     getLureBehaviorEffect, getAttractRadiusForFish, checkPrematureStalkSpook,
     beginFishStalk, acquireStalkFish, beginEffectiveAttack, triggerFishEscape, triggerFishBackoff,

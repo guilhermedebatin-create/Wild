@@ -3171,6 +3171,155 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playFragmentFound() {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('sfx');
+      playSample('ether_crystal_2', { vol: 0.24, rate: 1.04, bus: 'sfx' });
+      [587.33, 739.99, 880.0, 1174.66, 1479.98].forEach((freq, idx) => {
+        const t0 = now + idx * 0.068;
+        const osc = audioCtx.createOscillator();
+        const tri = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        tri.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t0);
+        tri.frequency.setValueAtTime(freq * 1.5, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(idx === 4 ? 0.072 : 0.048, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.68);
+        osc.connect(g); tri.connect(g); g.connect(out);
+        osc.start(t0); tri.start(t0);
+        osc.stop(t0 + 0.72); tri.stop(t0 + 0.72);
+      });
+    } catch (e) {}
+  }
+
+  function playBoatAssemble(stage = 1, isFinal = false) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('sfx');
+      const gearKey = ['ark_gear_1', 'ark_gear_2', 'ark_gear_3'][(Math.max(1, stage) - 1) % 3];
+      playSample(gearKey, { vol: 0.28, rate: 0.94 + Math.min(0.24, stage * 0.02), bus: 'sfx' });
+
+      // Double metallic hammer/rivet clank
+      [0.0, 0.16, 0.30].forEach((dt, i) => {
+        const t0 = now + dt;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        const baseF = (i === 2 ? 520 : 340) + stage * 18;
+        osc.frequency.setValueAtTime(baseF, t0);
+        osc.frequency.exponentialRampToValueAtTime(baseF * 0.45, t0 + 0.12);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(i === 2 ? 0.075 : 0.055, t0 + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+        osc.connect(g); g.connect(out);
+        osc.start(t0); osc.stop(t0 + 0.16);
+      });
+
+      // Pneumatic steam weld hiss
+      const nBuf = ensureNoiseBuffer();
+      if (nBuf) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = nBuf;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2400, now + 0.28);
+        bp.frequency.exponentialRampToValueAtTime(1100, now + 0.65);
+        bp.Q.value = 1.8;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, now + 0.28);
+        g.gain.linearRampToValueAtTime(0.045, now + 0.34);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(now + 0.28); src.stop(now + 0.75);
+      }
+
+      // Rising completion chord
+      const chord = isFinal
+        ? [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66]
+        : [392.0 + stage * 14, 493.88 + stage * 16, 587.33 + stage * 22];
+      chord.forEach((freq, idx) => {
+        const t0 = now + 0.44 + idx * (isFinal ? 0.075 : 0.055);
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = isFinal ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(isFinal ? 0.068 : 0.048, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + (isFinal ? 1.15 : 0.58));
+        osc.connect(g); g.connect(out);
+        osc.start(t0); osc.stop(t0 + (isFinal ? 1.2 : 0.62));
+      });
+
+      if (isFinal) {
+        setTimeout(() => playTurbineRev(1.0), 520);
+      }
+    } catch (e) {}
+  }
+
+  function playTurbineRev(intensity = 1.0) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('sfx');
+      const k = Math.max(0.4, Math.min(1.4, intensity));
+
+      // Twin metallic turbine spool-up oscillators (slightly detuned for dual-engine richness)
+      [-0.22, 0.22].forEach((panVal, idx) => {
+        const pOut = createPanOut(panVal, 'sfx');
+        const osc = audioCtx.createOscillator();
+        const sub = audioCtx.createOscillator();
+        const lp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        sub.type = 'triangle';
+        const det = idx === 0 ? 0.985 : 1.015;
+        osc.frequency.setValueAtTime(68 * det, now);
+        osc.frequency.exponentialRampToValueAtTime(240 * k * det, now + 0.85);
+        osc.frequency.exponentialRampToValueAtTime(145 * det, now + 1.85);
+        sub.frequency.setValueAtTime(42 * det, now);
+        sub.frequency.exponentialRampToValueAtTime(118 * k * det, now + 0.85);
+        sub.frequency.exponentialRampToValueAtTime(78 * det, now + 1.85);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(280, now);
+        lp.frequency.exponentialRampToValueAtTime(1450 * k, now + 0.82);
+        lp.frequency.exponentialRampToValueAtTime(520, now + 1.85);
+        lp.Q.value = 3.2;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.055 * k, now + 0.28);
+        g.gain.setValueAtTime(0.062 * k, now + 0.92);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.92);
+        osc.connect(lp); sub.connect(lp); lp.connect(g); g.connect(pOut);
+        osc.start(now); sub.start(now);
+        osc.stop(now + 1.96); sub.stop(now + 1.96);
+      });
+
+      // Pressurized aether steam thrust whoosh
+      const nBuf = ensureNoiseBuffer();
+      if (nBuf) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = nBuf;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(550, now);
+        bp.frequency.exponentialRampToValueAtTime(2200 * k, now + 0.78);
+        bp.frequency.exponentialRampToValueAtTime(900, now + 1.80);
+        bp.Q.value = 1.2;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.052 * k, now + 0.35);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.88);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(now); src.stop(now + 1.92);
+      }
+      playSample('ether_crystal_3', { vol: 0.16 * k, rate: 0.92, bus: 'sfx' });
+    } catch (e) {}
+  }
+
   window.WildApp.Audio = {
     initAudio,
     preloadSamples,
@@ -3190,6 +3339,9 @@ window.WildApp = window.WildApp || {};
     playSonarCalibrate,
     playClueChime,
     playBellRitualSummon,
+    playFragmentFound,
+    playBoatAssemble,
+    playTurbineRev,
     playLeverActivate,
     playStoneRumble,
     playGolemAwaken,

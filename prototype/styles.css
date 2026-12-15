@@ -2586,3 +2586,212 @@ button {
   color: #cbd5e1;
 }
 
+/* Fragmentos do Passado & Estaleiro do Ark (Barco Turbina) */
+.aim-zone-echo {
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.92), rgba(146, 64, 14, 0.90)) !important;
+  border-color: rgba(250, 204, 21, 0.85) !important;
+  color: #fef08a !important;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.45);
+}
+
+.boat-blueprint-wrap {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.boat-blueprint-top {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(10, 24, 52, 0.94), rgba(18, 36, 68, 0.90));
+  border: 1px solid rgba(56, 189, 248, 0.36);
+}
+
+.boat-blueprint-svg-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(14, 116, 144, 0.28), rgba(7, 15, 34, 0.92));
+  border: 1px dashed rgba(125, 211, 252, 0.42);
+  border-radius: 6px;
+  padding: 6px;
+}
+
+.boat-blueprint-svg {
+  width: 178px;
+  height: 116px;
+  display: block;
+}
+
+.boat-bp-caption {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #7dd3fc;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.boat-blueprint-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.boat-blueprint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fef08a;
+}
+
+.boat-progress-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  overflow: hidden;
+}
+
+.boat-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #facc15);
+  transition: width 0.25s ease;
+}
+
+.boat-milestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.boat-ms-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  color: #94a3b8;
+}
+
+.boat-ms-chip.is-done {
+  background: rgba(14, 116, 144, 0.32);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #bae6fd;
+}
+
+.boat-ms-chip.is-final {
+  background: rgba(161, 98, 7, 0.38);
+  border-color: rgba(250, 204, 21, 0.85);
+  color: #fef08a;
+}
+
+.boat-deliver-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.boat-frag-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.boat-frag-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: rgba(11, 20, 38, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 11px;
+}
+
+.boat-frag-card.is-installed {
+  background: rgba(12, 34, 58, 0.90);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.boat-frag-card.is-carried {
+  background: rgba(66, 32, 6, 0.78);
+  border-color: rgba(250, 204, 21, 0.82);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.22);
+}
+
+.boat-frag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.boat-frag-status {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.boat-frag-status.st-installed {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.boat-frag-status.st-carried {
+  background: rgba(250, 204, 21, 0.24);
+  color: #fef08a;
+}
+
+.boat-frag-status.st-missing {
+  background: rgba(71, 85, 105, 0.35);
+  color: #cbd5e1;
+}
+
+.boat-frag-part {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.boat-frag-clue {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  line-height: 1.32;
+}
+
+.expedition-card-next {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, rgba(30, 18, 56, 0.92), rgba(14, 30, 58, 0.92));
+  border-color: rgba(192, 132, 252, 0.52);
+}
+
+.expedition-card-next.is-ready {
+  border-color: rgba(250, 204, 21, 0.85);
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.25);
+}
+
+@media (max-width: 720px) {
+  .boat-blueprint-top,
+  .boat-frag-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+

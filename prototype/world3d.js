@@ -967,9 +967,176 @@ window.WildApp = window.WildApp || {};
     const sunkenDockWood = createMesh(sDockD.pos, sDockD.norm, sDockD.uv, sDockD.em);
     const sunkenDockLantern = createMesh(sLanternD.pos, sLanternD.norm, sLanternD.uv, sLanternD.em);
 
+    // 9. Estaleiro do Ark & Barco Escalador de Cachoeira (10 Estágios Modulares em espaço local)
+    const syBaseD = mkMeshAcc();
+    const syBpD = mkMeshAcc();
+    // Longitudinal slipway timbers on ground
+    pushBox(syBaseD, -0.52, 0.04, 0.0, 0.14, 0.08, 2.35, 0.65);
+    pushBox(syBaseD,  0.52, 0.04, 0.0, 0.14, 0.08, 2.35, 0.65);
+    // Front & rear sturdy wooden cradle trestles
+    [-0.58, 0.54].forEach(tz => {
+      pushBox(syBaseD, 0, 0.28, tz, 1.32, 0.12, 0.16, 0.7);
+      pushRotatedBox(syBaseD, -0.52, 0.17, tz, 0.12, 0.34, 0.14, 0, 0, -0.18, 0.7);
+      pushRotatedBox(syBaseD,  0.52, 0.17, tz, 0.12, 0.34, 0.14, 0, 0,  0.18, 0.7);
+      pushRotatedBox(syBaseD, -0.44, 0.38, tz, 0.10, 0.22, 0.12, 0, 0,  0.42, 0.7);
+      pushRotatedBox(syBaseD,  0.44, 0.38, tz, 0.10, 0.22, 0.12, 0, 0, -0.42, 0.7);
+    });
+    // Blueprint easel beside drydock
+    pushBox(syBaseD, 1.08, 0.42, -0.35, 0.08, 0.84, 0.08, 0.7);
+    pushBox(syBaseD, 1.08, 0.05, -0.35, 0.42, 0.08, 0.36, 0.7);
+    pushRotatedBox(syBpD, 1.08, 0.88, -0.35, 0.58, 0.42, 0.05, -0.32, -0.45, 0, 1.0, 0.12);
+
+    // Stage 1: Fossil-cedar central keel & rib skeleton
+    const tb1D = mkMeshAcc();
+    pushBox(tb1D, 0, 0.38, -0.04, 0.20, 0.14, 2.08, 0.65);
+    pushRotatedBox(tb1D, 0, 0.56, -1.16, 0.16, 0.52, 0.14, 0.52, 0, 0, 0.65);
+    [-0.72, -0.32, 0.08, 0.48, 0.84].forEach(rz => {
+      const rw = rz < -0.5 ? 0.68 : (rz > 0.7 ? 0.92 : 1.04);
+      pushBox(tb1D, 0, 0.41, rz, rw, 0.07, 0.09, 0.7);
+      pushRotatedBox(tb1D, -rw * 0.48, 0.56, rz, 0.08, 0.34, 0.09, 0, 0,  0.22, 0.7);
+      pushRotatedBox(tb1D,  rw * 0.48, 0.56, rz, 0.08, 0.34, 0.09, 0, 0, -0.22, 0.7);
+    });
+
+    // Stage 2: Full curved wooden hull planking & deck
+    const tb2D = mkMeshAcc();
+    pushBox(tb2D, 0, 0.43, 0.06, 1.12, 0.10, 1.72, 0.65);
+    pushPrism(tb2D, 0, 0.39, -0.94, 0.54, 0.28, 0.30, 0.14, 0.34, 4, Math.PI * 0.25, 0.65);
+    pushRotatedBox(tb2D, -0.58, 0.58, 0.04, 0.11, 0.34, 1.78, 0, 0,  0.14, 0.65);
+    pushRotatedBox(tb2D,  0.58, 0.58, 0.04, 0.11, 0.34, 1.78, 0, 0, -0.14, 0.65);
+    pushBox(tb2D, 0, 0.58, 0.92, 1.18, 0.34, 0.12, 0.65);
+    pushRotatedBox(tb2D, -0.31, 0.60, -0.94, 0.11, 0.34, 0.68, 0, -0.56,  0.10, 0.65);
+    pushRotatedBox(tb2D,  0.31, 0.60, -0.94, 0.11, 0.34, 0.68, 0,  0.56, -0.10, 0.65);
+
+    // Stage 3: Reinforced bronze prow ram & gunwale trim
+    const tb3D = mkMeshAcc();
+    pushRotatedBox(tb3D, 0, 0.66, -1.26, 0.24, 0.42, 0.36, 0.38, 0, 0, 0.9);
+    pushBox(tb3D, 0, 0.78, -1.10, 0.36, 0.10, 0.32, 0.9);
+    pushBox(tb3D, -0.61, 0.75, 0.06, 0.08, 0.08, 1.78, 0.9);
+    pushBox(tb3D,  0.61, 0.75, 0.06, 0.08, 0.08, 1.78, 0.9);
+    pushBox(tb3D, 0, 0.75, 0.93, 1.24, 0.08, 0.10, 0.9);
+
+    // Stage 4: Interior benches, helm console & articulated rear rudder
+    const tb4WoodD = mkMeshAcc();
+    const tb4MetalD = mkMeshAcc();
+    pushBox(tb4WoodD, 0, 0.59, -0.38, 1.02, 0.07, 0.28, 0.7);
+    pushBox(tb4WoodD, 0, 0.59,  0.14, 1.02, 0.07, 0.26, 0.7);
+    pushBox(tb4WoodD, 0, 0.76, -0.70, 0.46, 0.34, 0.26, 0.7);
+    // Helm wheel & rear rudder
+    pushBox(tb4MetalD, 0, 0.98, -0.62, 0.08, 0.22, 0.08, 0.9);
+    pushBox(tb4MetalD, 0, 1.08, -0.54, 0.34, 0.07, 0.07, 0.9);
+    pushBox(tb4MetalD, 0, 1.08, -0.54, 0.07, 0.34, 0.07, 0.9);
+    pushBox(tb4MetalD, 0, 0.52,  1.06, 0.09, 0.46, 0.26, 0.9);
+    pushBox(tb4MetalD, 0, 0.72,  0.98, 0.14, 0.10, 0.18, 0.9);
+
+    // Helper to build a chunky horizontal metallic turbine nacelle on either flank
+    const addTurbineNacelle = (bodyAcc, trimAcc, sx) => {
+      // Heavy mounting pylon connecting hull side to nacelle
+      pushBox(bodyAcc, sx * 0.67, 0.64, 0.38, 0.30, 0.16, 0.48, 0.8);
+      pushBox(trimAcc, sx * 0.63, 0.64, 0.38, 0.10, 0.24, 0.54, 0.9);
+      // Main octagonal metallic turbine barrel (built with rotated boxes along Z)
+      for (let a = 0; a < 4; a++) {
+        const ang = (a * Math.PI) / 4;
+        pushRotatedBox(bodyAcc, sx * 0.88, 0.64, 0.38, 0.44, 0.22, 0.96, 0, 0, ang, 0.8);
+      }
+      // Front intake ring & rear exhaust nozzle collar in ancient bronze
+      for (let a = 0; a < 4; a++) {
+        const ang = (a * Math.PI) / 4;
+        pushRotatedBox(trimAcc, sx * 0.88, 0.64, -0.10, 0.49, 0.14, 0.12, 0, 0, ang, 0.95);
+        pushRotatedBox(trimAcc, sx * 0.88, 0.64,  0.86, 0.46, 0.14, 0.14, 0, 0, ang, 0.95);
+      }
+      // Top rivet rib & intake scoop
+      pushBox(trimAcc, sx * 0.88, 0.89, 0.34, 0.14, 0.09, 0.64, 0.95);
+    };
+
+    // Stage 5: Port (left) metallic turbine
+    const tb5BodyD = mkMeshAcc();
+    const tb5TrimD = mkMeshAcc();
+    addTurbineNacelle(tb5BodyD, tb5TrimD, -1);
+
+    // Stage 6: Starboard (right) metallic turbine + shipyard work lamp
+    const tb6BodyD = mkMeshAcc();
+    const tb6TrimD = mkMeshAcc();
+    const tb6LampOrbD = mkMeshAcc();
+    addTurbineNacelle(tb6BodyD, tb6TrimD, 1);
+    pushBox(tb6BodyD, -1.16, 0.82, -0.78, 0.10, 1.64, 0.10, 0.75);
+    pushBox(tb6TrimD, -0.96, 1.62, -0.78, 0.44, 0.08, 0.10, 0.9);
+    pushBox(tb6LampOrbD, -0.78, 1.48, -0.78, 0.20, 0.22, 0.20, 1.0, 1.0);
+
+    // Stage 7: Reusable spinning 4-blade metallic rotor (centered at 0,0,0 in XY plane)
+    const tb7RotorD = mkMeshAcc();
+    pushBox(tb7RotorD, 0, 0, 0, 0.12, 0.12, 0.10, 0.95);
+    pushRotatedBox(tb7RotorD, 0, 0, 0, 0.36, 0.07, 0.04, 0, 0, 0.0, 0.95);
+    pushRotatedBox(tb7RotorD, 0, 0, 0, 0.36, 0.07, 0.04, 0, 0, Math.PI * 0.5, 0.95);
+
+    // Stage 8: Central pressure boiler & twin copper intake manifolds
+    const tb8BoilerD = mkMeshAcc();
+    const tb8PipesD = mkMeshAcc();
+    pushPrism(tb8BoilerD, 0, 0.46, 0.54, 0.32, 0.32, 0.28, 0.28, 0.58, 8, 0.2, 0.85);
+    pushBox(tb8BoilerD, 0, 1.06, 0.54, 0.36, 0.08, 0.36, 0.85);
+    // Copper pressure ducts feeding port & starboard turbines
+    pushBox(tb8PipesD, -0.44, 0.78, 0.50, 0.78, 0.11, 0.11, 0.95);
+    pushBox(tb8PipesD,  0.44, 0.78, 0.50, 0.78, 0.11, 0.11, 0.95);
+    pushBox(tb8PipesD, -0.84, 0.72, 0.50, 0.11, 0.20, 0.11, 0.95);
+    pushBox(tb8PipesD,  0.84, 0.72, 0.50, 0.11, 0.20, 0.11, 0.95);
+    // Pressure brass bands around boiler
+    pushBox(tb8PipesD, 0, 0.62, 0.54, 0.66, 0.07, 0.66, 0.95);
+    pushBox(tb8PipesD, 0, 0.88, 0.54, 0.62, 0.07, 0.62, 0.95);
+
+    // Stage 9: Hydrodynamic climbing stabilizer fins + amber bow headlamp
+    const tb9FinsD = mkMeshAcc();
+    const tb9LampD = mkMeshAcc();
+    pushRotatedBox(tb9FinsD, -0.76, 0.48, -0.46, 0.38, 0.07, 0.56, 0, 0.26, -0.22, 0.95);
+    pushRotatedBox(tb9FinsD,  0.76, 0.48, -0.46, 0.38, 0.07, 0.56, 0, -0.26, 0.22, 0.95);
+    pushBox(tb9FinsD, 0, 0.90, -1.16, 0.22, 0.20, 0.22, 0.95);
+    pushBox(tb9LampD, 0, 0.90, -1.28, 0.18, 0.18, 0.10, 1.0, 1.0);
+
+    // Stage 10: Radiant Aether Core crystal & twin glowing turbine thruster nozzles
+    const tb10CoreD = mkMeshAcc();
+    pushRotatedBox(tb10CoreD, 0, 1.24, 0.54, 0.24, 0.36, 0.24, 0.18, 0.78, 0.18, 1.0, 1.0);
+    pushBox(tb10CoreD, -0.88, 0.64, 0.92, 0.30, 0.30, 0.12, 1.0, 1.0);
+    pushBox(tb10CoreD,  0.88, 0.64, 0.92, 0.30, 0.30, 0.12, 1.0, 1.0);
+
+    // Exploration Past Fragment floating relic crystal + bronze gear halo
+    const relicCrystD = mkMeshAcc();
+    const relicRingD = mkMeshAcc();
+    pushRotatedBox(relicCrystD, 0, 0.0, 0, 0.22, 0.48, 0.22, 0.22, 0.78, -0.18, 1.0, 1.0);
+    pushRotatedBox(relicRingD,  0, 0.0, 0, 0.46, 0.07, 0.09, 0.35, 0.0, 0.28, 0.95);
+    pushRotatedBox(relicRingD,  0, 0.0, 0, 0.09, 0.07, 0.46, 0.35, 0.0, 0.28, 0.95);
+
+    const shipyardBase = createMesh(syBaseD.pos, syBaseD.norm, syBaseD.uv, syBaseD.em);
+    const shipyardBlueprint = createMesh(syBpD.pos, syBpD.norm, syBpD.uv, syBpD.em);
+    const tbStage1Keel = createMesh(tb1D.pos, tb1D.norm, tb1D.uv, tb1D.em);
+    const tbStage2Hull = createMesh(tb2D.pos, tb2D.norm, tb2D.uv, tb2D.em);
+    const tbStage3Prow = createMesh(tb3D.pos, tb3D.norm, tb3D.uv, tb3D.em);
+    const tbStage4HelmWood = createMesh(tb4WoodD.pos, tb4WoodD.norm, tb4WoodD.uv, tb4WoodD.em);
+    const tbStage4HelmMetal = createMesh(tb4MetalD.pos, tb4MetalD.norm, tb4MetalD.uv, tb4MetalD.em);
+    const tbStage5TurbL = createMesh(tb5BodyD.pos, tb5BodyD.norm, tb5BodyD.uv, tb5BodyD.em);
+    const tbStage5TurbLTrim = createMesh(tb5TrimD.pos, tb5TrimD.norm, tb5TrimD.uv, tb5TrimD.em);
+    const tbStage6TurbR = createMesh(tb6BodyD.pos, tb6BodyD.norm, tb6BodyD.uv, tb6BodyD.em);
+    const tbStage6TurbRTrim = createMesh(tb6TrimD.pos, tb6TrimD.norm, tb6TrimD.uv, tb6TrimD.em);
+    const tbStage6LampOrb = createMesh(tb6LampOrbD.pos, tb6LampOrbD.norm, tb6LampOrbD.uv, tb6LampOrbD.em);
+    const tbStage7Rotor = createMesh(tb7RotorD.pos, tb7RotorD.norm, tb7RotorD.uv, tb7RotorD.em);
+    const tbStage8Boiler = createMesh(tb8BoilerD.pos, tb8BoilerD.norm, tb8BoilerD.uv, tb8BoilerD.em);
+    const tbStage8Pipes = createMesh(tb8PipesD.pos, tb8PipesD.norm, tb8PipesD.uv, tb8PipesD.em);
+    const tbStage9Fins = createMesh(tb9FinsD.pos, tb9FinsD.norm, tb9FinsD.uv, tb9FinsD.em);
+    const tbStage9Lamp = createMesh(tb9LampD.pos, tb9LampD.norm, tb9LampD.uv, tb9LampD.em);
+    const tbStage10Core = createMesh(tb10CoreD.pos, tb10CoreD.norm, tb10CoreD.uv, tb10CoreD.em);
+    const relicCrystal = createMesh(relicCrystD.pos, relicCrystD.norm, relicCrystD.uv, relicCrystD.em);
+    const relicRing = createMesh(relicRingD.pos, relicRingD.norm, relicRingD.uv, relicRingD.em);
+
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern,
+      shipyardBase, shipyardBlueprint,
+      tbStage1Keel, tbStage2Hull, tbStage3Prow,
+      tbStage4HelmWood, tbStage4HelmMetal,
+      tbStage5TurbL, tbStage5TurbLTrim,
+      tbStage6TurbR, tbStage6TurbRTrim, tbStage6LampOrb,
+      tbStage7Rotor,
+      tbStage8Boiler, tbStage8Pipes,
+      tbStage9Fins, tbStage9Lamp,
+      tbStage10Core,
+      relicCrystal, relicRing,
       sunkenFloor, sunkenWater, sunkenCliffs, sunkenRuins, sunkenBellBronze,
       sunkenBellChime, sunkenBellChimeOrb,
       sunkenRunes, sunkenCrystals, sunkenDockWood, sunkenDockLantern,
