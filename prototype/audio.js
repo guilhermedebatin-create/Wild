@@ -324,16 +324,70 @@ window.WildApp = window.WildApp || {};
           osc.connect(g); g.connect(audioCtx.destination);
           osc.start(now + idx * 0.04); osc.stop(now + idx * 0.04 + 0.34);
         });
+      } else if (lureId === 'silk_veil') {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(980, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
+        g.gain.setValueAtTime(0.028, now); g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.17);
+      } else if (lureId === 'bright_rapids') {
+        playSplash(false);
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1320, now + 0.12);
+        g.gain.setValueAtTime(0.048, now); g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.17);
+      } else if (lureId === 'bronze_bell') {
+        playSplash(true);
+        const lpf = audioCtx.createBiquadFilter();
+        lpf.type = 'lowpass';
+        lpf.frequency.setValueAtTime(720, now);
+        lpf.frequency.exponentialRampToValueAtTime(220, now + 0.65);
+        lpf.connect(audioCtx.destination);
+        [[196.0, 0.065], [392.0, 0.028]].forEach(([fr, v]) => {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(fr, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(v, now + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+          osc.connect(g); g.connect(lpf);
+          osc.start(now); osc.stop(now + 0.68);
+        });
       } else {
         playSplash(false);
       }
     } catch (e) {}
   }
 
-  function playLureAction(lureId = 'minnow') {
+  function playLureAction(lureId = 'minnow', subtlePulse = false) {
     if (!audioOn || !audioCtx) return;
     try {
       const now = audioCtx.currentTime;
+      if (lureId === 'bronze_bell') {
+        const dur = subtlePulse ? 0.42 : 0.24;
+        const vol = subtlePulse ? 0.022 : 0.055;
+        const lpf = audioCtx.createBiquadFilter();
+        lpf.type = 'lowpass';
+        lpf.frequency.setValueAtTime(580, now);
+        lpf.frequency.exponentialRampToValueAtTime(180, now + dur);
+        lpf.connect(audioCtx.destination);
+        [[164.8, 1.0], [329.6, 0.35]].forEach(([fr, wt]) => {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(fr, now);
+          osc.frequency.exponentialRampToValueAtTime(fr * 0.79, now + dur);
+          g.gain.setValueAtTime(vol * wt, now);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+          osc.connect(g); g.connect(lpf);
+          osc.start(now); osc.stop(now + dur + 0.04);
+        });
+        return;
+      }
       const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
       if (lureId === 'popper') {
         osc.type = 'sine';
@@ -345,6 +399,16 @@ window.WildApp = window.WildApp || {};
         osc.frequency.setValueAtTime(220, now);
         osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
         g.gain.setValueAtTime(0.05, now);
+      } else if (lureId === 'silk_veil') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(510, now + 0.08);
+        g.gain.setValueAtTime(0.022, now);
+      } else if (lureId === 'bright_rapids') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(780, now);
+        osc.frequency.exponentialRampToValueAtTime(1280, now + 0.075);
+        g.gain.setValueAtTime(0.042, now);
       } else if (lureId === 'rune') {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(1174.66, now);

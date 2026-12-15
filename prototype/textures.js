@@ -1658,6 +1658,39 @@ window.WildApp = window.WildApp || {};
           px(22, 17, 16, 12, '#140b0e');
           px(24, 19, 12, 3, '#f97316'); px(25, 22, 13, 3, '#ea580c'); px(23, 25, 12, 3, '#facc15');
           px(16, 27, 4, 10, '#140b0e'); px(12, 35, 7, 3, '#e2e8f0'); px(11, 32, 3, 4, '#e2e8f0');
+        } else if (lureId === 'silk_veil') {
+          // Pearlescent silver-white teardrop head + gold wrap + flowing lavender/white silk ribbons
+          px(17, 7, 14, 15, '#140b0e');
+          px(19, 9, 10, 11, '#cbd5e1'); px(20, 10, 6, 7, '#f8fafc');
+          px(18, 19, 12, 3, '#b45309'); px(19, 19, 10, 2, '#facc15');
+          // Flowing twin silk ribbons
+          px(14, 22, 20, 15, '#140b0e');
+          px(16, 22, 6, 13, '#ddd6fe'); px(17, 23, 3, 10, '#f8fafc');
+          px(24, 22, 7, 14, '#c4b5fd'); px(26, 24, 3, 9, '#f5f3ff');
+          px(21, 25, 4, 13, '#a78bfa');
+          px(22, 34, 4, 7, '#140b0e'); px(19, 39, 9, 2, '#e2e8f0'); px(18, 37, 2, 3, '#ffffff'); px(27, 37, 2, 3, '#ffffff');
+        } else if (lureId === 'bright_rapids') {
+          // Faceted cyan-silver diamond flash blade + sunrise-orange stripe + turquoise tail feather
+          px(12, 11, 24, 19, '#140b0e');
+          px(14, 15, 20, 11, '#0891b2'); px(16, 13, 16, 15, '#22d3ee');
+          px(18, 14, 12, 7, '#cffafe'); px(21, 15, 5, 4, '#ffffff');
+          // Diagonal sunrise-orange stripe & eye
+          px(18, 19, 5, 6, '#ea580c'); px(22, 17, 6, 5, '#fb923c'); px(26, 15, 4, 4, '#fde047');
+          px(14, 19, 3, 3, '#140b0e'); px(15, 20, 1, 1, '#fef08a');
+          // Turquoise feather + hook
+          px(34, 17, 9, 8, '#140b0e'); px(35, 19, 7, 4, '#2dd4bf'); px(37, 20, 4, 2, '#f97316');
+          px(21, 30, 4, 8, '#140b0e'); px(18, 36, 10, 3, '#e2e8f0');
+        } else if (lureId === 'bronze_bell') {
+          // Sculpted oxidized-bronze miniature bell with glowing cyan Filgaia rune slit & clapper
+          px(12, 9, 24, 24, '#140b0e');
+          px(18, 11, 12, 5, '#92400e'); px(20, 11, 8, 3, '#d97706');
+          px(15, 15, 18, 10, '#78350f'); px(17, 16, 14, 8, '#b45309'); px(18, 16, 6, 7, '#f59e0b');
+          px(13, 24, 22, 7, '#92400e'); px(15, 25, 18, 4, '#d97706'); px(16, 29, 16, 2, '#451a03');
+          // Glowing cyan rune slit in bell center
+          px(21, 17, 6, 8, '#0f172a'); px(22, 18, 4, 6, '#22f7e0'); px(23, 19, 2, 4, '#cffafe');
+          // Bronze clapper & treble hook
+          px(21, 31, 6, 9, '#140b0e'); px(22, 32, 4, 4, '#fbbf24');
+          px(18, 37, 12, 3, '#d97706'); px(17, 35, 2, 3, '#fde047'); px(29, 35, 2, 3, '#fde047');
         } else {
           // Ancestral Filgaia Rune Spoon: bronze/obsidian relic with glowing cyan rune core
           px(14, 9, 20, 26, '#140b0e');
@@ -1668,14 +1701,18 @@ window.WildApp = window.WildApp || {};
           px(22, 35, 4, 7, '#140b0e'); px(18, 39, 11, 3, '#facc15'); px(17, 37, 2, 3, '#fef08a'); px(28, 37, 2, 3, '#fef08a');
         }
       }, false);
-      return { sprite: spriteObj.tex, iconUrl: spriteObj.url, emissive: lureId === 'rune' ? 1 : 0 };
+      const isEm = (lureId === 'rune' || lureId === 'bright_rapids' || lureId === 'bronze_bell') ? 1 : 0;
+      return { sprite: spriteObj.tex, iconUrl: spriteObj.url, emissive: isEm };
     }
 
     const lures = {
       popper: makeLureAssets('popper'),
       minnow: makeLureAssets('minnow'),
       jigger: makeLureAssets('jigger'),
-      rune: makeLureAssets('rune')
+      rune: makeLureAssets('rune'),
+      silk_veil: makeLureAssets('silk_veil'),
+      bright_rapids: makeLureAssets('bright_rapids'),
+      bronze_bell: makeLureAssets('bronze_bell')
     };
 
     const bobberFloat = makeTex(48, (g) => {

@@ -74,6 +74,54 @@ window.WildApp = window.WildApp || {};
       sweetMin: 0.34, sweetMax: 0.86, graceBonus: 0.28,
       tint: [0.25, 1.0, 0.92], sonarColor: '#fde047', zoneBand: [10, 76],
       desc: 'Relíquia luminosa de Filgaia: amplia a zona verde de ritmo e facilita TECH 4 em qualquer profundidade.'
+    },
+    {
+      id: 'silk_veil', name: 'Isca Sutil de Seda', short: 'Seda', icon: '🪶', zone: 'Meia-Água / Fundo',
+      price: 460, owned: false, minY: -1.18, maxY: -0.06,
+      bonusStyles: ['ONDA_TRIPLA', 'QUEDA_FUNDO'], techBonus: 0.19, attractMult: 1.12,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0.08,
+      tint: [0.92, 0.90, 1.0], sonarColor: '#e2e8f0', zoneBand: [36, 50],
+      behaviorTrait: {
+        kind: 'CALM_CAUTIOUS',
+        badge: '🪶 Acalma Cautelosos',
+        css: 'lure-trait-calm',
+        targetProfiles: ['CAUTIOUS', 'APEX'],
+        targetSpecies: ['raia_veu_cinzento', 'coroa_de_ambar', 'carp', 'bronze_nautilus', 'sand_trout'],
+        signatureSpecies: ['raia_veu_cinzento', 'coroa_de_ambar']
+      },
+      desc: 'Fitas de seda translúcida que reduzem a desconfiança e evitam fugas súbitas de espécies cautelosas (Raia do Véu Cinzento, Coroa de Âmbar).'
+    },
+    {
+      id: 'bright_rapids', name: 'Isca Correnteza Brilhante', short: 'Correnteza', icon: '💎', zone: 'Superfície / Meia-Água',
+      price: 540, owned: false, minY: -0.82, maxY: 0.02,
+      bonusStyles: ['TWITCHING', 'PULO_DUPLO'], techBonus: 0.20, attractMult: 1.16,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0.04,
+      tint: [0.42, 0.96, 1.0], sonarColor: '#67e8f9', zoneBand: [10, 51],
+      behaviorTrait: {
+        kind: 'TRIGGER_PREDATOR',
+        badge: '💎 Ataque Rápido',
+        css: 'lure-trait-predator',
+        targetProfiles: ['AGGRESSIVE', 'NIBBLER'],
+        targetSpecies: ['riscafio', 'lucio_vidralume', 'trout', 'dorado', 'bass', 'lambari'],
+        signatureSpecies: ['riscafio', 'lucio_vidralume']
+      },
+      desc: 'Lâmina prismática giratória que provoca aproximação veloz e ataques mais rápidos em predadores ágeis (Riscafio, Lúcio de Vidralume).'
+    },
+    {
+      id: 'bronze_bell', name: 'Isca Sino de Bronze', short: 'Sino Bronze', icon: '🔔', zone: 'Fundo / Abismo',
+      price: 720, owned: false, minY: -1.25, maxY: -0.14,
+      bonusStyles: ['QUEDA_FUNDO', 'ONDA_TRIPLA'], techBonus: 0.21, attractMult: 1.20,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0.12,
+      tint: [0.95, 0.72, 0.30], sonarColor: '#d97706', zoneBand: [56, 30],
+      behaviorTrait: {
+        kind: 'DEEP_VIBRATION',
+        badge: '🔔 Vibração Abissal',
+        css: 'lure-trait-deep',
+        targetProfiles: ['CAUTIOUS', 'APEX'],
+        targetSpecies: ['cascudo_campanario', 'soberano_sino_afogado', 'catfish', 'pirarucu', 'bronze_nautilus', 'abyss_lantern', 'stone_guardian', 'leviathan'],
+        signatureSpecies: ['cascudo_campanario', 'soberano_sino_afogado']
+      },
+      desc: 'Ressonador de bronze antigo que emite vibrações graves no leito, atraindo colossos e peixes de profundidade (Cascudo Campanário, Soberano).'
     }
   ];
 
@@ -447,7 +495,7 @@ window.WildApp = window.WildApp || {};
     fakeBite: { fish: null, timer: 0, cooldown: 0 },
     castPower: 0, castDir: 1, lastCastZone: 'YELLOW',
     aim: { x: -3.2, z: -0.4, reqPower: 0.45, outOfRange: false },
-    lure: { x: 0.4, y: 1.5, z: 0.05, vx: 0, vy: 0, vz: 0, splash: 0, wakeTimer: 0, bobberDip: 0, bobberWobble: 0, bobberRecoil: 0, linePulse: 0 },
+    lure: { x: 0.4, y: 1.5, z: 0.05, vx: 0, vy: 0, vz: 0, splash: 0, wakeTimer: 0, bobberDip: 0, bobberWobble: 0, bobberRecoil: 0, linePulse: 0, vibTimer: 0 },
     rodTilt: 0, padY: 0, reeling: false, swipeHist: [],
     fishes: [],
     birds: [
@@ -893,6 +941,69 @@ window.WildApp = window.WildApp || {};
     const pulseBonus = (game.attractPulseTimer || 0) > 0 ? 1.18 : 1.0;
     return (2.6 + game.upgrades.lureLv * 0.85) * rankBonus * weatherBonus * pulseBonus;
   }
+  function getLureBehaviorEffect(lure, sp) {
+    const none = {
+      matched: false, kind: null, attractMult: 1.0, obsMult: 1.0, approachMult: 1.0,
+      pauseMult: 1.0, nibbleDelta: 0, fakeDelta: 0, calmSpook: false, priorityBoost: 0
+    };
+    if (!lure || !sp || !lure.behaviorTrait) return none;
+    const tr = lure.behaviorTrait;
+    const beh = getSpeciesBehavior(sp);
+    const inTargetSp = Array.isArray(tr.targetSpecies) && tr.targetSpecies.includes(sp.id);
+    const isSig = Array.isArray(tr.signatureSpecies) && tr.signatureSpecies.includes(sp.id);
+    if (tr.kind === 'CALM_CAUTIOUS') {
+      const matched = inTargetSp || (Array.isArray(tr.targetProfiles) && tr.targetProfiles.includes(beh.profile));
+      if (!matched) return none;
+      return {
+        matched: true, kind: 'CALM_CAUTIOUS',
+        attractMult: isSig ? 1.28 : 1.18,
+        obsMult: isSig ? 0.56 : 0.66,
+        approachMult: 1.08,
+        pauseMult: 0.78,
+        nibbleDelta: -1,
+        fakeDelta: -1,
+        calmSpook: true,
+        priorityBoost: isSig ? 1.05 : 0.72
+      };
+    }
+    if (tr.kind === 'TRIGGER_PREDATOR') {
+      const matched = inTargetSp || (Array.isArray(tr.targetProfiles) && tr.targetProfiles.includes(beh.profile));
+      if (!matched) return none;
+      return {
+        matched: true, kind: 'TRIGGER_PREDATOR',
+        attractMult: isSig ? 1.32 : 1.20,
+        obsMult: isSig ? 0.50 : 0.62,
+        approachMult: isSig ? 1.48 : 1.35,
+        pauseMult: 0.64,
+        nibbleDelta: -1,
+        fakeDelta: -1,
+        calmSpook: false,
+        priorityBoost: isSig ? 1.05 : 0.72
+      };
+    }
+    if (tr.kind === 'DEEP_VIBRATION') {
+      const matched = inTargetSp || (typeof sp.y === 'number' && sp.y <= -0.80) || sp.type === 'LENDÁRIO';
+      if (!matched) return none;
+      return {
+        matched: true, kind: 'DEEP_VIBRATION',
+        attractMult: isSig ? 1.52 : 1.38,
+        obsMult: isSig ? 0.68 : 0.76,
+        approachMult: 1.25,
+        pauseMult: 0.80,
+        nibbleDelta: 0,
+        fakeDelta: -1,
+        calmSpook: false,
+        priorityBoost: isSig ? 1.45 : 1.10
+      };
+    }
+    return none;
+  }
+  function getAttractRadiusForFish(f) {
+    const baseR = getAttractRadius();
+    if (!f || !f.sp) return baseR;
+    const eff = getLureBehaviorEffect(game.equippedLure, f.sp);
+    return baseR * (eff.matched ? eff.attractMult : 1.0);
+  }
   function getBiteMult() { return 1 + game.upgrades.lureLv * 0.20; }
   function getValueMult() {
     const rankBonus = game.rankLv >= 6 ? 0.20 : (game.rankLv >= 3 ? 0.10 : 0);
@@ -935,6 +1046,7 @@ window.WildApp = window.WildApp || {};
       game.lure.bobberWobble = 0;
       game.lure.bobberRecoil = 0;
       game.lure.linePulse = 0;
+      game.lure.vibTimer = 0;
     }
     game.techCombo = { seq: [], timer: 0, activeTech: null, activeTimer: 0, synergyTimer: 0 };
     game.tech = {
@@ -1937,14 +2049,16 @@ window.WildApp = window.WildApp || {};
   function buildStalkPlan(f) {
     const beh = getSpeciesBehavior(f.sp);
     const conf = getConfidenceMult(f);
+    const lureEff = getLureBehaviorEffect(game.equippedLure, f.sp);
     const rawObs = Array.isArray(beh.observeDur) ? beh.observeDur : [0.5, 1.0];
-    const obsDur = Math.max(0.14, (rawObs[0] + Math.random() * Math.max(0, rawObs[1] - rawObs[0])) * conf);
+    const obsDur = Math.max(0.12, (rawObs[0] + Math.random() * Math.max(0, rawObs[1] - rawObs[0])) * conf * lureEff.obsMult);
     const nLo = Array.isArray(beh.nibbles) ? beh.nibbles[0] : (beh.nibbles || 0);
     const nHi = Array.isArray(beh.nibbles) ? beh.nibbles[1] : nLo;
-    let nibbles = nLo + Math.floor(Math.random() * (Math.max(nLo, nHi) - nLo + 1));
+    let nibbles = Math.max(0, (nLo + Math.floor(Math.random() * (Math.max(nLo, nHi) - nLo + 1))) + (lureEff.nibbleDelta || 0));
     const fLo = Array.isArray(beh.fakeBites) ? beh.fakeBites[0] : (beh.fakeBites || 0);
     const fHi = Array.isArray(beh.fakeBites) ? beh.fakeBites[1] : fLo;
-    let fakeBites = fLo + Math.floor(Math.random() * (Math.max(fLo, fHi) - fLo + 1));
+    const minFake = (lureEff.kind === 'DEEP_VIBRATION' && f.sp.type === 'LENDÁRIO') ? 1 : 0;
+    let fakeBites = Math.max(minFake, (fLo + Math.floor(Math.random() * (Math.max(fLo, fHi) - fLo + 1))) + (lureEff.fakeDelta || 0));
     if (conf <= 0.74 && nibbles > 1) nibbles = Math.max(1, nibbles - 1);
     const steps = ['INVESTIGATE'];
     const total = Math.max(nibbles, fakeBites);
@@ -1956,6 +2070,8 @@ window.WildApp = window.WildApp || {};
     return {
       profile: beh.profile,
       beh,
+      lureEff,
+      silkGraceUsed: false,
       stage: 'APPROACH',
       plan: steps,
       stepIdx: 0,
@@ -1987,7 +2103,7 @@ window.WildApp = window.WildApp || {};
       const sf = game.stalkFish;
       const sd = Math.hypot(sf.x - game.lure.x, sf.z - game.lure.z);
       if (!sf.jumping && !(sf.fleeTimer > 0) && !(sf.disinterestTimer > 0) &&
-          getWaterRegion(sf.x, sf.z) === lureReg && sd <= Math.max(getAttractRadius() * 1.45, 2.8)) {
+          getWaterRegion(sf.x, sf.z) === lureReg && sd <= Math.max(getAttractRadiusForFish(sf) * 1.45, 2.8)) {
         if (!sf.stalk) sf.stalk = buildStalkPlan(sf);
         return sf;
       }
@@ -1995,27 +2111,32 @@ window.WildApp = window.WildApp || {};
       game.stalkFish = null;
     }
 
-    const maxR = Math.max(getAttractRadius(), isLanding ? 1.85 : 0);
     const eligible = game.fishes.filter(f =>
       !f.jumping && !(f.fleeTimer > 0) && !(f.disinterestTimer > 0) &&
       getWaterRegion(f.x, f.z) === lureReg
-    ).map(f => ({
-      f,
-      d: Math.hypot(f.x - game.lure.x, f.z - game.lure.z)
-    })).filter(item => item.d <= maxR);
+    ).map(f => {
+      const eff = getLureBehaviorEffect(game.equippedLure, f.sp);
+      const maxR = Math.max(getAttractRadiusForFish(f), isLanding ? 1.85 : 0);
+      return {
+        f,
+        d: Math.hypot(f.x - game.lure.x, f.z - game.lure.z),
+        eff,
+        maxR
+      };
+    }).filter(item => item.d <= item.maxR);
 
     if (!eligible.length) return null;
 
     eligible.sort((a, b) => {
-      const aLeg = a.f.sp.type === 'LENDÁRIO' ? 0 : (a.f.sp.type === 'ÚNICO' ? 1 : 2);
-      const bLeg = b.f.sp.type === 'LENDÁRIO' ? 0 : (b.f.sp.type === 'ÚNICO' ? 1 : 2);
-      if (aLeg !== bLeg) return aLeg - bLeg;
-      return a.d - b.d;
+      const aTier = a.f.sp.type === 'LENDÁRIO' ? 0 : (a.eff.matched ? (a.f.sp.type === 'ÚNICO' ? 0.5 : 1.5) : (a.f.sp.type === 'ÚNICO' ? 1 : 2));
+      const bTier = b.f.sp.type === 'LENDÁRIO' ? 0 : (b.eff.matched ? (b.f.sp.type === 'ÚNICO' ? 0.5 : 1.5) : (b.f.sp.type === 'ÚNICO' ? 1 : 2));
+      if (aTier !== bTier) return aTier - bTier;
+      return (a.d - (a.eff.priorityBoost || 0)) - (b.d - (b.eff.priorityBoost || 0));
     });
 
     const primary = eligible[0].f;
     let chosen = primary;
-    const forceRareFocus = game.campBuff === 'ether_broth' && (primary.sp.type === 'LENDÁRIO' || primary.sp.type === 'ÚNICO');
+    const forceRareFocus = (game.campBuff === 'ether_broth' && (primary.sp.type === 'LENDÁRIO' || primary.sp.type === 'ÚNICO')) || Boolean(eligible[0].eff.matched);
     const alts = eligible.filter(item => item.f !== primary && item.d <= 1.85).sort((a, b) => a.d - b.d);
     if (!forceRareFocus && alts.length > 0 && Math.random() >= 0.80) {
       chosen = alts[0].f;
@@ -3338,7 +3459,8 @@ window.WildApp = window.WildApp || {};
       const info = document.createElement('div');
       info.className = 'rod-info';
       const attPct = Math.round((lure.attractMult - 1) * 100);
-      info.innerHTML = `<b>${lure.name}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}</span>`;
+      const traitHtml = lure.behaviorTrait ? `<span class="lure-trait-badge ${lure.behaviorTrait.css || ''}">${lure.behaviorTrait.badge}</span>` : '';
+      info.innerHTML = `<b>${lure.name}${traitHtml}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}</span>`;
 
       const btn = document.createElement('button');
       if (isEq) {
@@ -3580,7 +3702,7 @@ window.WildApp = window.WildApp || {};
         { title: '⬆️ Pulo Duplo — W → W', meta: 'Dois puxões curtos p/ cima no ritmo (bom p/ Enguia & Lúcio).' },
         { title: '⬇️ Queda Funda — S → S', meta: 'Dois toques p/ baixo no ritmo (ideal p/ Bagre, Pirarucu & Guardião).' },
         { title: '🌊 Stop & Go — Espaço → Espaço', meta: 'Toques curtos no Espaço/Recolher intercalados com pausa.' },
-        { title: '🎮 Atalhos Rápidos', meta: 'V = 1ª/3ª Pessoa • Q = Guardar Vara • E = Interagir • R = Relançar • L / 1-4 = Iscas • B = Bestiário' }
+        { title: '🎮 Atalhos Rápidos', meta: 'V = 1ª/3ª Pessoa • Q = Guardar Vara • E = Interagir • R = Relançar • L / 1-7 = Iscas • B = Bestiário' }
       ].forEach(item => {
         const card = document.createElement('div');
         card.className = 'rod-card';
@@ -4260,8 +4382,17 @@ window.WildApp = window.WildApp || {};
     const d = Math.hypot(sf.x - game.lure.x, sf.z - game.lure.z);
     if ((st && st.stage && st.stage !== 'APPROACH') || d < radius) {
       const beh = (st && st.beh) || getSpeciesBehavior(sf.sp);
-      if (beh.spookOnEarly === 'FLEE') triggerFishEscape(sf, 'EARLY');
-      else triggerFishBackoff(sf);
+      if (beh.spookOnEarly === 'FLEE') {
+        if (st && st.lureEff && st.lureEff.calmSpook && !st.silkGraceUsed) {
+          st.silkGraceUsed = true;
+          triggerFishBackoff(sf);
+          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.72, tint: [0.92, 0.88, 1.0] });
+        } else {
+          triggerFishEscape(sf, 'EARLY');
+        }
+      } else {
+        triggerFishBackoff(sf);
+      }
       return true;
     }
     return false;
@@ -4620,19 +4751,22 @@ window.WildApp = window.WildApp || {};
     } else if (dir === 'UP') {
       game.lure.vx += ux * (hasFocus ? 0.16 : 0.42) * mult;
       game.lure.vz += uz * (hasFocus ? 0.16 : 0.42) * mult;
-      game.lure.vy = ((lr.id === 'jigger' && game.lure.y <= -0.92) ? 0.85 : 1.05) * mult;
+      game.lure.vy = (((lr.id === 'jigger' || lr.id === 'bronze_bell') && game.lure.y <= -0.92) ? 0.85 : (lr.id === 'silk_veil' ? 0.72 : 1.05)) * mult;
     } else if (dir === 'DOWN') {
       game.lure.vx += ux * (hasFocus ? 0.10 : 0.26) * mult;
       game.lure.vz += uz * (hasFocus ? 0.10 : 0.26) * mult;
       if (lr.id === 'popper') game.lure.vy = -0.65 * mult;
-      else if (lr.id === 'jigger' && game.lure.y <= -0.92) game.lure.vy = 0.48 * mult;
+      else if ((lr.id === 'jigger' || lr.id === 'bronze_bell') && game.lure.y <= -0.92) game.lure.vy = 0.48 * mult;
       else game.lure.vy = -1.65 * mult;
     }
 
     const techTint = dir === 'UP' ? [1.0, 0.88, 0.36]
       : (dir === 'DOWN' ? [0.46, 0.82, 1.0]
       : [0.42, 0.98, 0.88]);
-    const lureBurstTint = lr.id === 'rune' ? [0.72, 0.56, 1.0] : techTint;
+    const lureBurstTint = lr.id === 'rune' ? [0.72, 0.56, 1.0]
+      : (lr.id === 'silk_veil' ? [0.92, 0.88, 1.0]
+      : (lr.id === 'bright_rapids' ? [0.48, 0.96, 1.0]
+      : (lr.id === 'bronze_bell' ? [0.95, 0.76, 0.34] : techTint)));
     Audio.playLureAction(lr.id);
     const isSubtle = mult < 0.99;
     game.lure.splash = isSubtle ? (0.45 * mult + 0.25) : 0.85;
@@ -4648,10 +4782,20 @@ window.WildApp = window.WildApp || {};
       });
     }
     const pMult = isSubtle ? 0.5 : 1.0;
-    if (lr.id === 'jigger' && game.lure.y <= -0.92 && (dir === 'UP' || dir === 'DOWN')) {
-      spawnSplashBurst(game.lure.x, 0.04, game.lure.z, Math.max(2, Math.round(6 * pMult)), [0.92, 0.76, 0.44], 1.6, 'drop');
+    if ((lr.id === 'jigger' || lr.id === 'bronze_bell') && game.lure.y <= -0.82 && (dir === 'UP' || dir === 'DOWN')) {
+      if (lr.id === 'bronze_bell') {
+        game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.92, decay: 0.65, scale: 1.15, alpha: 0.88, tint: [0.95, 0.76, 0.34] });
+        spawnSplashBurst(game.lure.x, 0.04, game.lure.z, Math.max(2, Math.round(6 * pMult)), [0.95, 0.78, 0.38], 1.8, 'drop');
+      } else {
+        spawnSplashBurst(game.lure.x, 0.04, game.lure.z, Math.max(2, Math.round(6 * pMult)), [0.92, 0.76, 0.44], 1.6, 'drop');
+      }
     } else if (lr.id === 'popper' && dir !== 'DOWN') {
       spawnSplashBurst(game.lure.x, 0.05, game.lure.z, Math.max(3, Math.round(9 * pMult)), [0.80, 0.98, 1.0], 2.2, 'drop');
+    } else if (lr.id === 'bright_rapids') {
+      spawnWaterSign(game.lure.x, game.lure.z, 'prism', { tint: [0.55, 0.96, 1.0], sz: 0.34, life: 0.65, alpha: 0.9 });
+      spawnSplashBurst(game.lure.x, 0.05, game.lure.z, Math.max(2, Math.round(6 * pMult)), [0.48, 0.96, 1.0], 2.0, 'star');
+    } else if (lr.id === 'silk_veil') {
+      spawnSplashBurst(game.lure.x, Math.max(0.05, game.lure.y + 0.10), game.lure.z, Math.max(2, Math.round(4 * pMult)), [0.92, 0.88, 1.0], 1.2, 'star');
     } else if (lr.id === 'rune' || game.tech.level >= 2) {
       spawnSplashBurst(game.lure.x, Math.max(0.05, game.lure.y + 0.12), game.lure.z, Math.max(2, Math.round(6 * pMult)), lureBurstTint, 1.6, 'star');
     } else {
@@ -4951,7 +5095,7 @@ window.WildApp = window.WildApp || {};
       return;
     }
     if (e.code === 'KeyL') { Audio.initAudio(() => game.isNight); cycleOwnedLure(); return; }
-    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') {
+    if (/^Digit[1-7]$/.test(e.code)) {
       Audio.initAudio(() => game.isNight);
       equipLureByIndex(parseInt(e.code.slice(5), 10) - 1);
       return;
@@ -5514,7 +5658,8 @@ window.WildApp = window.WildApp || {};
     }
 
     const wSpd = game.weather.type === 'ETHER_RAIN' ? 2.0 : (game.weather.type === 'RAIN' ? 1.35 : 1.0);
-    game.legendary.cooldown -= dt * wSpd;
+    const bellBoost = (game.state === 'FISHING' && game.equippedLure && game.equippedLure.id === 'bronze_bell' && game.lure.y <= -0.75) ? 1.22 : 1.0;
+    game.legendary.cooldown -= dt * wSpd * bellBoost;
     if (game.legendary.cooldown <= 0) {
       const cands = getBiomeSpeciesPool(true);
       if (!cands.length) return;
@@ -6032,7 +6177,7 @@ window.WildApp = window.WildApp || {};
             if (next === 'INVESTIGATE') st.timer = st.obsDur;
             else if (next === 'TOUCH') st.timer = 0.32 + Math.random() * 0.14;
             else if (next === 'FAKE_BITE') st.timer = 0.42 + Math.random() * 0.16;
-            else if (next === 'PAUSE') st.timer = (0.30 + Math.random() * 0.35) * (st.conf || 1.0);
+            else if (next === 'PAUSE') st.timer = (0.30 + Math.random() * 0.35) * (st.conf || 1.0) * (st.lureEff ? st.lureEff.pauseMult : 1.0);
             else if (next === 'STRIKE') {
               beginEffectiveAttack(f);
             }
@@ -6044,7 +6189,7 @@ window.WildApp = window.WildApp || {};
               f.dir = dx >= 0 ? 1 : -1;
             } else {
               const cRad = beh.circleRadius || 0.65;
-              const appSpd = f.sp.speed * (beh.approachSpeedMult || 1.0) * (game.perfectCast ? 1.15 : 1.0) * (1 + game.tech.level * 0.08);
+              const appSpd = f.sp.speed * (beh.approachSpeedMult || 1.0) * (st.lureEff ? st.lureEff.approachMult : 1.0) * (game.perfectCast ? 1.15 : 1.0) * (1 + game.tech.level * 0.08);
               f.dir = dx >= 0 ? 1 : -1;
               if (dist > cRad + 0.04) {
                 f.x += (dx / dist) * appSpd * dt;
@@ -6364,6 +6509,7 @@ window.WildApp = window.WildApp || {};
               }
             }
           }
+          game.lure.vibTimer = 0.45;
           game.state = 'FISHING';
           acquireStalkFish(true);
           updateHUD();
@@ -6493,7 +6639,13 @@ window.WildApp = window.WildApp || {};
         if (lr.id === 'popper') game.lure.y += 0.22 * dt;
         else if (lr.id === 'minnow') game.lure.y -= 0.52 * dt;
         else if (lr.id === 'jigger') game.lure.y += 0.24 * dt;
+        else if (lr.id === 'silk_veil') game.lure.y += 0.14 * dt;
+        else if (lr.id === 'bright_rapids') game.lure.y -= 0.30 * dt;
+        else if (lr.id === 'bronze_bell') game.lure.y += 0.20 * dt;
         else game.lure.y += 0.34 * dt;
+        if (lr.id === 'bright_rapids' && Math.random() < dt * 2.2) {
+          spawnWaterSign(game.lure.x + (Math.random() - 0.5) * 0.28, game.lure.z + (Math.random() - 0.5) * 0.28, 'prism', { tint: [0.55, 0.96, 1.0], sz: 0.30, life: 0.55, alpha: 0.85 });
+        }
         Audio.playReelTick(Math.max(0, 1 - distShore / 10));
       } else {
         if (lr.id === 'popper') {
@@ -6503,12 +6655,41 @@ window.WildApp = window.WildApp || {};
           game.lure.y += Math.sign(diff) * Math.min(Math.abs(diff), 0.22 * dt);
         } else if (lr.id === 'jigger') {
           game.lure.y -= 0.92 * dt;
+        } else if (lr.id === 'silk_veil') {
+          const diff = -0.70 - game.lure.y;
+          game.lure.y += Math.sign(diff) * Math.min(Math.abs(diff), 0.18 * dt);
+        } else if (lr.id === 'bright_rapids') {
+          const diff = -0.36 - game.lure.y;
+          game.lure.y += Math.sign(diff) * Math.min(Math.abs(diff), 0.26 * dt);
+        } else if (lr.id === 'bronze_bell') {
+          game.lure.y -= 0.88 * dt;
         } else {
           game.lure.y -= 0.32 * dt;
         }
       }
       game.lure.y += game.lure.vy * dt; game.lure.vy *= 0.9;
       game.lure.y = Math.max(lr.minY, Math.min(lr.maxY, game.lure.y));
+      if (lr.id === 'bronze_bell' && game.lure.y <= -0.72) {
+        game.lure.vibTimer = (game.lure.vibTimer ?? 0.6) - dt;
+        if (game.lure.vibTimer <= 0) {
+          game.lure.vibTimer = 2.3;
+          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 1.05, decay: 0.62, scale: 1.15, alpha: 0.85, tint: [0.95, 0.76, 0.34] });
+          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.92, decay: 0.78, scale: 0.72, alpha: 0.80, tint: [0.28, 0.92, 0.98] });
+          for (let bi = 0; bi < 2; bi++) {
+            game.particles.push({
+              x: game.lure.x + (Math.random() - 0.5) * 0.25,
+              y: game.lure.y + 0.08,
+              z: game.lure.z + (Math.random() - 0.5) * 0.25,
+              vx: 0, vy: 0.68 + Math.random() * 0.22, vz: 0,
+              life: 1.6, maxLife: 1.6, bubble: true, drop: true, ph: Math.random() * 6,
+              tint: [0.95, 0.78, 0.36], ringTint: [0.35, 0.94, 1.0]
+            });
+          }
+          Audio.playLureAction('bronze_bell', true);
+        }
+      } else {
+        game.lure.vibTimer = 0.6;
+      }
       updateDepthHUD();
       if (distShore < (isSanctuary() ? 1.28 : 0.28)) {
         game.state = 'IDLE'; game.reeling = false;
@@ -8145,11 +8326,17 @@ window.WildApp = window.WildApp || {};
       const swPulse = 0.85 + Math.sin(t * 14) * 0.14;
       drawSkyBill(meshes.skyQuad, tex.glowOrb, game.lure.x, Math.max(0.06, game.lure.y + 0.12), game.lure.z, swPulse, swPulse, 0.52, [0.22, 1.0, 0.56]);
     }
-    if (game.state === 'FISHING' && (game.tech.level >= 2 || game.equippedLure.id === 'rune')) {
+    const isSpecLure = game.equippedLure && (game.equippedLure.id === 'silk_veil' || game.equippedLure.id === 'bright_rapids' || game.equippedLure.id === 'bronze_bell');
+    if (game.state === 'FISHING' && (game.tech.level >= 2 || game.equippedLure.id === 'rune' || isSpecLure)) {
       const lvA = Math.max(1, game.tech.level);
-      const auraSz = (game.tech.level >= 2 ? 0.65 + game.tech.level * 0.22 : 0.62) + Math.sin(t * 9) * 0.10;
-      const auraA = game.tech.level >= 2 ? (0.32 + lvA * 0.08) : 0.28;
-      const auraT = (game.tech.level >= 4 || game.equippedLure.id === 'rune') ? [1.0, 0.88, 0.28] : [0.22, 0.96, 0.94];
+      const baseSz = game.tech.level >= 2 ? 0.65 + game.tech.level * 0.22 : (game.equippedLure.id === 'rune' ? 0.62 : 0.56);
+      const auraSz = baseSz + Math.sin(t * (game.equippedLure.id === 'bronze_bell' ? 5.2 : 9)) * 0.10;
+      const auraA = game.tech.level >= 2 ? (0.32 + lvA * 0.08) : (game.equippedLure.id === 'rune' ? 0.28 : 0.22);
+      const specTint = game.equippedLure.id === 'silk_veil' ? [0.90, 0.86, 1.0]
+        : (game.equippedLure.id === 'bright_rapids' ? [0.48, 0.96, 1.0]
+        : [0.95, 0.72, 0.30]);
+      const auraT = (game.tech.level >= 4 || game.equippedLure.id === 'rune') ? [1.0, 0.88, 0.28]
+        : (isSpecLure && game.tech.level < 2 ? specTint : [0.22, 0.96, 0.94]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, game.lure.x, Math.max(0.06, game.lure.y + 0.14), game.lure.z, auraSz, auraSz, auraA, auraT);
     }
     // Subtle aura glow on ÚNICO & LENDÁRIO silhouettes + discrete ring on focused fish
@@ -8316,6 +8503,7 @@ window.WildApp = window.WildApp || {};
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
     CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS,
     pressAction, releaseAction, triggerTech, acquireFishFocus, getSpeciesBehavior,
+    getLureBehaviorEffect, getAttractRadiusForFish, checkPrematureStalkSpook,
     beginFishStalk, acquireStalkFish, beginEffectiveAttack, triggerFishEscape, triggerFishBackoff,
     hookAndStartFight, updateTechHUD, getShowcasePoseTier, enterShowcase, exitShowcase, rollFishCatch, formatFishWeight,
     toggleRodMode, openRobotShop, openStatusModal, goToBase, resetSaveProgress, cookCampfireRecipe, setWeather, applyGfxMode,

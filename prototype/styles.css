@@ -2490,3 +2490,35 @@ button {
   border: 1px solid #fde047;
   color: #fef9c3;
 }
+
+.lure-trait-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  vertical-align: middle;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.88);
+  color: #e2e8f0;
+}
+
+.lure-trait-calm {
+  border-color: rgba(196, 181, 253, 0.72);
+  background: rgba(76, 29, 149, 0.55);
+  color: #ede9fe;
+}
+
+.lure-trait-predator {
+  border-color: rgba(103, 232, 249, 0.78);
+  background: rgba(8, 145, 178, 0.45);
+  color: #cffafe;
+}
+
+.lure-trait-deep {
+  border-color: rgba(251, 191, 36, 0.78);
+  background: rgba(146, 64, 14, 0.58);
+  color: #fef3c7;
+}
