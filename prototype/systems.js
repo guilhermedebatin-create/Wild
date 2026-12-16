@@ -1,0 +1,2312 @@
+window.WildApp = window.WildApp || {};
+
+// Especialista de História, Narrativa, Progressão & Sistemas (wild-systems)
+// Campanha (Cap. 1–10+), NPCs (Ark & Vesper), loja sequencial, 10 Fragmentos & Estaleiro,
+// fogueira, bestiário/recordes, mapa de expedição, modais e persistência (wild_waters_save_v1).
+(function () {
+  function createSystems(ctx) {
+    const { game, Audio, tex, Data, SPECIES } = ctx;
+    const {
+      ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS,
+      BOAT_POS, CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, WATERFALL_POS,
+      SHIPYARD_POS, ENTRANCE_POS, BOAT_DOCK_SIDE, WOOD_PLANKS_NEEDED,
+      SAVE_KEY, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
+      TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, MAX_ACTIVE_FISH, ORDER_POOL, RANKS, STORY_CONTRACTS,
+      BESTIARY_MILESTONES, SHOWCASE_POSE_LIMITS, SANCTUARY_DOCK_POS, BELL_TOWER_POS,
+      BIOMES, WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, PLANK_SPOTS,
+      TECH_PILLS, formatFishWeight, getSpeciesEcology
+    } = Data;
+
+    // Cross-module delegates (late-bound via ctx)
+    const isSanctuary = () => ctx.isSanctuary();
+    const isSailingBoat = () => ctx.isSailingBoat();
+    const initGameAudio = () => ctx.Core.initGameAudio();
+    const getTimePhase = () => ctx.Core.getTimePhase();
+    const getTimePhaseInfo = (...a) => ctx.Core.getTimePhaseInfo(...a);
+    const getTimePhaseBadge = (...a) => ctx.Core.getTimePhaseBadge(...a);
+    const getPhaseFaunaHint = (...a) => ctx.Core.getPhaseFaunaHint(...a);
+    const setTimePhase = (...a) => ctx.Core.setTimePhase(...a);
+    const advanceTimePhase = (...a) => ctx.Core.advanceTimePhase(...a);
+    const setWeather = (...a) => ctx.Core.setWeather(...a);
+    const applyGfxMode = (...a) => ctx.Core.applyGfxMode(...a);
+    const updateHUD = (...a) => ctx.Core.updateHUD(...a);
+    const showBanner = (...a) => ctx.Core.showBanner(...a);
+    const hideBanner = (...a) => ctx.Core.hideBanner(...a);
+    const flashVignette = (...a) => ctx.Core.flashVignette(...a);
+    const triggerImpactFlash = (...a) => ctx.Core.triggerImpactFlash(...a);
+    const spawnSplashBurst = (...a) => ctx.Core.spawnSplashBurst(...a);
+    const saveCamSnapshot = () => ctx.Core.saveCamSnapshot();
+    const startGameFromTitle = (...a) => ctx.Core.startGameFromTitle(...a);
+    const travelToBiome = (...a) => ctx.Core.travelToBiome(...a);
+    const getFishAsset = (...a) => ctx.Core.getFishAsset(...a);
+    const getTerrainY = (...a) => ctx.Physics.getTerrainY(...a);
+    const getMicroHabitat = (...a) => ctx.Physics.getMicroHabitat(...a);
+    const clampPlayerPos = (...a) => ctx.Physics.clampPlayerPos(...a);
+    const clampToRiver = (...a) => ctx.Physics.clampToRiver(...a);
+    const isSanctuarySpotBlocked = (...a) => ctx.Physics.isSanctuarySpotBlocked(...a);
+    const updateAimReqPower = (...a) => ctx.Physics.updateAimReqPower(...a);
+    const resetTechState = (...a) => ctx.Fishing.resetTechState(...a);
+    const spawnFishes = (...a) => ctx.Fishing.spawnFishes(...a);
+
+    function getRankInfo(xp = game.xp) {
+      let cur = RANKS[0];
+      for (let i = 0; i < RANKS.length; i++) {
+        if (xp >= RANKS[i].xp) cur = RANKS[i];
+      }
+      const next = RANKS.find(r => r.lv === cur.lv + 1) || null;
+      const prog = next ? Math.min(1, Math.max(0, (xp - cur.xp) / (next.xp - cur.xp))) : 1;
+      return { cur, next, prog };
+    }
+    function grantXp(amount, sourceLabel = '') {
+      if (!amount || amount <= 0) return 0;
+      const prevLv = game.rankLv || getRankInfo().cur.lv;
+      game.xp = Math.max(0, Math.floor((game.xp || 0) + amount));
+      const info = getRankInfo(game.xp);
+      game.rankLv = info.cur.lv;
+      if (info.cur.lv > prevLv) {
+        let bonusCoins = 0;
+        for (let lv = prevLv + 1; lv <= info.cur.lv; lv++) {
+          const rk = RANKS.find(r => r.lv === lv);
+          if (rk) bonusCoins += rk.coins;
+          if (lv === 2) game.showSonar = true;
+        }
+        if (bonusCoins > 0) game.coins += bonusCoins;
+        Audio.playVictoryFanfare();
+        flashVignette('#facc15', 0.48);
+        triggerImpactFlash('gold', 0.45);
+        spawnSplashBurst(game.player.x, game.player.y + 1.0, game.player.z, 16, [1.0, 0.90, 0.32], 3.0, 'star');
+        showBanner(`⭐ NOVA PATENTE: Nv.${info.cur.lv} ${info.cur.name}!${bonusCoins ? ` (+🪙${bonusCoins})` : ''}`, 3.4);
+      }
+      return amount;
+    }
+    function getShopPrice(basePrice) {
+      const disc = (game.rankLv >= 6 ? 0.85 : (game.rankLv >= 3 ? 0.90 : 1.0));
+      return Math.max(10, Math.round(basePrice * disc));
+    }
+    function getBucketMax() { return [5, 8, 12, 16, 20][game.upgrades.bucketLv] || 5; }
+    function getReelMult() {
+      const rankBonus = game.rankLv >= 6 ? 1.25 : (game.rankLv >= 4 ? 1.15 : 1.0);
+      return game.equippedRod.reelMult * (1 + game.upgrades.reelLv * 0.15) * rankBonus;
+    }
+    function getTensionMult() {
+      const buffMult = game.campBuff === 'frontier_stew' ? 0.80 : 1.0;
+      return game.equippedRod.tensionMult * Math.pow(0.88, game.upgrades.lineLv) * buffMult;
+    }
+    function getGraceDur() { return 0.75 + game.upgrades.lineLv * 0.15; }
+    function getAttractRadius() {
+      const rankBonus = game.rankLv >= 2 ? 1.10 : 1.0;
+      const weatherBonus = game.weather.type === 'ETHER_RAIN' ? 1.25 : 1.0;
+      const pulseBonus = (game.attractPulseTimer || 0) > 0 ? 1.18 : 1.0;
+      return (2.6 + game.upgrades.lureLv * 0.85) * rankBonus * weatherBonus * pulseBonus;
+    }
+    function getBiteMult() { return 1 + game.upgrades.lureLv * 0.20; }
+    function getValueMult() {
+      const rankBonus = game.rankLv >= 6 ? 0.20 : (game.rankLv >= 3 ? 0.10 : 0);
+      return 1 + game.upgrades.valueLv * 0.20 + rankBonus;
+    }
+    function cycleOwnedLure() {
+      if (game.state !== 'IDLE') {
+        Audio.playErrorBeep();
+        showBanner('⚠️ Recolha a linha antes de trocar a isca!', 1.2);
+        return;
+      }
+      const owned = game.lures.filter(l => l.owned);
+      const cur = owned.findIndex(l => l.id === game.equippedLure.id);
+      const next = owned[(cur + 1) % owned.length];
+      game.equippedLure = next;
+      Audio.playUiBlip(760);
+      updateHUD();
+      showBanner(`${next.icon} Isca: ${next.name} (${next.zone})`, 1.25);
+    }
+    function equipLureByIndex(idx) {
+      const lure = game.lures[idx];
+      if (!lure) return;
+      if (game.state !== 'IDLE') {
+        Audio.playErrorBeep();
+        showBanner('⚠️ Recolha a linha antes de trocar a isca!', 1.2);
+        return;
+      }
+      if (!lure.owned) {
+        Audio.playErrorBeep();
+        showBanner(`🔒 Compre ${lure.name} (🪙 ${lure.price}) na Oficina do Ark!`, 1.35);
+        return;
+      }
+      game.equippedLure = lure;
+      Audio.playUiBlip(760);
+      updateHUD();
+      showBanner(`${lure.icon} Isca: ${lure.name} (${lure.zone})`, 1.25);
+    }
+    function activateWaterfallLever() {
+      if (game.golemEvent.phase !== 'DORMANT') return;
+      game.golemEvent.phase = 'LEVER_PULL';
+      game.golemEvent.t = 0;
+      saveCamSnapshot();
+      game.camRestoreTimer = 0;
+      game.state = 'IDLE';
+      game.reeling = false;
+      game.perfectCast = false;
+      game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
+      resetTechState();
+      game.shakeTimer = 0.32; game.shakePower = 0.12;
+      flashVignette('#22d3ee', 0.35);
+      spawnSplashBurst(LEVER_POS.x, LEVER_POS.y + 0.45, LEVER_POS.z, 12, [0.22, 0.98, 0.92], 2.5);
+      Audio.playLeverActivate();
+      showBanner('⚙️ Mecanismo antigo ativado!', 1.5);
+      if (game.order && game.order.id === 'c5_golem' && !game.order.done) {
+        game.order.prog = 1;
+        game.order.done = true;
+        setTimeout(() => showBanner('📜 Contrato "Segredo da Cachoeira" pronto! Resgate com o Ark!', 2.2), 1600);
+      }
+      saveProgress();
+      updateHUD();
+    }
+    function saveProgress() {
+      try {
+        if (typeof localStorage === 'undefined') return;
+        const data = {
+          coins: game.coins,
+          xp: game.xp,
+          rankLv: game.rankLv,
+          storyStep: game.storyStep,
+          claimedMilestones: game.claimedMilestones,
+          isNight: game.isNight,
+          timePhase: game.timePhase,
+          showSonar: !!game.showSonar,
+          upgrades: game.upgrades,
+          materials: game.materials,
+          pantry: game.pantry,
+          campBuff: game.campBuff,
+          ownedRods: game.rods.filter(r => r.owned).map(r => r.id),
+          equippedRodId: game.equippedRod.id,
+          ownedLures: game.lures.filter(l => l.owned).map(l => l.id),
+          equippedLureId: game.equippedLure.id,
+          golemAwakened: game.golemEvent.phase === 'AWAKENED',
+          campaign: { ...game.campaign },
+          pastFragments: {
+            found: [...game.pastFragments.found],
+            installed: [...game.pastFragments.installed],
+            lastDeliveredId: game.pastFragments.lastDeliveredId || null
+          },
+          arkIntroDone: Boolean(game.arkIntroDone),
+          woodPlanks: Math.max(0, Math.min(WOOD_PLANKS_NEEDED, Math.floor(game.woodPlanks || 0))),
+          woodBoatRepaired: Boolean(game.woodBoatRepaired),
+          unlockedCluePacks: Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(game.unlockedCluePacks || 0))),
+          canyonBoatMode: Boolean(game.canyonBoatMode),
+          biome: game.biome,
+          boatX: game.boat.x,
+          boatZ: game.boat.z,
+          boatYaw: game.boat.yaw,
+          order: game.order,
+          bestiary: game.bestiary,
+          bucket: game.bucket.map(b => ({
+            spId: b.sp.id, cm: b.cm, kg: b.kg, grade: b.grade,
+            badge: b.badge, val: b.val, scaleMult: b.scaleMult
+          }))
+        };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      } catch (e) {}
+    }
+    function loadProgress() {
+      try {
+        if (typeof localStorage === 'undefined') return;
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) {
+          ensureFloatingPlanks();
+          return;
+        }
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') return;
+        if (typeof data.coins === 'number') game.coins = Math.max(0, Math.floor(data.coins));
+        if (typeof data.xp === 'number') game.xp = Math.max(0, Math.floor(data.xp));
+        game.rankLv = getRankInfo(game.xp).cur.lv;
+        if (typeof data.storyStep === 'number') {
+          game.storyStep = Math.max(0, Math.min(STORY_CONTRACTS.length, Math.floor(data.storyStep)));
+        }
+        if (Array.isArray(data.claimedMilestones)) {
+          game.claimedMilestones = data.claimedMilestones.filter(id => BESTIARY_MILESTONES.some(m => m.id === id));
+        }
+        if (typeof data.timePhase === 'string' && TIME_PHASE_INFO[data.timePhase]) setTimePhase(data.timePhase, true);
+        else if (typeof data.isNight === 'boolean') setTimePhase(data.isNight ? 'NIGHT' : 'DAY', true);
+        if (typeof data.showSonar === 'boolean') game.showSonar = data.showSonar;
+        if (game.rankLv >= 2 && data.showSonar === undefined) game.showSonar = true;
+        if (data.upgrades && typeof data.upgrades === 'object') {
+          Object.keys(game.upgrades).forEach(k => {
+            if (typeof data.upgrades[k] === 'number') game.upgrades[k] = data.upgrades[k];
+          });
+        }
+        if (data.materials && typeof data.materials === 'object') {
+          Object.keys(game.materials).forEach(k => {
+            if (typeof data.materials[k] === 'number') game.materials[k] = Math.max(0, Math.floor(data.materials[k]));
+          });
+        }
+        if (data.pantry && typeof data.pantry === 'object') {
+          game.pantry = data.pantry;
+        }
+        if (typeof data.campBuff === 'string' && CAMPFIRE_RECIPES.some(r => r.id === data.campBuff)) {
+          game.campBuff = data.campBuff;
+        }
+        if (Array.isArray(data.ownedRods)) {
+          game.rods.forEach(r => { if (data.ownedRods.includes(r.id)) r.owned = true; });
+        }
+        if (data.equippedRodId) {
+          const er = game.rods.find(r => r.id === data.equippedRodId && r.owned);
+          if (er) game.equippedRod = er;
+        }
+        if (Array.isArray(data.ownedLures)) {
+          game.lures.forEach(l => { if (data.ownedLures.includes(l.id)) l.owned = true; });
+        }
+        if (data.equippedLureId) {
+          const el = game.lures.find(l => l.id === data.equippedLureId && l.owned);
+          if (el) game.equippedLure = el;
+        }
+        if (data.golemAwakened) {
+          game.golemEvent = {
+            phase: 'AWAKENED', t: 0, leverAngle: 0.58, doorOpen: 1, riseT: 1,
+            runeGlow: 0.9, dustTimer: 0
+          };
+        }
+        if (data.campaign && typeof data.campaign === 'object') {
+          Object.keys(game.campaign).forEach(k => {
+            if (typeof data.campaign[k] === 'boolean') game.campaign[k] = data.campaign[k];
+          });
+        }
+        if (data.pastFragments && typeof data.pastFragments === 'object') {
+          const validIds = new Set(PAST_FRAGMENTS.map(f => f.id));
+          const inst = Array.isArray(data.pastFragments.installed)
+            ? Array.from(new Set(data.pastFragments.installed.filter(id => validIds.has(id))))
+            : [];
+          const fnd = Array.isArray(data.pastFragments.found)
+            ? Array.from(new Set([...inst, ...data.pastFragments.found.filter(id => validIds.has(id))]))
+            : [...inst];
+          game.pastFragments = {
+            found: fnd,
+            installed: inst,
+            lastDeliveredId: validIds.has(data.pastFragments.lastDeliveredId) ? data.pastFragments.lastDeliveredId : null
+          };
+        }
+        // Backwards-compatible migration for legacy saves
+        const legacyProgress = data.biome === 'sunken_bell' || game.storyStep >= 1 || game.pastFragments.found.length > 0;
+        game.arkIntroDone = typeof data.arkIntroDone === 'boolean' ? data.arkIntroDone : legacyProgress;
+        game.woodBoatRepaired = typeof data.woodBoatRepaired === 'boolean' ? data.woodBoatRepaired : legacyProgress;
+        game.woodPlanks = typeof data.woodPlanks === 'number'
+          ? Math.max(0, Math.min(WOOD_PLANKS_NEEDED, Math.floor(data.woodPlanks)))
+          : (game.woodBoatRepaired ? WOOD_PLANKS_NEEDED : 0);
+        if (typeof data.unlockedCluePacks === 'number') {
+          game.unlockedCluePacks = Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(data.unlockedCluePacks)));
+        } else if (game.pastFragments.found.length > 0) {
+          const maxStage = game.pastFragments.found.reduce((mx, id) => {
+            const fr = PAST_FRAGMENTS.find(f => f.id === id);
+            return Math.max(mx, fr ? fr.stage : 0);
+          }, 0);
+          game.unlockedCluePacks = maxStage >= 10 ? 4 : (maxStage >= 7 ? 3 : (maxStage >= 4 ? 2 : (maxStage >= 1 ? 1 : 0)));
+        }
+        game.canyonBoatMode = Boolean(data.canyonBoatMode) && game.woodBoatRepaired;
+        if (game.storyStep >= 7) game.campaign.sonarCalibrated = true;
+        if (game.storyStep >= 10) game.campaign.chronicleDone = true;
+        game.biome = (data.biome === 'sunken_bell' && game.woodBoatRepaired) ? 'sunken_bell' : 'canyon';
+        if (typeof data.boatX === 'number' && typeof data.boatZ === 'number') {
+          const bb = isSanctuary() ? BIOMES.sunken_bell.boatBounds : BIOMES.canyon.boatBounds;
+          game.boat.x = Math.max(bb.minX, Math.min(bb.maxX, data.boatX));
+          game.boat.z = Math.max(bb.minZ, Math.min(bb.maxZ, data.boatZ));
+        } else {
+          game.boat.x = isSanctuary() ? 8.8 : BOAT_POS.x;
+          game.boat.z = isSanctuary() ? 10.6 : BOAT_POS.z;
+        }
+        if (typeof data.boatYaw === 'number') game.boat.yaw = data.boatYaw;
+        if (isSanctuary()) {
+          game.canyonBoatMode = false;
+          game.player.x = game.boat.x;
+          game.player.y = 0.24;
+          game.player.z = game.boat.z;
+          game.rodEquipped = true;
+          if (game.aim) {
+            game.aim.x = Math.max(-23.0, Math.min(16.0, game.boat.x - 4.2));
+            game.aim.z = Math.max(-19.5, Math.min(15.5, game.boat.z));
+          }
+        } else if (game.canyonBoatMode) {
+          game.player.x = game.boat.x;
+          game.player.y = 0.24;
+          game.player.z = game.boat.z;
+          game.rodEquipped = false;
+        } else if (game.arkIntroDone) {
+          game.player.x = 1.65; game.player.y = 0.54; game.player.z = 0.05;
+          game.rodEquipped = true;
+        }
+        if (data.bestiary && typeof data.bestiary === 'object') {
+          game.bestiary = data.bestiary;
+        }
+        const allOrders = [...STORY_CONTRACTS, ...ORDER_POOL];
+        if (data.order && typeof data.order === 'object' && allOrders.some(o => o.id === data.order.id)) {
+          game.order = {
+            id: data.order.id,
+            prog: Math.max(0, Math.floor(data.order.prog || 0)),
+            done: !!data.order.done
+          };
+        }
+        if (game.storyStep === 6 && !STORY_CONTRACTS.some(o => o.id === game.order.id)) {
+          game.order = { id: 'c7_sonar', prog: 0, done: false };
+        }
+        if (game.order.id === 'c5_golem' && game.golemEvent.phase === 'AWAKENED') {
+          game.order.prog = 1;
+          game.order.done = true;
+        }
+        syncCampaignOrderProgress(null, true);
+        if (Array.isArray(data.bucket)) {
+          game.bucket = data.bucket.map(b => {
+            const sp = SPECIES.find(s => s.id === b.spId);
+            if (!sp) return null;
+            return {
+              sp, tex: sp.tex, cm: b.cm || sp.avgCm || sp.baseCm, kg: b.kg || sp.baseKg,
+              grade: b.grade || 'Normal', badge: b.badge || sp.type,
+              val: b.val || sp.val, scaleMult: b.scaleMult || 1.0
+            };
+          }).filter(Boolean);
+        }
+        ensureFloatingPlanks();
+      } catch (e) {}
+    }
+    function resetSaveProgress() {
+      try { if (typeof localStorage !== 'undefined') localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      game.biome = 'canyon';
+      game.canyonBoatMode = false;
+      game.passageCooldown = 0;
+      game.arkIntroDone = false;
+      game.woodPlanks = 0;
+      game.woodBoatRepaired = false;
+      game.unlockedCluePacks = 0;
+      game.floatingPlanks = [];
+      game.boat.x = BOAT_POS.x; game.boat.z = BOAT_POS.z; game.boat.vx = 0; game.boat.vz = 0;
+      game.boat.speed = 0; game.boat.yaw = Math.PI * 0.5;
+      game.boat.moveTarget = null; game.boat.pendingInteract = null;
+      game.player.x = ENTRANCE_POS.x; game.player.y = ENTRANCE_POS.y; game.player.z = ENTRANCE_POS.z;
+      game.player.dirX = -1; game.player.dirZ = 0; game.player.viewDir = 'SIDE';
+      game.player.rodDrawTimer = 0; game.player.missReactTimer = 0;
+      game.player.techPoseTimer = 0; game.player.techPose = null;
+      game.player.jumpCritPoseTimer = 0; game.player.battleLean = 0; game.player.castElapsed = 0;
+      game.player.vx = 0; game.player.vz = 0; game.player.speed = 0;
+      game.player.moveTarget = null; game.player.pendingInteract = null;
+      game.rodEquipped = false;
+      if (game.aim) { game.aim.x = -5.5; game.aim.z = 0; }
+      game.coins = 0;
+      game.xp = 0;
+      game.rankLv = 1;
+      game.storyStep = 0;
+      game.claimedMilestones = [];
+      setTimePhase('DAY', true);
+      game.bucket = [];
+      game.upgrades = { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0 };
+      game.materials = { coffee_beans: 0, frontier_herbs: 0, ether_salt: 0 };
+      game.pantry = {};
+      game.campBuff = null;
+      game.rods.forEach(r => { r.owned = (r.id === 'bamboo'); });
+      game.equippedRod = game.rods[0];
+      game.lures.forEach(l => { l.owned = (l.id === 'popper' || l.id === 'minnow'); });
+      game.equippedLure = game.lures[1];
+      game.bestiary = {};
+      game.order = { id: STORY_CONTRACTS[0].id, prog: 0, done: false };
+      game.golemEvent = { phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0, runeGlow: 0.15, dustTimer: 0 };
+      game.bellEvent = { phase: 'IDLE', t: 0, swayAmp: 0, cooldown: 0, ringPulseTimer: 0 };
+      game.campaign = {
+        c7Riscafio: false, c7Cascudo: false, sonarCalibrated: false,
+        c8TrackedGlint: false,
+        vesperMet: false, ruinSteleRead: false, amberClueFound: false, c9AmberCaught: false,
+        bellRung: false, c10SovereignCaught: false, chronicleDone: false
+      };
+      game.pastFragments = { found: [], installed: [], lastDeliveredId: null };
+      game.inEchoId = null;
+      game.shipyardFocus = { active: false, timer: 0, total: 0, isFinal: false, revTimer: 0, rotorAngle: 0, popTimer: 0, popStage: 0, sparkTimer: 0 };
+      game.legendary = { cooldown: 11 + Math.random() * 8, rippleTimer: 0 };
+      game.waterSigns = [];
+      game.waterSignT = 0;
+      game.inHotspot = false;
+      if (game.state === 'SHOWCASE') { game.state = 'IDLE'; game.showcase.active = false; }
+      ensureFloatingPlanks();
+      spawnFishes(false);
+      updateAimReqPower();
+      updateHUD();
+      closeModal();
+      showBanner('🗑️ Progresso reiniciado! Fale com o Ark (!) no acampamento.', 2.0);
+    }
+    function isRodUnlocked(idx) {
+      if (idx <= 0) return true;
+      const prev = game.rods[idx - 1];
+      return Boolean(prev && prev.owned);
+    }
+    function isLureUnlocked(idx) {
+      if (idx <= 0) return true;
+      const prev = game.lures[idx - 1];
+      return Boolean(prev && prev.owned);
+    }
+    function getFragmentPackIndex(stage) {
+      if (stage <= 3) return 1;
+      if (stage <= 6) return 2;
+      if (stage <= 9) return 3;
+      return 4;
+    }
+    function isFragmentClueUnlocked(frag) {
+      if (!frag) return false;
+      return (game.unlockedCluePacks || 0) >= getFragmentPackIndex(frag.stage);
+    }
+    function shouldShowArkBang() {
+      if (!game.arkIntroDone) return true;
+      if (!game.woodBoatRepaired && game.woodPlanks >= WOOD_PLANKS_NEEDED) return true;
+      if (getCarriedFragments().length > 0) return true;
+      return false;
+    }
+    function buyCluePack(packNum) {
+      const def = FRAGMENT_CLUE_PACKS.find(p => p.pack === packNum);
+      if (!def) return false;
+      if (game.unlockedCluePacks >= packNum) return false;
+      if (packNum !== game.unlockedCluePacks + 1) {
+        Audio.playErrorBeep();
+        showBanner(`🔒 Compre antes o Lote ${packNum - 1} de pistas!`, 1.6);
+        return false;
+      }
+      const price = getShopPrice(def.price);
+      if (game.coins < price) {
+        Audio.playErrorBeep();
+        showBanner(`🪙 Precisa de ${price} moedas para o ${def.title}!`, 1.5);
+        return false;
+      }
+      game.coins -= price;
+      game.unlockedCluePacks = packNum;
+      if (Audio.playSonarCalibrate) Audio.playSonarCalibrate();
+      else Audio.playUpgradeBuy();
+      Audio.playRobotReaction('cheer');
+      game.robotAnim.cheerT = 1.5;
+      flashVignette('#c084fc', 0.36);
+      spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 14, [0.92, 0.72, 1.0], 2.7, 'star');
+      showBanner(`🗺️ ${def.title} desbloqueado! Novos Fragmentos do Passado surgiram no mapa!`, 2.6);
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+    function ensureFloatingPlanks() {
+      if (game.woodBoatRepaired || game.woodPlanks >= WOOD_PLANKS_NEEDED) {
+        game.floatingPlanks = [];
+        return;
+      }
+      const need = Math.min(3, WOOD_PLANKS_NEEDED - game.woodPlanks);
+      while (game.floatingPlanks.length > need) game.floatingPlanks.pop();
+      let tries = 0;
+      while (game.floatingPlanks.length < need && tries < 24) {
+        tries++;
+        const sp = PLANK_SPOTS[(game.floatingPlanks.length + tries) % PLANK_SPOTS.length];
+        const px = sp.x + (Math.random() - 0.5) * 0.55;
+        const pz = sp.z + (Math.random() - 0.5) * 0.55;
+        if (game.floatingPlanks.some(p => Math.hypot(p.x - px, p.z - pz) < 1.15)) continue;
+        game.floatingPlanks.push({
+          id: `plank_${Date.now()}_${tries}_${Math.floor(Math.random() * 999)}`,
+          x: px, z: pz, rot: Math.random() * Math.PI * 2, phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+    function getFloatingPlankAt(x, z) {
+      if (isSanctuary() || game.woodBoatRepaired || game.woodPlanks >= WOOD_PLANKS_NEEDED) return null;
+      for (let i = 0; i < game.floatingPlanks.length; i++) {
+        const pl = game.floatingPlanks[i];
+        if (Math.hypot(x - pl.x, z - pl.z) <= 1.48) return pl;
+      }
+      return null;
+    }
+    function awardWoodPlank(wx = game.lure.x, wz = game.lure.z, source = 'drift') {
+      if (game.woodBoatRepaired || game.woodPlanks >= WOOD_PLANKS_NEEDED) return false;
+      game.woodPlanks = Math.min(WOOD_PLANKS_NEEDED, (game.woodPlanks || 0) + 1);
+      if (Audio.playClueChime) Audio.playClueChime();
+      else Audio.playUiBlip(820);
+      spawnSplashBurst(wx, 0.12, wz, 10, [1.0, 0.84, 0.36], 2.2, 'star');
+      flashVignette('#f59e0b', 0.25);
+      const done = game.woodPlanks >= WOOD_PLANKS_NEEDED;
+      showBanner(
+        done
+          ? `🪵 Tábua de Madeira (${game.woodPlanks}/${WOOD_PLANKS_NEEDED})! Todas coletadas — leve ao Ark (!) para reparar o barco!`
+          : `🪵 Pescou Tábua de Madeira! (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} p/ reparar o barco)`,
+        2.6
+      );
+      ensureFloatingPlanks();
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+    function collectFloatingPlank(plank) {
+      if (!plank) return false;
+      game.floatingPlanks = game.floatingPlanks.filter(p => p !== plank);
+      return awardWoodPlank(plank.x, plank.z, 'drift');
+    }
+    function deliverWoodPlanks() {
+      if (game.woodBoatRepaired) return false;
+      if ((game.woodPlanks || 0) < WOOD_PLANKS_NEEDED) {
+        Audio.playErrorBeep();
+        showBanner(`🪵 Faltam ${WOOD_PLANKS_NEEDED - (game.woodPlanks || 0)} tábua(s) de madeira! Pesque as tábuas perto do píer.`, 1.8);
+        return false;
+      }
+      game.woodBoatRepaired = true;
+      game.arkIntroDone = true;
+      game.floatingPlanks = [];
+      grantXp(90, 'wood_boat_repair');
+      initGameAudio();
+      if (Audio.playBoatAssemble) Audio.playBoatAssemble(4, false);
+      else Audio.playUpgradeBuy();
+      Audio.playRobotTalk();
+      game.robotAnim.cheerT = 2.0;
+      flashVignette('#facc15', 0.45);
+      triggerImpactFlash('gold', 0.45);
+      spawnSplashBurst(BOAT_POS.x, BOAT_POS.y + 0.55, BOAT_POS.z, 20, [1.0, 0.88, 0.34], 2.8, 'star');
+      spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [0.45, 0.96, 1.0], 2.4, 'star');
+      showBanner('⛵ BARCO DE MADEIRA REPARADO! Embarque no píer sul para navegar na Área 1.0 e seguir ao sul rumo à Área 1.1!', 3.8);
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+    function boardCanyonBoat() {
+      if (isSanctuary() || game.canyonBoatMode) return false;
+      if (!game.woodBoatRepaired) {
+        Audio.playErrorBeep();
+        showBanner(`🪵 Barco de Madeira danificado! Pesque e entregue 4 tábuas ao Ark (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}).`, 2.2);
+        return false;
+      }
+      game.canyonBoatMode = true;
+      game.rodEquipped = false;
+      game.passageCooldown = 1.2;
+      game.boat.x = -0.65; game.boat.y = 0.08; game.boat.z = BOAT_POS.z;
+      game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
+      game.boat.yaw = Math.PI * 0.5;
+      game.boat.moveTarget = null; game.boat.pendingInteract = null;
+      game.player.x = game.boat.x; game.player.y = 0.24; game.player.z = game.boat.z;
+      game.player.moveTarget = null; game.player.pendingInteract = null;
+      Audio.playBoatOarStroke();
+      showBanner('⛵ Navegando na Área 1.0! Use WASD/clique na água • Navegue ao SUL para entrar na Área 1.1 ou [Q] para pescar.', 2.6);
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+    function disembarkCanyonBoat() {
+      if (!game.canyonBoatMode) return false;
+      game.canyonBoatMode = false;
+      game.rodEquipped = false;
+      game.boat.x = BOAT_POS.x; game.boat.z = BOAT_POS.z;
+      game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
+      game.boat.moveTarget = null; game.boat.pendingInteract = null;
+      const dest = clampPlayerPos(BOAT_DOCK_SIDE.x, BOAT_DOCK_SIDE.z);
+      game.player.x = dest.x; game.player.z = dest.z; game.player.y = getTerrainY(dest.x, dest.z);
+      game.player.vx = 0; game.player.vz = 0; game.player.speed = 0;
+      game.player.moveTarget = null; game.player.pendingInteract = null;
+      Audio.playFootstep(true);
+      showBanner('🪵 Atracou o barco de madeira e desembarcou no píer sul!', 1.8);
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+    function openArkIntroModal() {
+      initGameAudio();
+      Audio.playRobotTalk();
+      game.robotAnim.waveT = 1.6;
+      game.arkIntroDone = true;
+      ensureFloatingPlanks();
+      saveProgress();
+      updateHUD();
+      const html = `
+        <div class="shop-counter-bar">
+          <span><b>"Bip-bop! Bem-vindo à Área 1.0 — Deserto de Filgaia!"</b></span>
+          <span class="rod-meta">Sou o <b>Ark</b>, mecânico do acampamento. Aqui você pesca no píer usando <b>[Q]</b> para sacar a vara, <b>Espaço / clique na água</b> para arremessar e as técnicas <b>W / A / S / D</b> no ritmo da barra <b>SINC</b>!</span>
+          <span class="rod-meta">🪵 <b>Primeira Missão — Reparar o Barco de Madeira:</b> nosso barco no píer sul está quebrado. Vá até o píer e <b>pesque 4 Tábuas de Madeira</b> (há tábuas boiando bem perto da margem e peixes também trazem madeira!). Traga as 4 tábuas para eu consertar o barco e liberar a navegação até a <b>Área 1.1</b>!</span>
+        </div>`;
+      showSimpleModal('🤖 Ark — Boas-vindas a Filgaia', 'ÁREA 1.0 • INTRODUÇÃO', html, [
+        { label: '⚙️ Ver Oficina do Ark', fn: () => { closeModal(); openRobotShop('upgrades', true); } },
+        { label: '🪵 Ir pescar 4 Tábuas!', primary: true, fn: () => { closeModal(); showBanner('🪵 Vá até o píer, saque a vara [Q] e pesque 4 Tábuas de Madeira!', 2.6); } }
+      ]);
+      drawRobotPortrait();
+      document.getElementById('modalPortrait').classList.remove('hidden');
+    }
+    function isFragmentFound(id) {
+      return game.pastFragments.found.includes(id);
+    }
+    function isFragmentInstalled(id) {
+      return game.pastFragments.installed.includes(id);
+    }
+    function getInstalledBoatStage() {
+      return game.pastFragments.installed.length;
+    }
+    function getCarriedFragments() {
+      return PAST_FRAGMENTS.filter(f => isFragmentFound(f.id) && !isFragmentInstalled(f.id));
+    }
+    function isTurbineBoatComplete() {
+      return getInstalledBoatStage() >= PAST_FRAGMENTS.length;
+    }
+    function getEchoDetectRadius() {
+      return getInstalledBoatStage() >= 3 ? 2.15 : 1.75;
+    }
+    function isFragmentConditionMet(frag) {
+      if (!frag || frag.biome !== game.biome) return false;
+      if (isFragmentFound(frag.id)) return false;
+      if (!isFragmentClueUnlocked(frag)) return false;
+      if (!frag.phases && !frag.weather) return true;
+      const ph = getTimePhase();
+      const w = game.weather ? game.weather.type : 'CLEAR';
+      const phOk = frag.phases ? frag.phases.includes(ph) : false;
+      const wOk = frag.weather ? frag.weather.includes(w) : false;
+      return phOk || wOk;
+    }
+    function getActiveWaterEchoes() {
+      return PAST_FRAGMENTS.filter(f => f.mode === 'fish' && isFragmentConditionMet(f));
+    }
+    function getActiveExploreRelics() {
+      return PAST_FRAGMENTS.filter(f => f.mode === 'explore' && f.biome === game.biome && !isFragmentFound(f.id) && isFragmentClueUnlocked(f));
+    }
+    function getEchoAt(x, z) {
+      const r = getEchoDetectRadius();
+      const list = getActiveWaterEchoes();
+      let best = null, bestD = r;
+      for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        const d = Math.hypot(x - f.spot.x, z - f.spot.z);
+        if (d <= bestD) { bestD = d; best = f; }
+      }
+      return best;
+    }
+    function collectPastFragment(fragId, source = 'fish') {
+      const frag = PAST_FRAGMENTS.find(f => f.id === fragId);
+      if (!frag || isFragmentFound(frag.id)) return null;
+      game.pastFragments.found.push(frag.id);
+      if (Audio.playFragmentFound) Audio.playFragmentFound();
+      else Audio.playClueChime();
+      flashVignette('#c084fc', 0.42);
+      triggerImpactFlash('gold', 0.40);
+      const sx = source === 'explore' ? frag.spot.x : game.lure.x;
+      const sy = source === 'explore' ? (frag.spot.y || 0.6) + 0.4 : 0.25;
+      const sz = source === 'explore' ? frag.spot.z : game.lure.z;
+      spawnSplashBurst(sx, sy, sz, 16, [0.95, 0.78, 1.0], 2.9, 'star');
+      spawnSplashBurst(sx, sy + 0.15, sz, 10, [1.0, 0.88, 0.30], 2.4, 'star');
+      const carryCnt = getCarriedFragments().length;
+      showBanner(`🏺 FRAGMENTO DO PASSADO: ${frag.icon} ${frag.name}! Leve ao Ark (${carryCnt} na bolsa)`, 3.2);
+      saveProgress();
+      updateHUD();
+      return frag;
+    }
+    function startShipyardFocus(durationSec = 2.6, isFinal = false, revSec = 0) {
+      if (!game.savedCam && !isSanctuary()) {
+        saveCamSnapshot();
+      }
+      game.shipyardFocus.active = true;
+      game.shipyardFocus.timer = durationSec;
+      game.shipyardFocus.total = durationSec;
+      game.shipyardFocus.isFinal = isFinal;
+      if (revSec > 0) game.shipyardFocus.revTimer = Math.max(game.shipyardFocus.revTimer, revSec);
+    }
+    function deliverPastFragments(silentCam = false) {
+      const carried = getCarriedFragments();
+      if (!carried.length) return { delivered: [], stage: getInstalledBoatStage(), isFinal: false };
+      const prevStage = getInstalledBoatStage();
+      carried.forEach(f => {
+        if (!isFragmentInstalled(f.id)) game.pastFragments.installed.push(f.id);
+        game.pastFragments.lastDeliveredId = f.id;
+      });
+      const newStage = getInstalledBoatStage();
+      const isFinal = newStage >= PAST_FRAGMENTS.length;
+      const hitM3 = prevStage < 3 && newStage >= 3;
+      const hitM6 = prevStage < 6 && newStage >= 6;
+      const xpReward = carried.length * 45 + (isFinal ? 250 : 0);
+      grantXp(xpReward, 'shipyard');
+
+      initGameAudio();
+      if (Audio.playBoatAssemble) Audio.playBoatAssemble(newStage, isFinal);
+      else Audio.playUpgradeBuy();
+      Audio.playRobotTalk();
+      game.robotAnim.cheerT = isFinal ? 2.8 : 1.8;
+      game.shipyardFocus.popTimer = 1.25;
+      game.shipyardFocus.popStage = newStage;
+      if (hitM6) game.shipyardFocus.revTimer = Math.max(game.shipyardFocus.revTimer, 1.8);
+      if (isFinal) game.shipyardFocus.revTimer = 3.8;
+
+      flashVignette(isFinal ? '#facc15' : '#38bdf8', isFinal ? 0.55 : 0.36);
+      triggerImpactFlash(isFinal ? 'gold' : 'cyan', isFinal ? 0.65 : 0.35);
+      spawnSplashBurst(SHIPYARD_POS.x, SHIPYARD_POS.y + 0.85, SHIPYARD_POS.z, isFinal ? 26 : 16, [1.0, 0.86, 0.32], 3.2, 'star');
+      spawnSplashBurst(SHIPYARD_POS.x, SHIPYARD_POS.y + 0.70, SHIPYARD_POS.z, 12, [0.35, 0.96, 1.0], 2.5, 'star');
+      spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 10, [1.0, 0.90, 0.38], 2.3, 'star');
+
+      let msg = `🔧 Ark instalou ${carried.length} peça${carried.length > 1 ? 's' : ''} no Barco Turbina (${newStage}/10)!`;
+      if (isFinal) {
+        msg = '🚀 BARCO ESCALADOR DE CACHOEIRA 10/10 COMPLETO! As 2 turbinas estão prontas para a Gruta Celestial!';
+      } else if (hitM6) {
+        msg = `⚡ Marco 6/10! 2ª Turbina instalada + Oficina iluminada & ignição-teste (${newStage}/10)!`;
+      } else if (hitM3) {
+        msg = `📡 Marco 3/10! Proa reforçada + Radar de Ecos calibrado na água (${newStage}/10)!`;
+      }
+      showBanner(msg, isFinal ? 4.2 : 2.8);
+      saveProgress();
+      updateHUD();
+
+      if (!silentCam && !isSanctuary()) {
+        closeModal();
+        startShipyardFocus(isFinal ? 3.6 : 2.3, isFinal, isFinal ? 3.6 : (hitM6 ? 1.8 : 0));
+      }
+      return { delivered: carried.map(c => c.id), stage: newStage, isFinal };
+    }
+    function triggerTurbineTest(withCam = true) {
+      const st = getInstalledBoatStage();
+      if (st < 6) {
+        Audio.playErrorBeep();
+        showBanner('⚙️ Instale ao menos 6 peças (as 2 turbinas) para testar a ignição!', 1.8);
+        return false;
+      }
+      initGameAudio();
+      const isFull = st >= PAST_FRAGMENTS.length;
+      if (Audio.playTurbineRev) Audio.playTurbineRev(isFull ? 1.15 : 0.65);
+      Audio.playRobotReaction('cheer');
+      game.robotAnim.cheerT = 1.6;
+      game.shipyardFocus.revTimer = isFull ? 3.2 : 1.9;
+      game.shakeTimer = isFull ? 0.42 : 0.20;
+      game.shakePower = isFull ? 0.09 : 0.04;
+      spawnSplashBurst(SHIPYARD_POS.x, SHIPYARD_POS.y + 0.72, SHIPYARD_POS.z, 18, [0.42, 0.96, 1.0], 3.1, 'star');
+      showBanner(
+        isFull
+          ? '🔥 TURBINAS DUPLAS EM POTÊNCIA MÁXIMA! Barco pronto para escalar a cachoeira rumo à Gruta Celestial!'
+          : `⚡ Ignição-teste do estaleiro (${st}/10)! Faltam ${10 - st} peça(s) para potência total.`,
+        2.6
+      );
+      if (withCam && !isSanctuary()) {
+        closeModal();
+        startShipyardFocus(isFull ? 3.0 : 2.0, isFull, isFull ? 3.0 : 1.9);
+      }
+      return true;
+    }
+    function buildBoatBlueprintSvg(stageCount) {
+      const on = idx => stageCount >= idx;
+      const stStyle = (idx, fillOn, strokeOn) => on(idx)
+        ? `fill="${fillOn}" stroke="${strokeOn}" stroke-width="1.6"`
+        : `fill="rgba(15,23,42,0.45)" stroke="rgba(148,163,184,0.42)" stroke-width="1.2" stroke-dasharray="3 2"`;
+      return `<svg class="boat-blueprint-svg" viewBox="0 0 180 116" xmlns="http://www.w3.org/2000/svg">
+        <!-- Grid lines -->
+        <line x1="12" y1="58" x2="168" y2="58" stroke="rgba(56,189,248,0.16)" stroke-dasharray="3 3"/>
+        <line x1="90" y1="8" x2="90" y2="108" stroke="rgba(56,189,248,0.16)" stroke-dasharray="3 3"/>
+        <!-- Stage 9: Climbing Stabilizer Fins -->
+        <polygon points="108,33 130,22 135,34 114,40" ${stStyle(9, '#d97706', '#fde047')}/>
+        <polygon points="108,83 130,94 135,82 114,76" ${stStyle(9, '#d97706', '#fde047')}/>
+        <!-- Stage 5: Port Metallic Turbine -->
+        <rect x="44" y="12" width="46" height="17" rx="4" ${stStyle(5, '#64748b', '#e2e8f0')}/>
+        <!-- Stage 6: Starboard Metallic Turbine -->
+        <rect x="44" y="87" width="46" height="17" rx="4" ${stStyle(6, '#64748b', '#e2e8f0')}/>
+        <!-- Stage 7: Twin Spinning Rotors -->
+        <line x1="40" y1="15" x2="40" y2="26" ${stStyle(7, 'none', '#38bdf8')}/>
+        <line x1="40" y1="90" x2="40" y2="101" ${stStyle(7, 'none', '#38bdf8')}/>
+        <circle cx="88" cy="20.5" r="4" ${stStyle(7, '#38bdf8', '#e0f2fe')}/>
+        <circle cx="88" cy="95.5" r="4" ${stStyle(7, '#38bdf8', '#e0f2fe')}/>
+        <!-- Stage 2: Wooden Curved Hull -->
+        <path d="M 38 35 L 116 35 Q 146 37 160 58 Q 146 79 116 81 L 38 81 Z" ${stStyle(2, '#92400e', '#fbbf24')}/>
+        <!-- Stage 1: Fossil Cedar Keel -->
+        <rect x="44" y="54" width="102" height="8" rx="3" ${stStyle(1, '#b45309', '#fde68a')}/>
+        <!-- Stage 3: Bronze Waterfall Prow -->
+        <polygon points="140,42 167,58 140,74 147,58" ${stStyle(3, '#d97706', '#fef08a')}/>
+        <!-- Stage 4: Helm & Rudder -->
+        <rect x="24" y="53" width="14" height="10" rx="2" ${stStyle(4, '#b45309', '#facc15')}/>
+        <circle cx="118" cy="58" r="8" ${stStyle(4, '#78350f', '#fde047')}/>
+        <!-- Stage 8: Boiler & Copper Pipes -->
+        <line x1="67" y1="29" x2="67" y2="87" ${stStyle(8, 'none', '#f59e0b')}/>
+        <circle cx="67" cy="58" r="13" ${stStyle(8, '#475569', '#fbbf24')}/>
+        <!-- Stage 9: Amber Headlamp -->
+        <circle cx="163" cy="58" r="4" ${stStyle(9, '#fde047', '#ffffff')}/>
+        <!-- Stage 10: Aether Core & Twin Thruster Glow -->
+        <polygon points="67,49 75,58 67,67 59,58" ${stStyle(10, '#22d3ee', '#fef08a')}/>
+        <polygon points="43,15 31,20.5 43,26" ${stStyle(10, '#38bdf8', '#fef08a')}/>
+        <polygon points="43,90 31,95.5 43,101" ${stStyle(10, '#38bdf8', '#fef08a')}/>
+      </svg>`;
+    }
+    function openShipyardModal() {
+      openRobotShop('boat', false);
+    }
+    function isCartographerPresent() {
+      const ph = getTimePhase();
+      return !isSanctuary() && (ph === 'NIGHT' || ph === 'DUSK');
+    }
+    function syncCampaignOrderProgress(cd = null, silent = false) {
+      if (!game.order) return;
+      const def = getCurrentOrderDef();
+      const wasDone = !!game.order.done;
+      if (def.id === 'c7_sonar') {
+        if (cd && cd.sp.id === 'riscafio') game.campaign.c7Riscafio = true;
+        if (cd && cd.sp.id === 'cascudo_campanario') game.campaign.c7Cascudo = true;
+        game.order.prog = (game.campaign.c7Riscafio ? 1 : 0) + (game.campaign.c7Cascudo ? 1 : 0);
+        game.order.done = game.order.prog >= 2;
+      } else if (def.id === 'c9_ambar') {
+        if (cd && cd.sp.id === 'coroa_de_ambar') game.campaign.c9AmberCaught = true;
+        game.order.prog = (game.campaign.amberClueFound ? 1 : 0) + (game.campaign.c9AmberCaught ? 1 : 0);
+        game.order.done = game.order.prog >= 2;
+      } else if (def.id === 'c10_soberano') {
+        if (cd && cd.sp.id === 'soberano_sino_afogado') game.campaign.c10SovereignCaught = true;
+        game.order.prog = (game.campaign.bellRung ? 1 : 0) + (game.campaign.c10SovereignCaught ? 1 : 0);
+        game.order.done = game.order.prog >= 2;
+      }
+      if (!wasDone && game.order.done && !silent) {
+        showBanner(`📜 Contrato Cap.${def.cap} pronto! Resgate com o Ark!`, 2.2);
+      }
+    }
+    function discoverAmberClue(source = 'vesper') {
+      const hadBoth = Boolean(game.campaign.vesperMet && game.campaign.ruinSteleRead);
+      if (source === 'vesper') game.campaign.vesperMet = true;
+      else if (source === 'stele') game.campaign.ruinSteleRead = true;
+      game.campaign.amberClueFound = true;
+      const nowBoth = Boolean(game.campaign.vesperMet && game.campaign.ruinSteleRead);
+      if (!hadBoth && nowBoth) {
+        grantXp(50, 'lore');
+        showBanner('📜 Ambas as pistas do Sino Afogado foram reunidas! (+50 XP)', 2.4);
+      }
+      syncCampaignOrderProgress(null, false);
+      saveProgress();
+      updateHUD();
+    }
+    function summonSovereignAtBell() {
+      const sovSp = SPECIES.find(s => s.id === 'soberano_sino_afogado');
+      if (!sovSp) return null;
+      game.fishes = game.fishes.filter(f => !f.isLegendary || f.sp.id === 'soberano_sino_afogado');
+      let sx = -5.2, sz = -3.2;
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const cx = -6.0 + Math.random() * 1.9;
+        const cz = -4.6 + Math.random() * 2.8;
+        if (!isSanctuarySpotBlocked(cx, cz, 0.55)) {
+          const cl = clampToRiver(cx, cz);
+          sx = cl.x; sz = cl.z;
+          break;
+        }
+      }
+      const existing = game.fishes.find(f => f.isLegendary && f.sp.id === 'soberano_sino_afogado');
+      if (existing) {
+        existing.stayTimer = 95;
+        existing.fadeAlpha = Math.max(0.55, existing.fadeAlpha || 0.55);
+        existing.x = sx; existing.z = sz;
+        existing.interest = Math.max(existing.interest || 0, 0.25);
+        return existing;
+      }
+      if (game.fishes.length >= MAX_ACTIVE_FISH) {
+        const rmIdx = game.fishes.findIndex(f => !f.isLegendary && f !== game.targetFish && f !== game.stalkFish);
+        if (rmIdx >= 0) game.fishes.splice(rmIdx, 1);
+      }
+      const sovFish = {
+        sp: sovSp, x: sx, y: sovSp.y, z: sz, dir: 1,
+        isLegendary: true, fadeAlpha: 0.14, stayTimer: 95,
+        bellEchoTimer: 7.5, techOk: false, interest: 0.25,
+        wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6,
+        habitat: 'ABYSS', roamZone: { ...MICRO_HABITATS.sanctuary.ABYSS.rect }, signTimer: 0.4
+      };
+      game.fishes.push(sovFish);
+      return sovFish;
+    }
+    function ringSunkenBell(source = 'cast') {
+      if (!isSanctuary() || game.state === 'FIGHTING' || game.state === 'SHOWCASE' || game.bellEvent.phase !== 'IDLE') return false;
+      const hasSov = game.fishes.some(f => f.isLegendary && f.sp.id === 'soberano_sino_afogado');
+      if (game.bellEvent.cooldown > 0 && hasSov) {
+        Audio.playSunkenBellToll(118.0, 2.2, 0.08);
+        game.bellEvent.swayAmp = 0.22;
+        showBanner('🔔 O Soberano já ronda as águas ao redor da Torre do Sino!', 2.0);
+        return false;
+      }
+      saveCamSnapshot();
+      game.camRestoreTimer = 0;
+      game.state = 'IDLE';
+      game.reeling = false;
+      game.perfectCast = false;
+      game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
+      resetTechState();
+      game.bellEvent = { phase: 'TOLLING', t: 0, swayAmp: 0.44, cooldown: 14, ringPulseTimer: 0 };
+      if (Audio.playBellRitualSummon) Audio.playBellRitualSummon();
+      else Audio.playSunkenBellToll(98.0, 3.6, 0.12);
+      game.shakeTimer = 0.55;
+      game.shakePower = 0.14;
+      flashVignette('#38bdf8', 0.42);
+      triggerImpactFlash('cyan', 0.48);
+      game.extraRings.push({ x: BELL_CHIME_POS.x, z: BELL_CHIME_POS.z, life: 1.35, decay: 0.45, scale: 1.85, alpha: 0.95, tint: [0.98, 0.84, 0.34] });
+      game.extraRings.push({ x: BELL_TOWER_POS.x, z: BELL_TOWER_POS.z, life: 1.45, decay: 0.42, scale: 2.35, alpha: 0.85, tint: [0.28, 0.92, 1.0] });
+      game.extraRings.push({ x: BELL_CHIME_POS.x + 0.3, z: BELL_CHIME_POS.z - 0.3, life: 1.15, decay: 0.56, scale: 1.35, alpha: 0.9, tint: [0.32, 0.98, 0.95] });
+      spawnSplashBurst(BELL_CHIME_POS.x, 0.25, BELL_CHIME_POS.z, 14, [0.35, 0.96, 1.0], 2.8, 'star');
+      summonSovereignAtBell();
+      game.campaign.bellRung = true;
+      syncCampaignOrderProgress(null, false);
+      saveProgress();
+      updateHUD();
+      showBanner('🔔 O SINO AFOGADO ECOOU! O Soberano emergiu das profundezas!', 2.8);
+      return true;
+    }
+    function updateBellEvent(dt) {
+      const be = game.bellEvent;
+      if (!be) return;
+      if (be.cooldown > 0) be.cooldown = Math.max(0, be.cooldown - dt);
+      if (be.phase === 'TOLLING') {
+        be.t += dt;
+        be.swayAmp = Math.max(0.05, 0.44 * (1 - be.t / 2.8));
+        be.ringPulseTimer -= dt;
+        if (be.ringPulseTimer <= 0) {
+          be.ringPulseTimer = 0.55;
+          game.extraRings.push({
+            x: BELL_TOWER_POS.x + (Math.random() - 0.5) * 0.8,
+            z: BELL_TOWER_POS.z + (Math.random() - 0.5) * 0.8,
+            life: 1.25, decay: 0.48, scale: 2.05, alpha: 0.88, tint: [0.30, 0.92, 1.0]
+          });
+        }
+        if (be.t >= 2.6) {
+          be.phase = 'IDLE';
+          be.swayAmp = 0;
+          game.camRestoreTimer = 1.4;
+        }
+      }
+    }
+    function drawCartographerPortrait() {
+      const c = document.getElementById('modalPortrait');
+      if (!c) return;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 48, 48);
+      g.fillStyle = '#0f172a'; g.fillRect(0, 0, 48, 48);
+      g.fillStyle = '#1e293b';
+      for (let y = 0; y < 48; y += 6) g.fillRect(0, y, 48, 1);
+      // Cloak & map tube behind shoulder
+      g.fillStyle = '#7c2d12'; g.fillRect(34, 24, 7, 22);
+      g.fillStyle = '#d6b47c'; g.fillRect(35, 25, 5, 19);
+      g.fillStyle = '#6b5324'; g.fillRect(7, 30, 32, 18);
+      g.fillStyle = '#8a6c2f'; g.fillRect(9, 32, 26, 14);
+      g.fillStyle = '#1d4ed8'; g.fillRect(12, 27, 22, 6);
+      g.fillStyle = '#60a5fa'; g.fillRect(14, 28, 18, 2);
+      // Bearded face
+      g.fillStyle = '#e8be94'; g.fillRect(15, 13, 18, 15);
+      g.fillStyle = '#78350f'; g.fillRect(15, 22, 18, 6);
+      g.fillStyle = '#0f172a'; g.fillRect(18, 18, 3, 3); g.fillRect(27, 18, 3, 3);
+      // Explorer wide hat & brass goggles
+      g.fillStyle = '#1e293b'; g.fillRect(6, 11, 36, 4);
+      g.fillStyle = '#1e3a5f'; g.fillRect(12, 4, 24, 8);
+      g.fillStyle = '#b45309'; g.fillRect(12, 10, 24, 2);
+      g.fillStyle = '#fbbf24'; g.fillRect(15, 7, 7, 4); g.fillRect(26, 7, 7, 4);
+      g.fillStyle = '#38bdf8'; g.fillRect(17, 8, 3, 2); g.fillRect(28, 8, 3, 2);
+    }
+    function openCartographerModal() {
+      initGameAudio();
+      const firstVesperClue = !(game.campaign && game.campaign.vesperMet);
+      discoverAmberClue('vesper');
+      if (Audio.playVesperTalk) Audio.playVesperTalk();
+      if (firstVesperClue && Audio.playClueChime) setTimeout(() => Audio.playClueChime(), 220);
+      const btns = [];
+      if (getTimePhase() !== 'DUSK') {
+        btns.push({
+          label: '🌇 Aguardar Entardecer',
+          primary: true,
+          fn: () => {
+            setTimePhase('DUSK', false);
+            spawnFishes(true);
+            saveProgress();
+            updateHUD();
+            closeModal();
+            showBanner('🌇 O Entardecer Dourado caiu sobre Filgaia! Coroa de Âmbar ativa!', 2.2);
+          }
+        });
+      }
+      if (game.storyStep >= 8) {
+        btns.push({
+          label: '⛵ Mapa de Expedição',
+          primary: getTimePhase() === 'DUSK',
+          fn: () => { closeModal(); openExpeditionMap(); }
+        });
+      }
+      btns.push({ label: 'Fechar', fn: closeModal });
+      const html =
+        `<p>"Boas águas, viajante! Sou <b>Vesper</b>, cartógrafo das ruínas de Filgaia. Minhas anotações confirmam os relatos da fogueira..."</p>` +
+        `<div class="clue-scroll-box">` +
+          `<div class="clue-scroll-title">📜 Carta do Cartógrafo — Coroa de Âmbar &amp; Sino Afogado</div>` +
+          `<div class="clue-scroll-line">• <b>Coroa de Âmbar (ÚNICO):</b> emerge ao <b>Entardecer (Golden Hour)</b> ou sob <b>Chuva de Éter</b> nas profundezas do <b>Abismo das Ruínas</b> ou no <b>Arco de Filgaia</b> (Santuário) — prepare-se para <b>3 técnicas</b> de precisão.</div>` +
+          `<div class="clue-scroll-line">• <b>Segredo do Soberano (LENDÁRIO):</b> acerte com a isca ou interaja no <b>Carrilhão do Sino Afogado</b> na Torre Oeste do Santuário para fazê-lo emergir!</div>` +
+        `</div>`;
+      showSimpleModal('🧭 Vesper, o Cartógrafo', 'FOGUEIRA • PISTAS', html, btns, false);
+      drawCartographerPortrait();
+      document.getElementById('modalPortrait').classList.remove('hidden');
+    }
+    function inspectRuinStele() {
+      discoverAmberClue('stele');
+      if (Audio.playClueChime) Audio.playClueChime();
+      spawnSplashBurst(RUIN_CLUE_POS.x, 1.35, RUIN_CLUE_POS.z, 12, [0.35, 0.96, 1.0], 2.2, 'star');
+      const btns = [];
+      if (getTimePhase() !== 'DUSK') {
+        btns.push({
+          label: '🌇 Sintonizar Entardecer',
+          primary: true,
+          fn: () => {
+            setTimePhase('DUSK', false);
+            spawnFishes(true);
+            saveProgress();
+            updateHUD();
+            closeModal();
+            showBanner('🌇 Entardecer Dourado sintonizado pela Estela Antiga!', 2.2);
+          }
+        });
+      }
+      btns.push({ label: 'Fechar', fn: closeModal });
+      const html =
+        `<p>Runas de bronze gravadas na pedra submersa vibram suavemente ao toque do barco:</p>` +
+        `<div class="clue-scroll-box">` +
+          `<div class="clue-scroll-title">🏛️ Inscrição do Santuário de Filgaia</div>` +
+          `<div class="clue-scroll-line">"Quando o sol poente tinge o <b>Entardecer</b> de âmbar, ou quando a <b>Chuva de Éter</b> desperta a bacia, a <b>Coroa de Âmbar</b> atravessa o <b>Arco de Pedra</b>."</div>` +
+          `<div class="clue-scroll-line">"Na Torre ao noroeste, faça ressoar o <b>Carrilhão de Bronze</b> diante do sino — e o antigo <b>Soberano do Sino Afogado</b> responderá ao chamado."</div>` +
+        `</div>`;
+      showSimpleModal('🪨 Estela das Ruínas Submersas', 'INSCRIÇÃO ANTIGA', html, btns, false);
+    }
+    function getCurrentOrderDef() {
+      return STORY_CONTRACTS.find(o => o.id === game.order.id)
+        || ORDER_POOL.find(o => o.id === game.order.id)
+        || STORY_CONTRACTS[0];
+    }
+    function advanceOrderProgress(cd) {
+      const def = getCurrentOrderDef();
+      if (def.id === 'c7_sonar' || def.id === 'c9_ambar' || def.id === 'c10_soberano') {
+        syncCampaignOrderProgress(cd, false);
+        return;
+      }
+      if (!game.order.done && def.check(cd, game.isNight)) {
+        game.order.prog = Math.min(def.target, game.order.prog + 1);
+        if (game.order.prog >= def.target) {
+          game.order.done = true;
+          showBanner(`📜 ${def.cap ? `Contrato Cap.${def.cap}` : 'Encomenda'} pronto! Resgate com o Ark!`, 2.2);
+        }
+      }
+    }
+    function claimOrderReward() {
+      const def = getCurrentOrderDef();
+      if (!game.order.done) return;
+      game.coins += def.reward;
+      Audio.playUpgradeBuy();
+      Audio.playRobotReaction('cheer');
+      game.robotAnim.cheerT = 1.5;
+      flashVignette('#facc15', 0.35);
+      spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [1.0, 0.9, 0.35], 2.5, 'star');
+      const xpGain = def.xp || 60;
+      grantXp(xpGain, 'contract');
+
+      if (def.id === 'c7_sonar') {
+        game.campaign.sonarCalibrated = true;
+        game.showSonar = true;
+        if (Audio.playSonarCalibrate) Audio.playSonarCalibrate();
+      } else if (def.id === 'c10_soberano') {
+        game.campaign.chronicleDone = true;
+        triggerImpactFlash('gold', 0.65);
+      }
+
+      if (def.cap && game.storyStep < STORY_CONTRACTS.length) {
+        game.storyStep = Math.max(game.storyStep + 1, def.cap);
+        if (game.storyStep < STORY_CONTRACTS.length) {
+          const nextC = STORY_CONTRACTS[game.storyStep];
+          const preDone = nextC.id === 'c5_golem' && game.golemEvent.phase === 'AWAKENED';
+          game.order = { id: nextC.id, prog: preDone ? 1 : 0, done: preDone };
+          syncCampaignOrderProgress(null, true);
+        } else {
+          const nextO = ORDER_POOL[0];
+          game.order = { id: nextO.id, prog: 0, done: false };
+        }
+      } else {
+        const others = ORDER_POOL.filter(o => o.id !== def.id);
+        const next = others[Math.floor(Math.random() * others.length)] || ORDER_POOL[0];
+        game.order = { id: next.id, prog: 0, done: false };
+      }
+      saveProgress();
+      updateHUD();
+      if (def.id === 'c7_sonar') {
+        showBanner(`📡 Sonar de Ressonância do Ark Calibrado! +🪙${def.reward} • +${xpGain} XP`, 2.4);
+      } else if (def.id === 'c10_soberano') {
+        showBanner(`👑 CRÔNICA COMPLETA: O Mistério do Sino Afogado! +🪙${def.reward} • +${xpGain} XP`, 2.8);
+      } else {
+        showBanner(`🎁 ${def.cap ? `Contrato Cap.${def.cap}` : 'Encomenda'} entregue! +🪙${def.reward} • +${xpGain} XP`, 2.0);
+      }
+    }
+    function recordBestiary(cd) {
+      const id = cd.sp.id;
+      const prev = game.bestiary[id];
+      const isNew = !prev || !prev.count;
+      const prevMaxCm = prev && prev.maxCm ? Number(prev.maxCm) : 0;
+      const isRecord = !isNew && cd.cm > prevMaxCm;
+      const newMaxCm = Math.max(prevMaxCm, cd.cm);
+      game.bestiary[id] = {
+        count: (prev ? prev.count : 0) + 1,
+        maxCm: newMaxCm,
+        maxKg: Math.max(prev ? (prev.maxKg || 0) : 0, cd.kg),
+        trophy: (prev ? prev.trophy : false) || cd.grade === 'Troféu 👑'
+      };
+      return {
+        isNew,
+        isRecord,
+        prevMaxCm,
+        maxCm: newMaxCm,
+        recordDeltaCm: isRecord ? Math.max(1, cd.cm - prevMaxCm) : 0
+      };
+    }
+    function getBestiaryCounts() {
+      const entries = Object.values(game.bestiary);
+      return {
+        species: entries.filter(e => e && e.count > 0).length,
+        totalCatches: entries.reduce((s, e) => s + (e ? e.count : 0), 0),
+        trophies: entries.filter(e => e && e.trophy).length
+      };
+    }
+    function getDisplayTrophies() {
+      const list = [];
+      SPECIES.forEach(sp => {
+        const rec = game.bestiary[sp.id];
+        if (!rec || !rec.count) return;
+        const isLeg = sp.type === 'LENDÁRIO';
+        const isTrophy = !!rec.trophy;
+        const score = (isLeg ? 10000 : 0) + (isTrophy ? 5000 : 0) + (sp.type === 'ÚNICO' ? 1000 : 0) + sp.val + (rec.maxCm || 0);
+        list.push({ sp, isTrophy, isLegendary: isLeg, score });
+      });
+      list.sort((a, b) => b.score - a.score);
+      return list.slice(0, 4);
+    }
+    function checkBestiaryMilestones() {
+      const counts = getBestiaryCounts();
+      let unlockedNow = [];
+      BESTIARY_MILESTONES.forEach(m => {
+        if (game.claimedMilestones.includes(m.id)) return;
+        const curVal = m.kind === 'trophies' ? counts.trophies : counts.species;
+        if (curVal >= m.req) {
+          game.claimedMilestones.push(m.id);
+          game.coins += m.coins;
+          grantXp(m.xp, 'milestone');
+          unlockedNow.push(m);
+        }
+      });
+      if (unlockedNow.length > 0) {
+        const last = unlockedNow[unlockedNow.length - 1];
+        Audio.playUpgradeBuy();
+        flashVignette('#34d399', 0.42);
+        setTimeout(() => showBanner(`📖 Marco do Bestiário: ${last.title}! +🪙${last.coins} • +${last.xp} XP`, 2.6), 900);
+      }
+      return unlockedNow;
+    }
+    function formatBestiarySeqHtml(seq) {
+      if (!Array.isArray(seq) || !seq.length) return '';
+      return `<div class="bestiary-seq">${seq.map((k, idx) => {
+        const cfg = TECH_PILLS.find(p => p.key === k) || TECH_PILLS[0];
+        return `<span class="bestiary-seq-step">${idx + 1}.${cfg.icon} ${cfg.label}</span>`;
+      }).join('')}</div>`;
+    }
+    function openBestiaryModal() {
+      Audio.playUiBlip();
+      document.getElementById('modalCard').classList.add('modal-card-lg');
+      const counts = getBestiaryCounts();
+      const disc = counts.species;
+      const totalCatches = counts.totalCatches;
+      const trophies = counts.trophies;
+
+      document.getElementById('modalPortrait').classList.add('hidden');
+      document.getElementById('modalTabs').classList.add('hidden');
+      document.getElementById('modalTitle').innerText = '📖 Bestiário de Filgaia';
+      document.getElementById('modalBadge').innerText = `${disc}/${SPECIES.length}`;
+      const msChips = BESTIARY_MILESTONES.map(m => {
+        const done = game.claimedMilestones.includes(m.id);
+        const cur = m.kind === 'trophies' ? trophies : disc;
+        return `<span class="milestone-chip ${done ? 'milestone-done' : ''}">${done ? '✓ ' : ''}${m.title} (${Math.min(cur, m.req)}/${m.req}) +🪙${m.coins}</span>`;
+      }).join('');
+      document.getElementById('modalBody').innerHTML =
+        `<div>Espécies descobertas: <b>${disc}/${SPECIES.length}</b> • Capturas: <b>${totalCatches}</b> • Troféus 👑: <b>${trophies}</b></div>` +
+        `<div class="milestone-strip">${msChips}</div>`;
+
+      const list = document.getElementById('modalList');
+      list.innerHTML = '';
+      list.classList.add('modal-list-grid');
+      SPECIES.forEach(sp => {
+        const rec = game.bestiary[sp.id];
+        const found = rec && rec.count > 0;
+        const card = document.createElement('div');
+        card.className = `rod-card ${!found ? 'bestiary-locked' : (sp.type === 'LENDÁRIO' ? 'bestiary-legend' : '')}`;
+        const fa = getFishAsset(sp);
+        if (fa) {
+          const ic = document.createElement('img');
+          ic.className = 'fish-list-icon pixelated';
+          ic.src = found ? fa.iconUrl : fa.silUrl;
+          ic.alt = found ? sp.name : '???';
+          card.appendChild(ic);
+        }
+        const info = document.createElement('div');
+        info.className = 'rod-info';
+        const right = document.createElement('div');
+        right.className = 'bestiary-stats';
+
+        const eco = getSpeciesEcology(sp);
+        const habInfo = MICRO_HABITATS.canyon[eco.hab] || MICRO_HABITATS.canyon.OPEN;
+        const ecoTag = `${habInfo.icon} ${habInfo.short}${eco.peakLabel ? ` • ${eco.peakLabel}` : ''}`;
+        if (found) {
+          const loreLine = sp.lore ? `<div class="rod-meta" style="font-style:italic;opacity:0.86">${sp.lore}</div>` : '';
+          const szTag = sp.sizeLabel || 'Recorde';
+          info.innerHTML = `<b>${sp.type === 'LENDÁRIO' ? '👑 ' : ''}${sp.name}</b><span class="rod-meta">${sp.type} • ${sp.zoneHint || ''} • ${ecoTag}</span>${loreLine}${formatBestiarySeqHtml(sp.techOrder)}`;
+          right.innerHTML = `<div>${szTag}: <b>${rec.maxCm}cm</b></div><div>${formatFishWeight(rec.maxKg)} • x${rec.count} ${rec.trophy ? '👑' : ''}</div>`;
+        } else {
+          const sealed = sp.golemOnly && game.golemEvent.phase !== 'AWAKENED';
+          const hint = sealed
+            ? 'Região selada — desperte o mecanismo antigo próximo à cachoeira...'
+            : `${sp.zoneHint || ''}${sp.zoneHint ? ' • ' : ''}${ecoTag}`;
+          info.innerHTML = `<b>??? (${sp.type})</b><span class="rod-meta">${hint}</span>${sealed ? '' : formatBestiarySeqHtml(sp.techOrder)}`;
+          right.innerText = sp.time === 'NIGHT' ? '🌙 Noite' : (sp.time === 'DAY' ? '☀️ Dia' : '🕒 Dia/Noite');
+        }
+        card.appendChild(info); card.appendChild(right); list.appendChild(card);
+      });
+
+      const act = document.getElementById('modalActions');
+      act.innerHTML = '';
+      const resetBtn = document.createElement('button');
+      resetBtn.className = 'btn-tool';
+      resetBtn.innerText = '🗑️ Resetar Save';
+      let armed = false;
+      resetBtn.onclick = () => {
+        if (!armed) {
+          armed = true;
+          Audio.playUiBlip(420);
+          resetBtn.innerText = '⚠️ Confirmar Reset?';
+        } else {
+          Audio.playErrorBeep();
+          resetSaveProgress();
+        }
+      };
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'btn-primary';
+      closeBtn.innerText = 'Fechar';
+      closeBtn.onclick = () => { Audio.playUiBlip(540); closeModal(); };
+      act.appendChild(resetBtn);
+      act.appendChild(closeBtn);
+      document.getElementById('modalOverlay').classList.remove('hidden');
+    }
+    function isModalOpen() {
+      return !document.getElementById('modalOverlay').classList.contains('hidden');
+    }
+    function drawRobotPortrait() {
+      const c = document.getElementById('modalPortrait');
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 48, 48);
+      g.fillStyle = '#0f172a'; g.fillRect(0, 0, 48, 48);
+      g.fillStyle = '#1e293b';
+      for (let y = 0; y < 48; y += 6) g.fillRect(0, y, 48, 1);
+      // Brass twin antennae
+      g.fillStyle = '#c88a36'; g.fillRect(10, 4, 4, 14); g.fillRect(34, 4, 4, 14);
+      g.fillStyle = '#fbbf24'; g.fillRect(11, 4, 2, 10); g.fillRect(35, 4, 2, 10);
+      // Heavy shoulder pauldrons + armor
+      g.fillStyle = '#3c4a59'; g.fillRect(6, 30, 36, 18);
+      g.fillStyle = '#58697a'; g.fillRect(8, 32, 32, 14);
+      // Crimson Wild ARMs frontier scarf
+      g.fillStyle = '#991b1b'; g.fillRect(10, 27, 28, 8);
+      g.fillStyle = '#dc2626'; g.fillRect(12, 28, 24, 5);
+      g.fillStyle = '#eab308'; g.fillRect(12, 33, 24, 2);
+      // Domed Golem helm
+      g.fillStyle = '#1b242e'; g.fillRect(13, 9, 22, 20);
+      g.fillStyle = '#cfd6dc'; g.fillRect(14, 10, 20, 17);
+      g.fillStyle = '#58697a'; g.fillRect(21, 7, 6, 6);
+      // Glowing cyan cyclops visor
+      g.fillStyle = '#0f172a'; g.fillRect(15, 16, 18, 6);
+      g.fillStyle = '#0891b2'; g.fillRect(16, 17, 16, 4);
+      g.fillStyle = '#22f7e0'; g.fillRect(18, 18, 12, 2);
+      g.fillStyle = '#cffafe'; g.fillRect(22, 18, 4, 2);
+    }
+    function showSimpleModal(t, b, html, btns, showPortrait = false) {
+      document.getElementById('modalCard').classList.remove('modal-card-lg');
+      document.getElementById('modalTitle').innerText = t;
+      document.getElementById('modalBadge').innerText = b;
+      document.getElementById('modalBody').innerHTML = html;
+      const listEl = document.getElementById('modalList');
+      listEl.innerHTML = '';
+      listEl.classList.remove('modal-list-grid');
+      document.getElementById('modalTabs').classList.add('hidden');
+      const port = document.getElementById('modalPortrait');
+      if (showPortrait) { drawRobotPortrait(); port.classList.remove('hidden'); }
+      else { port.classList.add('hidden'); }
+      const act = document.getElementById('modalActions'); act.innerHTML = '';
+      btns.forEach(bt => {
+        const el = document.createElement('button');
+        el.className = bt.primary ? 'btn-primary' : 'btn-tool';
+        el.innerText = bt.label;
+        el.onclick = () => { Audio.playUiBlip(); bt.fn(); };
+        act.appendChild(el);
+      });
+      document.getElementById('modalOverlay').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modalCard').classList.remove('modal-card-lg');
+      document.getElementById('modalList').classList.remove('modal-list-grid');
+      document.getElementById('modalOverlay').classList.add('hidden');
+    }
+    function renderRodCards(list, onRefresh) {
+      game.rods.forEach((rod, idx) => {
+        const isEq = game.equippedRod.id === rod.id;
+        const unlocked = rod.owned || isRodUnlocked(idx);
+        const prevRod = idx > 0 ? game.rods[idx - 1] : null;
+        const card = document.createElement('div');
+        card.className = `rod-card ${isEq ? 'rod-card-active' : ''} ${!unlocked ? 'rod-card-locked' : ''}`;
+        if (tex.rods && tex.rods[rod.id]) {
+          const ic = document.createElement('img');
+          ic.className = 'rod-card-icon pixelated';
+          ic.src = tex.rods[rod.id].iconUrl;
+          ic.alt = rod.short;
+          card.appendChild(ic);
+        }
+        const info = document.createElement('div');
+        info.className = 'rod-info';
+        const tensPct = Math.round((1 - rod.tensionMult) * 100);
+        const lockHtml = !unlocked && prevRod
+          ? `<span class="rod-lock-note">🔒 Compre antes: ${prevRod.name}</span>`
+          : '';
+        info.innerHTML = `<b>${rod.name}</b><span class="rod-meta">${rod.desc}</span><span class="rod-meta">Alcance: ${rod.maxDist}m • Alívio Tensão: +${tensPct}% • Carretilha: ${Math.round(rod.reelMult * 100)}%</span>${lockHtml}`;
+
+        const btn = document.createElement('button');
+        if (isEq) {
+          btn.className = 'btn-tool'; btn.innerText = 'Equipada'; btn.disabled = true;
+        } else if (rod.owned) {
+          btn.className = 'btn-primary'; btn.innerText = 'Equipar';
+          btn.onclick = () => { Audio.playUiBlip(820); game.equippedRod = rod; updateAimReqPower(); updateHUD(); saveProgress(); onRefresh(); };
+        } else if (!unlocked) {
+          btn.className = 'btn-tool'; btn.innerText = '🔒 Bloqueada'; btn.disabled = true;
+        } else {
+          const pPrice = getShopPrice(rod.price);
+          btn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
+          btn.innerText = `🪙 ${pPrice}`;
+          btn.onclick = () => {
+            if (!isRodUnlocked(idx)) {
+              Audio.playErrorBeep();
+              showBanner(`🔒 Compre antes: ${prevRod ? prevRod.name : 'vara anterior'}!`, 1.4);
+              return;
+            }
+            if (game.coins >= pPrice) {
+              game.coins -= pPrice; rod.owned = true; game.equippedRod = rod;
+              Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+              game.robotAnim.cheerT = 1.4;
+              flashVignette('#facc15', 0.3);
+              spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.1, ROBOT_POS.z, 12, [1.0, 0.90, 0.35], 2.5, 'star');
+              updateAimReqPower(); updateHUD(); saveProgress(); onRefresh();
+            } else {
+              Audio.playErrorBeep();
+              showBanner(`🪙 Precisa de ${pPrice} moedas!`, 1.3);
+            }
+          };
+        }
+        card.appendChild(info); card.appendChild(btn); list.appendChild(card);
+      });
+    }
+    function renderLureCards(list, onRefresh) {
+      game.lures.forEach((lure, idx) => {
+        const isEq = game.equippedLure.id === lure.id;
+        const unlocked = lure.owned || isLureUnlocked(idx);
+        const prevLure = idx > 0 ? game.lures[idx - 1] : null;
+        const card = document.createElement('div');
+        card.className = `rod-card ${isEq ? 'rod-card-active' : ''} ${!unlocked ? 'rod-card-locked' : ''}`;
+        if (tex.lures && tex.lures[lure.id]) {
+          const ic = document.createElement('img');
+          ic.className = 'rod-card-icon pixelated';
+          ic.src = tex.lures[lure.id].iconUrl;
+          ic.alt = lure.short;
+          card.appendChild(ic);
+        }
+        const info = document.createElement('div');
+        info.className = 'rod-info';
+        const attPct = Math.round((lure.attractMult - 1) * 100);
+        const traitHtml = lure.behaviorTrait ? `<span class="lure-trait-badge ${lure.behaviorTrait.css || ''}">${lure.behaviorTrait.badge}</span>` : '';
+        const lockHtml = !unlocked && prevLure
+          ? `<span class="rod-lock-note">🔒 Compre antes: ${prevLure.name}</span>`
+          : '';
+        info.innerHTML = `<b>${lure.name}${traitHtml}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}</span>${lockHtml}`;
+
+        const btn = document.createElement('button');
+        if (isEq) {
+          btn.className = 'btn-tool'; btn.innerText = 'Equipada'; btn.disabled = true;
+        } else if (lure.owned) {
+          btn.className = 'btn-primary'; btn.innerText = 'Equipar';
+          btn.onclick = () => { Audio.playUiBlip(820); game.equippedLure = lure; updateHUD(); saveProgress(); onRefresh(); };
+        } else if (!unlocked) {
+          btn.className = 'btn-tool'; btn.innerText = '🔒 Bloqueada'; btn.disabled = true;
+        } else {
+          const pPrice = getShopPrice(lure.price);
+          btn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
+          btn.innerText = `🪙 ${pPrice}`;
+          btn.onclick = () => {
+            if (!isLureUnlocked(idx)) {
+              Audio.playErrorBeep();
+              showBanner(`🔒 Compre antes: ${prevLure ? prevLure.name : 'isca anterior'}!`, 1.4);
+              return;
+            }
+            if (game.coins >= pPrice) {
+              game.coins -= pPrice; lure.owned = true; game.equippedLure = lure;
+              Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+              game.robotAnim.cheerT = 1.4;
+              flashVignette('#facc15', 0.3);
+              spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.1, ROBOT_POS.z, 12, [1.0, 0.90, 0.35], 2.5, 'star');
+              updateHUD(); saveProgress(); onRefresh();
+            } else {
+              Audio.playErrorBeep();
+              showBanner(`🪙 Precisa de ${pPrice} moedas!`, 1.3);
+            }
+          };
+        }
+        card.appendChild(info); card.appendChild(btn); list.appendChild(card);
+      });
+    }
+    function getOrderSubgoalsHtml(oDef) {
+      if (!oDef) return '';
+      const c = game.campaign || {};
+      const chip = (done, lbl) => `<span class="campaign-chip ${done ? 'is-done' : ''}">${done ? '✓' : '○'} ${lbl}</span>`;
+      if (oDef.id === 'c7_sonar') {
+        return `<div class="campaign-subgoals">${chip(c.c7Riscafio, 'Riscafio (Corredeira)')}${chip(c.c7Cascudo, 'Cascudo Campanário (Fundo)')}</div>`;
+      }
+      if (oDef.id === 'c8_vidralume') {
+        return `<div class="campaign-subgoals">${chip(c.c8TrackedGlint, 'Reflexos da Cachoeira')}${chip(game.order.done, 'Lúcio de Vidralume')}</div>`;
+      }
+      if (oDef.id === 'c9_ambar') {
+        return `<div class="campaign-subgoals">${chip(c.amberClueFound, 'Pista (Vesper ou Estela)')}${chip(c.c9AmberCaught, 'Coroa de Âmbar')}</div>`;
+      }
+      if (oDef.id === 'c10_soberano') {
+        return `<div class="campaign-subgoals">${chip(c.bellRung, 'Tocar Sino Afogado')}${chip(c.c10SovereignCaught, 'Soberano do Sino Afogado')}</div>`;
+      }
+      return '';
+    }
+    function openRobotShop(tab = game.shopTab || 'upgrades', silent = false) {
+      if (!game.arkIntroDone && !silent) {
+        openArkIntroModal();
+        return;
+      }
+      game.shopTab = tab;
+      if (!silent) {
+        initGameAudio();
+        Audio.playRobotTalk();
+        game.robotAnim.waveT = 1.2;
+      }
+      document.getElementById('modalCard').classList.add('modal-card-lg');
+      drawRobotPortrait();
+      document.getElementById('modalPortrait').classList.remove('hidden');
+      document.getElementById('modalTitle').innerText = '⚙️ Oficina do Ark';
+      document.getElementById('modalBadge').innerText = `🪙 ${game.coins}`;
+      const oDef = getCurrentOrderDef();
+      const orderSp = oDef.id === 'catfish_1' ? SPECIES.find(s => s.id === 'catfish') : (oDef.id === 'carp_1' ? SPECIES.find(s => s.id === 'carp') : null);
+      const orderFa = getFishAsset(orderSp);
+      const orderIconHtml = orderFa ? `<img src="${orderFa.iconUrl}" class="pixelated" style="width:18px;height:18px;vertical-align:middle;margin-right:4px" alt="" />` : '';
+      const capTag = oDef.cap ? `Contrato Cap.${oDef.cap}/${STORY_CONTRACTS.length}` : 'Encomenda';
+      const discNote = game.rankLv >= 3 ? ` (Desconto Nv.${game.rankLv} ativo!)` : '';
+      const greetLine = oDef.arkIntro
+        ? `"${oDef.arkIntro}"`
+        : `"Caldeiras aquecidas! Aqui é o Ark — escolha seu equipamento de fronteira:${discNote}"`;
+      const woodReady = !game.woodBoatRepaired && (game.woodPlanks || 0) >= WOOD_PLANKS_NEEDED;
+      const woodRepairHtml = !game.woodBoatRepaired
+        ? `<div class="wood-repair-bar">` +
+            `<span>🪵 <b>Barco de Madeira (Área 1.0 → 1.1):</b> ${game.woodPlanks}/${WOOD_PLANKS_NEEDED} tábuas coletadas ${woodReady ? '— pronto para reparar!' : '— pesque tábuas flutuantes perto do píer!'}</span>` +
+            `<button id="btnRepairWoodBoat" type="button" class="${woodReady ? 'btn-primary' : 'btn-tool'}" ${woodReady ? '' : 'disabled'}>${woodReady ? '🔨 Reparar Barco de Madeira' : `🪵 ${game.woodPlanks}/${WOOD_PLANKS_NEEDED}`}</button>` +
+          `</div>`
+        : '';
+      document.getElementById('modalBody').innerHTML =
+        `<div class="shop-counter-bar">` +
+          `<span>${greetLine}</span>` +
+          `<span class="rod-meta">${orderIconHtml}📜 <b>${capTag} — ${oDef.title}:</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward} • +${oDef.xp || 60} XP)${getOrderSubgoalsHtml(oDef)}</span>` +
+        `</div>` +
+        woodRepairHtml;
+
+      const btnWoodRep = document.getElementById('btnRepairWoodBoat');
+      if (btnWoodRep) {
+        btnWoodRep.addEventListener('click', () => {
+          if (deliverWoodPlanks()) openRobotShop(tab, true);
+        });
+      }
+
+      const tabsEl = document.getElementById('modalTabs');
+      tabsEl.classList.remove('hidden');
+      tabsEl.innerHTML = '';
+      const boatStage = getInstalledBoatStage();
+      const carriedFrags = getCarriedFragments();
+      const boatTabLbl = carriedFrags.length > 0
+        ? `⛵ Barco (${boatStage}/10 • +${carriedFrags.length}!)`
+        : `⛵ Barco (${boatStage}/10)`;
+      [
+        { id: 'upgrades', label: '⚙️ Upgrades' },
+        { id: 'lures', label: '🪝 Iscas' },
+        { id: 'rods', label: '🎣 Varas' },
+        { id: 'materials', label: '🧂 Suprimentos' },
+        { id: 'boat', label: boatTabLbl }
+      ].forEach(tb => {
+        const b = document.createElement('button');
+        b.className = `modal-tab ${tab === tb.id ? 'modal-tab-active' : ''}`;
+        b.innerText = tb.label;
+        b.onclick = () => { Audio.playUiBlip(); openRobotShop(tb.id, true); };
+        tabsEl.appendChild(b);
+      });
+
+      const list = document.getElementById('modalList');
+      list.innerHTML = '';
+      list.classList.add('modal-list-grid');
+
+      if (tab === 'upgrades') {
+        UPGRADES.forEach(upg => {
+          const lv = game.upgrades[upg.key] || 0;
+          const isMax = lv >= upg.max;
+          const price = isMax ? 0 : getShopPrice(upg.prices[lv]);
+          const card = document.createElement('div');
+          card.className = `rod-card ${isMax ? 'rod-card-active' : ''}`;
+          const info = document.createElement('div');
+          info.className = 'rod-info';
+          info.innerHTML = `<b>${upg.name} (Nv.${lv}/${upg.max})</b><span class="rod-meta">${isMax ? 'Capacidade máxima instalada!' : upg.descFn(lv)}</span>`;
+          const btn = document.createElement('button');
+          if (isMax) {
+            btn.className = 'btn-tool'; btn.innerText = 'MÁX'; btn.disabled = true;
+          } else {
+            btn.className = game.coins >= price ? 'btn-primary' : 'btn-tool';
+            btn.innerText = `🪙 ${price}`;
+            btn.onclick = () => {
+              if (game.coins >= price) {
+                game.coins -= price;
+                game.upgrades[upg.key] = lv + 1;
+                Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+                game.robotAnim.cheerT = 1.4;
+                flashVignette('#22d3ee', 0.35);
+                spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [0.22, 0.98, 0.92], 2.7, 'star');
+                spawnSplashBurst(game.player.x, game.player.y + 0.8, game.player.z, 8, [1.0, 0.9, 0.35], 2.3, 'star');
+                showBanner(`⚙️ ${upg.name} Nv.${lv + 1}!`, 1.3);
+                updateHUD(); saveProgress(); openRobotShop('upgrades', true);
+              } else {
+                Audio.playErrorBeep();
+                showBanner(`🪙 Precisa de ${price} moedas!`, 1.3);
+              }
+            };
+          }
+          card.appendChild(info); card.appendChild(btn); list.appendChild(card);
+        });
+      } else if (tab === 'lures') {
+        renderLureCards(list, () => openRobotShop('lures', true));
+      } else if (tab === 'materials') {
+        ARK_MATERIALS.forEach(mat => {
+          const ownQty = game.materials[mat.id] || 0;
+          const price = getShopPrice(mat.price);
+          const card = document.createElement('div');
+          card.className = `rod-card ${ownQty > 0 ? 'rod-card-active' : ''}`;
+          const info = document.createElement('div');
+          info.className = 'rod-info';
+          info.innerHTML = `<b>${mat.icon} ${mat.name} (x${ownQty})</b><span class="rod-meta">${mat.desc}</span>`;
+          const btn = document.createElement('button');
+          btn.className = game.coins >= price ? 'btn-primary' : 'btn-tool';
+          btn.innerText = `🪙 ${price}`;
+          btn.onclick = () => {
+            if (game.coins >= price) {
+              game.coins -= price;
+              game.materials[mat.id] = ownQty + 1;
+              Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+              game.robotAnim.cheerT = 1.2;
+              flashVignette('#22d3ee', 0.25);
+              showBanner(`${mat.icon} Comprou ${mat.name}!`, 1.3);
+              updateHUD(); saveProgress(); openRobotShop('materials', true);
+            } else {
+              Audio.playErrorBeep();
+              showBanner(`🪙 Precisa de ${price} moedas!`, 1.3);
+            }
+          };
+          card.appendChild(info); card.appendChild(btn); list.appendChild(card);
+        });
+      } else if (tab === 'boat') {
+        const wrap = document.createElement('div');
+        wrap.className = 'boat-blueprint-wrap';
+        const pct = Math.round((boatStage / PAST_FRAGMENTS.length) * 100);
+        const isDone = boatStage >= PAST_FRAGMENTS.length;
+        const top = document.createElement('div');
+        top.className = 'boat-blueprint-top';
+        top.innerHTML =
+          `<div class="boat-blueprint-svg-box">` +
+            buildBoatBlueprintSvg(boatStage) +
+            `<div class="boat-bp-caption">${isDone ? '🚀 Turbinas Prontas!' : `Planta 3D • ${boatStage}/10`}</div>` +
+          `</div>` +
+          `<div class="boat-blueprint-meta">` +
+            `<div class="boat-blueprint-head">` +
+              `<span>⛵ Barco Escalador de Cachoeira (2 Turbinas)</span>` +
+              `<span id="boatStagePct">${boatStage}/10 (${pct}%)</span>` +
+            `</div>` +
+            `<div class="boat-progress-track"><div class="boat-progress-fill" style="width:${pct}%"></div></div>` +
+            `<div class="rod-meta">${isDone
+              ? '<b>Montagem concluída!</b> O barco de madeira com 2 turbinas metálicas está pronto no estaleiro para escalar a cachoeira rumo ao <b>Mundo 2: Gruta Celestial</b>.'
+              : 'Compre os <b>Lotes de Pistas (3 em 3 + Final)</b> abaixo para fazer os Fragmentos do Passado surgirem no mapa e entregue ao Ark para montar o barco no estaleiro.'}</div>` +
+            `<div class="boat-milestones">` +
+              `<span class="boat-ms-chip ${boatStage >= 3 ? 'is-done' : ''}">${boatStage >= 3 ? '✓' : '○'} 3/10 Radar de Ecos</span>` +
+              `<span class="boat-ms-chip ${boatStage >= 6 ? 'is-done' : ''}">${boatStage >= 6 ? '✓' : '○'} 6/10 2ª Turbina & Ignição</span>` +
+              `<span class="boat-ms-chip ${isDone ? 'is-final' : ''}">${isDone ? '★' : '○'} 10/10 Gruta Celestial</span>` +
+            `</div>` +
+            `<div class="boat-deliver-bar">` +
+              (carriedFrags.length > 0
+                ? `<button id="btnDeliverFragments" type="button" class="btn-primary">🔧 Entregar ${carriedFrags.length} Fragmento${carriedFrags.length > 1 ? 's' : ''} ao Ark</button>`
+                : `<span class="rod-meta">🎒 Na bolsa: <b>0</b> fragmentos pendentes</span>`) +
+              (boatStage >= 6
+                ? `<button id="btnTestTurbines" type="button" class="${isDone ? 'btn-primary' : 'btn-tool'}">${isDone ? '🔥 Testar Turbinas (Potência Máx.)' : '⚡ Testar Ignição'}</button>`
+                : '') +
+            `</div>` +
+          `</div>`;
+        wrap.appendChild(top);
+
+        // 4 Lotes de Pistas sequenciais (3 + 3 + 3 + 1)
+        const packSec = document.createElement('div');
+        packSec.className = 'clue-pack-section';
+        packSec.innerHTML = `<div class="clue-pack-title"><span>🗺️ Pistas dos Artefatos (3 em 3 + Final)</span><span>Desbloqueados: ${game.unlockedCluePacks}/4</span></div>`;
+        const packGrid = document.createElement('div');
+        packGrid.className = 'clue-pack-grid';
+        FRAGMENT_CLUE_PACKS.forEach(pk => {
+          const owned = game.unlockedCluePacks >= pk.pack;
+          const isNext = pk.pack === game.unlockedCluePacks + 1;
+          const pPrice = getShopPrice(pk.price);
+          const pc = document.createElement('div');
+          pc.className = `clue-pack-card ${owned ? 'is-owned' : (isNext ? 'is-next' : 'is-locked')}`;
+          pc.innerHTML = `<div><b>${pk.title}</b><div class="rod-meta">${pk.desc}</div></div>`;
+          const pBtn = document.createElement('button');
+          pBtn.id = `btnBuyCluePack${pk.pack}`;
+          pBtn.type = 'button';
+          if (owned) {
+            pBtn.className = 'btn-tool'; pBtn.innerText = '✓ Ativo no Mapa'; pBtn.disabled = true;
+          } else if (isNext) {
+            pBtn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
+            pBtn.innerText = `🗺️ 🪙 ${pPrice}`;
+            pBtn.onclick = () => { if (buyCluePack(pk.pack)) openRobotShop('boat', true); };
+          } else {
+            pBtn.className = 'btn-tool'; pBtn.innerText = `🔒 Lote ${pk.pack - 1}`; pBtn.disabled = true;
+          }
+          pc.appendChild(pBtn);
+          packGrid.appendChild(pc);
+        });
+        packSec.appendChild(packGrid);
+        wrap.appendChild(packSec);
+
+        const fragGrid = document.createElement('div');
+        fragGrid.className = 'boat-frag-grid';
+        PAST_FRAGMENTS.forEach(fr => {
+          const inst = isFragmentInstalled(fr.id);
+          const fnd = isFragmentFound(fr.id);
+          const carried = fnd && !inst;
+          const clueOpen = fnd || isFragmentClueUnlocked(fr);
+          const pIdx = getFragmentPackIndex(fr.stage);
+          const card = document.createElement('div');
+          card.className = `boat-frag-card ${inst ? 'is-installed' : (carried ? 'is-carried' : (!clueOpen ? 'rod-card-locked' : ''))}`;
+          const stBadge = inst
+            ? `<span class="boat-frag-status st-installed">✓ Montado</span>`
+            : (carried
+              ? `<span class="boat-frag-status st-carried">🎒 Na Bolsa</span>`
+              : (!clueOpen
+                ? `<span class="boat-frag-status st-missing">🔒 Lote ${pIdx}</span>`
+                : `<span class="boat-frag-status st-missing">${fr.mode === 'explore' ? '🧭 Exploração' : '🎣 Pesca'}</span>`));
+          card.innerHTML =
+            `<div class="boat-frag-head"><span>${fr.icon} #${fr.stage} ${clueOpen ? fr.name : 'Fragmento Desconhecido'}</span>${stBadge}</div>` +
+            `<div class="boat-frag-part">${fr.partLabel}</div>` +
+            `<div class="boat-frag-clue">${inst
+              ? fr.lore
+              : (carried
+                ? 'Entregue ao Ark para instalar esta peça no estaleiro!'
+                : (!clueOpen
+                  ? `🔒 Compre o <b>Lote ${pIdx} de Pistas</b> acima para revelar este fragmento no mapa.`
+                  : `📍 <b>${fr.regionLabel}:</b> ${fr.clue}`))}</div>`;
+          fragGrid.appendChild(card);
+        });
+        wrap.appendChild(fragGrid);
+        list.appendChild(wrap);
+
+        const delBtn = document.getElementById('btnDeliverFragments');
+        if (delBtn) delBtn.addEventListener('click', () => deliverPastFragments(false));
+        const revBtn = document.getElementById('btnTestTurbines');
+        if (revBtn) revBtn.addEventListener('click', () => triggerTurbineTest(true));
+      } else {
+        renderRodCards(list, () => openRobotShop('rods', true));
+      }
+
+      const act = document.getElementById('modalActions');
+      act.innerHTML = '';
+      if (woodReady) {
+        const quickWood = document.createElement('button');
+        quickWood.className = 'btn-primary';
+        quickWood.innerText = '🔨 Reparar Barco de Madeira (4/4)';
+        quickWood.onclick = () => { if (deliverWoodPlanks()) openRobotShop(tab, true); };
+        act.appendChild(quickWood);
+      }
+      if (carriedFrags.length > 0 && tab !== 'boat') {
+        const quickDel = document.createElement('button');
+        quickDel.className = 'btn-primary';
+        quickDel.innerText = `🔧 Entregar ${carriedFrags.length} Fragmento${carriedFrags.length > 1 ? 's' : ''} (Barco)`;
+        quickDel.onclick = () => deliverPastFragments(false);
+        act.appendChild(quickDel);
+      }
+      if (game.order.done) {
+        const claimBtn = document.createElement('button');
+        claimBtn.className = 'btn-primary';
+        claimBtn.innerText = `🎁 Resgatar +🪙${oDef.reward} (+${oDef.xp || 60} XP)`;
+        claimBtn.onclick = () => { claimOrderReward(); openRobotShop(tab, true); };
+        act.appendChild(claimBtn);
+      }
+      if (game.bucket.length > 0) {
+        const sellVal = Math.round(game.bucket.reduce((s, f) => s + f.val, 0) * getValueMult());
+        const sellBtn = document.createElement('button');
+        sellBtn.className = 'btn-primary';
+        sellBtn.innerText = `🪙 Vender Balde (+${sellVal})`;
+        sellBtn.onclick = () => {
+          const cnt = game.bucket.length;
+          game.bucket.forEach(f => { game.pantry[f.sp.id] = (game.pantry[f.sp.id] || 0) + 1; });
+          game.coins += sellVal; game.bucket = [];
+          Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
+          game.robotAnim.cheerT = 1.4;
+          spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [1.0, 0.9, 0.35], 2.5, 'star');
+          flashVignette('#facc15', 0.3);
+          showBanner(`🪙 Vendeu ${cnt} peixe(s) por ${sellVal}!`, 1.3);
+          updateHUD(); saveProgress(); openRobotShop(tab, true);
+        };
+        act.appendChild(sellBtn);
+      }
+      const ok = document.createElement('button');
+      ok.className = 'btn-tool'; ok.innerText = 'Fechar';
+      ok.onclick = () => { Audio.playUiBlip(540); closeModal(); };
+      act.appendChild(ok);
+      document.getElementById('modalOverlay').classList.remove('hidden');
+    }
+    function openRodModal() {
+      openRobotShop('rods', true);
+    }
+    function openLureModal() {
+      openRobotShop('lures', true);
+    }
+    function openStatusModal(tab = 'status') {
+      Audio.playUiBlip(680);
+      document.getElementById('modalCard').classList.add('modal-card-lg');
+      document.getElementById('modalPortrait').classList.add('hidden');
+      document.getElementById('modalTitle').innerText = '🎒 Menu do Pescador';
+      document.getElementById('modalBadge').innerText = `🪙 ${game.coins}`;
+
+      const tabsEl = document.getElementById('modalTabs');
+      tabsEl.classList.remove('hidden');
+      tabsEl.innerHTML = '';
+      [
+        { id: 'status', label: '🎒 Status & Balde' },
+        { id: 'chronicle', label: '📜 Crônica' },
+        { id: 'guide', label: '📖 Técnicas & Controles' },
+        { id: 'audio', label: '🔊 Áudio' }
+      ].forEach(tb => {
+        const b = document.createElement('button');
+        b.className = `modal-tab ${tab === tb.id ? 'modal-tab-active' : ''}`;
+        b.innerText = tb.label;
+        b.onclick = () => { Audio.playUiBlip(); openStatusModal(tb.id); };
+        tabsEl.appendChild(b);
+      });
+
+      const list = document.getElementById('modalList');
+      list.innerHTML = '';
+      const useGrid = (tab === 'guide') || (tab === 'chronicle') || (tab === 'status' && game.bucket.length > 0);
+      list.classList.toggle('modal-list-grid', useGrid);
+
+      if (tab === 'audio') {
+        const vols = Audio.getVolumes ? Audio.getVolumes() : { enabled: true, master: 0.9, music: 0.78, ambience: 0.85, sfx: 0.92 };
+        const st = Audio.getAudioState ? Audio.getAudioState() : { samplesLoaded: 0, samplesTotal: 27, arkVoiceCount: 6 };
+        document.getElementById('modalBody').innerHTML =
+          `<b>Mixagem &amp; Áudio Espacial de Filgaia:</b> ajuste os canais separadamente (salvo automaticamente) ou teste os efeitos de cenário.`;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'audio-mixer-wrap';
+
+        const topBar = document.createElement('div');
+        topBar.className = 'audio-status-bar';
+        topBar.innerHTML =
+          `<span id="audioSampleSummary">🎧 Amostras CC0: <b>${st.samplesLoaded}/${st.samplesTotal}</b> • Vozes do Ark: <b>${st.arkVoiceCount || 6}</b></span>` +
+          `<button id="btnAudioModalToggle" type="button" class="${vols.enabled ? 'btn-primary' : 'btn-tool'}">${vols.enabled ? '🔊 Som: ON' : '🔇 Som: OFF'}</button>`;
+        wrap.appendChild(topBar);
+
+        const sliderGrid = document.createElement('div');
+        sliderGrid.className = 'audio-slider-grid';
+        [
+          { key: 'master', id: 'volSliderMaster', label: '🎚️ Volume Geral (Master)', val: vols.master },
+          { key: 'music', id: 'volSliderMusic', label: '🎵 Música & Violão', val: vols.music },
+          { key: 'ambience', id: 'volSliderAmbience', label: '🌊 Ambiente (Fogo, Água, Clima)', val: vols.ambience },
+          { key: 'sfx', id: 'volSliderSfx', label: '🔔 Efeitos & Vozes', val: vols.sfx }
+        ].forEach(cfg => {
+          const card = document.createElement('div');
+          card.className = 'audio-slider-card';
+          const pct = Math.round((cfg.val || 0) * 100);
+          card.innerHTML =
+            `<div class="audio-slider-head"><span>${cfg.label}</span><span id="${cfg.id}Pct" class="audio-slider-pct">${pct}%</span></div>` +
+            `<input id="${cfg.id}" class="audio-range" type="range" min="0" max="100" step="1" value="${pct}" />`;
+          const inp = card.querySelector('input');
+          const pctEl = card.querySelector('.audio-slider-pct');
+          inp.addEventListener('input', () => {
+            initGameAudio();
+            const nVal = Math.max(0, Math.min(100, parseInt(inp.value || '0', 10) || 0));
+            pctEl.innerText = `${nVal}%`;
+            if (Audio.setVolume) Audio.setVolume(cfg.key, nVal / 100);
+          });
+          sliderGrid.appendChild(card);
+        });
+        wrap.appendChild(sliderGrid);
+
+        const testGrid = document.createElement('div');
+        testGrid.className = 'audio-test-grid';
+        testGrid.innerHTML =
+          `<button id="btnTestArkVoice" type="button" class="btn-tool">🤖 Testar Voz Ark</button>` +
+          `<button id="btnTestCampfire" type="button" class="btn-tool">🔥 Testar Fogueira</button>` +
+          `<button id="btnTestBucket" type="button" class="btn-tool">🪣 Testar Balde</button>`;
+        wrap.appendChild(testGrid);
+
+        const fb = document.createElement('div');
+        fb.id = 'audioTestFeedback';
+        fb.className = 'audio-status-bar';
+        fb.innerHTML = `<span>Clique em qualquer botão acima para ouvir um som no canal correspondente.</span>`;
+        wrap.appendChild(fb);
+        list.appendChild(wrap);
+
+        const btnMuteModal = document.getElementById('btnAudioModalToggle');
+        btnMuteModal.addEventListener('click', () => {
+          initGameAudio();
+          const on = Audio.toggleAudio();
+          btnMuteModal.className = on ? 'btn-primary' : 'btn-tool';
+          btnMuteModal.innerText = on ? '🔊 Som: ON' : '🔇 Som: OFF';
+          const topBtn = document.getElementById('btnAudio');
+          if (topBtn) topBtn.innerText = on ? '🔊 Som: ON' : '🔇 Som: OFF';
+          if (on) Audio.playUiBlip();
+        });
+
+        document.getElementById('btnTestArkVoice').addEventListener('click', () => {
+          initGameAudio();
+          const v = Audio.testArkVoice ? Audio.testArkVoice() : Audio.playRobotTalk();
+          const cur = Audio.getAudioState ? Audio.getAudioState() : st;
+          fb.innerHTML = `<span>🤖 Ark emitiu voz #${(v ? v.index : 0) + 1}/6: <b>${v ? v.label : 'OK'}</b></span><span>Amostras: ${cur.samplesLoaded}/${cur.samplesTotal}</span>`;
+        });
+        document.getElementById('btnTestCampfire').addEventListener('click', () => {
+          initGameAudio();
+          if (Audio.testCampfireCue) Audio.testCampfireCue();
+          else Audio.playCampfireCrackle(1.2);
+          fb.innerHTML = `<span>🔥 Reproduzindo estalo de brasa &amp; fogueira no canal Ambiente.</span>`;
+        });
+        document.getElementById('btnTestBucket').addEventListener('click', () => {
+          initGameAudio();
+          if (Audio.testFishBucketCue) Audio.testFishBucketCue();
+          fb.innerHTML = `<span>🪣 Reproduzindo peixes se debatendo dentro do balde.</span>`;
+        });
+      } else if (tab === 'guide') {
+        document.getElementById('modalBody').innerHTML =
+          `<b>Ritmo estilo Breath of Fire IV:</b> acompanhe o pulso verde na isca ou na barra <b>SINC</b> e <b>varie</b> os estilos abaixo após atingir TECH 1 para subir até <b>TECH 4 ★</b>.`;
+        [
+          { title: '⚡ Twitching — A ↔ D', meta: 'Alterne esquerda/direita no ritmo verde (Superfície/Meia-água).' },
+          { title: '⬆️ Pulo Duplo — W → W', meta: 'Dois puxões curtos p/ cima no ritmo (bom p/ Enguia & Lúcio).' },
+          { title: '⬇️ Queda Funda — S → S', meta: 'Dois toques p/ baixo no ritmo (ideal p/ Bagre, Pirarucu & Guardião).' },
+          { title: '🌊 Stop & Go — Espaço → Espaço', meta: 'Toques curtos no Espaço/Recolher intercalados com pausa.' },
+          { title: '🎮 Atalhos Rápidos', meta: 'V = 1ª/3ª Pessoa • Q = Guardar Vara • E = Interagir • R = Relançar • L / 1-7 = Iscas • B = Bestiário' }
+        ].forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'rod-card';
+          card.innerHTML = `<div class="rod-info"><b>${item.title}</b><span class="rod-meta">${item.meta}</span></div>`;
+          list.appendChild(card);
+        });
+      } else if (tab === 'chronicle') {
+        const camp = game.campaign || {};
+        const oDef = getCurrentOrderDef();
+        const doneCaps = Math.min(STORY_CONTRACTS.length, game.storyStep || 0);
+        const sonarTxt = camp.sonarCalibrated ? '📡 Sonar de Ressonância Calibrado ★ (2.85m)' : '📡 Sonar Padrão (Calibre no Cap. 7)';
+        const cluesTxt = `${camp.vesperMet ? '✅ Vesper' : '⬜ Vesper'} • ${camp.ruinSteleRead ? '✅ Estela das Ruínas' : '⬜ Estela das Ruínas'} • ${camp.bellRung ? '✅ Sino Tocado' : '⬜ Sino Afogado'}`;
+        document.getElementById('modalBody').innerHTML =
+          `<div class="status-order-box">` +
+            `<b>📜 Crônica de Filgaia (${doneCaps}/${STORY_CONTRACTS.length} Capítulos)</b><br>` +
+            `<span class="rod-meta">${sonarTxt}</span><br>` +
+            `<span class="rod-meta">🔍 Pistas &amp; Rituais: ${cluesTxt}</span>` +
+          `</div>`;
+
+        const renderArc = (hdrText, contracts) => {
+          const hdr = document.createElement('div');
+          hdr.className = 'chronicle-arc-hdr';
+          hdr.innerText = hdrText;
+          list.appendChild(hdr);
+          contracts.forEach(c => {
+            const isDone = game.storyStep >= c.cap;
+            const isAct = !isDone && oDef.id === c.id;
+            const card = document.createElement('div');
+            card.className = `chronicle-item ${isDone ? 'is-done' : (isAct ? 'is-active' : 'is-locked')}`;
+            const stText = isDone ? '✓ Concluído' : (isAct ? (game.order.done ? '🎁 Resgatar!' : `${game.order.prog}/${c.target}`) : '🔒 Futuro');
+            const subHtml = isAct ? getOrderSubgoalsHtml(c) : '';
+            card.innerHTML =
+              `<div class="rod-info">` +
+                `<b>Cap.${c.cap} — ${c.title}</b>` +
+                `<span class="rod-meta">${c.desc}</span>` +
+                subHtml +
+                `<span class="rod-meta" style="color:#fde68a">Recompensa: +🪙${c.reward} • +${c.xp} XP</span>` +
+              `</div>` +
+              `<span class="chronicle-status">${stText}</span>`;
+            list.appendChild(card);
+          });
+        };
+        renderArc('⚔️ Ato I — Crônica do Cânion (Capítulos 1 a 6)', STORY_CONTRACTS.filter(c => c.cap <= 6));
+        renderArc('🔔 Ato II — O Mistério do Sino Afogado (Capítulos 7 a 10)', STORY_CONTRACTS.filter(c => c.cap >= 7));
+      } else {
+        const bMax = getBucketMax();
+        const sellVal = Math.round(game.bucket.reduce((s, f) => s + f.val, 0) * getValueMult());
+        const oDef = getCurrentOrderDef();
+        const rk = getRankInfo(game.xp);
+        const capTag = oDef.cap ? `Contrato Cap.${oDef.cap}/${STORY_CONTRACTS.length}` : 'Encomenda';
+        const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva', ETHER_RAIN: '✨ Éter' };
+        const wLbl = wMap[game.weather.type] || '🌤️ Limpo';
+
+        document.getElementById('modalBody').innerHTML =
+          `<div class="rank-card">` +
+            `<div class="rank-card-head">` +
+              `<b>⭐ Patente Nv.${rk.cur.lv} — ${rk.cur.name}</b>` +
+              `<span class="rod-meta">${rk.next ? `${game.xp}/${rk.next.xp} XP` : `${game.xp} XP (MÁX ★)`}</span>` +
+            `</div>` +
+            `<div class="xp-bar-wrap"><div class="xp-bar-fill" style="width:${Math.round(rk.prog * 100)}%"></div></div>` +
+            `<span class="rod-meta">🎁 <b>Benefício:</b> ${rk.cur.perk}</span>` +
+          `</div>` +
+          `<div class="status-grid">` +
+            `<div class="status-tile"><span class="status-tile-lbl">🪙 Moedas</span><span class="status-tile-val text-amber">${game.coins}</span></div>` +
+            `<div class="status-tile"><span class="status-tile-lbl">🪣 Balde</span><span class="status-tile-val text-emerald">${game.bucket.length}/${bMax} ${sellVal > 0 ? `(+🪙${sellVal})` : ''}</span></div>` +
+            `<div class="status-tile"><span class="status-tile-lbl">🎣 Equipamento</span><span class="status-tile-val">${game.equippedRod.short} • ${game.equippedLure.icon} ${game.equippedLure.short}</span></div>` +
+            `<div class="status-tile"><span class="status-tile-lbl">⛵ Barco Turbina</span><span class="status-tile-val">${getInstalledBoatStage()}/10${getCarriedFragments().length > 0 ? ` (+${getCarriedFragments().length} bolsa)` : ''} • ${getTimePhaseBadge()}</span></div>` +
+          `</div>` +
+          `<div class="status-order-box ${game.order.done ? 'status-order-ready' : ''}">` +
+            (game.order.done
+              ? `🎁 <b>${capTag} Pronto (${oDef.title})!</b> Resgate <b>+🪙${oDef.reward} • +${oDef.xp || 60} XP</b> com o <b>Ark</b>.`
+              : `📜 <b>${capTag} (${oDef.title}):</b> ${oDef.desc} — <b>${game.order.prog}/${oDef.target}</b> (+🪙${oDef.reward} • +${oDef.xp || 60} XP)`) +
+            getOrderSubgoalsHtml(oDef) +
+          `</div>`;
+
+        if (game.bucket.length === 0) {
+          const emptyCard = document.createElement('div');
+          emptyCard.className = 'rod-card';
+          emptyCard.innerHTML = `<div class="rod-info"><b>🪣 Balde vazio</b><span class="rod-meta">Segure na água para mirar e arremessar a isca.</span></div>`;
+          list.appendChild(emptyCard);
+        } else {
+          game.bucket.forEach(c => {
+            const card = document.createElement('div');
+            card.className = `rod-card ${c.sp.type === 'LENDÁRIO' ? 'bestiary-legend' : ''}`;
+            const val = Math.round(c.val * getValueMult());
+            const fa = getFishAsset(c.sp);
+            const icHtml = fa ? `<img class="fish-list-icon pixelated" src="${fa.iconUrl}" alt="" />` : '';
+            card.innerHTML =
+              icHtml +
+              `<div class="rod-info"><b>${c.sp.name}</b><span class="rod-meta">${c.cm} cm • ${c.kg} kg • ${c.grade}</span></div>` +
+              `<div class="bestiary-stats">🪙 ${val}</div>`;
+            list.appendChild(card);
+          });
+        }
+      }
+
+      const act = document.getElementById('modalActions');
+      act.innerHTML = '';
+      [
+        { label: '📖 Bestiário', fn: () => { Audio.playUiBlip(); openBestiaryModal(); } },
+        { label: '🪝 Iscas', fn: () => { Audio.playUiBlip(); openLureModal(); } },
+        { label: '🎣 Varas', fn: () => { Audio.playUiBlip(); openRodModal(); } },
+        { label: '🏕️ Base', fn: () => { goToBase(false); } },
+        { label: game.showSonar ? '📡 Sonar: ON' : '📡 Sonar: OFF', fn: () => { Audio.playUiBlip(); game.showSonar = !game.showSonar; saveProgress(); updateHUD(); openStatusModal(tab); } }
+      ].forEach(b => {
+        const el = document.createElement('button');
+        el.className = 'btn-tool';
+        el.innerText = b.label;
+        el.onclick = b.fn;
+        act.appendChild(el);
+      });
+      const ok = document.createElement('button');
+      ok.className = 'btn-primary';
+      ok.innerText = 'Fechar';
+      ok.onclick = () => { Audio.playUiBlip(540); closeModal(); };
+      act.appendChild(ok);
+      document.getElementById('modalOverlay').classList.remove('hidden');
+    }
+    function getAvailableFishQty(fishId) {
+      const pQty = game.pantry[fishId] || 0;
+      const bQty = game.bucket.filter(b => b.sp.id === fishId).length;
+      return pQty + bQty;
+    }
+    function cookCampfireRecipe(recipeId) {
+      const rec = CAMPFIRE_RECIPES.find(r => r.id === recipeId);
+      if (!rec) return false;
+      const fishQty = getAvailableFishQty(rec.fishId);
+      const matQty = game.materials[rec.matId] || 0;
+      if (fishQty <= 0 || matQty <= 0) {
+        Audio.playErrorBeep();
+        showBanner(`⚠️ Requer 1x ${rec.fishName} e 1x ${rec.matName}!`, 1.5);
+        return false;
+      }
+      if ((game.pantry[rec.fishId] || 0) > 0) {
+        game.pantry[rec.fishId]--;
+      } else {
+        const idx = game.bucket.findIndex(b => b.sp.id === rec.fishId);
+        if (idx >= 0) game.bucket.splice(idx, 1);
+      }
+      game.materials[rec.matId] = Math.max(0, matQty - 1);
+      game.campBuff = rec.id;
+      if (rec.id === 'ether_broth') {
+        setWeather('ETHER_RAIN', 90);
+      }
+      Audio.playUpgradeBuy();
+      flashVignette(rec.id === 'ether_broth' ? '#22d3ee' : '#fbbf24', 0.35);
+      spawnSplashBurst(CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.75, CAMPFIRE_POS.z, 12, [1.0, 0.85, 0.35], 2.4, 'star');
+      showBanner(`${rec.icon} ${rec.name} pronto! ${rec.desc}`, 2.1);
+      updateHUD();
+      saveProgress();
+      return true;
+    }
+    function renderCampfireRecipes(listEl, statusSummaryHtml) {
+      const baseSummary = typeof statusSummaryHtml === 'function' ? statusSummaryHtml() : statusSummaryHtml;
+      const curPhase = getTimePhase();
+      const modalBody = document.getElementById('modalBody');
+      const vesperBar = isCartographerPresent()
+        ? `<div class="campfire-vesper-bar"><span>🧭 <b>Vesper (Cartógrafo):</b> ${game.campaign.vesperMet ? 'Estudando cartas da Costa Submersa junto à fogueira.' : 'Um cartógrafo chegou à fogueira com relatos das ruínas!'}</span><button type="button" class="btn-primary" data-talk-vesper="1">🧭 Falar c/ Vesper</button></div>`
+        : '';
+      modalBody.innerHTML =
+        baseSummary +
+        `<div class="phase-picker-row"><span style="font-size:11px;opacity:.88">⏳ Aguardar horário:</span>` +
+        ['DAWN', 'DAY', 'DUSK', 'NIGHT'].map(ph => {
+          const inf = TIME_PHASE_INFO[ph];
+          const act = ph === curPhase;
+          return `<button type="button" class="phase-pick-btn${act ? ' is-active' : ''}" data-phase-pick="${ph}"${act ? ' disabled' : ''}>${inf.icon} ${inf.label}</button>`;
+        }).join('') +
+        `</div>` +
+        vesperBar +
+        `<div style="margin-top:8px;font-weight:700;color:#fde68a">🍲 Culinária de Acampamento (1 Bônus por Turno):</div>`;
+      modalBody.querySelectorAll('[data-phase-pick]').forEach(btn => {
+        btn.onclick = () => {
+          const ph = btn.getAttribute('data-phase-pick');
+          setTimePhase(ph, false);
+          spawnFishes(true);
+          updateHUD();
+          saveProgress();
+          Audio.playUiBlip(640);
+          const badgeEl = document.getElementById('modalBadge');
+          if (badgeEl) badgeEl.innerText = getTimePhaseBadge().toUpperCase();
+          renderCampfireRecipes(listEl, statusSummaryHtml);
+        };
+      });
+      modalBody.querySelectorAll('[data-talk-vesper]').forEach(btn => {
+        btn.onclick = () => { openCartographerModal(); };
+      });
+      listEl.innerHTML = '';
+      listEl.classList.add('modal-list-grid');
+      CAMPFIRE_RECIPES.forEach(rec => {
+        const fQty = getAvailableFishQty(rec.fishId);
+        const mQty = game.materials[rec.matId] || 0;
+        const isActive = game.campBuff === rec.id;
+        const canCook = fQty > 0 && mQty > 0;
+        const card = document.createElement('div');
+        card.className = `rod-card ${isActive ? 'rod-card-active' : ''}`;
+        const info = document.createElement('div');
+        info.className = 'rod-info';
+        info.innerHTML =
+          `<b>${rec.icon} ${rec.name}${isActive ? ' ✓ ATIVO' : ''}</b>` +
+          `<span class="rod-meta">${rec.desc}</span>` +
+          `<span class="rod-meta">🐟 ${rec.fishName}: <b>${fQty}/1</b> • 🧂 ${rec.matName}: <b>${mQty}/1</b></span>`;
+        const btn = document.createElement('button');
+        if (isActive) {
+          btn.className = 'btn-tool';
+          btn.innerText = 'ATIVO';
+          btn.disabled = true;
+        } else {
+          btn.className = canCook ? 'btn-primary' : 'btn-tool';
+          btn.innerText = canCook ? 'Cozinhar' : 'Falta item';
+          btn.onclick = () => {
+            if (cookCampfireRecipe(rec.id)) {
+              renderCampfireRecipes(listEl, statusSummaryHtml);
+            }
+          };
+        }
+        card.appendChild(info); card.appendChild(btn); listEl.appendChild(card);
+      });
+    }
+    function goToBase(fromCampfire = false) {
+      let rawSum = 0;
+      game.bucket.forEach(f => {
+        rawSum += f.val;
+        game.pantry[f.sp.id] = (game.pantry[f.sp.id] || 0) + 1;
+      });
+      const sum = Math.round(rawSum * getValueMult());
+      const cnt = game.bucket.length; game.coins += sum; game.bucket = [];
+      game.campBuff = null;
+      advanceTimePhase(); game.state = 'IDLE'; game.reeling = false;
+      game.perfectCast = false; game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
+      resetTechState();
+      Audio.setBattleMusic(false);
+      Audio.updateLineTensionAudio(false, 0, false, false);
+      Audio.updateCastChargeAudio(false, 0, 'YELLOW');
+      if (cnt > 0) {
+        Audio.playUpgradeBuy();
+        game.robotAnim.cheerT = 1.65;
+        Audio.playRobotReaction('cheer');
+        spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.45, ROBOT_POS.z, 8, [1.0, 0.88, 0.35], 1.7, 'star');
+      } else Audio.playUiBlip();
+      spawnFishes(true); updateHUD(); saveProgress();
+      const soldPrefix = cnt > 0 ? `Vendeu <b>${cnt} peixe(s)</b> por <b>🪙 ${sum}</b> (armazenados na despensa da fogueira)!<br>` : '';
+      const buildSummaryHtml = () =>
+        soldPrefix +
+        `Descansou na fogueira! O tempo virou para <b>${getTimePhaseBadge()}</b>.<br><span style="opacity:.85">${getPhaseFaunaHint()}</span>`;
+      showSimpleModal(
+        fromCampfire ? '🔥 Fogueira do Acampamento' : '🏕️ Rancho do Cânion',
+        getTimePhaseBadge().toUpperCase(),
+        buildSummaryHtml(),
+        [{ label: 'Continuar', primary: true, fn: closeModal }]
+      );
+      document.getElementById('modalCard').classList.add('modal-card-lg');
+      renderCampfireRecipes(document.getElementById('modalList'), buildSummaryHtml);
+    }
+    function openExpeditionMap() {
+      if (game.titleScreen) startGameFromTitle(true);
+      if (game.state !== 'IDLE' || game.biomeTravel.active) {
+        Audio.playErrorBeep();
+        showBanner('⚠️ Termine a ação atual antes de viajar!', 1.2);
+        return;
+      }
+      const loc = game.biome;
+      const isSancQuest = game.order && (game.order.id === 'c9_ambar' || game.order.id === 'c10_soberano') && !game.order.done;
+      const boatSt = getInstalledBoatStage();
+      const boatReady = boatSt >= PAST_FRAGMENTS.length;
+      const carryCnt = getCarriedFragments().length;
+      const woodReady = Boolean(game.woodBoatRepaired);
+      const html = `
+        <div class="expedition-grid">
+          <div class="expedition-card ${loc === 'canyon' ? 'is-current' : ''}">
+            <div>
+              <div class="expedition-head">
+                <span class="expedition-title">🏞️ Área 1.0 • Cânion de Filgaia</span>
+                <span class="expedition-state">${loc === 'canyon' ? 'Local Atual' : 'Acessível'}</span>
+              </div>
+              <p class="expedition-desc">Acampamento base do Mundo 1 (Deserto de Filgaia) com oficina &amp; estaleiro do Ark, barco de madeira navegável, fogueira, mural e cachoeira. Navegue ao sul para a Área 1.1!</p>
+              <div class="expedition-tags">
+                <span class="expedition-tag">Oficina &amp; Estaleiro Ark</span>
+                <span class="expedition-tag">Barco Navegável 1.0</span>
+                <span class="expedition-tag">Passagem Sul → 1.1</span>
+              </div>
+            </div>
+            <button class="expedition-go-btn" data-biome-go="canyon" ${loc === 'canyon' ? 'disabled' : ''}>
+              ${loc === 'canyon' ? '✓ Você está aqui' : '⛵ Retornar à Área 1.0 (Píer do Barco)'}
+            </button>
+          </div>
+          <div class="expedition-card ${loc === 'sunken_bell' ? 'is-current' : ''}">
+            <div>
+              <div class="expedition-head">
+                <span class="expedition-title">🔔 Área 1.1 • Santuário do Sino Afogado</span>
+                <span class="expedition-state">${loc === 'sunken_bell' ? 'Local Atual' : (woodReady ? 'Desbloqueada' : `🔒 Barco ${game.woodPlanks}/${WOOD_PLANKS_NEEDED}`)}</span>
+              </div>
+              ${isSancQuest ? `<span class="expedition-quest-pill">📜 Missão Ativa • Cap.${getCurrentOrderDef().cap}</span>` : ''}
+              <p class="expedition-desc">${woodReady
+                ? 'Bacia alagada com torre submersa, arco de pedra e colunata antiga. Navegue livremente de barco, pesque em 360° ou cruze a Passagem de Retorno ao sudeste para voltar à Área 1.0.'
+                : `O Barco de Madeira no píer sul está avariado. Pesque ${WOOD_PLANKS_NEEDED} Tábuas de Madeira (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}) e entregue ao Ark para reparar o barco e navegar até a Área 1.1.`}</p>
+              <div class="expedition-tags">
+                <span class="expedition-tag">Navegação Livre de Barco</span>
+                <span class="expedition-tag">Pesca 360°</span>
+                <span class="expedition-tag">Retorno Sudeste → 1.0</span>
+              </div>
+            </div>
+            <button class="expedition-go-btn" data-biome-go="sunken_bell" ${(loc === 'sunken_bell' || !woodReady) ? 'disabled' : ''}>
+              ${loc === 'sunken_bell' ? '✓ Você está aqui' : (woodReady ? '⛵ Zarpar para a Área 1.1' : `🔒 Requer Barco Reparado (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} tábuas)`)}
+            </button>
+          </div>
+          <div class="expedition-card expedition-card-next ${boatReady ? 'is-ready' : ''}">
+            <div>
+              <div class="expedition-head">
+                <span class="expedition-title">💎 Mundo 2: Gruta Celestial</span>
+                <span class="expedition-state">${boatReady ? '🚀 Barco Pronto • Em Breve' : `🔒 Barco Turbina ${boatSt}/10`}</span>
+              </div>
+              <p class="expedition-desc">${boatReady
+                ? 'O Barco Escalador de Cachoeira (2 turbinas metálicas) está 100% montado! Próxima expedição: caverna cristalina com fábrica abandonada de mineração de cristais junto ao lago interno e um redemoinho misterioso para a Fase 3.'
+                : `Acima da grande cachoeira do Deserto de Filgaia repousa uma caverna cristalina com uma antiga fábrica abandonada. Compre pistas com o Ark e reúna os 10 Fragmentos do Passado (${boatSt}/10 montados${carryCnt > 0 ? `, ${carryCnt} na bolsa` : ''}).`}</p>
+              <div class="expedition-tags">
+                <span class="expedition-tag">Caverna Cristalina</span>
+                <span class="expedition-tag">Fábrica Abandonada</span>
+                <span class="expedition-tag">Redemoinho • Fase 3</span>
+              </div>
+            </div>
+            <button id="btnWorld2Action" class="expedition-go-btn" type="button">
+              ${boatReady ? '🔥 Testar Turbinas no Estaleiro' : `⚙️ Abrir Estaleiro do Ark (${boatSt}/10)`}
+            </button>
+          </div>
+        </div>`;
+      showSimpleModal('⛵ Mapa de Expedição', 'MUNDO 1: DESERTO DE FILGAIA (1.0 & 1.1)', html, [{ label: 'Fechar', fn: closeModal }]);
+      document.getElementById('modalCard').classList.add('modal-card-lg');
+      document.querySelectorAll('[data-biome-go]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dest = btn.getAttribute('data-biome-go');
+          if (!dest || dest === game.biome || btn.disabled) return;
+          closeModal();
+          travelToBiome(dest, false);
+        });
+      });
+      const w2Btn = document.getElementById('btnWorld2Action');
+      if (w2Btn) {
+        w2Btn.addEventListener('click', () => {
+          closeModal();
+          if (boatReady) {
+            if (isSanctuary()) {
+              showBanner('🚀 Retorne à Área 1.0 para testar as turbinas do Barco no Estaleiro do Ark!', 2.4);
+            } else {
+              triggerTurbineTest(true);
+            }
+          } else {
+            openRobotShop('boat', false);
+          }
+        });
+      }
+    }
+
+    return {
+      getRankInfo,
+      grantXp,
+      getShopPrice,
+      getBucketMax,
+      getReelMult,
+      getTensionMult,
+      getGraceDur,
+      getAttractRadius,
+      getBiteMult,
+      getValueMult,
+      cycleOwnedLure,
+      equipLureByIndex,
+      activateWaterfallLever,
+      saveProgress,
+      loadProgress,
+      resetSaveProgress,
+      isRodUnlocked,
+      isLureUnlocked,
+      getFragmentPackIndex,
+      isFragmentClueUnlocked,
+      shouldShowArkBang,
+      buyCluePack,
+      ensureFloatingPlanks,
+      getFloatingPlankAt,
+      awardWoodPlank,
+      collectFloatingPlank,
+      deliverWoodPlanks,
+      boardCanyonBoat,
+      disembarkCanyonBoat,
+      openArkIntroModal,
+      isFragmentFound,
+      isFragmentInstalled,
+      getInstalledBoatStage,
+      getCarriedFragments,
+      isTurbineBoatComplete,
+      getEchoDetectRadius,
+      isFragmentConditionMet,
+      getActiveWaterEchoes,
+      getActiveExploreRelics,
+      getEchoAt,
+      collectPastFragment,
+      startShipyardFocus,
+      deliverPastFragments,
+      triggerTurbineTest,
+      buildBoatBlueprintSvg,
+      openShipyardModal,
+      isCartographerPresent,
+      syncCampaignOrderProgress,
+      discoverAmberClue,
+      summonSovereignAtBell,
+      ringSunkenBell,
+      updateBellEvent,
+      drawCartographerPortrait,
+      openCartographerModal,
+      inspectRuinStele,
+      getCurrentOrderDef,
+      advanceOrderProgress,
+      claimOrderReward,
+      recordBestiary,
+      getBestiaryCounts,
+      getDisplayTrophies,
+      checkBestiaryMilestones,
+      formatBestiarySeqHtml,
+      openBestiaryModal,
+      isModalOpen,
+      drawRobotPortrait,
+      showSimpleModal,
+      closeModal,
+      renderRodCards,
+      renderLureCards,
+      getOrderSubgoalsHtml,
+      openRobotShop,
+      openRodModal,
+      openLureModal,
+      openStatusModal,
+      getAvailableFishQty,
+      cookCampfireRecipe,
+      renderCampfireRecipes,
+      goToBase,
+      openExpeditionMap
+    };
+  }
+
+  window.WildApp.Systems = { createSystems };
+})();

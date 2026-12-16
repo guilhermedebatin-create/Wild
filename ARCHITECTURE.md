@@ -74,5 +74,5 @@ Todo especialista deve respeitar estritamente:
 ## 4. Roadmap de Fases Arquiteturais
 
 * **Fase 1 (Concluída):** criação deste `ARCHITECTURE.md` e registro das 5 Skills persistentes (`wild-audio`, `wild-graphics`, `wild-physics`, `wild-fishing`, `wild-systems`).
-* **Fase 2 (Próxima):** extração modular segura de `prototype/game.js` → `data.js`, `physics.js`, `systems.js`, `fishing.js`, mantendo 100% de paridade comportamental validada pelos **24 cenários E2E (0 a 23)**.
-* **Fase 3:** primeira entrega real de **Física do Jogo** (`wild-physics`) — correnteza da cachoeira, flutuabilidade/arrasto por tipo de isca, catenária dinâmica da linha e hidrodinâmica do barco (preparando a base para o **Mundo 2 — Gruta Celestial** e seu redemoinho).
+* **Fase 2 (Concluída):** extração modular segura de `prototype/game.js` → `data.js`, `physics.js`, `systems.js`, `fishing.js`, validada via `file://` e nos **24 cenários E2E (0 a 23)** com zero regressões.
+* **Fase 3 (Próxima):** primeira entrega real de **Física do Jogo** (`wild-physics`) — correnteza da cachoeira, flutuabilidade/arrasto por tipo de isca, catenária dinâmica da linha e hidrodinâmica do barco (preparando a base para o **Mundo 2 — Gruta Celestial** e seu redemoinho).

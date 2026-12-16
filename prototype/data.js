@@ -1,0 +1,729 @@
+window.WildApp = window.WildApp || {};
+
+
+
+// Especialista de História & Sistemas (wild-systems)
+
+// Catálogos estáticos, coordenadas do mundo, equipamentos, ecologia, campanha, fragmentos e constantes.
+
+(function () {
+
+  const ROBOT_POS = { x: 8.35, y: 1.31, z: -3.35 };
+
+  const CAMPFIRE_POS = { x: 6.10, y: 1.31, z: 0.35 };
+
+  const BUCKET_POS = { x: 2.35, y: 0.76, z: 0.55 };
+
+  const LEVER_POS = { x: -6.95, y: 0.86, z: -6.25 };
+
+  const GOLEM_POS = { x: -9.6, y: 0.14, z: -7.8 };
+
+  const TROPHY_POS = { x: 9.45, y: 1.31, z: 3.35 };
+
+  const BOAT_POS = { x: 0.12, y: 0.08, z: 5.35 };
+
+  const CARTOGRAPHER_POS = { x: 5.25, y: 1.31, z: 1.75 };
+
+  const RUIN_CLUE_POS = { x: -14.3, y: 1.15, z: 10.4 };
+
+  const BELL_CHIME_POS = { x: -9.5, y: 0.85, z: -4.75 };
+
+  const WATERFALL_POS = { x: -2.2, y: 0.08, z: -9.15 };
+
+  const SHIPYARD_POS = { x: 6.15, y: 1.31, z: -3.25 };
+
+  const SHIPYARD_YAW = 1.24;
+
+  const ENTRANCE_POS = { x: 11.75, y: 1.31, z: 0.25 };
+
+  const BOAT_DOCK_SIDE = { x: 1.42, y: 0.54, z: 5.35 };
+
+  const CANYON_SOUTH_PASSAGE = { x: -4.2, z: 8.65 };
+
+  const SANCTUARY_RETURN_PASSAGE = { x: 11.4, z: 13.8 };
+
+  const WOOD_PLANKS_NEEDED = 4;
+
+  const BOF_SPAM_SEC = 0.34;
+
+  const BOF_SWEET_MIN = 0.58;
+
+  const BOF_SWEET_MAX = 1.24;
+
+  const BOF_BAR_MAX = 1.85;
+
+  const BOF_GRACE_SEC = 2.60;
+
+  const BOF_DECAY_RATE = 0.20;
+
+  const SAVE_KEY = 'wild_waters_save_v1';
+
+  const NORMAL_ZONE = { minX: -11.2, maxX: -0.55, minZ: -4.2, maxZ: 8.2 };
+
+  const LEGEND_ZONES = {
+    ruins_abyss: { name: 'Abismo das Ruínas (Oeste)', minX: -15.6, maxX: -11.6, minZ: -4.0, maxZ: 5.5 },
+    golem_pool:  { name: 'Santuário Noroeste (Golem)', minX: -11.4, maxX: -6.4, minZ: -8.8, maxZ: -5.2 }
+  };
+
+  const RODS = [
+    { id:'bamboo', name:'Vara de Bambu', short:'Bambu', price:0, owned:true, maxDist:8.0, tensionMult:1.0, reelMult:1.0, tol:0.14, tint:[0.92,0.76,0.42], desc:'Leve para começar na margem do píer.' },
+    { id:'filgaia', name:'Vara Flexível Filgaia', short:'Filgaia', price:240, owned:false, maxDist:11.0, tensionMult:0.85, reelMult:1.15, tol:0.15, tint:[0.45,0.78,0.95], desc:'Mais alcance pelo canal central e controle suave.' },
+    { id:'steam', name:'Vara Reforçada a Vapor', short:'Vapor', price:650, owned:false, maxDist:15.5, tensionMult:0.72, reelMult:1.30, tol:0.16, tint:[0.95,0.45,0.25], desc:'Alcança as águas fundas e a borda das ruínas.' },
+    { id:'rune', name:'Vara Ancestral das Runas', short:'Runas', price:1650, owned:false, maxDist:21.0, tensionMult:0.58, reelMult:1.45, tol:0.18, tint:[0.22,0.98,0.92], desc:'Relíquia de Filgaia. Alcança todo o lago e os lendários.' }
+  ];
+
+  const LURES = [
+    {
+      id: 'popper', name: 'Popper Flutuante', short: 'Popper', icon: '🔴', zone: 'Superfície',
+      price: 0, owned: true, minY: -0.42, maxY: 0.02,
+      bonusStyles: ['TWITCHING', 'PULO_DUPLO'], techBonus: 0.18, attractMult: 1.08,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0,
+      tint: [1.0, 0.42, 0.35], sonarColor: '#fb7185', zoneBand: [10, 26],
+      desc: 'Boia na superfície e espirra forte ao dar Twitch (A↔D) ou Pulo (W).'
+    },
+    {
+      id: 'minnow', name: 'Minnow Meia-Água', short: 'Minnow', icon: '🔵', zone: 'Meia-Água',
+      price: 0, owned: true, minY: -0.98, maxY: 0.02,
+      bonusStyles: ['ONDA_TRIPLA', 'TWITCHING'], techBonus: 0.18, attractMult: 1.05,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0,
+      tint: [0.42, 0.92, 1.0], sonarColor: '#38bdf8', zoneBand: [36, 25],
+      desc: 'Mergulha em arco na meia-água ao recolher (ideal p/ Onda Tripla A→S→D e Twitch).'
+    },
+    {
+      id: 'jigger', name: 'Jigger de Fundo', short: 'Jigger', icon: '🟠', zone: 'Fundo',
+      price: 320, owned: false, minY: -1.25, maxY: 0.02,
+      bonusStyles: ['QUEDA_FUNDO', 'ONDA_TRIPLA'], techBonus: 0.20, attractMult: 1.12,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0.08,
+      tint: [1.0, 0.68, 0.25], sonarColor: '#fb923c', zoneBand: [61, 25],
+      desc: 'Afunda rápido até o leito e dá saltos no fundo levantando poeira p/ Bagre e Pirarucu.'
+    },
+    {
+      id: 'rune', name: 'Colher Rúnica Ancestral', short: 'Rúnica', icon: '✨', zone: 'Todas',
+      price: 950, owned: false, minY: -1.25, maxY: 0.02,
+      bonusStyles: ['TWITCHING', 'ONDA_TRIPLA', 'PULO_DUPLO', 'QUEDA_FUNDO'], techBonus: 0.22, attractMult: 1.25,
+      sweetMin: 0.34, sweetMax: 0.86, graceBonus: 0.28,
+      tint: [0.25, 1.0, 0.92], sonarColor: '#fde047', zoneBand: [10, 76],
+      desc: 'Relíquia luminosa de Filgaia: amplia a zona verde de ritmo e facilita TECH 4 em qualquer profundidade.'
+    },
+    {
+      id: 'silk_veil', name: 'Isca Sutil de Seda', short: 'Seda', icon: '🪶', zone: 'Meia-Água / Fundo',
+      price: 460, owned: false, minY: -1.18, maxY: -0.06,
+      bonusStyles: ['ONDA_TRIPLA', 'QUEDA_FUNDO'], techBonus: 0.19, attractMult: 1.12,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0.08,
+      tint: [0.92, 0.90, 1.0], sonarColor: '#e2e8f0', zoneBand: [36, 50],
+      behaviorTrait: {
+        kind: 'CALM_CAUTIOUS',
+        badge: '🪶 Acalma Cautelosos',
+        css: 'lure-trait-calm',
+        targetProfiles: ['CAUTIOUS', 'APEX'],
+        targetSpecies: ['raia_veu_cinzento', 'coroa_de_ambar', 'carp', 'bronze_nautilus', 'sand_trout'],
+        signatureSpecies: ['raia_veu_cinzento', 'coroa_de_ambar']
+      },
+      desc: 'Fitas de seda translúcida que reduzem a desconfiança e evitam fugas súbitas de espécies cautelosas (Raia do Véu Cinzento, Coroa de Âmbar).'
+    },
+    {
+      id: 'bright_rapids', name: 'Isca Correnteza Brilhante', short: 'Correnteza', icon: '💎', zone: 'Superfície / Meia-Água',
+      price: 540, owned: false, minY: -0.82, maxY: 0.02,
+      bonusStyles: ['TWITCHING', 'PULO_DUPLO'], techBonus: 0.20, attractMult: 1.16,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0.04,
+      tint: [0.42, 0.96, 1.0], sonarColor: '#67e8f9', zoneBand: [10, 51],
+      behaviorTrait: {
+        kind: 'TRIGGER_PREDATOR',
+        badge: '💎 Ataque Rápido',
+        css: 'lure-trait-predator',
+        targetProfiles: ['AGGRESSIVE', 'NIBBLER'],
+        targetSpecies: ['riscafio', 'lucio_vidralume', 'trout', 'dorado', 'bass', 'lambari'],
+        signatureSpecies: ['riscafio', 'lucio_vidralume']
+      },
+      desc: 'Lâmina prismática giratória que provoca aproximação veloz e ataques mais rápidos em predadores ágeis (Riscafio, Lúcio de Vidralume).'
+    },
+    {
+      id: 'bronze_bell', name: 'Isca Sino de Bronze', short: 'Sino Bronze', icon: '🔔', zone: 'Fundo / Abismo',
+      price: 720, owned: false, minY: -1.25, maxY: -0.14,
+      bonusStyles: ['QUEDA_FUNDO', 'ONDA_TRIPLA'], techBonus: 0.21, attractMult: 1.20,
+      sweetMin: 0.42, sweetMax: 0.78, graceBonus: 0.12,
+      tint: [0.95, 0.72, 0.30], sonarColor: '#d97706', zoneBand: [56, 30],
+      behaviorTrait: {
+        kind: 'DEEP_VIBRATION',
+        badge: '🔔 Vibração Abissal',
+        css: 'lure-trait-deep',
+        targetProfiles: ['CAUTIOUS', 'APEX'],
+        targetSpecies: ['cascudo_campanario', 'soberano_sino_afogado', 'catfish', 'pirarucu', 'bronze_nautilus', 'abyss_lantern', 'stone_guardian', 'leviathan'],
+        signatureSpecies: ['cascudo_campanario', 'soberano_sino_afogado']
+      },
+      desc: 'Ressonador de bronze antigo que emite vibrações graves no leito, atraindo colossos e peixes de profundidade (Cascudo Campanário, Soberano).'
+    }
+  ];
+
+  const UPGRADES = [
+    { key:'bucketLv', name:'Balde Reforçado', max:4, prices:[180, 420, 820, 1450], descFn: lv => `Capacidade: ${[5,8,12,16,20][lv]} → ${[5,8,12,16,20][Math.min(4,lv+1)]} peixes` },
+    { key:'reelLv', name:'Carretilha a Vapor', max:4, prices:[220, 480, 920, 1600], descFn: lv => `Recolhimento: +${lv*15}% → +${(lv+1)*15}%` },
+    { key:'lineLv', name:'Linha Trançada Rúnica', max:4, prices:[240, 540, 1020, 1750], descFn: lv => `Menos tensão & +${((lv+1)*0.15).toFixed(2)}s reação` },
+    { key:'lureLv', name:'Isca Luminescente', max:3, prices:[280, 640, 1200], descFn: lv => `Atração: +${(lv+1)*32}% raio e mordida` },
+    { key:'valueLv', name:'Conservador Térmico', max:3, prices:[260, 600, 1150], descFn: lv => `Venda dos peixes: +${lv*20}% → +${(lv+1)*20}% moedas` }
+  ];
+
+  const ARK_MATERIALS = [
+    { id: 'coffee_beans', name: 'Grãos Torrados de Filgaia', icon: '☕', price: 60, desc: 'Grãos aromáticos do cânion. Usado na Fogueira com Truta Arco-Íris.' },
+    { id: 'frontier_herbs', name: 'Ervas da Fronteira', icon: '🌿', price: 110, desc: 'Temperos resistentes do deserto. Usado na Fogueira com Bagre de Canal.' },
+    { id: 'ether_salt', name: 'Sal Cristalino de Éter', icon: '💎', price: 220, desc: 'Cristal condensado das ruínas. Usado na Fogueira com Carpa Dourada.' }
+  ];
+
+  const CAMPFIRE_RECIPES = [
+    { id: 'canyon_roast', name: 'Assado Aromático do Cânion', icon: '☕', fishId: 'trout', fishName: 'Truta Arco-Íris', matId: 'coffee_beans', matName: 'Grãos Torrados de Filgaia', desc: '+0.8s no Combo Timer das técnicas até o próximo descanso.' },
+    { id: 'frontier_stew', name: 'Ensopado de Fronteira', icon: '🍲', fishId: 'catfish', fishName: 'Bagre de Canal', matId: 'frontier_herbs', matName: 'Ervas da Fronteira', desc: '-20% tensão da linha na briga até o próximo descanso.' },
+    { id: 'ether_broth', name: 'Caldo Real de Éter', icon: '✨', fishId: 'carp', fishName: 'Carpa Dourada', matId: 'ether_salt', matName: 'Sal Cristalino de Éter', desc: '100% foco em Únicos/Lendários + invoca Chuva de Éter por 90s!' }
+  ];
+
+  const MAX_ACTIVE_FISH = 15;
+
+  const NORMAL_FISH_CAP = 12;
+
+  const TIME_PHASES = ['DAY', 'DUSK', 'NIGHT', 'DAWN'];
+
+  const TIME_PHASE_INFO = {
+    DAWN:  { icon: '🌅', label: 'Amanhecer',  nightK: 0.25, badgeCls: 'badge-time-dawn',  faunaHint: 'Riscafio, Lambari, Truta e Lúcio de Vidralume muito ativos ao nascer do sol!' },
+    DAY:   { icon: '☀️', label: 'Dia',        nightK: 0.0,  badgeCls: '',                 faunaHint: 'Dourado, Tilápia e espécies solares dominam as corredeiras e o canal central.' },
+    DUSK:  { icon: '🌇', label: 'Entardecer', nightK: 0.55, badgeCls: 'badge-time-dusk',  faunaHint: 'Golden Hour! Coroa de Âmbar, Lúcio de Vidralume, Black Bass e Arraia de Éter mais ativos!' },
+    NIGHT: { icon: '🌙', label: 'Noite',      nightK: 1.0,  badgeCls: 'badge-time-night', faunaHint: 'Enguia-Runa, Pirarucu Couraçado, Bagre e Peixe-Lanterna Abissal emergem sob o luar!' }
+  };
+
+  const LIGHT_PRESETS = {
+    canyon: {
+      DAY:   { fog: [0.76, 0.56, 0.40], fogRain: [0.48, 0.49, 0.52], sunDir: [0.60, 0.75, 0.40], sun: [1.0, 0.88, 0.68], amb: [0.38, 0.35, 0.37], lantern: [0.15, 0.08, 0.0],  sunX: -0.46, sunY: 0.30, sunTint: [1.0, 1.0, 0.96], cloudTint: [1.0, 0.88, 0.76], waterTint: [1.0, 1.0, 1.0],   distTint: [0.92, 0.80, 0.70], glintTint: [1.0, 0.94, 0.68], shaftTint: [1.0, 0.93, 0.76], shaftAlpha: 0.15, lanternScale: 0.22, nightK: 0.0 },
+      DAWN:  { fog: [0.82, 0.58, 0.62], fogRain: [0.50, 0.48, 0.56], sunDir: [0.76, 0.34, 0.44], sun: [1.0, 0.74, 0.66], amb: [0.37, 0.33, 0.43], lantern: [0.55, 0.34, 0.10], sunX: -0.24, sunY: 0.13, sunTint: [1.0, 0.82, 0.72], cloudTint: [1.0, 0.78, 0.80], waterTint: [1.02, 0.90, 0.94], distTint: [0.84, 0.66, 0.72], glintTint: [1.0, 0.82, 0.78], shaftTint: [1.0, 0.82, 0.74], shaftAlpha: 0.18, lanternScale: 0.48, nightK: 0.25 },
+      DUSK:  { fog: [0.88, 0.47, 0.26], fogRain: [0.52, 0.42, 0.40], sunDir: [0.82, 0.28, 0.42], sun: [1.0, 0.58, 0.28], amb: [0.42, 0.30, 0.30], lantern: [0.76, 0.44, 0.12], sunX: -0.62, sunY: 0.11, sunTint: [1.0, 0.60, 0.26], cloudTint: [1.0, 0.62, 0.38], waterTint: [1.08, 0.82, 0.64], distTint: [0.86, 0.54, 0.40], glintTint: [1.0, 0.70, 0.30], shaftTint: [1.0, 0.68, 0.32], shaftAlpha: 0.25, lanternScale: 0.78, nightK: 0.55 },
+      NIGHT: { fog: [0.06, 0.11, 0.20], fogRain: [0.04, 0.08, 0.15], sunDir: [-0.40, 0.80, 0.30], sun: [0.30, 0.42, 0.64], amb: [0.15, 0.20, 0.30], lantern: [1.0, 0.66, 0.22], sunX: -0.42, sunY: 0.36, sunTint: [0.85, 0.95, 1.0], cloudTint: [0.35, 0.45, 0.72], waterTint: [0.90, 0.95, 1.04], distTint: [0.45, 0.56, 0.76], glintTint: [0.65, 0.92, 1.0], shaftTint: [0.60, 0.80, 1.0],  shaftAlpha: 0.0,  lanternScale: 1.0,  nightK: 1.0 }
+    },
+    sanctuary: {
+      DAY:   { fog: [0.38, 0.49, 0.58], fogRain: [0.28, 0.35, 0.44], sunDir: [0.50, 0.80, 0.35], sun: [0.86, 0.92, 0.96], amb: [0.34, 0.40, 0.46], lantern: [0.22, 0.14, 0.04], sunX: -0.46, sunY: 0.30, sunTint: [1.0, 1.0, 0.96], cloudTint: [1.0, 0.88, 0.76], waterTint: [0.84, 0.98, 1.02], distTint: [0.92, 0.80, 0.70], glintTint: [1.0, 0.94, 0.68], shaftTint: [1.0, 0.93, 0.76], shaftAlpha: 0.0, lanternScale: 0.35, nightK: 0.0 },
+      DAWN:  { fog: [0.54, 0.52, 0.64], fogRain: [0.34, 0.38, 0.48], sunDir: [0.78, 0.38, 0.40], sun: [0.98, 0.78, 0.82], amb: [0.36, 0.38, 0.48], lantern: [0.50, 0.32, 0.10], sunX: -0.24, sunY: 0.13, sunTint: [1.0, 0.82, 0.76], cloudTint: [1.0, 0.78, 0.82], waterTint: [0.90, 0.92, 1.04], distTint: [0.84, 0.66, 0.72], glintTint: [1.0, 0.82, 0.78], shaftTint: [1.0, 0.82, 0.74], shaftAlpha: 0.0, lanternScale: 0.52, nightK: 0.25 },
+      DUSK:  { fog: [0.66, 0.44, 0.38], fogRain: [0.40, 0.36, 0.42], sunDir: [0.80, 0.30, 0.42], sun: [1.0, 0.68, 0.44], amb: [0.38, 0.34, 0.42], lantern: [0.72, 0.46, 0.14], sunX: -0.62, sunY: 0.11, sunTint: [1.0, 0.62, 0.30], cloudTint: [1.0, 0.64, 0.40], waterTint: [0.98, 0.84, 0.76], distTint: [0.86, 0.54, 0.40], glintTint: [1.0, 0.72, 0.34], shaftTint: [1.0, 0.68, 0.32], shaftAlpha: 0.0, lanternScale: 0.75, nightK: 0.55 },
+      NIGHT: { fog: [0.04, 0.09, 0.19], fogRain: [0.03, 0.06, 0.14], sunDir: [-0.35, 0.82, 0.35], sun: [0.28, 0.44, 0.72], amb: [0.16, 0.22, 0.34], lantern: [1.0, 0.72, 0.28], sunX: -0.42, sunY: 0.36, sunTint: [0.85, 0.95, 1.0], cloudTint: [0.35, 0.45, 0.72], waterTint: [0.76, 0.92, 1.05], distTint: [0.45, 0.56, 0.76], glintTint: [0.65, 0.92, 1.0], shaftTint: [0.60, 0.80, 1.0],  shaftAlpha: 0.0, lanternScale: 0.95, nightK: 1.0 }
+    }
+  };
+
+  const MICRO_HABITATS = {
+    canyon: {
+      SHALLOWS: { id: 'SHALLOWS', name: 'Corredeira da Cachoeira', short: 'Corredeira',    icon: '🌊', rect: { minX: -6.2,  maxX: -0.55, minZ: -8.6, maxZ: -2.4 }, hint: 'Águas rasas e oxigenadas — Riscafio & Trutas' },
+      ROCKY:    { id: 'ROCKY',    name: 'Fundo Rochoso do Píer',   short: 'Fundo Rochoso', icon: '🪨', rect: { minX: -6.8,  maxX: -0.55, minZ: 1.2,  maxZ: 8.2 },  hint: 'Leito pedregoso — Cascudo Campanário & Bagres' },
+      ABYSS:    { id: 'ABYSS',    name: 'Abismo das Ruínas',       short: 'Abismo',        icon: '🕳️', rect: { minX: -15.6, maxX: -11.6, minZ: -4.0, maxZ: 5.5 },  hint: 'Fossa funda a oeste — Raia, Coroa de Âmbar & Lendários' },
+      OPEN:     { id: 'OPEN',     name: 'Canal Central',           short: 'Canal Central', icon: '🏞️', rect: { minX: -11.2, maxX: -4.4,  minZ: -4.0, maxZ: 5.0 },  hint: 'Águas abertas — Lúcio de Vidralume & Carpas' }
+    },
+    sanctuary: {
+      SHALLOWS: { id: 'SHALLOWS', name: 'Rasos do Arco Submerso',  short: 'Arco Submerso', icon: '⛩️', rect: { minX: 0.5,   maxX: 11.2,  minZ: -16.2, maxZ: -7.0 }, hint: 'Águas rasas e cristalinas sob o arco' },
+      ROCKY:    { id: 'ROCKY',    name: 'Colunata de Pedra',       short: 'Colunata',      icon: '🏛️', rect: { minX: -21.8, maxX: -14.2, minZ: -14.2, maxZ: 6.2 },  hint: 'Leito de colunas antigas e placas' },
+      ABYSS:    { id: 'ABYSS',    name: 'Fossa do Sino Afogado',   short: 'Fossa do Sino', icon: '🔔', rect: { minX: -15.0, maxX: -4.0,  minZ: -14.2, maxZ: -2.8 }, hint: 'Profundezas ao redor da Torre do Sino' },
+      OPEN:     { id: 'OPEN',     name: 'Bacia do Santuário',      short: 'Bacia',         icon: '🌊', rect: { minX: -13.5, maxX: 12.5,  minZ: -7.0,  maxZ: 12.5 }, hint: 'Águas centrais do santuário' }
+    }
+  };
+
+  const SPECIES_ECOLOGY = {
+    lambari:               { hab: 'SHALLOWS', phase: { DAWN: 1.5 } },
+    riscafio:              { hab: 'SHALLOWS', phase: { DAWN: 3.0, DUSK: 1.2 }, cue: 'emberGlint',    peakLabel: '🌅 Amanhecer' },
+    trout:                 { hab: 'SHALLOWS', phase: { DAWN: 1.45 }, weather: { RAIN: 1.3 } },
+    tilapia:               { hab: 'SHALLOWS', phase: { DAY: 1.25 } },
+    dorado:                { hab: 'SHALLOWS', phase: { DAY: 1.35 } },
+    sand_trout:            { hab: 'SHALLOWS', phase: { DAY: 1.25, DUSK: 1.2 } },
+    bass:                  { hab: 'ROCKY',    phase: { DUSK: 1.65 }, weather: { RAIN: 1.3 } },
+    cascudo_campanario:    { hab: 'ROCKY',    phase: { DAY: 1.15, NIGHT: 1.35 }, weather: { RAIN: 1.25 }, cue: 'bottomBubbles', peakLabel: '🪨 Fundo Rochoso' },
+    catfish:               { hab: 'ROCKY',    phase: { DUSK: 1.45, NIGHT: 1.8, DAWN: 1.2 }, cue: 'bottomBubbles' },
+    rune_eel:              { hab: 'ROCKY',    phase: { NIGHT: 1.45 } },
+    bronze_nautilus:       { hab: 'ROCKY',    phase: { DUSK: 1.35, NIGHT: 1.2 }, cue: 'bottomBubbles' },
+    carp:                  { hab: 'OPEN',     phase: { DAWN: 1.25, DUSK: 1.3 } },
+    lucio_vidralume:       { hab: 'OPEN',     phase: { DAWN: 1.8, DUSK: 1.9 }, cue: 'prism',         peakLabel: '🌅/🌇 Reflexos' },
+    pirarucu:              { hab: 'OPEN',     phase: { NIGHT: 1.35 } },
+    ether_manta:           { hab: 'OPEN',     phase: { DUSK: 1.45 }, weather: { ETHER_RAIN: 2.4 }, peakLabel: '✨ Chuva de Éter' },
+    raia_veu_cinzento:     { hab: 'ABYSS',    phase: { DAWN: 1.35, DUSK: 1.3, NIGHT: 1.4 }, cue: 'wideSwell', peakLabel: '🕳️ Abismo' },
+    coroa_de_ambar:        { hab: 'ABYSS',    phase: { DUSK: 3.4, DAWN: 1.3 }, weather: { ETHER_RAIN: 2.8 }, cue: 'amber', peakLabel: '🌇 Entardecer / ✨ Éter' },
+    abyss_lantern:         { hab: 'ABYSS',    phase: { NIGHT: 1.4 } },
+    leviathan:             { hab: 'ABYSS',    phase: { DAY: 1.2, DUSK: 1.45 } },
+    stone_guardian:        { hab: 'SHALLOWS', phase: { DAWN: 1.25, NIGHT: 1.25 } },
+    soberano_sino_afogado: { hab: 'ABYSS',    phase: { DUSK: 1.5, NIGHT: 1.8 }, weather: { RAIN: 1.35, ETHER_RAIN: 2.0 }, cue: 'sovereignWake', peakLabel: '🔔 Sino / 🌇🌙' }
+  };
+
+  const HABITAT_SPAWN_BIAS = 0.78;
+
+  const ORDER_POOL = [
+    { id: 'any_3', title: 'Abastecer a Forja', desc: 'Capture 3 peixes quaisquer', target: 3, reward: 65, check: () => true },
+    { id: 'grade_big', title: 'Espécime de Qualidade', desc: 'Capture 1 peixe Grande ★ ou Troféu 👑', target: 1, reward: 95, check: cd => cd.grade === 'Grande ★' || cd.grade === 'Troféu 👑' },
+    { id: 'catfish_1', title: 'Peixe de Fundo', desc: 'Capture 1 Bagre de Canal', target: 1, reward: 110, check: cd => cd.sp.id === 'catfish' },
+    { id: 'carp_1', title: 'Escamas Douradas', desc: 'Capture 1 Carpa Dourada', target: 1, reward: 105, check: cd => cd.sp.id === 'carp' },
+    { id: 'night_2', title: 'Pesca Noturna', desc: 'Capture 2 peixes durante a Noite', target: 2, reward: 130, check: (cd, isNight) => isNight },
+    { id: 'imag_1', title: 'Criatura de Filgaia', desc: 'Capture 1 espécie ÚNICA ou LENDÁRIA', target: 1, reward: 165, xp: 100, check: cd => cd.sp.type === 'ÚNICO' || cd.sp.type === 'LENDÁRIO' },
+    { id: 'bass_2', title: 'Predadores do Canal', desc: 'Capture 2 Black Bass ou Dourados', target: 2, reward: 120, xp: 75, check: cd => cd.sp.id === 'bass' || cd.sp.id === 'dorado' }
+  ];
+
+  const RANKS = [
+    { lv: 1, xp: 0,    name: 'Aprendiz do Cânion',    short: 'Aprendiz',     coins: 0,   perk: 'Explore o cânion e acumule XP a cada captura.' },
+    { lv: 2, xp: 250,  name: 'Rastreador do Rio',     short: 'Rastreador',   coins: 50,  perk: 'Sonar liberado no HUD + 10% raio de atração.' },
+    { lv: 3, xp: 700,  name: 'Caçador de Fronteira',  short: 'Caçador',      coins: 80,  perk: '+10% valor de venda & -10% desconto no Ark.' },
+    { lv: 4, xp: 1500, name: 'Mestre das Técnicas',   short: 'Tático',       coins: 120, perk: '+15% recolhimento & janela verde de ritmo +0.08s.' },
+    { lv: 5, xp: 2800, name: 'Guardião de Filgaia',   short: 'Guardião',     coins: 180, perk: '+20% chance de Troféu 👑 & Grande ★.' },
+    { lv: 6, xp: 4500, name: 'Lenda ARMS das Águas',  short: 'Mestre ARMS',  coins: 300, perk: 'Patente Máxima: +25% bônus total e prestígio máximo!' }
+  ];
+
+  const STORY_CONTRACTS = [
+    { id: 'c1_canal',    cap: 1, title: 'Batismo no Cânion',      desc: 'Capture 5 peixes para calibrar o radar do Ark',       target: 5, reward: 110, xp: 80,  check: () => true },
+    { id: 'c2_tecnica',  cap: 2, title: 'O Ritmo das Águas',      desc: 'Pesque 4 peixes de Meia-Água/Fundo (Carpa ou Bagre)', target: 4, reward: 180, xp: 120, check: cd => cd.sp.id === 'carp' || cd.sp.id === 'catfish' || cd.sp.id === 'pike' },
+    { id: 'c3_noite',    cap: 3, title: 'Turno Noturno',          desc: 'Descanse na Fogueira e capture 4 peixes à Noite',     target: 4, reward: 220, xp: 150, check: (cd, isNight) => isNight },
+    { id: 'c4_grande',   cap: 4, title: 'Escamas de Campeão',     desc: 'Capture 2 espécimes Grande ★ ou Troféu 👑',           target: 2, reward: 280, xp: 190, check: cd => cd.grade === 'Grande ★' || cd.grade === 'Troféu 👑' },
+    { id: 'c5_golem',    cap: 5, title: 'Segredo da Cachoeira',   desc: 'Acerte com a isca a alavanca antiga na cachoeira',    target: 1, reward: 360, xp: 240, check: () => false },
+    { id: 'c6_guardiao', cap: 6, title: 'Desafio das Profundezas',desc: 'Capture 2 espécies ÚNICAS ou LENDÁRIAS',              target: 2, reward: 650, xp: 400, check: cd => cd.sp.type === 'ÚNICO' || cd.sp.type === 'LENDÁRIO' },
+    {
+      id: 'c7_sonar', cap: 7, arc: 'O Mistério do Sino Afogado', title: 'Ressonância do Cânion',
+      desc: 'Capture 1 Riscafio (Corredeira) e 1 Cascudo Campanário (Fundo Rochoso) para calibrar o sonar do Ark',
+      target: 2, reward: 420, xp: 280, check: () => false,
+      arkIntro: 'Meu sonar captou ecos antigos vindo do oeste! Traga 1 Riscafio da corredeira e 1 Cascudo Campanário do fundo rochoso para calibrar o ressonador.'
+    },
+    {
+      id: 'c8_vidralume', cap: 8, arc: 'O Mistério do Sino Afogado', title: 'Reflexos da Cachoeira',
+      desc: 'Siga os reflexos prismáticos perto da cachoeira e capture 1 Lúcio de Vidralume',
+      target: 1, reward: 520, xp: 340, check: cd => cd.sp.id === 'lucio_vidralume',
+      arkIntro: 'Sonar calibrado! Reflexos prismáticos brilham na névoa perto da cachoeira — lance lá e capture o Lúcio de Vidralume!'
+    },
+    {
+      id: 'c9_ambar', cap: 9, arc: 'O Mistério do Sino Afogado', title: 'Pistas do Cartógrafo',
+      desc: 'Encontre a pista do Cartógrafo (fogueira ao Entardecer/Noite) ou na Estela das Ruínas e capture 1 Coroa de Âmbar',
+      target: 2, reward: 680, xp: 450, check: () => false,
+      arkIntro: 'Um cartógrafo chamado Vesper acampa na fogueira ao Entardecer e à Noite — e há uma estela rúnica no Santuário. Descubra como atrair a Coroa de Âmbar!'
+    },
+    {
+      id: 'c10_soberano', cap: 10, arc: 'O Mistério do Sino Afogado', title: 'O Eco do Sino Afogado',
+      desc: 'Navegue ao Santuário, faça ecoar o Sino Afogado e capture o Soberano do Sino Afogado',
+      target: 2, reward: 1200, xp: 750, check: () => false,
+      arkIntro: 'Todas as pistas levam à Torre do Sino Afogado no Santuário! Acerte o carrilhão de bronze com a isca (ou aproxime o barco e pressione [E]) para invocar o Soberano!'
+    }
+  ];
+
+  const BESTIARY_MILESTONES = [
+    { id: 'sp_3',  kind: 'species', req: 3,  title: 'Catalogador',   coins: 90,   xp: 50 },
+    { id: 'sp_6',  kind: 'species', req: 6,  title: 'Ictiologista',  coins: 180,  xp: 95 },
+    { id: 'sp_9',  kind: 'species', req: 9,  title: 'Explorador',    coins: 300,  xp: 150 },
+    { id: 'sp_12', kind: 'species', req: 12, title: 'Enciclopédia',  coins: 600,  xp: 280 },
+    { id: 'sp_15', kind: 'species', req: 15, title: 'Mestre Filgaia',coins: 900,  xp: 400 },
+    { id: 'sp_21', kind: 'species', req: 21, title: 'Soberano ARMS', coins: 1500, xp: 650 },
+    { id: 'tr_4',  kind: 'trophies', req: 4, title: '4 Troféus 👑',  coins: 260,  xp: 140 }
+  ];
+
+  const SHOWCASE_POSE_LIMITS = {
+    smallMaxCm: 35,
+    mediumMaxCm: 100,
+    raySmallMaxCm: 48,
+    rayMediumMaxCm: 105
+  };
+
+  const TIER_CFG = {
+    EASY:   { calmChance: 0.46, reelRate: 3.90, penReel: 17, penIdle: 7, dragPull: 0.58 },
+    MEDIUM: { calmChance: 0.35, reelRate: 2.35, penReel: 25, penIdle: 12, dragPull: 0.82 },
+    HARD:   { calmChance: 0.25, reelRate: 1.65, penReel: 35, penIdle: 18, dragPull: 1.05 }
+  };
+
+  const BEHAVIOR_PROFILES = {
+    NIBBLER: {
+      approachSpeedMult: 1.05,
+      observeDur: [0.35, 0.70],
+      circleRadius: 0.62,
+      circleSpeed: 1.15,
+      nibbles: [2, 4],
+      fakeBites: [0, 1],
+      spookOnEarly: 'BACKOFF',
+      backoffSec: 0.85
+    },
+    AGGRESSIVE: {
+      approachSpeedMult: 1.48,
+      observeDur: [0.18, 0.42],
+      circleRadius: 0.56,
+      circleSpeed: 1.50,
+      nibbles: [0, 1],
+      fakeBites: [0, 0],
+      spookOnEarly: 'BACKOFF',
+      backoffSec: 0.60
+    },
+    CAUTIOUS: {
+      approachSpeedMult: 0.72,
+      observeDur: [1.15, 1.95],
+      circleRadius: 0.74,
+      circleSpeed: 0.82,
+      nibbles: [1, 2],
+      fakeBites: [1, 1],
+      spookOnEarly: 'FLEE',
+      backoffSec: 1.15
+    },
+    APEX: {
+      approachSpeedMult: 0.92,
+      observeDur: [1.35, 2.35],
+      circleRadius: 0.80,
+      circleSpeed: 1.32,
+      nibbles: [1, 2],
+      fakeBites: [1, 2],
+      spookOnEarly: 'FLEE',
+      backoffSec: 1.25
+    }
+  };
+
+  const SANCTUARY_DOCK_POS = { x: 11.8, y: 0.24, z: 10.6 };
+
+  const BELL_TOWER_POS = { x: -9.5, y: 5.10, z: -8.5 };
+
+  const SANCTUARY_OBSTACLES = [
+    { x: -9.5, z: -8.5, hx: 3.45, hz: 3.45, label: 'Torre do Sino Afogado' },
+    { x: -13.8, z: 10.2, r: 3.15, label: 'Ilhota Submersa' },
+    { x: 1.6, z: -11.5, r: 1.75, label: 'Pilar do Arco Leste' },
+    { x: 9.4, z: -11.5, r: 1.75, label: 'Pilar do Arco Leste' },
+    { x: -17.5, z: -12.0, r: 1.15, label: 'Colunata Oeste' },
+    { x: -17.5, z: -5.5, r: 1.15, label: 'Colunata Oeste' },
+    { x: -17.5, z: 1.0, r: 1.15, label: 'Colunata Oeste' },
+    { x: -17.5, z: 7.5, r: 1.15, label: 'Colunata Oeste' },
+    { x: 13.9, z: 10.6, hx: 3.05, hz: 1.75, label: 'Ancoradouro Sudeste' }
+  ];
+
+  const BIOMES = {
+    canyon: {
+      id: 'canyon',
+      areaCode: '1.0',
+      name: 'Área 1.0 • Cânion de Filgaia',
+      shortName: '1.0 Cânion',
+      waterBounds: { minX: -16.6, maxX: 0.35, minZ: -9.8, maxZ: 9.8 },
+      clampBounds: { minX: -15.95, maxX: -0.35, minZ: -9.15, maxZ: 9.15 },
+      boatBounds: { minX: -14.8, maxX: -0.55, minZ: -7.8, maxZ: 9.1 },
+      normalZone: NORMAL_ZONE,
+      legendZones: LEGEND_ZONES
+    },
+    sunken_bell: {
+      id: 'sunken_bell',
+      areaCode: '1.1',
+      name: 'Área 1.1 • Santuário do Sino Afogado',
+      shortName: '1.1 Sino Afogado',
+      waterBounds: { minX: -24.5, maxX: 17.5, minZ: -21.0, maxZ: 17.0 },
+      clampBounds: { minX: -23.6, maxX: 16.4, minZ: -20.0, maxZ: 16.0 },
+      boatBounds: { minX: -22.6, maxX: 15.0, minZ: -19.0, maxZ: 15.0 },
+      normalZone: { minX: -22.0, maxX: 13.8, minZ: -18.2, maxZ: 14.0 },
+      legendZones: {
+        ruins_abyss: { minX: -15.2, maxX: -3.8, minZ: -14.5, maxZ: -2.8 },
+        deep_west: { minX: -22.2, maxX: -13.2, minZ: -14.5, maxZ: 5.0 }
+      }
+    }
+  };
+
+  const WORLD_ROADMAP = {
+    world1: {
+      id: 'filgaia_desert',
+      title: 'Mundo 1 • Deserto de Filgaia',
+      areas: ['canyon', 'sunken_bell']
+    },
+    world2: {
+      id: 'celestial_grotto',
+      title: 'Mundo 2 • Gruta Celestial',
+      status: 'UPCOMING',
+      requiredArtifact: 'Barco Escalador de Cachoeira (2 Turbinas)',
+      concept: 'Caverna cristalina com lago interno, fábrica abandonada de mineração/processamento de cristais e um redemoinho inacessível reservado para a passagem à Fase 3.'
+    }
+  };
+
+  const PAST_FRAGMENTS = [
+    {
+      id: 'frag_keel', stage: 1, icon: '🪵', mode: 'fish',
+      name: 'Quilha de Cedro Fóssil',
+      partLabel: 'Peça 1 • Quilha & Cavernas de Madeira',
+      biome: 'canyon', phases: null, weather: null,
+      spot: { x: -2.1, z: -1.8 },
+      regionLabel: 'Cânion • Margem Norte do Píer',
+      clue: 'Pesque no Eco do Passado nas águas rasas logo ao norte do píer (qualquer horário).',
+      lore: 'Madeira petrificada das antigas barcaças de Filgaia — flexível o bastante para aguentar quedas d\'água.'
+    },
+    {
+      id: 'frag_hull', stage: 2, icon: '🛶', mode: 'fish',
+      name: 'Tábuas de Casco Reforçado',
+      partLabel: 'Peça 2 • Casco de Madeira Curvada',
+      biome: 'canyon', phases: null, weather: null,
+      spot: { x: -3.1, z: 2.0 },
+      regionLabel: 'Cânion • Fundo Rochoso do Píer',
+      clue: 'Pesque no Eco do Passado próximo ao fundo rochoso ao sul do píer (qualquer horário).',
+      lore: 'Pranchas encaixadas a calor com resina mineral que impede infiltrações em alta velocidade.'
+    },
+    {
+      id: 'frag_prow', stage: 3, icon: '🛡️', mode: 'fish',
+      name: 'Bico de Proa em Bronze',
+      partLabel: 'Peça 3 • Proa Corta-Correnteza (Marco 3/10)',
+      biome: 'canyon', phases: ['DAWN'], weather: null,
+      spot: { x: -5.6, z: -5.8 },
+      regionLabel: 'Cânion • Corredeiras (Amanhecer)',
+      clue: 'Pesque no Eco que desperta nas corredeiras ao Amanhecer (use a Fogueira p/ trocar o horário).',
+      lore: 'Cunha de bronze antigo projetada para fender a espuma pesada da cachoeira.'
+    },
+    {
+      id: 'frag_helm', stage: 4, icon: '☸️', mode: 'fish',
+      name: 'Bancada & Leme Articulado',
+      partLabel: 'Peça 4 • Bancos, Timão & Leme',
+      biome: 'canyon', phases: ['DAY', 'DUSK'], weather: null,
+      spot: { x: -8.2, z: 0.4 },
+      regionLabel: 'Cânion • Canal Central (Dia / Entardecer)',
+      clue: 'Pesque no Eco nas águas abertas a oeste do píer durante o Dia ou Entardecer.',
+      lore: 'Sistema de direção com engrenagens compensadas para manter o rumo na subida vertical.'
+    },
+    {
+      id: 'frag_turb_l', stage: 5, icon: '⚙️', mode: 'explore',
+      name: 'Arcabouço da Turbina Bombordo',
+      partLabel: 'Peça 5 • 1ª Turbina Metálica (Esquerda)',
+      biome: 'canyon', phases: null, weather: null,
+      spot: { x: 2.35, y: 0.54, z: -4.65 },
+      regionLabel: 'Cânion • Mirante Norte (Exploração)',
+      clue: 'Guarde a vara [Q], caminhe até o Mirante Norte (perto da vista da cachoeira) e colete a relíquia brilhante.',
+      lore: 'Carcaça cilíndrica de ferro antigo deixada pelos exploradores que tentaram alcançar a Gruta Celestial.'
+    },
+    {
+      id: 'frag_turb_r', stage: 6, icon: '🔩', mode: 'fish',
+      name: 'Arcabouço da Turbina Boreste',
+      partLabel: 'Peça 6 • 2ª Turbina Metálica (Marco 6/10)',
+      biome: 'canyon', phases: ['NIGHT'], weather: ['RAIN', 'ETHER_RAIN'],
+      spot: { x: -10.8, z: -1.8 },
+      regionLabel: 'Cânion • Abismo das Ruínas (Noite ou Chuva)',
+      clue: 'Pesque no Eco sobre o Abismo das Ruínas à Noite ou durante Chuva / Chuva de Éter.',
+      lore: 'Turbina gêmea selada para suportar pressão dupla — junto à primeira, equilibra o empuxo.'
+    },
+    {
+      id: 'frag_rotors', stage: 7, icon: '🌀', mode: 'fish',
+      name: 'Rotores de Liga Antiga',
+      partLabel: 'Peça 7 • Hélices Giratórias das 2 Turbinas',
+      biome: 'sunken_bell', phases: null, weather: null,
+      spot: { x: 5.4, z: -6.6 },
+      regionLabel: 'Santuário • Arco de Pedra Leste',
+      clue: 'Navegue até o Santuário do Sino Afogado e pesque no Eco diante do Arco de Pedra Leste.',
+      lore: 'Pás metálicas balanceadas com precisão milimétrica que cortam tanto água quanto vapor.'
+    },
+    {
+      id: 'frag_boiler', stage: 8, icon: '🛢️', mode: 'explore',
+      name: 'Caldeira & Dutos de Pressão',
+      partLabel: 'Peça 8 • Caldeira Central & Dutos de Cobre',
+      biome: 'sunken_bell', phases: null, weather: null,
+      spot: { x: 5.5, y: 0.42, z: -10.6 },
+      regionLabel: 'Santuário • Sob o Arco Leste (Exploração)',
+      clue: 'Navegue de barco até debaixo do Arco de Pedra Leste no Santuário e recolha a relíquia cintilante.',
+      lore: 'Reservatório de cobre e ferro que distribui pressão uniforme para ambas as turbinas metálicas.'
+    },
+    {
+      id: 'frag_fins', stage: 9, icon: '💠', mode: 'fish',
+      name: 'Estabilizadores & Farol de Proa',
+      partLabel: 'Peça 9 • Aletas de Subida & Farol Âmbar',
+      biome: 'sunken_bell', phases: ['DUSK', 'NIGHT'], weather: null,
+      spot: { x: -5.6, z: -7.2 },
+      regionLabel: 'Santuário • Torre do Sino (Entardecer / Noite)',
+      clue: 'Pesque no Eco nas águas próximas à Torre do Sino Afogado ao Entardecer ou à Noite.',
+      lore: 'Aletas hidrodinâmicas e farol de cristal âmbar indispensáveis para cavernas escuras.'
+    },
+    {
+      id: 'frag_core', stage: 10, icon: '✨', mode: 'fish',
+      name: 'Núcleo de Éter da Cachoeira',
+      partLabel: 'Peça 10 • Núcleo de Éter (Barco Completo!)',
+      biome: 'canyon', phases: ['DUSK', 'NIGHT'], weather: ['ETHER_RAIN'],
+      spot: { x: -6.2, z: -6.5 },
+      regionLabel: 'Cânion • Poço da Cachoeira (Entardecer / Noite / Éter)',
+      clue: 'Pesque no Eco lendário próximo à base da Cachoeira ao Entardecer, à Noite ou sob Chuva de Éter.',
+      lore: 'Coração azul-dourado que acorda as duas turbinas metálicas com potência para escalar a cachoeira rumo à Gruta Celestial.'
+    }
+  ];
+
+  const FRAGMENT_CLUE_PACKS = [
+    { pack: 1, title: 'Lote 1 • Pistas #1–#3', stages: [1, 2, 3], price: 120, desc: 'Revela no mapa: Quilha, Casco e Proa (Área 1.0).' },
+    { pack: 2, title: 'Lote 2 • Pistas #4–#6', stages: [4, 5, 6], price: 320, desc: 'Revela no mapa: Leme e as 2 Turbinas (Área 1.0).' },
+    { pack: 3, title: 'Lote 3 • Pistas #7–#9', stages: [7, 8, 9], price: 650, desc: 'Revela no mapa: Rotores, Caldeira e Aletas (Área 1.1).' },
+    { pack: 4, title: 'Lote 4 • Pista Final #10', stages: [10], price: 1200, desc: 'Revela no mapa o Núcleo de Éter da Cachoeira.' }
+  ];
+
+  const TECH_STEP_TIMEOUT_HIGH = 2.4;
+
+  const TECH_STEP_TIMEOUT_NORMAL = 3.2;
+
+  const PLANK_SPOTS = [
+    { x: -1.8, z: -0.9 }, { x: -2.6, z: 0.7 }, { x: -1.7, z: 1.7 },
+    { x: -3.2, z: -0.3 }, { x: -2.4, z: -2.4 }, { x: -2.9, z: 2.8 }
+  ];
+
+  const DIR_TO_KEY = { LEFT: 'A', RIGHT: 'D', UP: 'W', DOWN: 'S' };
+
+  const TECH_PILLS = [
+    { id: 'techRowTwitch', key: 'TWITCHING', icon: '⚡', name: 'Twitch', label: 'A→D', keys: ['A', 'D'], mode: 'ALT', seqDirs: ['LEFT', 'RIGHT'] },
+    { id: 'techRowDouble', key: 'PULO_DUPLO', icon: '⬆️', name: 'Pulo Duplo', label: 'W→W', keys: ['W', 'W'], mode: 'EXACT', reqDirs: ['UP', 'UP'], seqDirs: ['UP'] },
+    { id: 'techRowDrop', key: 'QUEDA_FUNDO', icon: '⬇️', name: 'Queda Fundo', label: 'S→S', keys: ['S', 'S'], mode: 'EXACT', reqDirs: ['DOWN', 'DOWN'], seqDirs: ['DOWN'] },
+    { id: 'techRowOnda', key: 'ONDA_TRIPLA', icon: '🌀', name: 'Onda Tripla', label: 'A→S→D', keys: ['A', 'S', 'D'], mode: 'EXACT', reqDirs: ['LEFT', 'DOWN', 'RIGHT'], seqDirs: ['LEFT', 'DOWN', 'RIGHT'] }
+  ];
+
+  const WALK_RECTS = [
+    { id: 'pier', minX: 0.72, maxX: 2.05, minZ: -2.18, maxZ: 2.18 },
+    { id: 'gangway', minX: 2.05, maxX: 4.15, minZ: -0.82, maxZ: 0.82 },
+    { id: 'mirante_norte', minX: 1.20, maxX: 4.15, minZ: -5.05, maxZ: -3.95 },
+    { id: 'mirante_sul', minX: 1.20, maxX: 4.15, minZ: 3.55, maxZ: 4.65 },
+    { id: 'boardwalk_norte', minX: 1.22, maxX: 1.98, minZ: -3.98, maxZ: -2.15 },
+    { id: 'boardwalk_sul', minX: 1.15, maxX: 2.02, minZ: 2.15, maxZ: 5.75 },
+    { id: 'south_boat', minX: -0.25, maxX: 0.92, minZ: 4.92, maxZ: 5.78 },
+    { id: 'camp', minX: 4.12, maxX: 11.05, minZ: -7.5, maxZ: 7.8 },
+    { id: 'frontier_trail', minX: 11.00, maxX: 13.4, minZ: -0.55, maxZ: 1.05 }
+  ];
+
+  const PLAYER_OBSTACLES = [
+    [BUCKET_POS.x, BUCKET_POS.z, 0.40],
+    [0.65, -2.35, 0.22], [0.65, 2.35, 0.22], [1.90, -2.35, 0.22], [1.90, 2.35, 0.22],
+    [1.28, -5.00, 0.20], [1.28, -4.00, 0.20], [1.28, 3.60, 0.20], [1.28, 4.60, 0.20],
+    [1.02, 5.72, 0.24],
+    [CAMPFIRE_POS.x, CAMPFIRE_POS.z, 0.88],
+    [ROBOT_POS.x, ROBOT_POS.z, 0.72],
+    [SHIPYARD_POS.x, SHIPYARD_POS.z, 1.25],
+    [10.05, -4.75, 1.55],
+    [9.45, -2.75, 0.55],
+    [9.65, -1.65, 0.46],
+    [9.75, -0.95, 0.46],
+    [9.45, -2.15, 0.46],
+    [9.90, -1.95, 0.42],
+    [7.25, -4.35, 0.34],
+    [TROPHY_POS.x, TROPHY_POS.z, 0.78],
+    [9.90, 2.50, 0.30],
+    [7.85, 6.65, 0.90],
+    [11.35, -0.95, 0.32], [11.35, 1.45, 0.32],
+    [4.8, -5.8, 0.45], [10.2, 5.2, 0.45], [5.0, 6.4, 0.45],
+    [5.8, -6.6, 0.65], [10.6, 1.8, 0.65], [9.6, 6.8, 0.65]
+  ];
+
+  const TECH_INPUT_COOLDOWN = 0.14;
+
+  const TECH_SPECIAL_META = {
+    TWITCHING:   { title: 'TWITCH',      color: '#67e8f9', flash: 'electric', vig: '#22d3ee' },
+    PULO_DUPLO:  { title: 'PULO DUPLO',  color: '#fef08a', flash: 'sky',      vig: '#e0f2fe' },
+    QUEDA_FUNDO: { title: 'QUEDA FUNDO', color: '#93c5fd', flash: 'abyss',    vig: '#1d4ed8' },
+    ONDA_TRIPLA: { title: 'ONDA TRIPLA', color: '#5eead4', flash: 'rune',     vig: '#a855f7' }
+  };
+
+  const SPECIES_DEFS = [
+    // COMUNS (1 técnica)
+    { id:'lambari', name:'Lambari Prateado', type:'COMUM', tier:'EASY', val:25, baseCm:14, minCm:10, avgCm:14, maxCm:20, baseKg:0.12, minKg:0.05, maxKg:0.28, texKey:'fishSleek', caughtTexKey:'caughtSleek', tint:[0.85,0.92,1.0], big:false, canFightJump:false, biteMin:0.85, biteMax:1.30, scale:[0.58,0.52], y:-0.30, speed:0.75, power:0.85, spawnWeight:1.20, reqTech:'TWITCHING', techOrder:['TWITCHING'], reqTechLv:1, time:'BOTH', behavior:{ profile:'NIBBLER', nibbles:[2,4], fakeBites:[0,0], observeDur:[0.30,0.55] }, lore:'Cardumes velozes cujas escamas prateadas cintilam sob a correnteza do cânion.', zoneHint:'Superfície • 1 técnica' },
+    { id:'riscafio', name:'Riscafio', type:'COMUM', tier:'EASY', val:32, baseCm:21, minCm:14, avgCm:21, maxCm:29, baseKg:0.20, minKg:0.08, maxKg:0.35, texKey:'fishSleek', caughtTexKey:'caughtSleek', tint:[0.28,0.88,0.92], big:false, canFightJump:false, biteMin:0.80, biteMax:1.25, scale:[0.62,0.56], y:-0.24, speed:0.95, power:0.88, spawnWeight:1.30, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO'], reqTechLv:1, time:'DAY', behavior:{ profile:'NIBBLER', approachSpeedMult:1.35, nibbles:[2,4], fakeBites:[0,1], observeDur:[0.22,0.48] }, lore:'Dizem que os reflexos alaranjados de seu corpo são mais intensos durante o nascer do sol.', zoneHint:'Superfície • Dia • 1 técnica' },
+    { id:'trout', name:'Truta Arco-Íris', type:'COMUM', tier:'EASY', val:45, baseCm:36, minCm:25, avgCm:36, maxCm:52, baseKg:0.90, minKg:0.40, maxKg:2.10, texKey:'fishSleek', caughtTexKey:'caughtSleek', tint:[0.95,0.68,0.75], big:false, canFightJump:true, biteMin:0.95, biteMax:1.45, scale:[0.75,0.65], y:-0.38, speed:0.80, power:1.0, spawnWeight:1.05, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO'], reqTechLv:1, time:'BOTH', behavior:{ profile:'AGGRESSIVE', nibbles:[0,1], fakeBites:[0,0], observeDur:[0.20,0.45] }, lore:'Ágil nadadora de águas frias que salta contra as corredeiras próximas à cascata.', zoneHint:'Superfície • 1 técnica' },
+    { id:'cascudo_campanario', name:'Cascudo Campanário', type:'COMUM', tier:'EASY', val:62, baseCm:34, minCm:24, avgCm:34, maxCm:47, baseKg:0.75, minKg:0.30, maxKg:1.50, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[0.72,0.58,0.44], big:false, canFightJump:false, biteMin:1.10, biteMax:1.65, scale:[0.90,0.84], y:-0.88, speed:0.55, power:1.08, spawnWeight:1.15, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO'], reqTechLv:1, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.65, nibbles:[2,3], fakeBites:[0,1], observeDur:[0.95,1.55] }, lore:'Seu nome vem do som abafado produzido quando grupos movimentam suas placas em regiões rochosas.', zoneHint:'Fundo • 1 técnica' },
+    { id:'tilapia', name:'Tilápia do Cânion', type:'COMUM', tier:'EASY', val:55, baseCm:32, minCm:22, avgCm:32, maxCm:46, baseKg:1.10, minKg:0.45, maxKg:2.30, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[0.75,0.82,0.62], big:false, canFightJump:false, biteMin:1.05, biteMax:1.60, scale:[0.82,0.75], y:-0.48, speed:0.70, power:1.0, spawnWeight:1.00, reqTech:'ONDA_TRIPLA', techOrder:['ONDA_TRIPLA'], reqTechLv:1, time:'DAY', behavior:{ profile:'NIBBLER', nibbles:[2,3], fakeBites:[0,1], observeDur:[0.55,0.95] }, lore:'De dorso listado como junco de margem, patrulha águas calmas ao meio-dia.', zoneHint:'Meia-Água • Dia • 1 técnica' },
+    { id:'bass', name:'Black Bass do Cânion', type:'COMUM', tier:'EASY', val:75, baseCm:44, minCm:30, avgCm:44, maxCm:64, baseKg:1.80, minKg:0.75, maxKg:4.20, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[0.48,0.88,0.45], big:false, canFightJump:true, biteMin:1.10, biteMax:1.65, scale:[0.95,0.9], y:-0.55, speed:0.85, power:1.1, spawnWeight:1.00, reqTech:'TWITCHING', techOrder:['TWITCHING'], reqTechLv:1, time:'DAY', behavior:{ profile:'AGGRESSIVE', approachSpeedMult:1.55, nibbles:[0,0], fakeBites:[0,1], observeDur:[0.15,0.35] }, lore:'Predador territorial de esmeralda escura que ataca iscas em movimento sem hesitar.', zoneHint:'Meia-Água • Dia • 1 técnica' },
+    // RAROS (2 ou 3 técnicas)
+    { id:'carp', name:'Carpa Dourada', type:'RARO', tier:'MEDIUM', val:110, baseCm:58, minCm:40, avgCm:58, maxCm:84, baseKg:3.40, minKg:1.40, maxKg:7.80, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[1.0,0.82,0.28], big:false, canFightJump:false, biteMin:1.30, biteMax:2.00, scale:[1.05,0.95], y:-0.70, speed:0.75, power:1.25, spawnWeight:0.72, reqTech:'TWITCHING', techOrder:['TWITCHING', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', behavior:{ profile:'CAUTIOUS', observeDur:[1.15,1.95], nibbles:[1,2], fakeBites:[1,1], spookOnEarly:'FLEE' }, lore:'Suas escamas cobreadas lembram moedas antigas forjadas nas fundições de Filgaia.', zoneHint:'Meia-Água • 2 técnicas' },
+    { id:'lucio_vidralume', name:'Lúcio de Vidralume', type:'RARO', tier:'MEDIUM', val:185, baseCm:65, minCm:45, avgCm:65, maxCm:88, baseKg:3.40, minKg:1.50, maxKg:6.50, texKey:'fishSleek', caughtTexKey:'caughtSleek', tint:[0.72,0.86,1.0], big:true, canFightJump:true, biteMin:1.45, biteMax:2.20, scale:[1.24,1.08], y:-0.48, speed:1.18, power:1.45, spawnWeight:0.65, reqTech:'TWITCHING', techOrder:['TWITCHING', 'PULO_DUPLO'], reqTechLv:2, time:'BOTH', behavior:{ profile:'AGGRESSIVE', approachSpeedMult:0.88, circleRadius:0.78, circleSpeed:1.55, nibbles:[0,1], fakeBites:[1,2], observeDur:[0.85,1.35], spookOnEarly:'FLEE' }, lore:'Pescadores afirmam que seus reflexos prismáticos podem ser vistos nas águas antes mesmo de o peixe aparecer.', zoneHint:'Meia-Água • 2 técnicas' },
+    { id:'catfish', name:'Bagre de Canal', type:'RARO', tier:'MEDIUM', val:125, baseCm:76, minCm:52, avgCm:76, maxCm:112, baseKg:6.80, minKg:2.80, maxKg:14.50, texKey:'fishCatfish', caughtTexKey:'caughtCatfish', tint:[0.78,0.62,0.46], big:true, canFightJump:false, biteMin:1.65, biteMax:2.55, scale:[1.25,1.1], y:-1.05, speed:0.55, power:1.35, spawnWeight:0.68, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.60, observeDur:[1.30,2.10], nibbles:[1,2], fakeBites:[0,1], spookOnEarly:'FLEE' }, lore:'Com barbilhões dourados e couro pesado, vasculha o leito barrento atrás de presas lentas.', zoneHint:'Fundo • 2 técnicas' },
+    { id:'raia_veu_cinzento', name:'Raia do Véu Cinzento', type:'RARO', tier:'HARD', val:220, baseCm:90, minCm:65, avgCm:90, maxCm:125, baseKg:5.60, minKg:2.00, maxKg:11.00, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[0.78,0.88,0.96], big:true, canFightJump:false, biteMin:1.60, biteMax:2.45, scale:[1.36,1.22], y:-1.02, speed:0.74, power:1.62, spawnWeight:0.55, bodyShape:'ray', sizeLabel:'Envergadura', preferWest:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.66, circleRadius:0.92, circleSpeed:1.18, nibbles:[2,3], fakeBites:[1,2], observeDur:[1.40,2.30], spookOnEarly:'FLEE' }, lore:'Há relatos de que grupos dessas criaturas silenciosas se reúnem onde antigas construções desapareceram sob a água.', zoneHint:'Fundo • 2 técnicas' },
+    { id:'dorado', name:'Dourado das Corredeiras', type:'RARO', tier:'HARD', val:240, baseCm:82, minCm:58, avgCm:82, maxCm:118, baseKg:8.50, minKg:3.60, maxKg:18.50, texKey:'fishSleek', caughtTexKey:'caughtSleek', tint:[1.0,0.78,0.18], big:true, canFightJump:true, biteMin:1.60, biteMax:2.40, scale:[1.35,1.15], y:-0.62, speed:1.15, power:1.65, spawnWeight:0.56, reqTech:'TWITCHING', techOrder:['TWITCHING', 'PULO_DUPLO', 'ONDA_TRIPLA'], reqTechLv:3, time:'DAY', behavior:{ profile:'AGGRESSIVE', approachSpeedMult:1.65, observeDur:[0.25,0.55], nibbles:[0,1], fakeBites:[1,1], spookOnEarly:'FLEE' }, lore:'Chamado de rei dourado das torrentes, golpeia com violência fulminante sob a luz do sol.', zoneHint:'Meia-Água • Dia • 3 técnicas' },
+    // ÚNICOS (Wild ARMs 2 — 3 técnicas)
+    { id:'sand_trout', name:'Truta de Arenito', type:'ÚNICO', tier:'MEDIUM', val:195, baseCm:48, minCm:34, avgCm:48, maxCm:68, baseKg:2.20, minKg:1.00, maxKg:4.80, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[1.0,0.65,0.3], big:false, canFightJump:true, biteMin:1.40, biteMax:2.10, scale:[1.1,1.0], y:-0.52, speed:1.05, power:1.45, spawnWeight:0.42, reqTech:'TWITCHING', techOrder:['TWITCHING', 'QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:3, time:'DAY', behavior:{ profile:'CAUTIOUS', observeDur:[1.10,1.75], nibbles:[1,2], fakeBites:[1,2], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[1.0, 0.72, 0.32], lore:'Escamas minerais preservadas como relíquias dos desfiladeiros secos do oeste.', zoneHint:'Único • Dia • 3 técnicas' },
+    { id:'coroa_de_ambar', name:'Coroa de Âmbar', type:'ÚNICO', tier:'HARD', val:410, baseCm:110, minCm:80, avgCm:110, maxCm:150, baseKg:12.50, minKg:5.00, maxKg:24.00, texKey:'fishGiant', caughtTexKey:'caughtGiant', tint:[1.0,0.82,0.35], big:true, canFightJump:true, biteMin:1.80, biteMax:2.75, scale:[1.52,1.32], y:-0.78, speed:1.10, power:1.86, spawnWeight:0.24, preferWest:true, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'ONDA_TRIPLA', 'QUEDA_FUNDO'], reqTechLv:3, time:'BOTH', behavior:{ profile:'APEX', approachSpeedMult:0.70, circleRadius:0.88, circleSpeed:1.42, nibbles:[1,2], fakeBites:[2,3], observeDur:[1.65,2.55], spookOnEarly:'FLEE' }, specialMove:'ETHER_GLIDE', glowTint:[1.0, 0.78, 0.28], lore:'Uma antiga lenda diz que sua coroa reflete a luz de lugares que já não existem.', zoneHint:'Único • Ruínas • 3 técnicas' },
+    { id:'rune_eel', name:'Enguia-Runa', type:'ÚNICO', tier:'HARD', val:310, baseCm:115, minCm:84, avgCm:115, maxCm:158, baseKg:9.20, minKg:4.20, maxKg:18.00, texKey:'fishEel', caughtTexKey:'caughtEel', tint:[0.22,0.98,0.92], big:true, canFightJump:true, biteMin:1.85, biteMax:2.85, scale:[1.45,0.85], y:-0.82, speed:1.20, power:1.75, spawnWeight:0.38, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'TWITCHING', 'QUEDA_FUNDO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', circleSpeed:1.75, observeDur:[1.20,2.00], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'RUNIC_SHOCK', glowTint:[0.22, 0.96, 0.92], lore:'Desliza entre as pedras submersas à noite emitindo glifos etéreos pelo corpo sinuoso.', zoneHint:'Único • Noite • 3 técnicas' },
+    { id:'pirarucu', name:'Pirarucu Couraçado', type:'ÚNICO', tier:'HARD', val:420, baseCm:145, minCm:105, avgCm:145, maxCm:198, baseKg:26.00, minKg:12.00, maxKg:54.00, texKey:'fishGiant', caughtTexKey:'caughtGiant', tint:[0.92,0.38,0.32], big:true, canFightJump:true, biteMin:1.90, biteMax:2.90, scale:[1.65,1.35], y:-1.10, speed:0.95, power:1.85, spawnWeight:0.34, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', approachSpeedMult:0.72, observeDur:[1.45,2.30], nibbles:[1,1], fakeBites:[1,2] }, specialMove:'ARMOR_BRACE', glowTint:[0.98, 0.45, 0.36], lore:'Colosso escamado de cauda carmesim que defende os canais profundos sob o luar.', zoneHint:'Único • Fundo Noite • 3 técnicas' },
+    { id:'ether_manta', name:'Arraia de Éter', type:'ÚNICO', tier:'HARD', val:280, baseCm:105, minCm:74, avgCm:105, maxCm:145, baseKg:14.50, minKg:6.50, maxKg:28.00, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[0.32,0.84,1.0], big:true, canFightJump:true, biteMin:1.70, biteMax:2.55, scale:[1.42,1.25], y:-0.76, speed:1.05, power:1.68, spawnWeight:0.36, bodyShape:'ray', sizeLabel:'Envergadura', reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'ONDA_TRIPLA', 'TWITCHING'], reqTechLv:3, time:'BOTH', behavior:{ profile:'APEX', circleRadius:0.88, circleSpeed:1.45, observeDur:[1.25,2.05], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'ETHER_GLIDE', glowTint:[0.35, 0.88, 1.0], lore:'Planadora azul-celeste cujo brasão dorsal pulsa em sintonia com o fluxo mágico da água.', zoneHint:'Único • Meia-Água • 3 técnicas' },
+    { id:'bronze_nautilus', name:'Náutilo de Bronze', type:'ÚNICO', tier:'HARD', val:340, baseCm:64, minCm:44, avgCm:64, maxCm:90, baseKg:11.20, minKg:5.00, maxKg:21.50, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[0.92,0.68,0.32], big:false, canFightJump:false, biteMin:1.75, biteMax:2.65, scale:[1.18,1.08], y:-0.96, speed:0.72, power:1.72, spawnWeight:0.36, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:3, time:'BOTH', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.58, observeDur:[1.50,2.35], nibbles:[2,3], fakeBites:[1,1], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[0.95, 0.78, 0.38], lore:'Concha espiralada oxidada por eras antigas que guarda engrenagens orgânicas vivas.', zoneHint:'Único • Fundo • 3 técnicas' },
+    { id:'abyss_lantern', name:'Peixe-Lanterna Abissal', type:'ÚNICO', tier:'HARD', val:390, baseCm:92, minCm:65, avgCm:92, maxCm:128, baseKg:15.80, minKg:7.20, maxKg:31.00, texKey:'fishGiant', caughtTexKey:'caughtGiant', tint:[0.58,0.48,1.0], big:true, canFightJump:true, biteMin:1.80, biteMax:2.75, scale:[1.36,1.18], y:-1.12, speed:0.88, power:1.80, spawnWeight:0.35, reqTech:'ONDA_TRIPLA', techOrder:['ONDA_TRIPLA', 'QUEDA_FUNDO', 'PULO_DUPLO'], reqTechLv:3, time:'NIGHT', behavior:{ profile:'APEX', observeDur:[1.35,2.20], nibbles:[1,3], fakeBites:[1,2] }, specialMove:'RUNIC_SHOCK', glowTint:[0.52, 0.85, 1.0], lore:'Atrai incautos com um fanal rúnico suspenso diante de suas presas luminescentes.', zoneHint:'Único • Fundo Noite • 3 técnicas' },
+    // LENDÁRIOS (4 técnicas)
+    { id:'leviathan', name:'Lúcio Guardião de Meria', type:'LENDÁRIO', tier:'HARD', val:560, baseCm:185, minCm:140, avgCm:185, maxCm:248, baseKg:34.00, minKg:18.00, maxKg:68.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[1.0,0.86,0.28], big:true, canFightJump:true, biteMin:2.05, biteMax:3.10, scale:[1.75,1.5], y:-0.90, speed:1.30, power:2.0, spawnWeight:0.44, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'TWITCHING', 'ONDA_TRIPLA', 'QUEDA_FUNDO'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:1.05, circleRadius:0.86, observeDur:[1.50,2.45], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'DOUBLE_JUMP', glowTint:[1.0, 0.86, 0.34], lore:'Soberano solar das antigas muralhas de Meria, coroado por espinhos dourados.', zoneHint:'Lendário • Ruínas • 4 técnicas' },
+    { id:'stone_guardian', name:'Guardião Abissal de Pedra', type:'LENDÁRIO', tier:'HARD', val:720, baseCm:215, minCm:165, avgCm:215, maxCm:285, baseKg:48.00, minKg:26.00, maxKg:96.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[0.35,0.96,0.88], big:true, canFightJump:true, biteMin:2.00, biteMax:3.05, scale:[1.85,1.55], y:-1.04, speed:1.25, power:2.15, spawnWeight:0.34, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'PULO_DUPLO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:4, time:'BOTH', zone:'golem_pool', golemOnly:true, behavior:{ profile:'APEX', approachSpeedMult:0.78, circleRadius:0.82, observeDur:[1.65,2.60], nibbles:[1,2], fakeBites:[2,2] }, specialMove:'HEAVY_DIVE', glowTint:[0.28, 0.96, 0.92], lore:'Peixe-relíquia moldado em rocha viva e bronze que desperta junto ao golem da cachoeira.', zoneHint:'Lendário • Cachoeira • 4 técnicas' },
+    { id:'soberano_sino_afogado', name:'Soberano do Sino Afogado', type:'LENDÁRIO', tier:'HARD', val:850, baseCm:240, minCm:180, avgCm:240, maxCm:320, baseKg:92.00, minKg:40.00, maxKg:160.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[0.42,0.82,1.0], big:true, canFightJump:true, biteMin:2.15, biteMax:3.25, scale:[2.05,1.72], y:-1.14, speed:1.16, power:2.28, spawnWeight:0.22, heavyWake:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO', 'TWITCHING'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:0.62, circleRadius:0.96, circleSpeed:1.25, nibbles:[1,3], fakeBites:[2,3], observeDur:[1.85,2.85] }, specialMove:'HEAVY_DIVE', glowTint:[0.30, 0.88, 1.0], lore:'Existem histórias sobre o som grave de suas placas ósseas confundido com sinos vindos do fundo dos lagos.', zoneHint:'Lendário • Abismo • 4 técnicas' }
+  ];
+
+  function buildSpecies(tex) {
+    return SPECIES_DEFS.map(def => ({
+      ...def,
+      tex: tex[def.texKey],
+      caughtTex: tex[def.caughtTexKey]
+    }));
+  }
+
+  function getShowcasePoseTier(sp, cm) {
+    const size = Math.max(1, Number(cm) || (sp && (sp.avgCm || sp.baseCm)) || 20);
+    const isRay = Boolean(sp && (sp.bodyShape === 'ray' || sp.id === 'ether_manta' || sp.id === 'raia_veu_cinzento'));
+    const smallLim = isRay ? SHOWCASE_POSE_LIMITS.raySmallMaxCm : SHOWCASE_POSE_LIMITS.smallMaxCm;
+    const medLim = isRay ? SHOWCASE_POSE_LIMITS.rayMediumMaxCm : SHOWCASE_POSE_LIMITS.mediumMaxCm;
+    if (size <= smallLim) return 'SMALL';
+    if (size <= medLim) return 'MEDIUM';
+    return 'GIANT';
+  }
+
+  function formatFishWeight(kg) {
+    const val = Math.max(0.01, Number(kg) || 0.1);
+    return val < 1 ? `${Math.round(val * 1000)}g` : `${val.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')}kg`;
+  }
+
+  function getSpeciesBehavior(sp) {
+    const cfg = (sp && sp.behavior) || {};
+    const base = BEHAVIOR_PROFILES[cfg.profile] || BEHAVIOR_PROFILES.NIBBLER;
+    return { ...base, ...cfg, profile: cfg.profile || 'NIBBLER' };
+  }
+
+  function getSpeciesEcology(sp) {
+    return SPECIES_ECOLOGY[sp && sp.id] || { hab: 'OPEN' };
+  }
+
+  window.WildApp.Data = {
+    ROBOT_POS,
+    CAMPFIRE_POS,
+    BUCKET_POS,
+    LEVER_POS,
+    GOLEM_POS,
+    TROPHY_POS,
+    BOAT_POS,
+    CARTOGRAPHER_POS,
+    RUIN_CLUE_POS,
+    BELL_CHIME_POS,
+    WATERFALL_POS,
+    SHIPYARD_POS,
+    SHIPYARD_YAW,
+    ENTRANCE_POS,
+    BOAT_DOCK_SIDE,
+    CANYON_SOUTH_PASSAGE,
+    SANCTUARY_RETURN_PASSAGE,
+    WOOD_PLANKS_NEEDED,
+    BOF_SPAM_SEC,
+    BOF_SWEET_MIN,
+    BOF_SWEET_MAX,
+    BOF_BAR_MAX,
+    BOF_GRACE_SEC,
+    BOF_DECAY_RATE,
+    SAVE_KEY,
+    NORMAL_ZONE,
+    LEGEND_ZONES,
+    RODS,
+    LURES,
+    UPGRADES,
+    ARK_MATERIALS,
+    CAMPFIRE_RECIPES,
+    MAX_ACTIVE_FISH,
+    NORMAL_FISH_CAP,
+    TIME_PHASES,
+    TIME_PHASE_INFO,
+    LIGHT_PRESETS,
+    MICRO_HABITATS,
+    SPECIES_ECOLOGY,
+    HABITAT_SPAWN_BIAS,
+    ORDER_POOL,
+    RANKS,
+    STORY_CONTRACTS,
+    BESTIARY_MILESTONES,
+    SHOWCASE_POSE_LIMITS,
+    TIER_CFG,
+    BEHAVIOR_PROFILES,
+    SANCTUARY_DOCK_POS,
+    BELL_TOWER_POS,
+    SANCTUARY_OBSTACLES,
+    BIOMES,
+    WORLD_ROADMAP,
+    PAST_FRAGMENTS,
+    FRAGMENT_CLUE_PACKS,
+    TECH_STEP_TIMEOUT_HIGH,
+    TECH_STEP_TIMEOUT_NORMAL,
+    PLANK_SPOTS,
+    DIR_TO_KEY,
+    TECH_PILLS,
+    WALK_RECTS,
+    PLAYER_OBSTACLES,
+    TECH_INPUT_COOLDOWN,
+    TECH_SPECIAL_META,
+    SPECIES_DEFS,
+    buildSpecies,
+    getShowcasePoseTier,
+    formatFishWeight,
+    getSpeciesBehavior,
+    getSpeciesEcology
+  };
+
+})();
