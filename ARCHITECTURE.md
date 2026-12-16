@@ -75,4 +75,4 @@ Todo especialista deve respeitar estritamente:
 
 * **Fase 1 (Concluída):** criação deste `ARCHITECTURE.md` e registro das 5 Skills persistentes (`wild-audio`, `wild-graphics`, `wild-physics`, `wild-fishing`, `wild-systems`).
 * **Fase 2 (Concluída):** extração modular segura de `prototype/game.js` → `data.js`, `physics.js`, `systems.js`, `fishing.js`, validada via `file://` e nos **24 cenários E2E (0 a 23)** com zero regressões.
-* **Fase 3 (Próxima):** primeira entrega real de **Física do Jogo** (`wild-physics`) — correnteza da cachoeira, flutuabilidade/arrasto por tipo de isca, catenária dinâmica da linha e hidrodinâmica do barco (preparando a base para o **Mundo 2 — Gruta Celestial** e seu redemoinho).
+* **Fase 3 (Concluída):** primeira entrega real de **Física do Jogo** (`wild-physics`) em `prototype/physics.js` — correnteza da cachoeira + campo de vórtice Rankine pronto para o redemoinho do Mundo 2, flutuabilidade/arrasto por isca com trava de deriva `0` durante `SINC`, catenária dinâmica da linha e hidrodinâmica anisotrópica do barco, validada nos **25 cenários E2E (0 a 24)**.

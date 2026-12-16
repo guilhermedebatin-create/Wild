@@ -289,7 +289,7 @@ window.WildApp = window.WildApp || {};
   moduleCtx.Fishing = Fishing;
 
   const {
-    getTerrainY, getWaterRegion, getMicroHabitat, getLureAnchor, isSanctuarySpotBlocked, isCanyonGolemBlocked, castPowerToDist, distToCastPower, getCastTol, updateAimReqPower, getCastZone, clampToRiver, clampBoatPos, walkRegionOf, projectToWalkable, isWalkable, clampPlayerPos, getSteerTarget, sampleWaterCurrent
+    getTerrainY, getWaterRegion, getMicroHabitat, getLureAnchor, isSanctuarySpotBlocked, isCanyonGolemBlocked, castPowerToDist, distToCastPower, getCastTol, updateAimReqPower, getCastZone, clampToRiver, clampBoatPos, walkRegionOf, projectToWalkable, isWalkable, clampPlayerPos, getSteerTarget, sampleWaterCurrent, LURE_PHYSICS_PROFILES, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics
   } = Physics;
   const {
     getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap
@@ -1968,15 +1968,20 @@ window.WildApp = window.WildApp || {};
       for (let k = 0; k < 6; k++) ems.push(emVal);
     }
 
-    const lx = game.lure.x, ly = game.lure.y, lz = game.lure.z, sag = taut ? 0.0 : -0.22;
+    const lx = game.lure.x, ly = game.lure.y, lz = game.lure.z;
     const lineSegs = 6;
+    const lineCur = (game.state === 'FISHING' || game.state === 'FAKE_BITE') ? sampleWaterCurrent(game.biome, lx, lz, tNow) : null;
+    const cat = computeLineCatenary([tx, ty, tz], [lx, ly, lz], {
+      taut: taut || game.reeling,
+      tension: game.state === 'FIGHTING' ? (game.fight.tension || 0) : (game.reeling ? 32 : 0),
+      lineVib,
+      current: lineCur,
+      tNow,
+      segs: lineSegs
+    });
     for (let i = 0; i < lineSegs; i++) {
-      const u0 = i / lineSegs, u1 = (i + 1) / lineSegs;
-      const s0 = Math.sin(u0 * Math.PI) * sag + (lineVib > 0 ? Math.sin(u0 * Math.PI) * (Math.random() - 0.5) * lineVib : 0);
-      const s1 = Math.sin(u1 * Math.PI) * sag + (lineVib > 0 ? Math.sin(u1 * Math.PI) * (Math.random() - 0.5) * lineVib : 0);
-      const v0 = lineVib > 0 ? (Math.random() - 0.5) * lineVib : 0;
-      const v1 = lineVib > 0 ? (Math.random() - 0.5) * lineVib : 0;
-      verts.push(tx+(lx-tx)*u0, ty+(ly-ty)*u0+s0, tz+(lz-tz)*u0+v0, tx+(lx-tx)*u1, ty+(ly-ty)*u1+s1, tz+(lz-tz)*u1+v1);
+      const p0 = cat.points[i], p1 = cat.points[i + 1];
+      verts.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
       uvs.push(0.5, 0.5, 0.5, 0.5);
       ems.push(0, 0);
     }
@@ -2059,11 +2064,9 @@ window.WildApp = window.WildApp || {};
 
     if (isSailingBoat()) {
       const boat = game.boat;
+      const tBoat = performance.now() * 0.001;
       if (game.rodEquipped || game.state !== 'IDLE' || modalOpen || game.biomeTravel.active) {
-        const kd = Math.exp(-6.5 * dt);
-        boat.vx *= kd; boat.vz *= kd;
-        if (Math.hypot(boat.vx, boat.vz) < 0.04) { boat.vx = 0; boat.vz = 0; }
-        boat.speed = Math.hypot(boat.vx, boat.vz);
+        stepBoatHydrodynamics(boat, { anchored: true }, dt, tBoat);
         pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
         pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
         return;
@@ -2099,25 +2102,9 @@ window.WildApp = window.WildApp || {};
       }
 
       const prevNear = getActiveInteract();
-      const tvx = wantX * wantMag * MAX_BOAT_SPD, tvz = wantZ * wantMag * MAX_BOAT_SPD;
-      const accel = wantMag > 0 ? 4.8 : 3.4;
-      const kv = 1 - Math.exp(-accel * dt);
-      boat.vx += (tvx - boat.vx) * kv;
-      boat.vz += (tvz - boat.vz) * kv;
-      let spd = Math.hypot(boat.vx, boat.vz);
-      if (wantMag === 0 && spd < 0.05) { boat.vx = 0; boat.vz = 0; spd = 0; }
-
+      const hydro = stepBoatHydrodynamics(boat, { wantX, wantZ, wantMag, anchored: false, maxSpeed: MAX_BOAT_SPD }, dt, tBoat);
+      const spd = hydro.speed;
       if (spd > 0.01) {
-        const nx = boat.x + boat.vx * dt, nz = boat.z + boat.vz * dt;
-        const cl = clampBoatPos(nx, nz);
-        if (Math.abs(cl.x - nx) > 1e-4) boat.vx = 0;
-        if (Math.abs(cl.z - nz) > 1e-4) boat.vz = 0;
-        boat.x = cl.x; boat.z = cl.z;
-        spd = Math.hypot(boat.vx, boat.vz);
-        if (spd > 0.14) {
-          const targetYaw = Math.atan2(-boat.vx, -boat.vz);
-          boat.yaw = lerpAngle(boat.yaw, targetYaw, 1 - Math.exp(-5.5 * dt));
-        }
         boat.oarPhase += spd * dt * 2.1;
         const oarIdx = Math.floor(boat.oarPhase / Math.PI);
         if (oarIdx !== boat.lastOarIdx) {
@@ -2132,7 +2119,6 @@ window.WildApp = window.WildApp || {};
           game.extraRings.push({ x: sx, z: sz, life: 0.72, decay: 1.05, tint: [0.76, 0.96, 1.0] });
         }
       }
-      boat.speed = spd;
       pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
       pl.dirX = -Math.sin(boat.yaw); pl.dirZ = -Math.cos(boat.yaw);
       pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
@@ -3110,8 +3096,10 @@ window.WildApp = window.WildApp || {};
       } else if (game.lure.y <= 0.0) {
         const frac = prevY > 0 ? Math.max(0, Math.min(1, prevY / (prevY - game.lure.y))) : 1;
         const hitCl = clampToRiver(prevX + (game.lure.x - prevX) * frac, prevZ + (game.lure.z - prevZ) * frac);
+        const entryProf = (LURE_PHYSICS_PROFILES && LURE_PHYSICS_PROFILES[game.equippedLure && game.equippedLure.id]) || null;
+        const entryVy = entryProf ? Math.max(-1.6, Math.min(0, game.lure.vy * (1 - (entryProf.entryDamp || 0.72)))) : 0;
         game.lure.x = isSailingBoat() ? hitCl.x : Math.min(-0.05, hitCl.x); game.lure.z = hitCl.z;
-        game.lure.y = -0.05; game.lure.vx = 0; game.lure.vy = 0; game.lure.vz = 0; game.lure.splash = 1.0;
+        game.lure.y = -0.05; game.lure.vx = 0; game.lure.vy = entryVy; game.lure.vz = 0; game.lure.splash = 1.0;
         spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1, 'drop');
         Audio.playLureSplash(game.equippedLure.id);
         const hitPlank = (!isSanctuary() && !game.woodBoatRepaired) ? getFloatingPlankAt(game.lure.x, game.lure.z) : null;
@@ -3261,21 +3249,19 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      game.lure.x += game.lure.vx * dt;
-      game.lure.z += game.lure.vz * dt;
-      const wDrag = Math.exp(-5.5 * dt);
-      game.lure.vx *= wDrag;
-      game.lure.vz *= wDrag;
-      const clL = clampToRiver(game.lure.x, game.lure.z);
-      if (isSailingBoat()) {
-        game.lure.x = clL.x;
-        game.lure.z = clL.z;
-      } else {
-        game.lure.x = Math.min(-0.05, Math.min(game.player.x - 1.15, clL.x));
-        game.lure.z = clL.z;
-      }
+      const ancS = isSailingBoat() ? { x: game.boat.x, z: game.boat.z } : getLureAnchor(game.lure.x, game.lure.z);
+      const lp = stepLurePhysics(dt, t, {
+        reeling: game.reeling,
+        strikeActive: Boolean(game.strikeActive),
+        stalkActive: Boolean(game.stalkFish),
+        reelMult: getReelMult(),
+        anchorX: ancS.x,
+        anchorZ: ancS.z
+      });
+      const distShore = lp.distShore;
+      const hSpd = lp.hSpd;
+      const lr = game.equippedLure;
 
-      const hSpd = Math.hypot(game.lure.vx, game.lure.vz);
       if (hSpd > 0.45) {
         game.lure.wakeTimer -= dt;
         if (game.lure.wakeTimer <= 0) {
@@ -3288,47 +3274,14 @@ window.WildApp = window.WildApp || {};
           });
         }
       }
-
-      const ancS = isSailingBoat() ? { x: game.boat.x, z: game.boat.z } : getLureAnchor(game.lure.x, game.lure.z);
-      const targetShoreX = ancS.x, targetShoreZ = ancS.z;
-      const dx = targetShoreX - game.lure.x, dz = targetShoreZ - game.lure.z, distShore = Math.hypot(dx, dz) || 1;
-      const lr = game.equippedLure;
       if (game.reeling) {
-        const pullSpd = 1.85 * getReelMult();
-        game.lure.x += (dx / distShore) * pullSpd * dt; game.lure.z += (dz / distShore) * pullSpd * dt;
-        if (lr.id === 'popper') game.lure.y += 0.22 * dt;
-        else if (lr.id === 'minnow') game.lure.y -= 0.52 * dt;
-        else if (lr.id === 'jigger') game.lure.y += 0.24 * dt;
-        else if (lr.id === 'silk_veil') game.lure.y += 0.14 * dt;
-        else if (lr.id === 'bright_rapids') game.lure.y -= 0.30 * dt;
-        else if (lr.id === 'bronze_bell') game.lure.y += 0.20 * dt;
-        else game.lure.y += 0.34 * dt;
         if (lr.id === 'bright_rapids' && Math.random() < dt * 2.2) {
           spawnWaterSign(game.lure.x + (Math.random() - 0.5) * 0.28, game.lure.z + (Math.random() - 0.5) * 0.28, 'prism', { tint: [0.55, 0.96, 1.0], sz: 0.30, life: 0.55, alpha: 0.85 });
         }
         Audio.playReelTick(Math.max(0, 1 - distShore / 10));
-      } else {
-        if (lr.id === 'popper') {
-          game.lure.y += 0.55 * dt;
-        } else if (lr.id === 'minnow') {
-          const diff = -0.52 - game.lure.y;
-          game.lure.y += Math.sign(diff) * Math.min(Math.abs(diff), 0.22 * dt);
-        } else if (lr.id === 'jigger') {
-          game.lure.y -= 0.92 * dt;
-        } else if (lr.id === 'silk_veil') {
-          const diff = -0.70 - game.lure.y;
-          game.lure.y += Math.sign(diff) * Math.min(Math.abs(diff), 0.18 * dt);
-        } else if (lr.id === 'bright_rapids') {
-          const diff = -0.36 - game.lure.y;
-          game.lure.y += Math.sign(diff) * Math.min(Math.abs(diff), 0.26 * dt);
-        } else if (lr.id === 'bronze_bell') {
-          game.lure.y -= 0.88 * dt;
-        } else {
-          game.lure.y -= 0.32 * dt;
-        }
+      } else if (lp.current && lp.current.strength > 0.22 && !game.strikeActive && Math.random() < dt * 1.4) {
+        game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.42, decay: 1.1, scale: 0.52, alpha: 0.55, tint: [0.80, 0.98, 1.0] });
       }
-      game.lure.y += game.lure.vy * dt; game.lure.vy *= 0.9;
-      game.lure.y = Math.max(lr.minY, Math.min(lr.maxY, game.lure.y));
       if (lr.id === 'bronze_bell' && game.lure.y <= -0.72) {
         game.lure.vibTimer = (game.lure.vibTimer ?? 0.6) - dt;
         if (game.lure.vibTimer <= 0) {
@@ -4354,9 +4307,10 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.shopIcon, tex.clueIcon, M.mul(M.tr(RUIN_CLUE_POS.x, steleIconY, RUIN_CLUE_POS.z), M.ry(steleIconYaw)), 1, 1);
       }
 
-      const sailRoll = boatRoll + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.032 : 0);
-      const sailPitch = boatPitch - Math.min(0.055, game.boat.speed * 0.011);
-      const liveBoatMat = M.mul(M.tr(game.boat.x, game.boat.y + boatBob, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitch), M.rz(sailRoll))));
+      const sailRoll = boatRoll + (game.boat.physRoll || 0) + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.024 : 0);
+      const sailPitch = boatPitch + (game.boat.physPitch || 0) - Math.min(0.032, game.boat.speed * 0.006);
+      const liveBoatY = game.boat.y + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob);
+      const liveBoatMat = M.mul(M.tr(game.boat.x, liveBoatY, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitch), M.rz(sailRoll))));
       drawMesh(meshes.boatHull, tex.wood, liveBoatMat);
       drawMesh(meshes.boatTrim, tex.ancientBronze, liveBoatMat);
       const oarDip = game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.14 : 0;
@@ -4393,9 +4347,10 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.rust, tex.rust, id);
       drawMesh(meshes.lantern, tex.lantern, id);
       if (game.canyonBoatMode) {
-        const sailRollC = boatRoll + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.032 : 0);
-        const sailPitchC = boatPitch - Math.min(0.055, game.boat.speed * 0.011);
-        const liveBoatMatC = M.mul(M.tr(game.boat.x, game.boat.y + boatBob, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitchC), M.rz(sailRollC))));
+        const sailRollC = boatRoll + (game.boat.physRoll || 0) + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.024 : 0);
+        const sailPitchC = boatPitch + (game.boat.physPitch || 0) - Math.min(0.032, game.boat.speed * 0.006);
+        const liveBoatYC = game.boat.y + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob);
+        const liveBoatMatC = M.mul(M.tr(game.boat.x, liveBoatYC, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitchC), M.rz(sailRollC))));
         drawMesh(meshes.boatHull, tex.wood, liveBoatMatC);
         drawMesh(meshes.boatTrim, tex.ancientBronze, liveBoatMatC);
         const oarDipC = game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.14 : 0;
@@ -5700,6 +5655,7 @@ window.WildApp = window.WildApp || {};
     initTitleScreen, startGameFromTitle, switchTitleScene,
     grantXp, getRankInfo, advanceOrderProgress, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose, resolveHeroViewDir,
+    LURE_PHYSICS_PROFILES, sampleWaterCurrent, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics,
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
     setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; }
