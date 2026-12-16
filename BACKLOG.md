@@ -37,6 +37,9 @@
   * **Refazer o Moinho:** criar um moinho muito mais detalhado, crível e funcional/usual (estrutura, pás articuladas girando, eixo/engrenagens em latão/madeira).
   * **Background panorâmico ao redor do mapa:** expandir e enriquecer o horizonte em volta do mapa (não precisa ser geometria ultra-detalhada, apenas um fundo em camadas que transmita forte sensação de mundo vasto ao jogador).
   * **Rotacionar o Mural de Troféus:** girar o mural no acampamento para que fique voltado **de frente para o lago** (alinhando também a orientação dos troféus expostos).
+  * **Caminho / calçada do Portão ao Píer:** aplicar um terreno mais escuro/trilhado no trecho entre o Portal de Entrada e o Píer, deixando claro visualmente o caminho principal de circulação.
+  * **Reorganizar e triplicar a área do Acampamento (3×):** expandir o platô do acampamento para **3× o tamanho atual**, redistribuindo Ark/Oficina, Estaleiro, Fogueira, Mural, Moinho e Vesper de forma espaçosa, organizada e de fácil acesso, já reservando área nobre para a futura **Casa do Jogador** *(envolve também `wild-physics` para novos `WALK_RECTS`/obstáculos e `wild-systems` para coordenadas em `data.js`)*.
+  * **Mais vida no mapa (Fauna & Evento Raro):** adicionar animais rondando as áreas ao redor — como **lobos** que surgem e atravessam o entorno e outros animais de deserto — além de um evento **bem raro** em que um **Golem antigo aparece voando** pelos céus (*Wild Arms 2*).
 
 ---
 
