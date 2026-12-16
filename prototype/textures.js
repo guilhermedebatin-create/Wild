@@ -161,18 +161,27 @@ window.WildApp = window.WildApp || {};
       const isWalk = pose.startsWith('WALK');
       const walkIdx = isWalk ? parseInt(pose.slice(4), 10) : 0;
       const isAim = pose === 'AIM';
+      const isAlertStance = pose === 'ALERT_STANCE';
       const isCharge0 = pose === 'CHARGE0';
       const isCharge1 = pose === 'CHARGE1' || pose === 'CHARGE';
-      const isCharge = isCharge0 || isCharge1;
+      const isChargeMax = pose === 'CHARGE_MAX';
+      const isCharge = isCharge0 || isCharge1 || isChargeMax;
       const isCastSwing = pose === 'CAST_SWING';
+      const isCastFollow = pose === 'CAST_FOLLOW';
       const isStrike = pose === 'STRIKE';
       const isTwitchL = pose === 'TWITCH_L';
       const isTwitchR = pose === 'TWITCH_R';
+      const isTechUp = pose === 'TECH_UP';
+      const isTechDown = pose === 'TECH_DOWN';
       const isReel = pose === 'REEL' || pose.startsWith('REEL');
       const reelIdx = pose.startsWith('REEL') && pose.length > 4 ? (parseInt(pose.slice(4), 10) || 0) : 0;
       const isPull0 = pose === 'PULL0' || pose === 'PULL';
       const isPull1 = pose === 'PULL1';
       const isPull = isPull0 || isPull1;
+      const isFightLeanL = pose === 'FIGHT_LEAN_L';
+      const isFightLeanR = pose === 'FIGHT_LEAN_R';
+      const isFightBrace = pose === 'FIGHT_BRACE';
+      const isFightJumpCrit = pose === 'FIGHT_JUMP_CRIT';
       const isReactMiss = pose === 'REACT_MISS';
       const isShowcaseSmall = pose === 'SHOWCASE' || pose === 'SHOWCASE_SMALL';
       const isShowcaseMedium = pose === 'SHOWCASE_MEDIUM';
@@ -181,17 +190,24 @@ window.WildApp = window.WildApp || {};
 
       let bob = 0;
       if (isIdle1 || (isWalk && (walkIdx === 1 || walkIdx === 3))) bob = 1;
-      else if (isCharge0 || (isReel && reelIdx === 1) || isShowcaseMedium) bob = 1;
-      else if (isPull0) bob = 2;
-      else if (isPull1) bob = 3;
-      else if (isCastSwing || isReactMiss) bob = -1;
+      else if (isCharge0 || (isReel && reelIdx === 1) || isShowcaseMedium || isCastFollow) bob = 1;
+      else if (isPull0 || isAlertStance || isChargeMax || isFightLeanL) bob = 2;
+      else if (isPull1 || isFightLeanR || isTechDown) bob = 3;
+      else if (isFightBrace) bob = 5;
+      else if (isCastSwing || isReactMiss || isTechUp) bob = -1;
+      else if (isFightJumpCrit) bob = -2;
 
       let lean = 0;
       if (isCharge0) lean = 2;
       else if (isCharge1) lean = 5;
-      else if (isAim || isCastSwing) lean = -3;
-      else if (isStrike) lean = -5;
-      else if (isTwitchL) lean = -2;
+      else if (isChargeMax) lean = 7;
+      else if (isAim || isCastSwing || isAlertStance || isTechDown) lean = -3;
+      else if (isCastFollow || isStrike) lean = -5;
+      else if (isFightLeanL) lean = -7;
+      else if (isFightLeanR) lean = 8;
+      else if (isFightBrace) lean = 4;
+      else if (isFightJumpCrit) lean = -4;
+      else if (isTwitchL || isTechUp) lean = -2;
       else if (isTwitchR) lean = 2;
       else if (isReel) lean = reelIdx === 1 ? 2 : 1;
       else if (isPull0) lean = 3;
@@ -201,7 +217,7 @@ window.WildApp = window.WildApp || {};
       else if (isShowcaseMedium) lean = -2;
       else if (isShowcaseGiant) lean = 2;
 
-      const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1 || isReactMiss) ? -1 : 1;
+      const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1 || isReactMiss || isFightLeanL || isFightLeanR || isFightBrace || isFightJumpCrit) ? -1 : 1;
 
       let fStep = 0, bStep = 0;
       if (isWalk) {
@@ -209,12 +225,22 @@ window.WildApp = window.WildApp || {};
         else if (walkIdx === 1) { fStep = -1; bStep = 1; }
         else if (walkIdx === 2) { fStep = 4; bStep = -4; }
         else { fStep = 1; bStep = -1; }
-      } else if (isStrike || isCastSwing) {
+      } else if (isFightLeanL) {
+        fStep = -7; bStep = 4;
+      } else if (isFightLeanR) {
+        fStep = -5; bStep = 6;
+      } else if (isFightBrace) {
+        fStep = -6; bStep = 6;
+      } else if (isFightJumpCrit) {
+        fStep = -3; bStep = 3;
+      } else if (isStrike || isCastSwing || isCastFollow) {
+        fStep = -4; bStep = 3;
+      } else if (isAlertStance || isTechDown) {
         fStep = -3; bStep = 2;
       } else if (isPull || isReactMiss) {
         fStep = -2; bStep = (isPull1 || isReactMiss) ? 4 : 2;
-      } else if (isCharge1) {
-        fStep = 1; bStep = 3;
+      } else if (isCharge1 || isChargeMax) {
+        fStep = 1; bStep = isChargeMax ? 5 : 3;
       } else if (isShowcaseMedium) {
         fStep = -3; bStep = 3;
       } else if (isShowcaseGiant) {
@@ -222,9 +248,13 @@ window.WildApp = window.WildApp || {};
       }
 
       return {
-        isIdle1, isIdle2, isWalk, walkIdx, isAim, isCharge0, isCharge1, isCharge,
-        isCastSwing, isStrike, isTwitchL, isTwitchR, isReel, reelIdx, isPull0, isPull1, isPull, isReactMiss,
-        isShowcase, isShowcaseSmall, isShowcaseMedium, isShowcaseGiant,
+        isIdle1, isIdle2, isWalk, walkIdx, isAim, isAlertStance,
+        isCharge0, isCharge1, isChargeMax, isCharge,
+        isCastSwing, isCastFollow, isStrike,
+        isTwitchL, isTwitchR, isTechUp, isTechDown,
+        isReel, reelIdx, isPull0, isPull1, isPull,
+        isFightLeanL, isFightLeanR, isFightBrace, isFightJumpCrit,
+        isReactMiss, isShowcase, isShowcaseSmall, isShowcaseMedium, isShowcaseGiant,
         bob, lean, wind, fStep, bStep
       };
     }
@@ -234,20 +264,58 @@ window.WildApp = window.WildApp || {};
         g.clearRect(0, 0, s, s);
         const m = getHeroPoseMetrics(pose);
         const {
-          isIdle1, isIdle2, isWalk, isAim, isCharge, isCharge1, isCastSwing, isStrike,
-          isTwitchL, isTwitchR, isReel, reelIdx, isPull, isPull1, isReactMiss,
-          isShowcase, isShowcaseMedium, isShowcaseGiant,
-          bob, lean, wind, fStep, bStep
+          isIdle1, isIdle2, isWalk, isAim, isAlertStance,
+          isCharge, isCharge1, isChargeMax, isCastSwing, isCastFollow, isStrike,
+          isTwitchL, isTwitchR, isTechUp, isTechDown, isReel, reelIdx, isPull, isPull1,
+          isFightLeanL, isFightLeanR, isFightBrace, isFightJumpCrit,
+          isReactMiss, isShowcase, isShowcaseMedium, isShowcaseGiant,
+          bob, lean, fStep, bStep
         } = m;
 
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
         const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
 
-        // Action speed lines ONLY on cast swing / hook strike (never on SHOWCASE)
+        // Stylized Anime / JRPG Action Speed Lines per combat & technique pose (never on SHOWCASE)
         if (isStrike || isCastSwing) {
-          px(3, 14, 9, 2, isStrike ? '#fef08a' : '#bae6fd');
-          px(2, 21, 7, 2, '#ffffff');
-          px(5, 29, 8, 2, '#38bdf8');
+          px(2, 13, 10, 2, isStrike ? '#fef08a' : '#bae6fd');
+          px(1, 20, 8, 2, '#ffffff');
+          px(4, 28, 9, 2, '#38bdf8');
+        } else if (isFightLeanL) {
+          px(46, 13, 14, 2, '#fef08a');
+          px(49, 21, 12, 2, '#ffffff');
+          px(45, 31, 14, 2, '#fbbf24');
+          px(51, 39, 10, 2, '#38bdf8');
+        } else if (isFightLeanR) {
+          px(2, 14, 14, 2, '#bae6fd');
+          px(1, 22, 12, 2, '#ffffff');
+          px(3, 32, 14, 2, '#38bdf8');
+          px(2, 41, 10, 2, '#fef08a');
+        } else if (isFightBrace) {
+          px(2, 18, 11, 2, '#f97316');
+          px(49, 18, 11, 2, '#f97316');
+          px(4, 30, 9, 2, '#fef08a');
+          px(51, 30, 9, 2, '#fef08a');
+        } else if (isFightJumpCrit) {
+          px(8, 3, 2, 14, '#fef08a');
+          px(14, 1, 2, 12, '#ffffff');
+          px(46, 4, 2, 13, '#fbbf24');
+          px(52, 8, 2, 11, '#38bdf8');
+        } else if (isChargeMax) {
+          px(50, 9, 10, 2, '#fbbf24');
+          px(52, 16, 9, 2, '#ffffff');
+          px(49, 24, 10, 2, '#f97316');
+        } else if (isTechUp) {
+          px(10, 5, 2, 10, '#22d3ee');
+          px(15, 2, 2, 9, '#ffffff');
+        } else if (isTechDown) {
+          px(8, 26, 2, 11, '#38bdf8');
+          px(13, 29, 2, 9, '#ffffff');
+        } else if (isTwitchL) {
+          px(4, 18, 8, 2, '#bae6fd');
+          px(6, 25, 6, 2, '#ffffff');
+        } else if (isTwitchR) {
+          px(47, 22, 8, 2, '#bae6fd');
+          px(49, 29, 6, 2, '#ffffff');
         }
         // Startled sweat drop on fish escape / line snap reaction
         if (isReactMiss) {
@@ -260,10 +328,15 @@ window.WildApp = window.WildApp || {};
         px(19 + fStep, 51, 9, 11, '#140b0e');
         px(33 + bStep, 50, 10, 12, '#140b0e');
         px(21 + Math.round(lean * 0.4), 38, 17, 15, '#140b0e');
-        px(33 + lean, 32, 16, 15, '#140b0e');
+        px(33 + lean, 32 + Math.min(2, bob), 16, 15, '#140b0e');
         px(22 + lean, 21 + bob, 19, 18, '#140b0e');
-        if (isCharge) px(34 + lean, 15 + bob, 11, 11, '#140b0e');
-        else if (isStrike || isCastSwing) px(8, 18 + bob, 15, 7, '#140b0e');
+        if (isCharge) px(34 + lean, 14 + bob, 12, 11, '#140b0e');
+        else if (isFightJumpCrit || isTechUp) px(11 + lean, 10 + bob, 12, 13, '#140b0e');
+        else if (isStrike || isCastSwing || isCastFollow) px(8, 18 + bob, 15, 7, '#140b0e');
+        else if (isFightLeanL) px(6, 19 + bob, 16, 7, '#140b0e');
+        else if (isFightLeanR) px(13 + lean, 20 + bob, 15, 8, '#140b0e');
+        else if (isFightBrace) px(12 + lean, 24 + bob, 16, 8, '#140b0e');
+        else if (isTechDown) px(11 + lean, 27 + bob, 13, 8, '#140b0e');
         else if (isShowcaseMedium) {
           px(8, 29 + bob, 15, 7, '#140b0e');
           px(17, 23 + bob, 7, 12, '#140b0e');
@@ -273,7 +346,7 @@ window.WildApp = window.WildApp || {};
         else px(11 + lean, 23 + bob, 13, 8, '#140b0e');
         px(34 + lean, 18 + bob, 16, 7, '#140b0e');
         px(21 + lean, 10 + bob, 14, 12, '#140b0e');
-        const hatTilt = isShowcase ? -1 : (isReactMiss ? -2 : 0);
+        const hatTilt = isShowcase ? -1 : (isReactMiss ? -2 : (isFightBrace ? 1 : (isFightJumpCrit ? -1 : 0)));
         px(16 + lean, 6 + bob + hatTilt, 23, 6, '#140b0e');
         px(21 + lean, 3 + bob + hatTilt, 14, 5, '#140b0e');
 
@@ -291,8 +364,8 @@ window.WildApp = window.WildApp || {};
         px(22 + legX + Math.round(fStep * 0.5), 39, 6, 13, '#25334a'); px(23 + legX + Math.round(fStep * 0.5), 39, 2, 11, '#364969');
         px(31 + legX + Math.round(bStep * 0.5), 39, 6, 12, '#1c2638'); px(33 + legX + Math.round(bStep * 0.5), 39, 2, 10, '#2b3b54');
 
-        // Flowing Filgaia duster coat tail
-        const tailLen = (isStrike || isCastSwing || isPull) ? 14 : (isIdle1 || isWalk ? 13 : 11);
+        // Flowing Filgaia duster coat tail (flares wider on intense anime pulls!)
+        const tailLen = (isStrike || isCastSwing || isPull || isFightLeanL || isFightLeanR || isFightBrace || isFightJumpCrit) ? 15 : (isIdle1 || isWalk || isCastFollow ? 13 : 11);
         px(34 + lean, 33 + bob, tailLen, 12, '#1e3a5f');
         px(35 + lean, 34 + bob, 6, 10, '#294d7d');
         pxHi((35 + lean) * 2, (34 + bob) * 2, 2, 18, '#3b6ea5');
@@ -317,16 +390,41 @@ window.WildApp = window.WildApp || {};
 
         // Arm & hand per pose
         if (isCharge) {
-          const lift = isCharge1 ? -2 : 0;
-          px(35 + lean, 18 + bob + lift, 7, 7, '#294d7d');
-          px(39 + lean, 16 + bob + lift, 4, 4, '#451a03');
-          px(40 + lean, 15 + bob + lift, 3, 2, '#facc15');
-        } else if (isStrike || isCastSwing) {
-          px(11, 19 + bob, 11, 4, '#294d7d');
-          px(9, 19 + bob, 4, 4, '#451a03');
-          px(9, 18 + bob, 3, 2, '#facc15');
+          const lift = isChargeMax ? -4 : (isCharge1 ? -2 : 0);
+          px(35 + lean, 18 + bob + lift, 8, 7, '#294d7d');
+          px(40 + lean, 16 + bob + lift, 4, 4, '#451a03');
+          px(41 + lean, 15 + bob + lift, 3, 2, '#facc15');
+        } else if (isFightJumpCrit || isTechUp) {
+          // Explosive skyward arm yank
+          px(16 + lean, 14 + bob, 6, 10, '#294d7d');
+          px(13 + lean, 11 + bob, 5, 5, '#451a03');
+          px(13 + lean, 10 + bob, 4, 2, '#facc15');
+        } else if (isFightLeanL) {
+          // Deep left-lunging two-handed haul
+          px(8, 20 + bob, 14, 5, '#294d7d');
+          px(6, 20 + bob, 5, 4, '#451a03');
+          px(7, 19 + bob, 3, 2, '#facc15');
+        } else if (isFightLeanR) {
+          // Deep tug-of-war lean back-right hauling rod across chest
+          px(15 + lean, 21 + bob, 12, 5, '#294d7d');
+          px(13 + lean, 21 + bob, 5, 5, '#451a03');
+          px(14 + lean, 20 + bob, 4, 2, '#facc15');
+        } else if (isFightBrace) {
+          // Low double-handed grip braced tight at chest
+          px(15 + lean, 25 + bob, 11, 6, '#294d7d');
+          px(13 + lean, 26 + bob, 5, 5, '#451a03');
+          px(15 + lean, 25 + bob, 4, 2, '#facc15');
+        } else if (isTechDown) {
+          // Sharp downward drop-rod snap
+          px(14 + lean, 26 + bob, 9, 5, '#294d7d');
+          px(12 + lean, 29 + bob, 4, 4, '#451a03');
+          px(12 + lean, 28 + bob, 3, 2, '#facc15');
+        } else if (isStrike || isCastSwing || isCastFollow) {
+          const fy = isCastFollow ? 21 : 19;
+          px(10, fy + bob, 12, 4, '#294d7d');
+          px(8, fy + bob, 4, 4, '#451a03');
+          px(8, (fy - 1) + bob, 3, 2, '#facc15');
         } else if (isShowcaseMedium) {
-          // Two-handed cradle across chest/lap supporting hefty medium/large catch
           px(10, 30 + bob, 12, 4, '#1e3a8a');
           px(9, 31 + bob, 4, 4, '#d49a73');
           px(18, 24 + bob, 5, 8, '#294d7d');
@@ -334,7 +432,6 @@ window.WildApp = window.WildApp || {};
           px(13, 30 + bob, 4, 4, '#f4c7a1');
           px(16, 29 + bob, 3, 2, '#facc15');
         } else if (isShowcaseGiant) {
-          // Upright proud posture beside weighing gantry (hand steady at hip/holster)
           px(19 + lean, 25 + bob, 4, 8, '#294d7d');
           px(18 + lean, 30 + bob, 6, 4, '#294d7d');
           px(16 + lean, 30 + bob, 4, 4, '#f4c7a1');
@@ -348,8 +445,8 @@ window.WildApp = window.WildApp || {};
           px(ax, 26 + bob, 7, 4, '#294d7d');
           px(ax - 1, 28 + bob, 4, 4, '#f4c7a1');
         } else if (isTwitchL) {
-          px(13 + lean, 23 + bob, 10, 4, '#294d7d');
-          px(11 + lean, 22 + bob, 4, 4, '#451a03');
+          px(13 + lean, 22 + bob, 10, 4, '#294d7d');
+          px(11 + lean, 21 + bob, 4, 4, '#451a03');
         } else if (isTwitchR) {
           px(17 + lean, 27 + bob, 9, 4, '#294d7d');
           px(15 + lean, 27 + bob, 4, 4, '#451a03');
@@ -363,7 +460,7 @@ window.WildApp = window.WildApp || {};
           px(14 + lean, 22 + bob, 9, 4, '#294d7d');
           px(12 + lean, 20 + bob, 4, 4, '#f4c7a1');
         } else {
-          const ay = isAim ? 23 : 25;
+          const ay = (isAim || isAlertStance) ? 23 : 25;
           px(15 + lean, ay + bob, 9, 4, '#294d7d');
           px(13 + lean, ay + bob, 4, 4, '#451a03');
           px(13 + lean, (ay - 1) + bob, 3, 2, '#facc15');
@@ -381,11 +478,17 @@ window.WildApp = window.WildApp || {};
         px(28 + lean, 12 + bob, 5, 7, '#d49a73');
         if (isIdle2) {
           px(23 + lean, 15 + bob, 2, 1, '#1e1b4b');
-        } else if (isPull1) {
-          // Determined battle grit squint
+        } else if (isPull1 || isFightLeanL || isFightLeanR || isFightBrace || isChargeMax) {
+          // Intense anime battle grit squint & clenched mouth
           px(22 + lean, 14 + bob, 3, 1, '#1e1b4b');
           px(23 + lean, 15 + bob, 2, 1, '#1e1b4b');
-          px(23 + lean, 17 + bob, 2, 1, '#991b1b');
+          px(23 + lean, 17 + bob, 3, 1, '#991b1b');
+          if (isFightBrace) pxHi((23 + lean) * 2, (17 + bob) * 2, 4, 2, '#ffffff');
+        } else if (isAlertStance || isFightJumpCrit || isStrike) {
+          // Sharp focused eyes locked on target
+          px(22 + lean, 13 + bob, 3, 1, '#7c2d12');
+          px(23 + lean, 14 + bob, 2, 2, '#1e1b4b');
+          px(24 + lean, 14 + bob, 1, 1, '#fef08a');
         } else if (isReactMiss) {
           // Startled wide eye & "o" mouth
           px(22 + lean, 13 + bob, 3, 3, '#ffffff');
@@ -416,8 +519,10 @@ window.WildApp = window.WildApp || {};
         g.clearRect(0, 0, s, s);
         const m = getHeroPoseMetrics(pose);
         const {
-          isWalk, isAim, isCharge, isCharge1, isCastSwing, isStrike,
-          isTwitchL, isTwitchR, isReel, reelIdx, isReactMiss, isShowcase, isShowcaseMedium, isShowcaseGiant, bob, lean, fStep
+          isWalk, isAim, isAlertStance, isCharge, isCharge1, isChargeMax, isCastSwing, isCastFollow, isStrike,
+          isTwitchL, isTwitchR, isTechUp, isTechDown, isReel, reelIdx,
+          isFightLeanL, isFightLeanR, isFightBrace, isFightJumpCrit,
+          isReactMiss, isShowcase, isShowcaseMedium, isShowcaseGiant, bob, lean, fStep
         } = m;
 
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
@@ -442,16 +547,42 @@ window.WildApp = window.WildApp || {};
 
         // Front arm & hand per pose
         if (isCharge) {
-          const lift = isCharge1 ? -2 : 0;
+          const lift = isChargeMax ? -4 : (isCharge1 ? -2 : 0);
           px(34 + lean, 17 + bob + lift, 10, 9, '#140b0e');
-          px(35 + lean, 18 + bob + lift, 7, 7, '#294d7d');
-          px(39 + lean, 16 + bob + lift, 4, 4, '#451a03');
-          px(40 + lean, 15 + bob + lift, 3, 2, '#facc15');
-        } else if (isStrike || isCastSwing) {
-          px(8, 18 + bob, 15, 6, '#140b0e');
-          px(11, 19 + bob, 11, 4, '#294d7d');
-          px(9, 19 + bob, 4, 4, '#451a03');
-          px(9, 18 + bob, 3, 2, '#facc15');
+          px(35 + lean, 18 + bob + lift, 8, 7, '#294d7d');
+          px(40 + lean, 16 + bob + lift, 4, 4, '#451a03');
+          px(41 + lean, 15 + bob + lift, 3, 2, '#facc15');
+        } else if (isFightJumpCrit || isTechUp) {
+          px(12 + lean, 10 + bob, 11, 14, '#140b0e');
+          px(16 + lean, 14 + bob, 6, 10, '#294d7d');
+          px(13 + lean, 11 + bob, 5, 5, '#451a03');
+          px(13 + lean, 10 + bob, 4, 2, '#facc15');
+        } else if (isFightLeanL) {
+          px(5, 19 + bob, 17, 7, '#140b0e');
+          px(8, 20 + bob, 14, 5, '#294d7d');
+          px(6, 20 + bob, 5, 4, '#451a03');
+          px(7, 19 + bob, 3, 2, '#facc15');
+        } else if (isFightLeanR) {
+          px(12 + lean, 20 + bob, 16, 7, '#140b0e');
+          px(15 + lean, 21 + bob, 12, 5, '#294d7d');
+          px(13 + lean, 21 + bob, 5, 5, '#451a03');
+          px(14 + lean, 20 + bob, 4, 2, '#facc15');
+        } else if (isFightBrace) {
+          px(12 + lean, 24 + bob, 15, 8, '#140b0e');
+          px(15 + lean, 25 + bob, 11, 6, '#294d7d');
+          px(13 + lean, 26 + bob, 5, 5, '#451a03');
+          px(15 + lean, 25 + bob, 4, 2, '#facc15');
+        } else if (isTechDown) {
+          px(11 + lean, 25 + bob, 13, 9, '#140b0e');
+          px(14 + lean, 26 + bob, 9, 5, '#294d7d');
+          px(12 + lean, 29 + bob, 4, 4, '#451a03');
+          px(12 + lean, 28 + bob, 3, 2, '#facc15');
+        } else if (isStrike || isCastSwing || isCastFollow) {
+          const fy = isCastFollow ? 21 : 19;
+          px(7, (fy - 1) + bob, 16, 6, '#140b0e');
+          px(10, fy + bob, 12, 4, '#294d7d');
+          px(8, fy + bob, 4, 4, '#451a03');
+          px(8, (fy - 1) + bob, 3, 2, '#facc15');
         } else if (isShowcaseMedium) {
           px(17, 23 + bob, 7, 12, '#140b0e');
           px(11, 29 + bob, 13, 7, '#140b0e');
@@ -476,9 +607,9 @@ window.WildApp = window.WildApp || {};
           px(ax, 26 + bob, 7, 4, '#294d7d');
           px(ax - 1, 28 + bob, 4, 4, '#f4c7a1');
         } else if (isTwitchL) {
-          px(10 + lean, 21 + bob, 14, 6, '#140b0e');
-          px(13 + lean, 23 + bob, 10, 4, '#294d7d');
-          px(11 + lean, 22 + bob, 4, 4, '#451a03');
+          px(10 + lean, 20 + bob, 14, 6, '#140b0e');
+          px(13 + lean, 22 + bob, 10, 4, '#294d7d');
+          px(11 + lean, 21 + bob, 4, 4, '#451a03');
         } else if (isTwitchR) {
           px(14 + lean, 26 + bob, 13, 6, '#140b0e');
           px(17 + lean, 27 + bob, 9, 4, '#294d7d');
@@ -494,7 +625,7 @@ window.WildApp = window.WildApp || {};
           px(14 + lean, 22 + bob, 9, 4, '#294d7d');
           px(12 + lean, 20 + bob, 4, 4, '#f4c7a1');
         } else {
-          const ay = isAim ? 23 : 25;
+          const ay = (isAim || isAlertStance) ? 23 : 25;
           px(12 + lean, (ay - 1) + bob, 13, 6, '#140b0e');
           px(15 + lean, ay + bob, 9, 4, '#294d7d');
           px(13 + lean, ay + bob, 4, 4, '#451a03');
@@ -509,7 +640,7 @@ window.WildApp = window.WildApp || {};
         px(36 + lean, 19 + bob, 8, 2, '#ef4444');
 
         // Wide-brim Wild Arms cowboy hat (frontmost silhouette)
-        const hatTilt = isShowcase ? -1 : (isReactMiss ? -2 : 0);
+        const hatTilt = isShowcase ? -1 : (isReactMiss ? -2 : (isFightBrace ? 1 : (isFightJumpCrit ? -1 : 0)));
         px(16 + lean, 6 + bob + hatTilt, 23, 5, '#140b0e');
         px(21 + lean, 3 + bob + hatTilt, 14, 5, '#140b0e');
         px(17 + lean, 7 + bob + hatTilt, 21, 3, '#633018');
@@ -2126,13 +2257,18 @@ window.WildApp = window.WildApp || {};
       BACK_WALK2: makeHeroBackSprite('BACK_WALK2', true),
       BACK_WALK3: makeHeroBackSprite('BACK_WALK3', true),
       AIM: makeHeroReliefSprite('AIM'),
+      ALERT_STANCE: makeHeroReliefSprite('ALERT_STANCE'),
       CHARGE0: makeHeroReliefSprite('CHARGE0'),
       CHARGE1: reliefCharge1,
+      CHARGE_MAX: makeHeroReliefSprite('CHARGE_MAX'),
       CHARGE: reliefCharge1,
       CAST_SWING: makeHeroReliefSprite('CAST_SWING'),
+      CAST_FOLLOW: makeHeroReliefSprite('CAST_FOLLOW'),
       STRIKE: makeHeroReliefSprite('STRIKE'),
       TWITCH_L: makeHeroReliefSprite('TWITCH_L'),
       TWITCH_R: makeHeroReliefSprite('TWITCH_R'),
+      TECH_UP: makeHeroReliefSprite('TECH_UP'),
+      TECH_DOWN: makeHeroReliefSprite('TECH_DOWN'),
       REEL: reliefReel0,
       REEL0: reliefReel0,
       REEL1: makeHeroReliefSprite('REEL1'),
@@ -2140,6 +2276,10 @@ window.WildApp = window.WildApp || {};
       PULL0: reliefPull0,
       PULL1: makeHeroReliefSprite('PULL1'),
       PULL: reliefPull0,
+      FIGHT_LEAN_L: makeHeroReliefSprite('FIGHT_LEAN_L'),
+      FIGHT_LEAN_R: makeHeroReliefSprite('FIGHT_LEAN_R'),
+      FIGHT_BRACE: makeHeroReliefSprite('FIGHT_BRACE'),
+      FIGHT_JUMP_CRIT: makeHeroReliefSprite('FIGHT_JUMP_CRIT'),
       REACT_MISS: makeHeroReliefSprite('REACT_MISS'),
       SHOWCASE: reliefShowcaseSmall,
       SHOWCASE_SMALL: reliefShowcaseSmall,
@@ -2298,13 +2438,18 @@ window.WildApp = window.WildApp || {};
       heroBackWalk2: makeHeroBackSprite('BACK_WALK2', false),
       heroBackWalk3: makeHeroBackSprite('BACK_WALK3', false),
       heroAim: makeHeroSprite('AIM'),
+      heroAlertStance: makeHeroSprite('ALERT_STANCE'),
       heroCharge0: makeHeroSprite('CHARGE0'),
       heroCharge1,
+      heroChargeMax: makeHeroSprite('CHARGE_MAX'),
       heroCharge: heroCharge1,
       heroCastSwing: makeHeroSprite('CAST_SWING'),
+      heroCastFollow: makeHeroSprite('CAST_FOLLOW'),
       heroStrike: makeHeroSprite('STRIKE'),
       heroTwitchL: makeHeroSprite('TWITCH_L'),
       heroTwitchR: makeHeroSprite('TWITCH_R'),
+      heroTechUp: makeHeroSprite('TECH_UP'),
+      heroTechDown: makeHeroSprite('TECH_DOWN'),
       heroReel: heroReel0,
       heroReel0,
       heroReel1,
@@ -2312,6 +2457,10 @@ window.WildApp = window.WildApp || {};
       heroPull0,
       heroPull1: makeHeroSprite('PULL1'),
       heroPull: heroPull0,
+      heroFightLeanL: makeHeroSprite('FIGHT_LEAN_L'),
+      heroFightLeanR: makeHeroSprite('FIGHT_LEAN_R'),
+      heroFightBrace: makeHeroSprite('FIGHT_BRACE'),
+      heroFightJumpCrit: makeHeroSprite('FIGHT_JUMP_CRIT'),
       heroReactMiss,
       heroShowcase: heroShowcaseSmall,
       heroShowcaseSmall,
