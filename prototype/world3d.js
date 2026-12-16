@@ -1151,6 +1151,17 @@ window.WildApp = window.WildApp || {};
     const relicCrystal = createMesh(relicCrystD.pos, relicCrystD.norm, relicCrystD.uv, relicCrystD.em);
     const relicRing = createMesh(relicRingD.pos, relicRingD.norm, relicRingD.uv, relicRingD.em);
 
+    // Left-edge pivoted quad for the hero's dynamic flowing crimson scarf tail
+    const scarfTail = (() => {
+      const w = 0.56, hh = 0.14;
+      return createMesh(
+        [0, -hh, 0, w, -hh, 0, w, hh, 0, 0, -hh, 0, w, hh, 0, 0, hh, 0],
+        [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+        [0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0]
+      );
+    })();
+
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
@@ -1191,6 +1202,7 @@ window.WildApp = window.WildApp || {};
       shadowQuad: pushCenteredQuad(1.0, 1.0, 0.0),
       hero: pushQuad(1.38, 1.62),
       heroVolume: pushHeroVolume(1.38, 1.62),
+      scarfTail,
       cartographerQuad: pushQuad(1.22, 1.56),
       fishQuad: pushQuad(1.0, 0.6),
       fishCenter: pushCenteredQuad(1.0, 0.6),

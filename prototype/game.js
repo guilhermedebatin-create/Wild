@@ -601,6 +601,8 @@ window.WildApp = window.WildApp || {};
     rodEquipped: false,
     player: {
       x: ENTRANCE_POS.x, y: ENTRANCE_POS.y, z: ENTRANCE_POS.z, facing: 1,
+      dirX: -1, dirZ: 0, viewDir: 'SIDE',
+      rodDrawTimer: 0, missReactTimer: 0, scarfEnergy: 0.22,
       walkPhase: 0, lastStepIdx: 0, moving: false,
       vx: 0, vz: 0, speed: 0, lean: 0, stuckTimer: 0, bestTargetD: Infinity,
       moveTarget: null, pendingInteract: null
@@ -1544,6 +1546,8 @@ window.WildApp = window.WildApp || {};
     game.boat.speed = 0; game.boat.yaw = Math.PI * 0.5;
     game.boat.moveTarget = null; game.boat.pendingInteract = null;
     game.player.x = ENTRANCE_POS.x; game.player.y = ENTRANCE_POS.y; game.player.z = ENTRANCE_POS.z;
+    game.player.dirX = -1; game.player.dirZ = 0; game.player.viewDir = 'SIDE';
+    game.player.rodDrawTimer = 0; game.player.missReactTimer = 0;
     game.player.vx = 0; game.player.vz = 0; game.player.speed = 0;
     game.player.moveTarget = null; game.player.pendingInteract = null;
     game.rodEquipped = false;
@@ -2989,6 +2993,7 @@ window.WildApp = window.WildApp || {};
     game.lure.bobberDip = 0.08;
     game.lure.linePulse = 0.7;
     game.strikeTimer = 0.24;
+    game.player.missReactTimer = 0.85;
     flashVignette('#f43f5e', 0.22);
     scareFish(f);
   }
@@ -5122,6 +5127,7 @@ window.WildApp = window.WildApp || {};
         Audio.updateCastChargeAudio(false, 0, 'YELLOW');
       }
       game.rodEquipped = false;
+      game.player.rodDrawTimer = 0.24;
       game.player.moveTarget = null;
       game.player.pendingInteract = null;
       game.boat.moveTarget = null;
@@ -5131,6 +5137,7 @@ window.WildApp = window.WildApp || {};
       showBanner(isSailingBoat() ? '🚣 Âncora recolhida! Navegue com WASD ou clicando na água.' : '🎒 Vara guardada! Explore o acampamento.', 1.4);
     } else {
       game.rodEquipped = true;
+      game.player.rodDrawTimer = 0.24;
       game.player.moveTarget = null;
       game.player.pendingInteract = null;
       game.player.moving = false;
@@ -5207,6 +5214,7 @@ window.WildApp = window.WildApp || {};
       game.boat.oarPhase = 0; game.boat.lastOarIdx = 0; game.boat.wakeTimer = 0;
       game.boat.moveTarget = null; game.boat.pendingInteract = null;
       game.player.x = game.boat.x; game.player.y = 0.24; game.player.z = game.boat.z;
+      game.player.dirX = -Math.sin(game.boat.yaw); game.player.dirZ = -Math.cos(game.boat.yaw);
       game.player.vx = 0; game.player.vz = 0; game.player.speed = 0; game.player.moving = false;
       game.player.moveTarget = null; game.player.pendingInteract = null;
       game.rodEquipped = false;
@@ -5220,6 +5228,7 @@ window.WildApp = window.WildApp || {};
       game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0; game.boat.yaw = 0.06;
       game.boat.moveTarget = null; game.boat.pendingInteract = null;
       game.player.x = BOAT_DOCK_SIDE.x; game.player.y = BOAT_DOCK_SIDE.y; game.player.z = BOAT_DOCK_SIDE.z;
+      game.player.dirX = -1; game.player.dirZ = 0;
       game.player.vx = 0; game.player.vz = 0; game.player.speed = 0; game.player.moving = false;
       game.player.moveTarget = null; game.player.pendingInteract = null;
       game.rodEquipped = false;
@@ -6548,10 +6557,26 @@ window.WildApp = window.WildApp || {};
     }
   }
 
+  function resolveHeroViewDir(dirX, dirZ, billA) {
+    const dl = Math.hypot(dirX || 0, dirZ || 0);
+    const ux = dl > 1e-4 ? (dirX / dl) : -1;
+    const uz = dl > 1e-4 ? (dirZ / dl) : 0;
+    const toCamX = Math.sin(billA), toCamZ = Math.cos(billA);
+    const scrRightX = Math.cos(billA), scrRightZ = -Math.sin(billA);
+    const dotCam = ux * toCamX + uz * toCamZ;
+    const dotRight = ux * scrRightX + uz * scrRightZ;
+    if (Math.abs(dotCam) >= Math.abs(dotRight)) {
+      return { viewDir: dotCam >= 0 ? 'FRONT' : 'BACK', scaleX: 1 };
+    }
+    return { viewDir: 'SIDE', scaleX: dotRight > 0 ? -1 : 1 };
+  }
+
   function updatePlayerMovement(dt) {
     const pl = game.player;
     const modalOpen = isModalOpen();
     game.passageCooldown = Math.max(0, (game.passageCooldown || 0) - dt);
+    pl.rodDrawTimer = Math.max(0, (pl.rodDrawTimer || 0) - dt);
+    pl.missReactTimer = Math.max(0, (pl.missReactTimer || 0) - dt);
     let inX = 0, inZ = 0;
     if (!modalOpen && !game.biomeTravel.active) {
       if (keys['KeyW'] || keys['ArrowUp']) inZ -= 1;
@@ -6638,6 +6663,7 @@ window.WildApp = window.WildApp || {};
       }
       boat.speed = spd;
       pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
+      pl.dirX = -Math.sin(boat.yaw); pl.dirZ = -Math.cos(boat.yaw);
       pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
 
       if (game.passageCooldown <= 0 && !game.biomeTravel.active && !modalOpen) {
@@ -6728,6 +6754,10 @@ window.WildApp = window.WildApp || {};
       const realSpd = Math.hypot(pl.x - ox, pl.z - oz) / Math.max(dt, 1e-4);
       pl.speed = realSpd;
       pl.moving = realSpd > 0.25;
+      if (spd > 0.12) {
+        pl.dirX = pl.vx / spd;
+        pl.dirZ = pl.vz / spd;
+      }
 
       // Facing flip with hysteresis based on screen-right component of velocity.
       const dotR = (pl.vx * rX + pl.vz * rZ) / Math.max(spd, 0.001);
@@ -6743,7 +6773,7 @@ window.WildApp = window.WildApp || {};
           const onWood = pl.x < 4.08;
           Audio.playFootstep(onWood);
           if (!onWood) {
-            spawnSplashBurst(pl.x, pl.y, pl.z, 3, [0.85, 0.56, 0.36], 0.9);
+            spawnSplashBurst(pl.x, pl.y, pl.z, 4, [0.88, 0.62, 0.40], 0.95);
           }
         }
       }
@@ -8281,6 +8311,7 @@ window.WildApp = window.WildApp || {};
         game.shakeTimer = 0.25; game.shakePower = 0.16;
         flashVignette('#f43f5e', 0.45);
         game.state = 'IDLE'; game.reeling = false; game.camRestoreTimer = 1.2;
+        game.player.missReactTimer = 0.95;
         if (Audio.playFishEscape) Audio.playFishEscape();
         Audio.playPluck(110, 0.35, 0.09);
         showBanner('💔 LINHA ARREBENTOU!', 1.5);
@@ -9138,18 +9169,55 @@ window.WildApp = window.WildApp || {};
     const inBoatNow = isSailingBoat();
     const hPos = [game.player.x, game.player.y + (inBoatNow ? boatBob : 0), game.player.z], billA = Math.atan2(ex - hPos[0], ez - hPos[2]);
     const blinkCycle = (t % 3.6) > 3.45;
+    const dirInfo = resolveHeroViewDir(game.player.dirX, game.player.dirZ, billA);
+    const useFourDir = !game.rodEquipped && game.state !== 'SHOWCASE';
+    const viewDir = useFourDir ? dirInfo.viewDir : 'SIDE';
+    game.player.viewDir = viewDir;
+    const reelFrameIdx = Math.floor(t * (game.state === 'FIGHTING' ? 12.5 : 8.5)) % 3;
+    const reelTexArr = [tex.heroReel0 || tex.heroReel, tex.heroReel1 || tex.heroReel, tex.heroReel2 || tex.heroReel];
+    const reelKeyArr = ['REEL0', 'REEL1', 'REEL2'];
+
     let heroTex = blinkCycle ? tex.heroIdle2 : ((Math.floor(t * 2.4) % 2 === 0) ? tex.heroIdle0 : tex.heroIdle1);
     let poseKey = blinkCycle ? 'IDLE2' : ((Math.floor(t * 2.4) % 2 === 0) ? 'IDLE0' : 'IDLE1');
     let handOffset = -0.36, handHeight = 0.94;
     let qScaleX = 1.0, qScaleY = 1.0, qRoll = 0.0;
-    if (!inBoatNow && !game.rodEquipped && game.player.moving) {
-      const wIdx = Math.floor((game.player.walkPhase / Math.PI) * 2) % 4;
-      heroTex = [tex.heroWalk0, tex.heroWalk1, tex.heroWalk2, tex.heroWalk3][wIdx] || tex.heroWalk0;
-      poseKey = ['WALK0', 'WALK1', 'WALK2', 'WALK3'][wIdx] || 'WALK0';
-      const spdN = Math.min(1, (game.player.speed || 0) / 3.35);
-      qScaleY = 1.0 + Math.abs(Math.sin(game.player.walkPhase)) * 0.045 * spdN;
-      qScaleX = 1.0 - Math.abs(Math.sin(game.player.walkPhase)) * 0.03 * spdN;
-      qRoll = (game.player.lean || 0);
+    if (useFourDir) {
+      const isWalkingFoot = !inBoatNow && game.player.moving;
+      const wIdx = isWalkingFoot ? (Math.floor((game.player.walkPhase / Math.PI) * 2) % 4) : 0;
+      const idlePhase = Math.floor(t * 2.4) % 2;
+      if (viewDir === 'FRONT') {
+        if (isWalkingFoot) {
+          heroTex = [tex.heroFrontWalk0, tex.heroFrontWalk1, tex.heroFrontWalk2, tex.heroFrontWalk3][wIdx] || tex.heroFrontIdle0;
+          poseKey = ['FRONT_WALK0', 'FRONT_WALK1', 'FRONT_WALK2', 'FRONT_WALK3'][wIdx] || 'FRONT_WALK0';
+        } else {
+          heroTex = blinkCycle ? tex.heroFrontIdle2 : (idlePhase === 0 ? tex.heroFrontIdle0 : tex.heroFrontIdle1);
+          poseKey = blinkCycle ? 'FRONT_IDLE2' : (idlePhase === 0 ? 'FRONT_IDLE0' : 'FRONT_IDLE1');
+        }
+      } else if (viewDir === 'BACK') {
+        if (isWalkingFoot) {
+          heroTex = [tex.heroBackWalk0, tex.heroBackWalk1, tex.heroBackWalk2, tex.heroBackWalk3][wIdx] || tex.heroBackIdle0;
+          poseKey = ['BACK_WALK0', 'BACK_WALK1', 'BACK_WALK2', 'BACK_WALK3'][wIdx] || 'BACK_WALK0';
+        } else {
+          heroTex = idlePhase === 0 ? tex.heroBackIdle0 : tex.heroBackIdle1;
+          poseKey = idlePhase === 0 ? 'BACK_IDLE0' : 'BACK_IDLE1';
+        }
+      } else {
+        if (isWalkingFoot) {
+          heroTex = [tex.heroWalk0, tex.heroWalk1, tex.heroWalk2, tex.heroWalk3][wIdx] || tex.heroWalk0;
+          poseKey = ['WALK0', 'WALK1', 'WALK2', 'WALK3'][wIdx] || 'WALK0';
+        } else {
+          heroTex = blinkCycle ? tex.heroIdle2 : (idlePhase === 0 ? tex.heroIdle0 : tex.heroIdle1);
+          poseKey = blinkCycle ? 'IDLE2' : (idlePhase === 0 ? 'IDLE0' : 'IDLE1');
+        }
+      }
+      if (isWalkingFoot) {
+        const spdN = Math.min(1, (game.player.speed || 0) / 3.35);
+        qScaleY = 1.0 + Math.abs(Math.sin(game.player.walkPhase)) * 0.045 * spdN;
+        qScaleX = 1.0 - Math.abs(Math.sin(game.player.walkPhase)) * 0.03 * spdN;
+        qRoll = viewDir === 'SIDE' ? (game.player.lean || 0) : Math.sin(game.player.walkPhase) * 0.025 * spdN;
+      } else {
+        qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
+      }
     } else if (game.state === 'SHOWCASE') {
       const pTier = game.showcase.poseTier || getShowcasePoseTier(game.showcase.sp, game.showcase.catchData && game.showcase.catchData.cm);
       if (pTier === 'GIANT') {
@@ -9195,9 +9263,12 @@ window.WildApp = window.WildApp || {};
           const p0 = (Math.floor(t * 7) % 2 === 0);
           heroTex = p0 ? tex.heroPull0 : tex.heroPull1;
           poseKey = p0 ? 'PULL0' : 'PULL1';
+        } else if (game.reeling) {
+          heroTex = reelTexArr[reelFrameIdx];
+          poseKey = reelKeyArr[reelFrameIdx];
         } else {
-          heroTex = game.reeling ? tex.heroReel : tex.heroPull0;
-          poseKey = game.reeling ? 'REEL' : 'PULL0';
+          heroTex = tex.heroPull0;
+          poseKey = 'PULL0';
         }
         handOffset = -0.28; handHeight = 0.90;
         qRoll = -(0.04 + tNorm * 0.09) + game.rodTilt * 0.05;
@@ -9205,8 +9276,12 @@ window.WildApp = window.WildApp || {};
       }
       qScaleY = 0.96 - tNorm * 0.04;
       qScaleX = 1.04 + tNorm * 0.04;
+    } else if (game.player.missReactTimer > 0 && (game.state === 'IDLE' || game.state === 'FISHING')) {
+      heroTex = tex.heroReactMiss || tex.heroAim; poseKey = 'REACT_MISS'; handOffset = -0.34; handHeight = 0.96;
+      qScaleY = 1.03 + Math.sin(t * 24) * 0.02;
+      qRoll = -0.05;
     } else if (game.rodEquipped && game.state === 'FISHING') {
-      if (game.reeling) { heroTex = tex.heroReel; poseKey = 'REEL'; handOffset = -0.34; handHeight = 0.95; }
+      if (game.reeling) { heroTex = reelTexArr[reelFrameIdx]; poseKey = reelKeyArr[reelFrameIdx]; handOffset = -0.34; handHeight = 0.95; }
       else if (game.rodTilt < -0.28) { heroTex = tex.heroTwitchL; poseKey = 'TWITCH_L'; handOffset = -0.40; handHeight = 1.00; qRoll = 0.04; }
       else if (game.rodTilt > 0.28) { heroTex = tex.heroTwitchR; poseKey = 'TWITCH_R'; handOffset = -0.30; handHeight = 0.88; qRoll = -0.04; }
       else { heroTex = tex.heroAim; poseKey = 'AIM'; handOffset = -0.36; handHeight = 0.98; }
@@ -9216,19 +9291,90 @@ window.WildApp = window.WildApp || {};
     } else {
       qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
     }
+
+    // Snappy draw/holster micro-pop when toggling the fishing rod [Q]
+    if ((game.player.rodDrawTimer || 0) > 0) {
+      const dp = Math.sin((game.player.rodDrawTimer / 0.24) * Math.PI);
+      qScaleY *= (1.0 + dp * 0.075);
+      qScaleX *= (1.0 - dp * 0.055);
+      qRoll += dp * (game.rodEquipped ? -0.08 : 0.08);
+    }
+
+    // Compute dynamic scarf energy from weather + walking/sailing speed + fishing action
+    const weatherWind = game.weather.type === 'WIND' ? 1.0 : (game.weather.type === 'ETHER_RAIN' ? 0.68 : (game.weather.type === 'RAIN' ? 0.45 : 0.22));
+    const moveSpd = inBoatNow ? (game.boat.speed || 0) : (game.player.speed || 0);
+    const actImpulse = (game.state === 'CASTING' || game.strikeTimer > 0)
+      ? 0.95
+      : (game.state === 'FIGHTING' ? Math.min(0.85, (game.fight.tension || 0) / 110) : 0);
+    const targetScarfE = Math.min(1.85, weatherWind + Math.min(0.95, moveSpd / 3.6) + actImpulse);
+    game.player.scarfEnergy = (game.player.scarfEnergy ?? 0.22) + (targetScarfE - (game.player.scarfEnergy ?? 0.22)) * Math.min(1, rawDt * 7.5);
+    const sEnergy = game.player.scarfEnergy;
+
     const tgtAimX = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.x : game.lure.x;
     const tgtAimZ = (game.state === 'IDLE' || game.state === 'CHARGING') ? game.aim.z : game.lure.z;
     const scrAimDot = (tgtAimX - hPos[0]) * Math.cos(billA) - (tgtAimZ - hPos[2]) * Math.sin(billA);
     const rodFacing = isSailingBoat() ? (scrAimDot > 0.15 ? -1 : 1) : 1;
-    const heroScaleX = game.rodEquipped ? (game.state === 'SHOWCASE' ? 1 : rodFacing) : game.player.facing;
+    const heroScaleX = game.rodEquipped ? (game.state === 'SHOWCASE' ? 1 : rodFacing) : dirInfo.scaleX;
     if (!fpMode) {
       const heroRotSc = M.mul(M.ry(billA), M.mul(M.rz(qRoll), M.sc(heroScaleX * qScaleX, qScaleY, 1)));
       const fwdX = Math.sin(billA), fwdZ = Math.cos(billA);
+      const rgtX = Math.cos(billA), rgtZ = -Math.sin(billA);
+      const eqRodId = (game.equippedRod && game.equippedRod.id) || 'bamboo';
+      const showBackRod = !game.rodEquipped && game.state !== 'SHOWCASE';
+      const backRodTint = eqRodId === 'rune'
+        ? [0.95 + 0.14 * Math.sin(t * 4.5), 1.08 + 0.16 * Math.sin(t * 4.5), 1.15 + 0.18 * Math.sin(t * 4.5)]
+        : [1, 1, 1];
+
+      // Side / Front view: back-holstered rod peeks cleanly BEHIND the shoulder/body
+      if (showBackRod && viewDir !== 'BACK' && tex.backRodSide && tex.backRodSide[eqRodId]) {
+        const brBehindMat = M.mul(M.tr(hPos[0] - fwdX * 0.042, hPos[1], hPos[2] - fwdZ * 0.042), heroRotSc);
+        drawMesh(meshes.hero, tex.backRodSide[eqRodId], brBehindMat, 1, 1, 0, [0, 0], backRodTint);
+      }
+
       drawMesh(meshes.heroVolume, heroTex, M.mul(M.tr(hPos[0], hPos[1], hPos[2]), heroRotSc), 1, 1, 0, [0, 0], [0.76, 0.74, 0.80]);
       drawMesh(meshes.hero, heroTex, M.mul(M.tr(hPos[0] + fwdX * 0.026, hPos[1], hPos[2] + fwdZ * 0.026), heroRotSc), 1, 1);
+
+      // Back view: full diagonal rod strapped across coat back (under collar/hat relief!)
+      if (showBackRod && viewDir === 'BACK' && tex.backRodBack && tex.backRodBack[eqRodId]) {
+        const brBackMat = M.mul(M.tr(hPos[0] + fwdX * 0.048, hPos[1], hPos[2] + fwdZ * 0.048), heroRotSc);
+        drawMesh(meshes.hero, tex.backRodBack[eqRodId], brBackMat, 1, 1, 0, [0, 0], backRodTint);
+      }
+
       const heroReliefTex = (tex.heroRelief && tex.heroRelief[poseKey]) || null;
       if (heroReliefTex) {
         drawMesh(meshes.hero, heroReliefTex, M.mul(M.tr(hPos[0] + fwdX * 0.068, hPos[1] + 0.004, hPos[2] + fwdZ * 0.068), heroRotSc), 1, 1);
+      }
+
+      // Dynamic Flowing Crimson Scarf Tail (reacts to weather wind, walk/boat speed & cast/battle impulse!)
+      if (meshes.scarfTail && tex.scarfTail0) {
+        const scFrame = Math.floor(t * (5.2 + sEnergy * 6.8)) % 3;
+        const scTex = scFrame === 0 ? tex.scarfTail0 : (scFrame === 1 ? tex.scarfTail1 : tex.scarfTail2);
+        const scLen = 0.72 + sEnergy * 0.42;
+        const scFlutter = Math.sin(t * (6.5 + sEnergy * 8.5)) * (0.08 + sEnergy * 0.11);
+        const scTilt = -0.14 + sEnergy * 0.18 + scFlutter;
+        let scOffR = 0.14 * heroScaleX;
+        let scOffF = 0.045;
+        let scDirS = heroScaleX;
+        if (viewDir === 'FRONT') {
+          // Trails behind shoulder on right side of hero so it never covers the face
+          scOffR = 0.18;
+          scOffF = -0.045;
+          scDirS = 1;
+        } else if (viewDir === 'BACK') {
+          // Streams from back scarf knot across shoulder
+          scOffR = 0.06;
+          scOffF = 0.076;
+          scDirS = 1;
+        }
+        const scX = hPos[0] + rgtX * scOffR + fwdX * scOffF;
+        const scY = hPos[1] + 1.07 * qScaleY;
+        const scZ = hPos[2] + rgtZ * scOffR + fwdZ * scOffF;
+        const scMat = M.mul(
+          M.tr(scX, scY, scZ),
+          M.mul(M.ry(billA), M.mul(M.rz(qRoll + scTilt * scDirS), M.sc(scDirS * scLen, 0.92 + sEnergy * 0.12, 1)))
+        );
+        const scTint = game.weather.type === 'ETHER_RAIN' ? [1.14, 0.94, 1.18] : [1, 1, 1];
+        drawMesh(meshes.scarfTail, scTex, scMat, 1, 1, 0, [0, 0], scTint);
       }
     }
 
@@ -9978,7 +10124,7 @@ window.WildApp = window.WildApp || {};
     computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist,
     initTitleScreen, startGameFromTitle, switchTitleScene,
     grantXp, getRankInfo, advanceOrderProgress, claimOrderReward, getShopPrice, recordBestiary, checkBestiaryMilestones, getDisplayTrophies,
-    clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose,
+    clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose, resolveHeroViewDir,
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
     setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; }

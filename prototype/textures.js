@@ -168,10 +168,12 @@ window.WildApp = window.WildApp || {};
       const isStrike = pose === 'STRIKE';
       const isTwitchL = pose === 'TWITCH_L';
       const isTwitchR = pose === 'TWITCH_R';
-      const isReel = pose === 'REEL';
+      const isReel = pose === 'REEL' || pose.startsWith('REEL');
+      const reelIdx = pose.startsWith('REEL') && pose.length > 4 ? (parseInt(pose.slice(4), 10) || 0) : 0;
       const isPull0 = pose === 'PULL0' || pose === 'PULL';
       const isPull1 = pose === 'PULL1';
       const isPull = isPull0 || isPull1;
+      const isReactMiss = pose === 'REACT_MISS';
       const isShowcaseSmall = pose === 'SHOWCASE' || pose === 'SHOWCASE_SMALL';
       const isShowcaseMedium = pose === 'SHOWCASE_MEDIUM';
       const isShowcaseGiant = pose === 'SHOWCASE_GIANT';
@@ -179,10 +181,10 @@ window.WildApp = window.WildApp || {};
 
       let bob = 0;
       if (isIdle1 || (isWalk && (walkIdx === 1 || walkIdx === 3))) bob = 1;
-      else if (isCharge0 || isReel || isShowcaseMedium) bob = 1;
+      else if (isCharge0 || (isReel && reelIdx === 1) || isShowcaseMedium) bob = 1;
       else if (isPull0) bob = 2;
       else if (isPull1) bob = 3;
-      else if (isCastSwing) bob = -1;
+      else if (isCastSwing || isReactMiss) bob = -1;
 
       let lean = 0;
       if (isCharge0) lean = 2;
@@ -191,14 +193,15 @@ window.WildApp = window.WildApp || {};
       else if (isStrike) lean = -5;
       else if (isTwitchL) lean = -2;
       else if (isTwitchR) lean = 2;
-      else if (isReel) lean = 1;
+      else if (isReel) lean = reelIdx === 1 ? 2 : 1;
       else if (isPull0) lean = 3;
       else if (isPull1) lean = 5;
+      else if (isReactMiss) lean = 4;
       else if (isShowcaseSmall) lean = -1;
       else if (isShowcaseMedium) lean = -2;
       else if (isShowcaseGiant) lean = 2;
 
-      const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1) ? -1 : 1;
+      const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1 || isReactMiss) ? -1 : 1;
 
       let fStep = 0, bStep = 0;
       if (isWalk) {
@@ -208,8 +211,8 @@ window.WildApp = window.WildApp || {};
         else { fStep = 1; bStep = -1; }
       } else if (isStrike || isCastSwing) {
         fStep = -3; bStep = 2;
-      } else if (isPull) {
-        fStep = -2; bStep = isPull1 ? 4 : 2;
+      } else if (isPull || isReactMiss) {
+        fStep = -2; bStep = (isPull1 || isReactMiss) ? 4 : 2;
       } else if (isCharge1) {
         fStep = 1; bStep = 3;
       } else if (isShowcaseMedium) {
@@ -220,7 +223,7 @@ window.WildApp = window.WildApp || {};
 
       return {
         isIdle1, isIdle2, isWalk, walkIdx, isAim, isCharge0, isCharge1, isCharge,
-        isCastSwing, isStrike, isTwitchL, isTwitchR, isReel, isPull0, isPull1, isPull,
+        isCastSwing, isStrike, isTwitchL, isTwitchR, isReel, reelIdx, isPull0, isPull1, isPull, isReactMiss,
         isShowcase, isShowcaseSmall, isShowcaseMedium, isShowcaseGiant,
         bob, lean, wind, fStep, bStep
       };
@@ -232,8 +235,8 @@ window.WildApp = window.WildApp || {};
         const m = getHeroPoseMetrics(pose);
         const {
           isIdle1, isIdle2, isWalk, isAim, isCharge, isCharge1, isCastSwing, isStrike,
-          isTwitchL, isTwitchR, isReel, isPull,
-          isShowcase, isShowcaseSmall, isShowcaseMedium, isShowcaseGiant,
+          isTwitchL, isTwitchR, isReel, reelIdx, isPull, isPull1, isReactMiss,
+          isShowcase, isShowcaseMedium, isShowcaseGiant,
           bob, lean, wind, fStep, bStep
         } = m;
 
@@ -245,6 +248,12 @@ window.WildApp = window.WildApp || {};
           px(3, 14, 9, 2, isStrike ? '#fef08a' : '#bae6fd');
           px(2, 21, 7, 2, '#ffffff');
           px(5, 29, 8, 2, '#38bdf8');
+        }
+        // Startled sweat drop on fish escape / line snap reaction
+        if (isReactMiss) {
+          px(15 + lean, 9 + bob, 3, 5, '#0284c7');
+          px(16 + lean, 10 + bob, 2, 3, '#bae6fd');
+          px(16 + lean, 10 + bob, 1, 1, '#ffffff');
         }
 
         // Crisp #140b0e PS1 pixel outline silhouette
@@ -262,11 +271,11 @@ window.WildApp = window.WildApp || {};
         else if (isShowcase) px(9, 20 + bob, 14, 7, '#140b0e');
         else if (isWalk) px(17 + Math.round(fStep * 0.5), 25 + bob, 10, 6, '#140b0e');
         else px(11 + lean, 23 + bob, 13, 8, '#140b0e');
-        px(34 + lean, 18 + bob, 18, 7, '#140b0e');
-        px(44 + lean, 21 + bob + wind, 10, 5, '#140b0e');
+        px(34 + lean, 18 + bob, 16, 7, '#140b0e');
         px(21 + lean, 10 + bob, 14, 12, '#140b0e');
-        px(16 + lean, 6 + bob, 23, 6, '#140b0e');
-        px(21 + lean, 3 + bob, 14, 5, '#140b0e');
+        const hatTilt = isShowcase ? -1 : (isReactMiss ? -2 : 0);
+        px(16 + lean, 6 + bob + hatTilt, 23, 6, '#140b0e');
+        px(21 + lean, 3 + bob + hatTilt, 14, 5, '#140b0e');
 
         // Frontier leather boots + cuff/spur crisp highlights
         const fBootX = 20 + fStep;
@@ -345,9 +354,14 @@ window.WildApp = window.WildApp || {};
           px(17 + lean, 27 + bob, 9, 4, '#294d7d');
           px(15 + lean, 27 + bob, 4, 4, '#451a03');
         } else if (isReel) {
+          const crankOff = [[0, -1], [2, 1], [-1, 2]][reelIdx % 3];
           px(15 + lean, 24 + bob, 9, 4, '#294d7d');
           px(13 + lean, 24 + bob, 4, 4, '#451a03');
-          px(14 + lean, 26 + bob, 4, 3, '#facc15');
+          px(14 + lean + crankOff[0], 25 + bob + crankOff[1], 4, 3, '#facc15');
+          pxHi((15 + lean + crankOff[0]) * 2, (25 + bob + crankOff[1]) * 2, 4, 2, '#fef08a');
+        } else if (isReactMiss) {
+          px(14 + lean, 22 + bob, 9, 4, '#294d7d');
+          px(12 + lean, 20 + bob, 4, 4, '#f4c7a1');
         } else {
           const ay = isAim ? 23 : 25;
           px(15 + lean, ay + bob, 9, 4, '#294d7d');
@@ -355,20 +369,28 @@ window.WildApp = window.WildApp || {};
           px(13 + lean, (ay - 1) + bob, 3, 2, '#facc15');
         }
 
-        // Crimson frontier scarf
+        // Crimson frontier scarf collar (tail continues dynamically in 3D via scarfTail mesh!)
         px(23 + lean, 19 + bob, 12, 3, '#dc2626');
         px(25 + lean, 20 + bob, 8, 2, '#ef4444');
         pxHi((24 + lean) * 2, (19 + bob) * 2, 18, 1, '#fca5a5');
-        px(35 + lean, 19 + bob, 14, 4, '#b91c1c');
-        px(36 + lean, 19 + bob, 11, 2, '#ef4444');
-        px(45 + lean, 21 + bob + wind, 8, 3, '#991b1b');
-        px(46 + lean, 21 + bob + wind, 6, 1, '#ef4444');
+        px(35 + lean, 19 + bob, 10, 4, '#b91c1c');
+        px(36 + lean, 19 + bob, 8, 2, '#ef4444');
 
-        // Face, anime hair & blink on IDLE2
+        // Face, anime hair & expressive eyes per pose
         px(22 + lean, 11 + bob, 11, 8, '#f4c7a1');
         px(28 + lean, 12 + bob, 5, 7, '#d49a73');
         if (isIdle2) {
           px(23 + lean, 15 + bob, 2, 1, '#1e1b4b');
+        } else if (isPull1) {
+          // Determined battle grit squint
+          px(22 + lean, 14 + bob, 3, 1, '#1e1b4b');
+          px(23 + lean, 15 + bob, 2, 1, '#1e1b4b');
+          px(23 + lean, 17 + bob, 2, 1, '#991b1b');
+        } else if (isReactMiss) {
+          // Startled wide eye & "o" mouth
+          px(22 + lean, 13 + bob, 3, 3, '#ffffff');
+          px(23 + lean, 14 + bob, 1, 2, '#1e1b4b');
+          px(23 + lean, 17 + bob, 2, 2, '#7f1d1d');
         } else {
           px(23 + lean, 14 + bob, 2, 2, '#1e1b4b');
           px(24 + lean, 14 + bob, 1, 1, '#ffffff');
@@ -379,7 +401,6 @@ window.WildApp = window.WildApp || {};
         px(31 + lean, 12 + bob, 4, 6, '#9a4012');
 
         // Wide-brim Wild Arms cowboy hat
-        const hatTilt = isShowcase ? -1 : 0;
         px(17 + lean, 7 + bob + hatTilt, 21, 3, '#5c2c16');
         px(18 + lean, 7 + bob + hatTilt, 18, 1, '#854222');
         pxHi((17 + lean) * 2, (7 + bob + hatTilt) * 2, 40, 1, '#a15832');
@@ -396,7 +417,7 @@ window.WildApp = window.WildApp || {};
         const m = getHeroPoseMetrics(pose);
         const {
           isWalk, isAim, isCharge, isCharge1, isCastSwing, isStrike,
-          isTwitchL, isTwitchR, isReel, isShowcase, isShowcaseMedium, isShowcaseGiant, bob, lean, wind, fStep
+          isTwitchL, isTwitchR, isReel, reelIdx, isReactMiss, isShowcase, isShowcaseMedium, isShowcaseGiant, bob, lean, fStep
         } = m;
 
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
@@ -463,10 +484,15 @@ window.WildApp = window.WildApp || {};
           px(17 + lean, 27 + bob, 9, 4, '#294d7d');
           px(15 + lean, 27 + bob, 4, 4, '#451a03');
         } else if (isReel) {
+          const crankOff = [[0, -1], [2, 1], [-1, 2]][reelIdx % 3];
           px(12 + lean, 23 + bob, 13, 7, '#140b0e');
           px(15 + lean, 24 + bob, 9, 4, '#294d7d');
           px(13 + lean, 24 + bob, 4, 4, '#451a03');
-          px(14 + lean, 26 + bob, 4, 3, '#facc15');
+          px(14 + lean + crankOff[0], 25 + bob + crankOff[1], 4, 3, '#facc15');
+        } else if (isReactMiss) {
+          px(11 + lean, 19 + bob, 13, 7, '#140b0e');
+          px(14 + lean, 22 + bob, 9, 4, '#294d7d');
+          px(12 + lean, 20 + bob, 4, 4, '#f4c7a1');
         } else {
           const ay = isAim ? 23 : 25;
           px(12 + lean, (ay - 1) + bob, 13, 6, '#140b0e');
@@ -475,17 +501,15 @@ window.WildApp = window.WildApp || {};
           px(13 + lean, (ay - 1) + bob, 3, 2, '#facc15');
         }
 
-        // Front crimson scarf wrap & tail ridge
+        // Front crimson scarf wrap
         px(23 + lean, 19 + bob, 12, 3, '#dc2626');
         px(25 + lean, 20 + bob, 8, 2, '#ef4444');
         pxHi((24 + lean) * 2, (19 + bob) * 2, 18, 1, '#fca5a5');
-        px(35 + lean, 19 + bob, 14, 4, '#b91c1c');
-        px(36 + lean, 19 + bob, 11, 2, '#ef4444');
-        px(45 + lean, 21 + bob + wind, 8, 3, '#991b1b');
-        px(46 + lean, 21 + bob + wind, 6, 1, '#ef4444');
+        px(35 + lean, 19 + bob, 10, 4, '#b91c1c');
+        px(36 + lean, 19 + bob, 8, 2, '#ef4444');
 
         // Wide-brim Wild Arms cowboy hat (frontmost silhouette)
-        const hatTilt = isShowcase ? -1 : 0;
+        const hatTilt = isShowcase ? -1 : (isReactMiss ? -2 : 0);
         px(16 + lean, 6 + bob + hatTilt, 23, 5, '#140b0e');
         px(21 + lean, 3 + bob + hatTilt, 14, 5, '#140b0e');
         px(17 + lean, 7 + bob + hatTilt, 21, 3, '#633018');
@@ -495,6 +519,279 @@ window.WildApp = window.WildApp || {};
         pxHi((22 + lean) * 2, (4 + bob + hatTilt) * 2, 22, 1, '#75391d');
         px(22 + lean, 6 + bob + hatTilt, 12, 2, '#dc2626');
         px(23 + lean, 6 + bob + hatTilt, 3, 2, '#facc15');
+      }, false);
+    }
+
+    // 4-Directional Wild ARMs 2 Front Sprites (facing camera: FRONT_IDLE0..2, FRONT_WALK0..3)
+    function makeHeroFrontSprite(pose, reliefOnly = false) {
+      return makeTex(128, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        const isWalk = pose.startsWith('FRONT_WALK');
+        const wIdx = isWalk ? (parseInt(pose.slice(10), 10) || 0) : 0;
+        const isIdle1 = pose === 'FRONT_IDLE1';
+        const isBlink = pose === 'FRONT_IDLE2';
+        const bob = (isIdle1 || (isWalk && (wIdx === 1 || wIdx === 3))) ? 1 : 0;
+        const lLift = isWalk ? (wIdx === 0 ? -3 : (wIdx === 2 ? 1 : 0)) : 0;
+        const rLift = isWalk ? (wIdx === 2 ? -3 : (wIdx === 0 ? 1 : 0)) : 0;
+        const lArmY = isWalk ? (wIdx === 0 ? 2 : (wIdx === 2 ? -2 : 0)) : 0;
+        const rArmY = isWalk ? (wIdx === 2 ? 2 : (wIdx === 0 ? -2 : 0)) : 0;
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+        const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+        if (!reliefOnly) {
+          // Outline silhouette
+          px(21, 50 + lLift, 9, 12, '#140b0e');
+          px(34, 50 + rLift, 9, 12, '#140b0e');
+          px(22, 37, 20, 15, '#140b0e');
+          px(19, 22 + bob, 26, 18, '#140b0e');
+          px(15, 24 + bob + lArmY, 7, 13, '#140b0e');
+          px(42, 24 + bob + rArmY, 7, 13, '#140b0e');
+          px(22, 10 + bob, 20, 12, '#140b0e');
+          px(16, 6 + bob, 32, 6, '#140b0e');
+          px(22, 3 + bob, 20, 5, '#140b0e');
+
+          // Frontier leather boots (left & right alternating forward step)
+          px(22, 51 + lLift, 7, 10, '#5c2c16'); px(23, 51 + lLift, 3, 7, '#7d3e20'); px(22, 59 + lLift, 7, 2, '#2a140a');
+          pxHi(44, (51 + lLift) * 2, 14, 1, '#9a512a');
+          px(35, 51 + rLift, 7, 10, '#5c2c16'); px(36, 51 + rLift, 3, 7, '#7d3e20'); px(35, 59 + rLift, 7, 2, '#2a140a');
+          pxHi(70, (51 + rLift) * 2, 14, 1, '#9a512a');
+
+          // Denim trousers
+          px(23, 39, 7, 13 + Math.min(0, lLift), '#25334a'); px(24, 39, 2, 10, '#364969');
+          px(34, 39, 7, 13 + Math.min(0, rLift), '#25334a'); px(35, 39, 2, 10, '#364969');
+
+          // Open duster coat skirts on sides
+          px(20, 34 + bob, 4, 11, '#1e3a5f'); px(20, 43 + bob, 4, 2, '#eab308');
+          px(40, 34 + bob, 4, 11, '#1e3a5f'); px(40, 43 + bob, 4, 2, '#eab308');
+
+          // Torso: royal-blue frontier vest over cream shirt
+          px(21, 22 + bob, 22, 14, '#1e3a5f');
+          px(22, 23 + bob, 5, 11, '#294d7d');
+          px(37, 23 + bob, 5, 11, '#294d7d');
+          px(27, 22 + bob, 10, 12, '#f3ead8');
+          pxHi(56, (23 + bob) * 2, 6, 18, '#fffaf0');
+          // Diagonal strap & brass belt buckle
+          px(23, 24 + bob, 18, 3, '#78350f');
+          px(30, 24 + bob, 4, 3, '#facc15');
+          px(22, 34 + bob, 20, 3, '#6b3416');
+          px(29, 34 + bob, 6, 3, '#facc15');
+
+          // Left & right arms swinging
+          px(16, 25 + bob + lArmY, 5, 8, '#294d7d'); px(17, 32 + bob + lArmY, 4, 4, '#f4c7a1');
+          px(43, 25 + bob + rArmY, 5, 8, '#294d7d'); px(43, 32 + bob + rArmY, 4, 4, '#f4c7a1');
+
+          // Crimson frontier scarf collar
+          px(22, 19 + bob, 20, 3, '#dc2626');
+          px(24, 20 + bob, 16, 2, '#ef4444');
+          pxHi(46, (19 + bob) * 2, 32, 1, '#fca5a5');
+
+          // Face, auburn bangs & expressive eyes
+          px(24, 11 + bob, 16, 8, '#f4c7a1');
+          px(24, 17 + bob, 16, 2, '#e2b28b');
+          if (isBlink) {
+            px(26, 15 + bob, 3, 1, '#1e1b4b');
+            px(35, 15 + bob, 3, 1, '#1e1b4b');
+          } else {
+            px(26, 14 + bob, 3, 2, '#1e1b4b'); px(27, 14 + bob, 1, 1, '#ffffff');
+            px(35, 14 + bob, 3, 2, '#1e1b4b'); px(36, 14 + bob, 1, 1, '#ffffff');
+          }
+          // Hair bangs framing cheeks
+          px(23, 10 + bob, 18, 3, '#d97724');
+          px(23, 11 + bob, 3, 5, '#c2591b');
+          px(38, 11 + bob, 3, 5, '#c2591b');
+          px(29, 10 + bob, 6, 4, '#c2591b');
+        }
+
+        // Front relief elements (hat brim/crown + scarf knot + belt buckle)
+        px(29, 34 + bob, 6, 3, '#facc15');
+        px(22, 19 + bob, 20, 3, '#dc2626');
+        px(24, 20 + bob, 16, 2, '#ef4444');
+        px(16, 6 + bob, 32, 5, '#140b0e');
+        px(22, 3 + bob, 20, 5, '#140b0e');
+        px(17, 7 + bob, 30, 3, '#633018');
+        px(19, 7 + bob, 26, 1, '#8c4826');
+        pxHi(36, (7 + bob) * 2, 54, 1, '#b5663b');
+        px(23, 4 + bob, 18, 4, '#4a2210');
+        pxHi(48, (4 + bob) * 2, 32, 1, '#75391d');
+        px(23, 6 + bob, 18, 2, '#dc2626');
+        px(30, 6 + bob, 4, 2, '#facc15');
+      }, false);
+    }
+
+    // 4-Directional Wild ARMs 2 Back Sprites (facing away from camera: BACK_IDLE0..1, BACK_WALK0..3)
+    function makeHeroBackSprite(pose, reliefOnly = false) {
+      return makeTex(128, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        const isWalk = pose.startsWith('BACK_WALK');
+        const wIdx = isWalk ? (parseInt(pose.slice(9), 10) || 0) : 0;
+        const isIdle1 = pose === 'BACK_IDLE1';
+        const bob = (isIdle1 || (isWalk && (wIdx === 1 || wIdx === 3))) ? 1 : 0;
+        const lLift = isWalk ? (wIdx === 0 ? -3 : (wIdx === 2 ? 1 : 0)) : 0;
+        const rLift = isWalk ? (wIdx === 2 ? -3 : (wIdx === 0 ? 1 : 0)) : 0;
+        const coatSway = isWalk ? (wIdx === 0 ? -1 : (wIdx === 2 ? 1 : 0)) : 0;
+        const lArmY = isWalk ? (wIdx === 0 ? -2 : (wIdx === 2 ? 2 : 0)) : 0;
+        const rArmY = isWalk ? (wIdx === 2 ? -2 : (wIdx === 0 ? 2 : 0)) : 0;
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+        const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+        if (!reliefOnly) {
+          // Outline silhouette
+          px(21, 50 + lLift, 9, 12, '#140b0e');
+          px(34, 50 + rLift, 9, 12, '#140b0e');
+          px(21 + coatSway, 35 + bob, 22, 16, '#140b0e');
+          px(19, 21 + bob, 26, 20, '#140b0e');
+          px(15, 24 + bob + lArmY, 7, 13, '#140b0e');
+          px(42, 24 + bob + rArmY, 7, 13, '#140b0e');
+          px(22, 10 + bob, 20, 12, '#140b0e');
+          px(16, 6 + bob, 32, 6, '#140b0e');
+          px(22, 3 + bob, 20, 5, '#140b0e');
+
+          // Boots seen from behind
+          px(22, 51 + lLift, 7, 10, '#4a2311'); px(23, 51 + lLift, 3, 7, '#6b341a'); px(22, 59 + lLift, 7, 2, '#2a140a');
+          px(35, 51 + rLift, 7, 10, '#4a2311'); px(36, 51 + rLift, 3, 7, '#6b341a'); px(35, 59 + rLift, 7, 2, '#2a140a');
+
+          // Trousers
+          px(23, 44, 7, 8 + Math.min(0, lLift), '#1c2638');
+          px(34, 44, 7, 8 + Math.min(0, rLift), '#1c2638');
+
+          // Arms
+          px(16, 25 + bob + lArmY, 5, 8, '#294d7d'); px(17, 32 + bob + lArmY, 4, 4, '#d49a73');
+          px(43, 25 + bob + rArmY, 5, 8, '#294d7d'); px(43, 32 + bob + rArmY, 4, 4, '#d49a73');
+
+          // Full Filgaia royal-blue duster coat back + gold hem trim + center vent
+          px(20, 22 + bob, 24, 15, '#1e3a5f');
+          px(22, 23 + bob, 9, 13, '#294d7d');
+          px(33, 23 + bob, 9, 13, '#244570');
+          px(21 + coatSway, 35 + bob, 22, 11, '#1e3a5f');
+          px(23 + coatSway, 35 + bob, 8, 9, '#294d7d');
+          px(31 + coatSway, 37 + bob, 2, 9, '#122238'); // Coat back vent
+          px(21 + coatSway, 44 + bob, 22, 2, '#eab308');
+          pxHi((21 + coatSway) * 2, (44 + bob) * 2, 44, 1, '#fef08a');
+          // Leather belt & diagonal shoulder strap across back
+          px(21, 34 + bob, 22, 3, '#6b3416');
+          px(22, 23 + bob, 4, 3, '#78350f'); px(26, 26 + bob, 4, 3, '#78350f');
+          px(30, 29 + bob, 4, 3, '#78350f'); px(34, 32 + bob, 5, 3, '#78350f');
+          // Auburn hair nape
+          px(24, 11 + bob, 16, 9, '#c2591b');
+          px(26, 11 + bob, 12, 6, '#d97724');
+          px(25, 16 + bob, 14, 3, '#9a4012');
+        }
+
+        // Relief elements on back: crimson scarf knot + cowboy hat crown/brim
+        px(22, 19 + bob, 20, 3, '#dc2626');
+        px(28, 20 + bob, 8, 4, '#b91c1c');
+        px(29, 20 + bob, 6, 2, '#ef4444');
+        px(16, 6 + bob, 32, 5, '#140b0e');
+        px(22, 3 + bob, 20, 5, '#140b0e');
+        px(17, 7 + bob, 30, 3, '#5c2c16');
+        px(19, 7 + bob, 26, 1, '#854222');
+        pxHi(36, (7 + bob) * 2, 54, 1, '#a15832');
+        px(23, 4 + bob, 18, 4, '#4a2210');
+        pxHi(48, (4 + bob) * 2, 32, 1, '#6e351a');
+        px(23, 6 + bob, 18, 2, '#dc2626');
+      }, false);
+    }
+
+    // Back-holstered equipped rod overlays (128x128 matching hero quad):
+    // view === 'BACK' draws full diagonal rod strapped across back;
+    // view === 'SIDE' draws upper rod tip & lower handle peeking cleanly behind shoulder (never crossing face!)
+    function makeBackRodOverlay(rodId, view = 'BACK') {
+      const pal = {
+        bamboo: { dark: '#5c3309', mid: '#c28836', hi: '#f6d27a', grip: '#4a2511', accent: '#eab308', glow: null },
+        filgaia: { dark: '#162944', mid: '#3b82c4', hi: '#93c5fd', grip: '#5c2c16', accent: '#facc15', glow: null },
+        steam: { dark: '#3b1506', mid: '#b45309', hi: '#fb923c', grip: '#27272a', accent: '#f59e0b', glow: '#fde047' },
+        rune: { dark: '#1c1917', mid: '#44403c', hi: '#a8a29e', grip: '#292524', accent: '#facc15', glow: '#22f7e0' }
+      }[rodId] || { dark: '#5c3309', mid: '#c28836', hi: '#f6d27a', grip: '#4a2511', accent: '#eab308', glow: null };
+
+      return makeTex(128, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+
+        const drawSeg = (x0, y0, x1, y1, steps, thick, colOutline, colMain, colHi) => {
+          for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            const x = Math.round(x0 + (x1 - x0) * u);
+            const y = Math.round(y0 + (y1 - y0) * u);
+            px(x - 1, y - 1, thick + 2, thick + 2, colOutline);
+          }
+          for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            const x = Math.round(x0 + (x1 - x0) * u);
+            const y = Math.round(y0 + (y1 - y0) * u);
+            px(x, y, thick, thick, colMain);
+            px(x, y, 1, 1, colHi);
+          }
+        };
+
+        if (view === 'BACK') {
+          // Full diagonal rod strapped across back from lower-left hip (18, 43) up past right shoulder (48, 4)
+          drawSeg(18, 43, 25, 34, 9, 3, '#140b0e', pal.grip, pal.accent);
+          drawSeg(25, 34, 48, 4, 26, 2, '#140b0e', pal.mid, pal.hi);
+          // Ferrule rings & reel housing
+          px(24, 33, 4, 4, '#140b0e'); px(25, 34, 2, 2, pal.accent);
+          px(33, 22, 3, 3, pal.accent);
+          px(41, 12, 3, 3, pal.accent);
+          if (pal.glow) {
+            px(46, 2, 6, 6, '#140b0e');
+            px(47, 3, 4, 4, pal.glow);
+            px(48, 4, 2, 2, '#ffffff');
+          } else {
+            px(47, 3, 3, 3, pal.hi);
+          }
+        } else {
+          // SIDE / FRONT behind-body silhouette: upper rod tip rising behind back shoulder + handle peeking at lower back
+          drawSeg(39, 17, 50, 3, 14, 2, '#140b0e', pal.mid, pal.hi);
+          drawSeg(26, 37, 20, 44, 7, 3, '#140b0e', pal.grip, pal.accent);
+          px(44, 10, 3, 3, pal.accent);
+          if (pal.glow) {
+            px(48, 1, 6, 6, '#140b0e');
+            px(49, 2, 4, 4, pal.glow);
+            px(50, 3, 2, 2, '#ffffff');
+          } else {
+            px(49, 2, 3, 3, pal.hi);
+          }
+        }
+      }, false);
+    }
+
+    // 3-frame flowing pixel-art crimson scarf tail (64x32, left edge attaches cleanly to neck/collar)
+    function makeScarfTailTex(frame = 0) {
+      return makeTex(64, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+        const ph = (frame / 3) * Math.PI * 2;
+        // Draw wavy ribbon from x=0 (collar) to x=60 (fluttering notched tips)
+        for (let x = 0; x < 58; x += 2) {
+          const u = x / 58;
+          const wave = Math.sin(u * 4.8 - ph) * (2.5 + u * 5.2);
+          const cy = Math.round(30 + wave + u * 3.0);
+          const thick = Math.max(4, Math.round(11 - u * 4.5));
+          px(x, cy - Math.floor(thick / 2) - 2, 4, thick + 4, '#140b0e');
+        }
+        for (let x = 0; x < 56; x += 2) {
+          const u = x / 56;
+          const wave = Math.sin(u * 4.8 - ph) * (2.5 + u * 5.2);
+          const cy = Math.round(30 + wave + u * 3.0);
+          const thick = Math.max(4, Math.round(11 - u * 4.5));
+          const col = u > 0.65 ? '#991b1b' : (u > 0.30 ? '#b91c1c' : '#dc2626');
+          px(x, cy - Math.floor(thick / 2), 4, thick, col);
+          px(x, cy - Math.floor(thick / 2), 4, Math.max(2, Math.floor(thick * 0.36)), '#ef4444');
+          if (u < 0.72) px(x, cy - Math.floor(thick / 2), 2, 1, '#fca5a5');
+        }
+        // Secondary fluttering lower ribbon split near tip
+        for (let x = 22; x < 50; x += 2) {
+          const u = (x - 22) / 28;
+          const wave = Math.sin(u * 4.2 - ph + 1.2) * (2.0 + u * 3.5);
+          const cy = Math.round(37 + wave + u * 4.0);
+          px(x, cy - 3, 4, 7, '#140b0e');
+        }
+        for (let x = 22; x < 48; x += 2) {
+          const u = (x - 22) / 26;
+          const wave = Math.sin(u * 4.2 - ph + 1.2) * (2.0 + u * 3.5);
+          const cy = Math.round(37 + wave + u * 4.0);
+          px(x, cy - 1, 4, 3, '#991b1b');
+          px(x, cy - 1, 4, 1, '#dc2626');
+        }
       }, false);
     }
 
@@ -1796,11 +2093,16 @@ window.WildApp = window.WildApp || {};
 
     const heroCharge1 = makeHeroSprite('CHARGE1');
     const heroPull0 = makeHeroSprite('PULL0');
+    const heroReel0 = makeHeroSprite('REEL0');
+    const heroReel1 = makeHeroSprite('REEL1');
+    const heroReel2 = makeHeroSprite('REEL2');
+    const heroReactMiss = makeHeroSprite('REACT_MISS');
     const heroShowcaseSmall = makeHeroSprite('SHOWCASE_SMALL');
     const heroShowcaseMedium = makeHeroSprite('SHOWCASE_MEDIUM');
     const heroShowcaseGiant = makeHeroSprite('SHOWCASE_GIANT');
     const reliefCharge1 = makeHeroReliefSprite('CHARGE1');
     const reliefPull0 = makeHeroReliefSprite('PULL0');
+    const reliefReel0 = makeHeroReliefSprite('REEL0');
     const reliefShowcaseSmall = makeHeroReliefSprite('SHOWCASE_SMALL');
     const heroRelief = {
       IDLE0: makeHeroReliefSprite('IDLE0'),
@@ -1810,6 +2112,19 @@ window.WildApp = window.WildApp || {};
       WALK1: makeHeroReliefSprite('WALK1'),
       WALK2: makeHeroReliefSprite('WALK2'),
       WALK3: makeHeroReliefSprite('WALK3'),
+      FRONT_IDLE0: makeHeroFrontSprite('FRONT_IDLE0', true),
+      FRONT_IDLE1: makeHeroFrontSprite('FRONT_IDLE1', true),
+      FRONT_IDLE2: makeHeroFrontSprite('FRONT_IDLE2', true),
+      FRONT_WALK0: makeHeroFrontSprite('FRONT_WALK0', true),
+      FRONT_WALK1: makeHeroFrontSprite('FRONT_WALK1', true),
+      FRONT_WALK2: makeHeroFrontSprite('FRONT_WALK2', true),
+      FRONT_WALK3: makeHeroFrontSprite('FRONT_WALK3', true),
+      BACK_IDLE0: makeHeroBackSprite('BACK_IDLE0', true),
+      BACK_IDLE1: makeHeroBackSprite('BACK_IDLE1', true),
+      BACK_WALK0: makeHeroBackSprite('BACK_WALK0', true),
+      BACK_WALK1: makeHeroBackSprite('BACK_WALK1', true),
+      BACK_WALK2: makeHeroBackSprite('BACK_WALK2', true),
+      BACK_WALK3: makeHeroBackSprite('BACK_WALK3', true),
       AIM: makeHeroReliefSprite('AIM'),
       CHARGE0: makeHeroReliefSprite('CHARGE0'),
       CHARGE1: reliefCharge1,
@@ -1818,15 +2133,34 @@ window.WildApp = window.WildApp || {};
       STRIKE: makeHeroReliefSprite('STRIKE'),
       TWITCH_L: makeHeroReliefSprite('TWITCH_L'),
       TWITCH_R: makeHeroReliefSprite('TWITCH_R'),
-      REEL: makeHeroReliefSprite('REEL'),
+      REEL: reliefReel0,
+      REEL0: reliefReel0,
+      REEL1: makeHeroReliefSprite('REEL1'),
+      REEL2: makeHeroReliefSprite('REEL2'),
       PULL0: reliefPull0,
       PULL1: makeHeroReliefSprite('PULL1'),
       PULL: reliefPull0,
+      REACT_MISS: makeHeroReliefSprite('REACT_MISS'),
       SHOWCASE: reliefShowcaseSmall,
       SHOWCASE_SMALL: reliefShowcaseSmall,
       SHOWCASE_MEDIUM: makeHeroReliefSprite('SHOWCASE_MEDIUM'),
       SHOWCASE_GIANT: makeHeroReliefSprite('SHOWCASE_GIANT')
     };
+    const backRodBack = {
+      bamboo: makeBackRodOverlay('bamboo', 'BACK'),
+      filgaia: makeBackRodOverlay('filgaia', 'BACK'),
+      steam: makeBackRodOverlay('steam', 'BACK'),
+      rune: makeBackRodOverlay('rune', 'BACK')
+    };
+    const backRodSide = {
+      bamboo: makeBackRodOverlay('bamboo', 'SIDE'),
+      filgaia: makeBackRodOverlay('filgaia', 'SIDE'),
+      steam: makeBackRodOverlay('steam', 'SIDE'),
+      rune: makeBackRodOverlay('rune', 'SIDE')
+    };
+    const scarfTail0 = makeScarfTailTex(0);
+    const scarfTail1 = makeScarfTailTex(1);
+    const scarfTail2 = makeScarfTailTex(2);
     function makeCartographerSprite(frame) {
       return makeTex(128, (g, s) => {
         g.clearRect(0, 0, s, s);
@@ -1950,6 +2284,19 @@ window.WildApp = window.WildApp || {};
       heroWalk1: makeHeroSprite('WALK1'),
       heroWalk2: makeHeroSprite('WALK2'),
       heroWalk3: makeHeroSprite('WALK3'),
+      heroFrontIdle0: makeHeroFrontSprite('FRONT_IDLE0', false),
+      heroFrontIdle1: makeHeroFrontSprite('FRONT_IDLE1', false),
+      heroFrontIdle2: makeHeroFrontSprite('FRONT_IDLE2', false),
+      heroFrontWalk0: makeHeroFrontSprite('FRONT_WALK0', false),
+      heroFrontWalk1: makeHeroFrontSprite('FRONT_WALK1', false),
+      heroFrontWalk2: makeHeroFrontSprite('FRONT_WALK2', false),
+      heroFrontWalk3: makeHeroFrontSprite('FRONT_WALK3', false),
+      heroBackIdle0: makeHeroBackSprite('BACK_IDLE0', false),
+      heroBackIdle1: makeHeroBackSprite('BACK_IDLE1', false),
+      heroBackWalk0: makeHeroBackSprite('BACK_WALK0', false),
+      heroBackWalk1: makeHeroBackSprite('BACK_WALK1', false),
+      heroBackWalk2: makeHeroBackSprite('BACK_WALK2', false),
+      heroBackWalk3: makeHeroBackSprite('BACK_WALK3', false),
       heroAim: makeHeroSprite('AIM'),
       heroCharge0: makeHeroSprite('CHARGE0'),
       heroCharge1,
@@ -1958,15 +2305,24 @@ window.WildApp = window.WildApp || {};
       heroStrike: makeHeroSprite('STRIKE'),
       heroTwitchL: makeHeroSprite('TWITCH_L'),
       heroTwitchR: makeHeroSprite('TWITCH_R'),
-      heroReel: makeHeroSprite('REEL'),
+      heroReel: heroReel0,
+      heroReel0,
+      heroReel1,
+      heroReel2,
       heroPull0,
       heroPull1: makeHeroSprite('PULL1'),
       heroPull: heroPull0,
+      heroReactMiss,
       heroShowcase: heroShowcaseSmall,
       heroShowcaseSmall,
       heroShowcaseMedium,
       heroShowcaseGiant,
       heroRelief,
+      backRodBack,
+      backRodSide,
+      scarfTail0,
+      scarfTail1,
+      scarfTail2,
       cartographer0: makeCartographerSprite(0),
       cartographer1: makeCartographerSprite(1),
       rods,
