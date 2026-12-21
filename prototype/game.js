@@ -168,7 +168,6 @@ window.WildApp = window.WildApp || {};
     aimZoneState: { lastText: '', timer: 0 },
     techPop: { tex: null, x: 0, y: 0, z: 0, timer: 0, maxTimer: 0.9, tint: [1, 1, 1] },
     techFloatingTexts: [],
-    hitstopTimer: 0,
     fpAimKind: 'off',
     particles: [],
     fireflies: Array.from({ length: 14 }, (_, i) => ({
@@ -450,11 +449,21 @@ window.WildApp = window.WildApp || {};
       s.rot += s.spin * dt;
     }
     game.waterSigns = game.waterSigns.filter(s => s.life > 0);
-    if (game.titleScreen) return;
+    if (game.titleScreen || isOctopusArena()) return;
     game.waterSignT -= dt;
     if (game.waterSignT <= 0) {
       game.waterSignT = 1.8 + Math.random() * 0.8;
-      if (!isSanctuary()) {
+      if (isCelestialGrotto()) {
+        const sh = MICRO_HABITATS.celestial_grotto.SHALLOWS.rect;
+        spawnWaterSign(sh.minX + Math.random() * (sh.maxX - sh.minX), sh.minZ + Math.random() * (sh.maxZ - sh.minZ), 'prism', { tint: [0.42, 0.96, 1.0], sz: 0.36, life: 1.05, alpha: 0.88 });
+        const angW = Math.random() * Math.PI * 2;
+        const radW = 4.2 + Math.random() * 3.0;
+        game.extraRings.push({
+          x: GROTTO_WHIRLPOOL_POS.x + Math.cos(angW) * radW,
+          z: GROTTO_WHIRLPOOL_POS.z + Math.sin(angW) * radW,
+          life: 0.95, decay: 0.65, scale: 1.25, alpha: 0.48, tint: [0.42, 0.92, 1.0]
+        });
+      } else if (isCanyon()) {
         if (game.order && game.order.id === 'c8_vidralume' && !game.order.done) {
           const px = -6.8 + Math.random() * 4.0;
           const pz = -6.2 + Math.random() * 3.8;
@@ -476,7 +485,7 @@ window.WildApp = window.WildApp || {};
           const az = ab.minZ + Math.random() * (ab.maxZ - ab.minZ);
           game.extraRings.push({ x: ax, z: az, life: 0.92, decay: 0.65, scale: 1.25, alpha: 0.44, tint: [0.45, 0.78, 0.95] });
         }
-      } else {
+      } else if (isSanctuary()) {
         if (game.order && game.order.id === 'c8_vidralume' && !game.order.done) {
           const ar = MICRO_HABITATS.sanctuary.SHALLOWS.rect;
           spawnWaterSign(ar.minX + Math.random() * (ar.maxX - ar.minX), ar.minZ + Math.random() * (ar.maxZ - ar.minZ), 'prism', { tint: [0.68, 0.90, 1.0], sz: 0.40, life: 1.0, alpha: 0.92 });
@@ -2585,7 +2594,12 @@ window.WildApp = window.WildApp || {};
         if (idx >= 0) game.fishes.splice(idx, 1);
       }
       let sx, sz;
-      if (isSanctuary()) {
+      if (isCelestialGrotto()) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 4.6 + Math.random() * 1.8;
+        const clL = clampToRiver(GROTTO_WHIRLPOOL_POS.x + Math.cos(ang) * rad, GROTTO_WHIRLPOOL_POS.z + Math.sin(ang) * rad);
+        sx = clL.x; sz = clL.z;
+      } else if (isSanctuary()) {
         const ang = Math.random() * Math.PI * 2;
         const rad = 4.9 + Math.random() * 2.1;
         const clL = clampToRiver(BELL_TOWER_POS.x + Math.cos(ang) * rad, BELL_TOWER_POS.z + Math.sin(ang) * rad);
@@ -2614,11 +2628,13 @@ window.WildApp = window.WildApp || {};
         if (isSanctuary()) Audio.playSunkenBellToll(130.81, 2.8, 0.095);
         else Audio.playLegendaryStir();
       }
-      const legBanner = sp.id === 'soberano_sino_afogado'
-        ? (isSanctuary() ? '🔔 O Sino Afogado ressoa sob as águas! O Soberano despertou!' : '🔔 Um som grave de sino ecoa do Abismo das Ruínas...')
-        : (sp.zone === 'golem_pool'
-          ? '🌊 As águas sob o Golem agitam-se profundamente...'
-          : '🌊 Uma sombra ancestral surgiu no Abismo das Ruínas...');
+      const legBanner = isCelestialGrotto()
+        ? '🌀 Uma sombra cristalina orbita o Redemoinho da Gruta Celestial...'
+        : (sp.id === 'soberano_sino_afogado'
+          ? (isSanctuary() ? '🔔 O Sino Afogado ressoa sob as águas! O Soberano despertou!' : '🔔 Um som grave de sino ecoa do Abismo das Ruínas...')
+          : (sp.zone === 'golem_pool'
+            ? '🌊 As águas sob o Golem agitam-se profundamente...'
+            : '🌊 Uma sombra ancestral surgiu no Abismo das Ruínas...'));
       showBanner(legBanner, 2.2);
     }
   }
@@ -2630,7 +2646,7 @@ window.WildApp = window.WildApp || {};
     if (!hs.active) {
       if (hs.timer <= 0) {
         hs.active = true;
-        if (isSanctuary()) {
+        if (isSanctuary() || isCelestialGrotto()) {
           const ptH = pickSpawnPoint(false);
           hs.x = ptH.x; hs.z = ptH.z;
         } else {
@@ -3026,7 +3042,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function spawnWildlife(kind = 'wolf') {
-    if (isSanctuary()) return null;
+    if (!isCanyon()) return null;
     if (kind === 'wolf') {
       const fromNorth = Math.random() < 0.6;
       const dir = Math.random() < 0.5 ? 1 : -1;
@@ -3074,7 +3090,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function spawnFlyingGolem() {
-    if (isSanctuary()) return false;
+    if (!isCanyon()) return false;
     const fg = game.flyingGolem;
     fg.active = true;
     fg.dir = Math.random() < 0.5 ? 1 : -1;
@@ -3090,7 +3106,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function updateWildlife(dt, t) {
-    if (isSanctuary()) return;
+    if (!isCanyon()) return;
     // Keep 2 frontier hawks circling lazily over the canyon
     const hawkCount = game.wildlife.filter(w => w.kind === 'hawk').length;
     if (hawkCount < 2) spawnWildlife('hawk');
@@ -3324,7 +3340,7 @@ window.WildApp = window.WildApp || {};
 
     // Ark reactive animations (greet, cheer, shoulder steam valve puffs + hiss SFX — Canyon only)
     const ra = game.robotAnim;
-    if (!isSanctuary()) {
+    if (isCanyon()) {
       const distRobot = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
       if (!isModalOpen()) {
         if (distRobot < 3.4 && !ra.wasNear) {
@@ -3356,7 +3372,7 @@ window.WildApp = window.WildApp || {};
     }
 
     // Fast active fish replenishment when below NORMAL_FISH_CAP
-    if (!isModalOpen() && game.state !== 'FIGHTING' && game.state !== 'SHOWCASE') {
+    if (!isModalOpen() && !isOctopusArena() && game.state !== 'FIGHTING' && game.state !== 'SHOWCASE') {
       const normalCnt = game.fishes.filter(f => !f.isLegendary).length;
       if (normalCnt < NORMAL_FISH_CAP) {
         game.respawnTimer -= dt;
@@ -3370,7 +3386,7 @@ window.WildApp = window.WildApp || {};
     }
 
     // Campfire embers (Canyon only; fire sound handled continuously by spatial ambience)
-    if (!isSanctuary()) {
+    if (isCanyon()) {
       game.emberTimer -= dt;
       if (game.emberTimer <= 0) {
         game.emberTimer = 0.22 + Math.random() * 0.18;
@@ -3693,7 +3709,7 @@ window.WildApp = window.WildApp || {};
         if (f.x < zone.minX) { f.x = zone.minX; f.dir = 1; }
         if (f.z > zone.maxZ) f.z = zone.maxZ;
         if (f.z < zone.minZ) f.z = zone.minZ;
-        if (!isSanctuary() && !f.isLegendary && isCanyonGolemBlocked(f.x, f.z, 0.1)) {
+        if (isCanyon() && !f.isLegendary && isCanyonGolemBlocked(f.x, f.z, 0.1)) {
           f.z = Math.max(f.z, LEGEND_ZONES.golem_pool.maxZ + 0.2);
           f.dir = -f.dir;
         }
@@ -4666,11 +4682,11 @@ window.WildApp = window.WildApp || {};
           game.camRestoreTimer = 1.1;
         }
       }
-      if (!isSanctuary() && boatStNow >= 7) {
+      if (isCanyon() && boatStNow >= 7) {
         const rpm = sf.revTimer > 0 ? 22.0 : (boatStNow >= 10 ? 11.5 : 3.2);
         sf.rotorAngle = (sf.rotorAngle + dt * rpm) % (Math.PI * 2);
       }
-      if (!isSanctuary() && (sf.revTimer > 0 || sf.popTimer > 0 || boatStNow >= 10)) {
+      if (isCanyon() && (sf.revTimer > 0 || sf.popTimer > 0 || boatStNow >= 10)) {
         sf.sparkTimer = (sf.sparkTimer || 0) - dt;
         const interval = sf.revTimer > 0 ? 0.055 : (sf.popTimer > 0 ? 0.08 : 0.16);
         if (sf.sparkTimer <= 0) {
@@ -4709,7 +4725,7 @@ window.WildApp = window.WildApp || {};
       const k = 1 - Math.exp(-3.4 * dt);
       if (fpMode) {
         const eyeX = game.player.x, eyeY = game.player.y + 1.38, eyeZ = game.player.z;
-        if (sf.active && !isSanctuary()) {
+        if (sf.active && isCanyon()) {
           const dx = SHIPYARD_POS.x - eyeX, dy = (SHIPYARD_POS.y + 0.72) - eyeY, dz = SHIPYARD_POS.z - eyeZ;
           fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k);
           fpPitch += (Math.atan2(dy, Math.hypot(dx, dz) || 1) - fpPitch) * k;
@@ -4734,7 +4750,7 @@ window.WildApp = window.WildApp || {};
         camYaw = lerpAngle(camYaw, 0.0, k);
         camPitch += (0.34 - camPitch) * k;
         camDist += (14.6 - camDist) * k;
-      } else if (sf.active && !isSanctuary()) {
+      } else if (sf.active && isCanyon()) {
         camTarget[0] += ((SHIPYARD_POS.x + 0.25) - camTarget[0]) * k;
         camTarget[1] += ((SHIPYARD_POS.y + 0.72) - camTarget[1]) * k;
         camTarget[2] += ((SHIPYARD_POS.z + 0.05) - camTarget[2]) * k;
@@ -5768,7 +5784,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (phaseNow !== 'NIGHT' && !isSanctuary()) {
+    if (phaseNow !== 'NIGHT' && isCanyon()) {
       game.birds.forEach(b => {
         const bx = -2.2 + Math.cos(b.angle) * b.r, bz = -5.5 + Math.sin(b.angle) * b.r;
         const flap = 0.6 + 0.4 * Math.abs(Math.sin(t * 7 + b.angle));
@@ -5783,7 +5799,7 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.lureQuad, bfTex, M.mul(M.tr(bfx, bfy, bfz), M.mul(M.ry(Math.atan2(ex - bfx, ez - bfz)), M.sc(0.78, 0.78, 1))), 1, 1, 0, [0, 0], bfTint);
       });
     }
-    if ((phaseNow === 'NIGHT' || phaseNow === 'DUSK') && !isSanctuary()) {
+    if ((phaseNow === 'NIGHT' || phaseNow === 'DUSK') && isCanyon()) {
       game.fireflies.forEach((ff, ffi) => {
         if (phaseNow === 'DUSK' && ffi % 2 !== 0) return;
         const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
@@ -5820,7 +5836,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (!isSanctuary() && !isOctopusArena() && game.birdThief.state !== 'IDLE') {
+    if (isCanyon() && game.birdThief.state !== 'IDLE') {
       const bt = game.birdThief;
       const flapB = 0.45 + 0.55 * Math.abs(Math.sin(t * (bt.state === 'SWOOPING' ? 14 : 18)));
       const bYaw = Math.atan2(ex - bt.x, ez - bt.z);
@@ -5834,7 +5850,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (!isSanctuary() && !isOctopusArena()) {
+    if (isCanyon()) {
       game.wildlife.forEach(w => {
         const wYaw = Math.atan2(ex - w.x, ez - w.z);
         const frameIdx = Math.floor(w.phase) % 2;
@@ -6448,9 +6464,9 @@ window.WildApp = window.WildApp || {};
           }
         }
       }
-      const nearLever = !isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.aim.x - LEVER_POS.x, game.aim.z - LEVER_POS.z) < 1.25;
+      const nearLever = isCanyon() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.aim.x - LEVER_POS.x, game.aim.z - LEVER_POS.z) < 1.25;
       const nearBellChime = isSanctuary() && Math.hypot(game.aim.x - BELL_CHIME_POS.x, game.aim.z - BELL_CHIME_POS.z) < 1.75;
-      const nearPlank = !game.aim.outOfRange && Boolean(getFloatingPlankAt(game.aim.x, game.aim.z));
+      const nearPlank = isCanyon() && !game.aim.outOfRange && Boolean(getFloatingPlankAt(game.aim.x, game.aim.z));
       const nearEcho = !game.aim.outOfRange && Boolean(getEchoAt(game.aim.x, game.aim.z));
       let tint = game.aim.outOfRange
         ? [1.0, 0.24, 0.28]
@@ -6480,7 +6496,7 @@ window.WildApp = window.WildApp || {};
     }
 
     // Tábuas flutuantes: anéis dourados sutis para fácil localização a partir do píer
-    if (!isSanctuary() && !isOctopusArena() && !game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
+    if (isCanyon() && !game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
       game.floatingPlanks.forEach((p, pi) => {
         const pSc = 0.95 + Math.sin(t * 3.4 + pi) * 0.10;
         drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(p.x, 0.062, p.z), M.mul(M.rx(-Math.PI / 2), M.sc(pSc, pSc, 1))), 0.62, 0, 0, [0, 0], [1.0, 0.78, 0.28]);
@@ -6488,7 +6504,7 @@ window.WildApp = window.WildApp || {};
       });
     }
 
-    // Marcadores luminosos das Passagens Náuticas (Área 1.0 <-> Área 1.1)
+    // Marcadores luminosos das Passagens Náuticas (Área 1.0 <-> Área 1.1) e da Gruta Celestial (2.0)
     if (isCanyon() && game.woodBoatRepaired) {
       const pSc = 1.95 + Math.sin(t * 2.8) * 0.14;
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(CANYON_SOUTH_PASSAGE.x, 0.064, CANYON_SOUTH_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.55), M.sc(pSc, pSc, 1)))), 0.52, 0, 0, [0, 0], [0.28, 0.96, 1.0]);
@@ -6497,14 +6513,27 @@ window.WildApp = window.WildApp || {};
       const rSc = 2.05 + Math.sin(t * 2.8) * 0.14;
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(SANCTUARY_RETURN_PASSAGE.x, 0.064, SANCTUARY_RETURN_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 0.55), M.sc(rSc, rSc, 1)))), 0.56, 0, 0, [0, 0], [1.0, 0.82, 0.32]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, SANCTUARY_RETURN_PASSAGE.x, 0.44, SANCTUARY_RETURN_PASSAGE.z, 2.5, 1.7, 0.26 + 0.08 * Math.sin(t * 3.5), [1.0, 0.84, 0.36]);
+    } else if (isCelestialGrotto()) {
+      const dSc = 1.65 + Math.sin(t * 2.6) * 0.12;
+      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(GROTTO_DOCK_POS.x, 0.068, GROTTO_DOCK_POS.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.5), M.sc(dSc, dSc, 1)))), 0.48, 0, 0, [0, 0], [1.0, 0.84, 0.34]);
+      if (!game.grottoFactoryPowered) {
+        const lSc = 1.15 + Math.sin(t * 4.0) * 0.12;
+        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(GROTTO_FACTORY_LEVER_POS.x, 0.072, GROTTO_FACTORY_LEVER_POS.z), M.mul(M.rx(-Math.PI / 2), M.sc(lSc, lSc, 1))), 0.65, 0, 0, [0, 0], [1.0, 0.72, 0.22]);
+      }
+      const cgRings = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
+      GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
+        if (cgRings.includes(gi)) return;
+        const cSc = 1.05 + Math.sin(t * 3.6 + gi) * 0.12;
+        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(gs[0], 0.070, gs[2]), M.mul(M.rx(-Math.PI / 2), M.sc(cSc, cSc, 1))), 0.62, 0, 0, [0, 0], [0.35, 0.96, 1.0]);
+      });
     }
 
-    if (game.hotspot.active) {
+    if (!isOctopusArena() && game.hotspot.active) {
       const hsSc = 1.0 + Math.sin(t * 3.8) * 0.10;
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(game.hotspot.x, 0.06, game.hotspot.z), M.mul(M.rx(-Math.PI / 2), M.sc(hsSc, hsSc, 1))), 0.34, 0, 0, [0, 0], [0.65, 0.98, 1.0]);
     }
     // Ecos do Passado na água (anéis dourado-violeta rotativos p/ os 8 fragmentos de pesca)
-    {
+    if (!isOctopusArena()) {
       const echoBoost = getInstalledBoatStage() >= 3 ? 1.24 : 1.0;
       const echoesNow = getActiveWaterEchoes();
       echoesNow.forEach((ec, ei) => {

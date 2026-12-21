@@ -20,7 +20,9 @@ window.WildApp = window.WildApp || {};
     } = Data;
 
     // Cross-module delegates (late-bound via ctx)
+    const isCanyon = () => (ctx.isCanyon ? ctx.isCanyon() : game.biome === 'canyon');
     const isSanctuary = () => ctx.isSanctuary();
+    const isCelestialGrotto = () => (ctx.isCelestialGrotto ? ctx.isCelestialGrotto() : game.biome === 'celestial_grotto');
     const isSailingBoat = () => ctx.isSailingBoat();
     const initGameAudio = () => ctx.Core.initGameAudio();
     const getTimePhase = () => ctx.Core.getTimePhase();
@@ -349,15 +351,27 @@ window.WildApp = window.WildApp || {};
           ? 'celestial_grotto'
           : ((data.biome === 'sunken_bell' && game.woodBoatRepaired) ? 'sunken_bell' : 'canyon');
         if (typeof data.boatX === 'number' && typeof data.boatZ === 'number') {
-          const bb = isSanctuary() ? BIOMES.sunken_bell.boatBounds : BIOMES.canyon.boatBounds;
+          const bb = isCelestialGrotto()
+            ? BIOMES.celestial_grotto.boatBounds
+            : (isSanctuary() ? BIOMES.sunken_bell.boatBounds : BIOMES.canyon.boatBounds);
           game.boat.x = Math.max(bb.minX, Math.min(bb.maxX, data.boatX));
           game.boat.z = Math.max(bb.minZ, Math.min(bb.maxZ, data.boatZ));
         } else {
-          game.boat.x = isSanctuary() ? 8.8 : BOAT_POS.x;
-          game.boat.z = isSanctuary() ? 10.6 : BOAT_POS.z;
+          game.boat.x = isCelestialGrotto() ? 7.4 : (isSanctuary() ? 8.8 : BOAT_POS.x);
+          game.boat.z = isCelestialGrotto() ? 9.4 : (isSanctuary() ? 10.6 : BOAT_POS.z);
         }
         if (typeof data.boatYaw === 'number') game.boat.yaw = data.boatYaw;
-        if (isSanctuary()) {
+        if (isCelestialGrotto()) {
+          game.canyonBoatMode = true;
+          game.player.x = game.boat.x;
+          game.player.y = 0.24;
+          game.player.z = game.boat.z;
+          game.rodEquipped = false;
+          if (game.aim) {
+            game.aim.x = Math.max(-20.5, Math.min(16.5, game.boat.x - 4.2));
+            game.aim.z = Math.max(-16.5, Math.min(14.5, game.boat.z - 3.2));
+          }
+        } else if (isSanctuary()) {
           game.canyonBoatMode = false;
           game.player.x = game.boat.x;
           game.player.y = 0.24;
@@ -742,7 +756,7 @@ window.WildApp = window.WildApp || {};
       return frag;
     }
     function startShipyardFocus(durationSec = 2.6, isFinal = false, revSec = 0) {
-      if (!game.savedCam && !isSanctuary()) {
+      if (!game.savedCam && isCanyon()) {
         saveCamSnapshot();
       }
       game.shipyardFocus.active = true;
@@ -794,7 +808,7 @@ window.WildApp = window.WildApp || {};
       saveProgress();
       updateHUD();
 
-      if (!silentCam && !isSanctuary()) {
+      if (!silentCam && isCanyon()) {
         closeModal();
         startShipyardFocus(isFinal ? 3.6 : 2.3, isFinal, isFinal ? 3.6 : (hitM6 ? 1.8 : 0));
       }
@@ -822,7 +836,7 @@ window.WildApp = window.WildApp || {};
           : `⚡ Ignição-teste do estaleiro (${st}/10)! Faltam ${10 - st} peça(s) para potência total.`,
         2.6
       );
-      if (withCam && !isSanctuary()) {
+      if (withCam && isCanyon()) {
         closeModal();
         startShipyardFocus(isFull ? 3.0 : 2.0, isFull, isFull ? 3.0 : 1.9);
       }
@@ -874,7 +888,7 @@ window.WildApp = window.WildApp || {};
     }
     function isCartographerPresent() {
       const ph = getTimePhase();
-      return !isSanctuary() && (ph === 'NIGHT' || ph === 'DUSK');
+      return isCanyon() && (ph === 'NIGHT' || ph === 'DUSK');
     }
     function syncCampaignOrderProgress(cd = null, silent = false) {
       if (!game.order) return;
