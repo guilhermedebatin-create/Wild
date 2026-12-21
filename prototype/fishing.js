@@ -17,6 +17,7 @@ window.WildApp = window.WildApp || {};
 
     // Cross-module delegates (late-bound via ctx)
     const isSanctuary = () => ctx.isSanctuary();
+    const isCelestialGrotto = () => (ctx.isCelestialGrotto ? ctx.isCelestialGrotto() : game.biome === 'celestial_grotto');
     const isSailingBoat = () => ctx.isSailingBoat();
     const getTimePhase = () => ctx.Core.getTimePhase();
     const getCam = () => ctx.Core.getCam();
@@ -786,6 +787,13 @@ window.WildApp = window.WildApp || {};
           storyMult = 2.5;
         }
       }
+      if (isCelestialGrotto()) {
+        const grottoFocus = {
+          automato_escamado: 3.4, prisma_caverna: 3.2, abyss_lantern: 1.5,
+          rune_eel: 1.5, bronze_nautilus: 1.4, raia_veu_cinzento: 1.35, lucio_vidralume: 1.3
+        };
+        return baseW * (grottoFocus[sp.id] || 0.55) * timeWeatherMult * storyMult;
+      }
       if (!isSanctuary()) return baseW * timeWeatherMult * storyMult;
       const sanctuaryFocus = {
         soberano_sino_afogado: 2.35, coroa_de_ambar: 2.15, raia_veu_cinzento: 2.0,
@@ -799,22 +807,24 @@ window.WildApp = window.WildApp || {};
       return SPECIES.filter(s => {
         if (isLeg) {
           if (s.type !== 'LENDÁRIO') return false;
+          if (isCelestialGrotto()) return s.id === 'ether_leviathan' || !s.golemOnly;
           if (isSanctuary()) return s.id === 'soberano_sino_afogado';
           return (!s.golemOnly || game.golemEvent.phase === 'AWAKENED');
         }
         if (s.type === 'LENDÁRIO') return false;
+        if (s.biomeOnly && s.biomeOnly !== game.biome) return false;
         if (!(s.time === 'BOTH' || (nightNow ? s.time === 'NIGHT' : s.time === 'DAY'))) return false;
-        if (isSanctuary() && (s.id === 'lambari' || s.id === 'sand_trout')) return false;
+        if ((isSanctuary() || isCelestialGrotto()) && (s.id === 'lambari' || s.id === 'sand_trout')) return false;
         return true;
       });
     }
     function pickSpawnPoint(visibleBias = false, sp = null, forceHabId = null) {
-      const biomeKey = isSanctuary() ? 'sanctuary' : 'canyon';
-      const habMap = MICRO_HABITATS[biomeKey];
+      const biomeKey = isCelestialGrotto() ? 'celestial_grotto' : (isSanctuary() ? 'sanctuary' : 'canyon');
+      const habMap = MICRO_HABITATS[biomeKey] || MICRO_HABITATS.canyon;
       const prefHab = forceHabId || (sp ? getSpeciesEcology(sp).hab : 'OPEN');
       const usePref = forceHabId ? true : (Math.random() < (prefHab === 'ABYSS' ? 0.82 : HABITAT_SPAWN_BIAS));
       const chosenHabId = (usePref && habMap[prefHab]) ? prefHab : 'OPEN';
-      const nz = isSanctuary() ? BIOMES.sunken_bell.normalZone : NORMAL_ZONE;
+      const nz = isCelestialGrotto() ? BIOMES.celestial_grotto.normalZone : (isSanctuary() ? BIOMES.sunken_bell.normalZone : NORMAL_ZONE);
       const chosenRect = (usePref && habMap[chosenHabId] && habMap[chosenHabId].rect)
         ? habMap[chosenHabId].rect
         : nz;
@@ -822,7 +832,7 @@ window.WildApp = window.WildApp || {};
       let minX = chosenRect.minX, maxX = chosenRect.maxX;
       let minZ = chosenRect.minZ, maxZ = chosenRect.maxZ;
       if (visibleBias && chosenHabId === 'OPEN') {
-        if (isSanctuary()) {
+        if (isSanctuary() || isCelestialGrotto()) {
           minX = Math.max(nz.minX, game.boat.x - 9.5);
           maxX = Math.min(nz.maxX, game.boat.x + 9.5);
           minZ = Math.max(nz.minZ, game.boat.z - 9.5);
@@ -843,7 +853,7 @@ window.WildApp = window.WildApp || {};
         const cx = minX + Math.random() * Math.max(0.5, maxX - minX);
         const cz = minZ + Math.random() * Math.max(0.5, maxZ - minZ);
         if (isSanctuary() && isSanctuarySpotBlocked(cx, cz, 0.7)) continue;
-        if (!isSanctuary() && !isLeg && isCanyonGolemBlocked(cx, cz, 0.15)) continue;
+        if (!isSanctuary() && !isCelestialGrotto() && !isLeg && isCanyonGolemBlocked(cx, cz, 0.15)) continue;
         let minD = 99;
         for (let fi = 0; fi < game.fishes.length; fi++) {
           const d = Math.hypot(cx - game.fishes[fi].x, cz - game.fishes[fi].z);

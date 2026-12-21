@@ -238,12 +238,14 @@ window.WildApp = window.WildApp || {};
       WATERFALL_POS,
       WALK_RECTS,
       PLAYER_OBSTACLES,
-      LURES
+      LURES,
+      GROTTO_WHIRLPOOL_POS
     } = Data;
     const wfOrigin = WATERFALL_POS || { x: -2.2, z: -9.15 };
     const dockOrigin = SANCTUARY_DOCK_POS || { x: 11.8, z: 10.6 };
 
     const isSanctuary = () => ctx.isSanctuary();
+    const isCelestialGrotto = () => (ctx.isCelestialGrotto ? ctx.isCelestialGrotto() : game.biome === 'celestial_grotto');
     const isSailingBoat = () => ctx.isSailingBoat();
     const isCartographerPresent = () => (ctx.Systems ? ctx.Systems.isCartographerPresent() : false);
 
@@ -256,6 +258,12 @@ window.WildApp = window.WildApp || {};
     }
 
     function getWaterRegion(x, z) {
+      if (isCelestialGrotto()) {
+        if (Math.hypot(x - GROTTO_WHIRLPOOL_POS.x, z - GROTTO_WHIRLPOOL_POS.z) < 6.4) return 'whirlpool';
+        if (x >= 2.0 && z <= -1.5) return 'abandoned_factory';
+        if (x >= 8.5) return 'crystal_bank';
+        return 'grotto_lake';
+      }
       if (isSanctuary()) {
         if (Math.hypot(x - BELL_TOWER_POS.x, z - BELL_TOWER_POS.z) < 6.8) return 'drowned_belfry';
         if (x >= 0.0 && x <= 11.8 && z <= -6.8 && z >= -16.8) return 'sunken_arch';
@@ -270,9 +278,15 @@ window.WildApp = window.WildApp || {};
     }
 
     function getMicroHabitat(x, z) {
-      const biomeKey = isSanctuary() ? 'sanctuary' : 'canyon';
-      const hb = MICRO_HABITATS[biomeKey];
-      const inRect = (r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+      const biomeKey = isCelestialGrotto() ? 'celestial_grotto' : (isSanctuary() ? 'sanctuary' : 'canyon');
+      const hb = MICRO_HABITATS[biomeKey] || MICRO_HABITATS.canyon;
+      const inRect = (r) => r && x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+      if (isCelestialGrotto()) {
+        if (inRect(hb.ABYSS.rect)) return hb.ABYSS;
+        if (inRect(hb.ROCKY.rect)) return hb.ROCKY;
+        if (inRect(hb.SHALLOWS.rect)) return hb.SHALLOWS;
+        return hb.OPEN;
+      }
       if (isSanctuary()) {
         if (Math.hypot(x - BELL_TOWER_POS.x, z - BELL_TOWER_POS.z) < 6.8) return hb.ABYSS;
         if (inRect(hb.SHALLOWS.rect)) return hb.SHALLOWS;
@@ -341,6 +355,21 @@ window.WildApp = window.WildApp || {};
     }
 
     function clampToRiver(x, z) {
+      if (isCelestialGrotto()) {
+        const cb = BIOMES.celestial_grotto.clampBounds;
+        let cx = Math.max(cb.minX, Math.min(cb.maxX, x));
+        let cz = Math.max(cb.minZ, Math.min(cb.maxZ, z));
+        const dx = cx - game.boat.x, dz = cz - game.boat.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 1.35) {
+          const inv = d > 0.01 ? (1 / d) : 1;
+          const ux = d > 0.01 ? dx * inv : -Math.sin(game.boat.yaw);
+          const uz = d > 0.01 ? dz * inv : -Math.cos(game.boat.yaw);
+          cx = Math.max(cb.minX, Math.min(cb.maxX, game.boat.x + ux * 1.45));
+          cz = Math.max(cb.minZ, Math.min(cb.maxZ, game.boat.z + uz * 1.45));
+        }
+        return { x: cx, z: cz };
+      }
       if (!isSanctuary()) {
         let cx = Math.max(-16.0, Math.min(0.1, x));
         let cz = Math.max(-9.2, Math.min(9.2, z));
@@ -373,6 +402,12 @@ window.WildApp = window.WildApp || {};
     }
 
     function clampBoatPos(x, z) {
+      if (isCelestialGrotto()) {
+        const bb = BIOMES.celestial_grotto.boatBounds;
+        const cx = Math.max(bb.minX, Math.min(bb.maxX, x));
+        const cz = Math.max(bb.minZ, Math.min(bb.maxZ, z));
+        return { x: cx, z: cz };
+      }
       if (!isSanctuary()) {
         const bb = BIOMES.canyon.boatBounds;
         let cx = Math.max(bb.minX, Math.min(bb.maxX, x));
@@ -578,6 +613,10 @@ window.WildApp = window.WildApp || {};
         const dockCalmMask = smoothstep(3.8, 7.2, dockDist);
         vx *= dockCalmMask;
         vz *= dockCalmMask;
+      } else if (b === 'celestial_grotto' && GROTTO_WHIRLPOOL_POS) {
+        const wp = sampleWhirlpoolField(GROTTO_WHIRLPOOL_POS.x, GROTTO_WHIRLPOOL_POS.z, 9.5, 0.34, 0.14, sx, sz);
+        vx += wp.vx;
+        vz += wp.vz;
       }
 
       const spd = Math.hypot(vx, vz);

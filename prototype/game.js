@@ -52,6 +52,7 @@ window.WildApp = window.WildApp || {};
   }
 
 
+  function isCanyon() { return game.biome === 'canyon'; }
   function isSanctuary() { return game.biome === 'sunken_bell'; }
   function isSailingBoat() { return isSanctuary() || Boolean(game.canyonBoatMode); }
   function getBiomeCfg() { return BIOMES[game.biome] || BIOMES.canyon; }
@@ -266,7 +267,9 @@ window.WildApp = window.WildApp || {};
   // Instanciação modular coordenada pelo Diretor Macro (Physics, Systems, Fishing)
   const moduleCtx = {
     game, Audio, tex, meshes, canvas, gl, M, Data, SPECIES,
+    isCanyon: () => isCanyon(),
     isSanctuary: () => isSanctuary(),
+    isCelestialGrotto: () => isCelestialGrotto(),
     isSailingBoat: () => isSailingBoat(),
     Physics: null,
     Systems: null,
@@ -661,7 +664,7 @@ window.WildApp = window.WildApp || {};
       candsS.sort((a, b) => a.score - b.score);
       return candsS[0].id;
     }
-    if (game.canyonBoatMode) {
+    if (isCanyon() && game.canyonBoatMode) {
       const candsB = [];
       const dPierDock = Math.hypot(game.boat.x - BOAT_POS.x, game.boat.z - BOAT_POS.z);
       const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
@@ -1154,7 +1157,36 @@ window.WildApp = window.WildApp || {};
       }
       return null;
     }
-    if (game.canyonBoatMode) {
+    if (isCelestialGrotto()) {
+      const tDockG = raySphere(ray, GROTTO_DOCK_POS.x, 0.85, GROTTO_DOCK_POS.z, 2.75);
+      const tLevG = raySphere(ray, GROTTO_FACTORY_LEVER_POS.x, 0.9, GROTTO_FACTORY_LEVER_POS.z, 2.4);
+      const gHits = [];
+      if (tDockG !== null && tDockG < 65) gHits.push({ t: tDockG, res: { hitType: 'expedition_dock', x: GROTTO_DOCK_POS.x, z: GROTTO_DOCK_POS.z } });
+      if (tLevG !== null && tLevG < 65) gHits.push({ t: tLevG, res: { hitType: 'grotto_lever', x: GROTTO_FACTORY_LEVER_POS.x, z: GROTTO_FACTORY_LEVER_POS.z + 1.8 } });
+      const cg = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
+      GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
+        if (cg.includes(gi)) return;
+        const tRes = raySphere(ray, gs[0], gs[1] + 0.55, gs[2], 1.75);
+        if (tRes !== null && tRes < 65) gHits.push({ t: tRes, res: { hitType: `grotto_res:${gi}`, x: gs[0], z: gs[2] } });
+      });
+      if (gHits.length) {
+        gHits.sort((a, b) => a.t - b.t);
+        return gHits[0].res;
+      }
+      if (ray.dy < -0.03) {
+        const tw = (0.08 - ray.ey) / ray.dy;
+        if (tw > 0 && tw < 75) {
+          const hx = ray.ex + tw * ray.dx, hz = ray.ez + tw * ray.dz;
+          const wb = BIOMES.celestial_grotto.waterBounds;
+          if (hx >= wb.minX && hx <= wb.maxX && hz >= wb.minZ && hz <= wb.maxZ) {
+            const cl = clampBoatPos(hx, hz);
+            return { hitType: 'walk', x: cl.x, y: 0.08, z: cl.z };
+          }
+        }
+      }
+      return null;
+    }
+    if (isCanyon() && game.canyonBoatMode) {
       const tDockC = raySphere(ray, BOAT_DOCK_SIDE.x, 0.75, BOAT_DOCK_SIDE.z, 1.65);
       const tSouthP = raySphere(ray, CANYON_SOUTH_PASSAGE.x, 0.85, CANYON_SOUTH_PASSAGE.z, 2.65);
       const boatHits = [];
@@ -1485,13 +1517,19 @@ window.WildApp = window.WildApp || {};
       game.player.vx = 0; game.player.vz = 0; game.player.speed = 0; game.player.moving = false;
       game.player.moveTarget = null; game.player.pendingInteract = null;
       game.rodEquipped = false;
+      game.aim.x = 2.0; game.aim.z = 5.5;
       camTarget = [1.5, 1.2, 0.5];
       camYaw = 0.42;
       camPitch = 0.46;
       camDist = 18.0;
-      showBanner('💎 Mundo 2 • Gruta Celestial! Explore a fábrica abandonada, colete Cristais/Ferro e cuidado com o Redemoinho!', 3.6);
-      saveProgress();
+      game.camRestoreTimer = 0;
+      if (fpMode) { fpYaw = game.boat.yaw; fpPitch = -0.22; }
+      spawnFishes(false);
+      game.legendary.cooldown = 16;
+      updateAimReqPower();
       updateHUD();
+      saveProgress();
+      showBanner('💎 Mundo 2 • Gruta Celestial! Explore a fábrica abandonada, colete Cristais/Ferro e cuidado com o Redemoinho!', 3.6);
       return;
     }
 
@@ -1986,7 +2024,35 @@ window.WildApp = window.WildApp || {};
           }
           return;
         }
-        if (game.canyonBoatMode) {
+        if (isCelestialGrotto()) {
+          const dDockG = Math.hypot(game.boat.x - GROTTO_DOCK_POS.x, game.boat.z - GROTTO_DOCK_POS.z);
+          const dLevG = Math.hypot(game.boat.x - GROTTO_FACTORY_LEVER_POS.x, game.boat.z - GROTTO_FACTORY_LEVER_POS.z);
+          if (hit.hitType === 'expedition_dock' && dDockG <= 4.6) {
+            triggerInteraction('expedition_dock');
+          } else if (hit.hitType === 'grotto_lever' && dLevG <= 4.8) {
+            triggerInteraction('grotto_lever');
+          } else if (hit.hitType && hit.hitType.startsWith('grotto_res:')) {
+            const gi = parseInt(hit.hitType.split(':')[1], 10);
+            const gs = GROTTO_CRYSTAL_SPOTS[gi];
+            if (gs && Math.hypot(game.boat.x - gs[0], game.boat.z - gs[2]) <= 4.2) {
+              triggerInteraction(hit.hitType);
+            } else {
+              const clB = clampBoatPos(hit.x, hit.z);
+              game.boat.moveTarget = { x: clB.x, z: clB.z };
+              game.boat.pendingInteract = hit.hitType;
+              game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
+              Audio.playUiBlip(540);
+            }
+          } else {
+            const clB = clampBoatPos(hit.x, hit.z);
+            game.boat.moveTarget = { x: clB.x, z: clB.z };
+            game.boat.pendingInteract = (hit.hitType === 'expedition_dock' || hit.hitType === 'grotto_lever') ? hit.hitType : null;
+            game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
+            Audio.playUiBlip(540);
+          }
+          return;
+        }
+        if (isCanyon() && game.canyonBoatMode) {
           const dPierDock = Math.hypot(game.boat.x - BOAT_POS.x, game.boat.z - BOAT_POS.z);
           const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
           if (hit.hitType === 'canyon_dock' && dPierDock <= 2.55) {
@@ -2339,7 +2405,7 @@ window.WildApp = window.WildApp || {};
       pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
 
       if (game.passageCooldown <= 0 && !game.biomeTravel.active && !modalOpen) {
-        if (!isSanctuary() && game.canyonBoatMode && game.woodBoatRepaired) {
+        if (isCanyon() && game.canyonBoatMode && game.woodBoatRepaired) {
           if (boat.z >= 8.15 && boat.x >= -7.4 && boat.x <= -0.9) {
             game.passageCooldown = 2.0;
             travelToBiome('sunken_bell', false);
@@ -3768,7 +3834,7 @@ window.WildApp = window.WildApp || {};
       game.lure.z += game.lure.vz * dt;
       game.lure.y += (game.lure.vy - 0.5 * 9.5 * dt) * dt;
       game.lure.vy -= 9.5 * dt;
-      if (!isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.15 && game.lure.y <= 1.85 && game.lure.y >= -0.2) {
+      if (isCanyon() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.15 && game.lure.y <= 1.85 && game.lure.y >= -0.2) {
         activateWaterfallLever();
       } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.75 && game.lure.y <= 2.2 && game.lure.y >= -0.2) {
         ringSunkenBell('cast');
@@ -3781,8 +3847,8 @@ window.WildApp = window.WildApp || {};
         game.lure.y = -0.05; game.lure.vx = 0; game.lure.vy = entryVy; game.lure.vz = 0; game.lure.splash = 1.0;
         spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1, 'drop');
         Audio.playLureSplash(game.equippedLure.id);
-        const hitPlank = (!isSanctuary() && !game.woodBoatRepaired) ? getFloatingPlankAt(game.lure.x, game.lure.z) : null;
-        if (!isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.2) {
+        const hitPlank = (isCanyon() && !game.woodBoatRepaired) ? getFloatingPlankAt(game.lure.x, game.lure.z) : null;
+        if (isCanyon() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.2) {
           activateWaterfallLever();
         } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.75) {
           ringSunkenBell('cast');
@@ -3843,7 +3909,7 @@ window.WildApp = window.WildApp || {};
         }
       }
       } else if (game.state === 'FISHING') {
-      if (!isSanctuary() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.0) {
+      if (isCanyon() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.0) {
         activateWaterfallLever();
       } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.55) {
         ringSunkenBell('cast');
@@ -4397,7 +4463,7 @@ window.WildApp = window.WildApp || {};
           const foundFrag = collectPastFragment(echoIdNow, 'fish');
           if (foundFrag) catchData.foundFragment = foundFrag;
         }
-        if (!isSanctuary() && !game.woodBoatRepaired && game.woodPlanks < WOOD_PLANKS_NEEDED && Math.random() < 0.80) {
+        if (isCanyon() && !game.woodBoatRepaired && game.woodPlanks < WOOD_PLANKS_NEEDED && Math.random() < 0.80) {
           if (awardWoodPlank(game.lure.x, game.lure.z, 'fish')) {
             catchData.foundWoodPlank = true;
           }
@@ -6114,7 +6180,7 @@ window.WildApp = window.WildApp || {};
     if (!fpMode && !inBoatNow) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
     if (showcaseGantryShadow) drawShadow(showcaseGantryShadow[0], showcaseGantryShadow[1], showcaseGantryShadow[2], showcaseGantryShadow[3], showcaseGantryShadow[4], 0.65);
     drawShadow(isSailingBoat() ? game.boat.x : BOAT_POS.x, 0.03, isSailingBoat() ? game.boat.z : BOAT_POS.z, 1.35, 2.05, 0.55);
-    if (!isSanctuary()) {
+    if (isCanyon()) {
       drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
       if (isCartographerPresent()) drawShadow(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.035, CARTOGRAPHER_POS.z, 1.05, 0.72, 0.72);
       drawShadow(12.60, 1.345, -6.10, 2.9, 2.9, 0.65);
@@ -6134,8 +6200,8 @@ window.WildApp = window.WildApp || {};
         drawShadow(game.flyingGolem.x, 0.04, -2.5 + Math.sin(game.flyingGolem.phase * 0.45) * 2.2, 7.6, 5.2, 0.34);
       }
     }
-    const seaFloorY = isSanctuary() ? -1.68 : -1.36;
-    game.fishes.forEach(f => {
+    const seaFloorY = (isSanctuary() || isCelestialGrotto()) ? -1.68 : -1.36;
+    if (!isOctopusArena()) game.fishes.forEach(f => {
       if (f.y > 0.0) drawShadow(f.x, 0.04, f.z, f.sp.scale[0] * 1.1, 0.7, 0.65);
       else {
         const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
@@ -6423,7 +6489,7 @@ window.WildApp = window.WildApp || {};
     }
 
     // Marcadores luminosos das Passagens Náuticas (Área 1.0 <-> Área 1.1)
-    if (!isSanctuary() && game.woodBoatRepaired) {
+    if (isCanyon() && game.woodBoatRepaired) {
       const pSc = 1.95 + Math.sin(t * 2.8) * 0.14;
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(CANYON_SOUTH_PASSAGE.x, 0.064, CANYON_SOUTH_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.55), M.sc(pSc, pSc, 1)))), 0.52, 0, 0, [0, 0], [0.28, 0.96, 1.0]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, CANYON_SOUTH_PASSAGE.x, 0.42, CANYON_SOUTH_PASSAGE.z, 2.4, 1.6, 0.24 + 0.08 * Math.sin(t * 3.5), [0.35, 0.95, 1.0]);

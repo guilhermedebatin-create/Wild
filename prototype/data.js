@@ -251,6 +251,12 @@ window.WildApp = window.WildApp || {};
       ROCKY:    { id: 'ROCKY',    name: 'Colunata de Pedra',       short: 'Colunata',      icon: '🏛️', rect: { minX: -21.8, maxX: -14.2, minZ: -14.2, maxZ: 6.2 },  hint: 'Leito de colunas antigas e placas' },
       ABYSS:    { id: 'ABYSS',    name: 'Fossa do Sino Afogado',   short: 'Fossa do Sino', icon: '🔔', rect: { minX: -15.0, maxX: -4.0,  minZ: -14.2, maxZ: -2.8 }, hint: 'Profundezas ao redor da Torre do Sino' },
       OPEN:     { id: 'OPEN',     name: 'Bacia do Santuário',      short: 'Bacia',         icon: '🌊', rect: { minX: -13.5, maxX: 12.5,  minZ: -7.0,  maxZ: 12.5 }, hint: 'Águas centrais do santuário' }
+    },
+    celestial_grotto: {
+      SHALLOWS: { id: 'SHALLOWS', name: 'Margem dos Cristais',     short: 'Cristais',      icon: '💎', rect: { minX: 8.5,   maxX: 15.5,  minZ: -6.5,  maxZ: 8.5 },  hint: 'Jazidas luminosas e águas rasas cristalinas' },
+      ROCKY:    { id: 'ROCKY',    name: 'Fábrica Abandonada',      short: 'Fábrica',       icon: '⚙️', rect: { minX: 2.0,   maxX: 12.5,  minZ: -13.5, maxZ: -1.5 }, hint: 'Estruturas submersas — Autômato Escamado' },
+      ABYSS:    { id: 'ABYSS',    name: 'Vórtice do Redemoinho',   short: 'Redemoinho',    icon: '🌀', rect: { minX: -17.5, maxX: -5.5,  minZ: -13.5, maxZ: -2.0 }, hint: 'Correntes abissais rumo à Fase 3' },
+      OPEN:     { id: 'OPEN',     name: 'Lago da Gruta Celestial', short: 'Lago da Gruta', icon: '💠', rect: { minX: -16.5, maxX: 11.5,  minZ: -3.5,  maxZ: 11.5 }, hint: 'Lago cristalino interno — Prisma de Caverna' }
     }
   };
 
