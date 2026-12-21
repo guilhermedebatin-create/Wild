@@ -3343,10 +3343,12 @@ window.WildApp = window.WildApp || {};
       updateWaterSigns(dt);
       if (!game.titleScreen) {
         updateWeatherSystem(dt);
-        updateLegendarySystem(dt);
-        updateHotspotSystem(dt);
-        updateBirdThief(dt);
-        updateWildlife(dt, t);
+        if (!isOctopusArena()) {
+          updateLegendarySystem(dt);
+          updateHotspotSystem(dt);
+          updateBirdThief(dt);
+          updateWildlife(dt, t);
+        }
         updateOctopusBoss(dt, t);
         if (isCelestialGrotto()) {
           game.whirlpoolWarnCd = Math.max(0, (game.whirlpoolWarnCd || 0) - dt);
