@@ -258,6 +258,7 @@ window.WildApp = window.WildApp || {};
     grottoIron: 0,
     collectedGrottoSpots: [],
     whirlpoolWarnCd: 0,
+    hitstopTimer: 0,
     savedCam: null,
     camRestoreTimer: 0
   };
@@ -2233,7 +2234,7 @@ window.WildApp = window.WildApp || {};
       const yawRef = fpMode ? fpYaw : camYaw;
       const fX = -Math.sin(yawRef), fZ = -Math.cos(yawRef);
       const rX = Math.cos(yawRef), rZ = -Math.sin(yawRef);
-      const MAX_BOAT_SPD = 4.6;
+      const MAX_BOAT_SPD = 5.4;
       let wantX = 0, wantZ = 0, wantMag = 0;
 
       const inMag = Math.hypot(inX, inZ);
@@ -2270,11 +2271,21 @@ window.WildApp = window.WildApp || {};
           if (spd > 0.45) Audio.playBoatOarStroke();
         }
         boat.wakeTimer -= dt;
-        if (spd > 0.4 && boat.wakeTimer <= 0) {
-          boat.wakeTimer = 0.26;
-          const sx = boat.x + Math.sin(boat.yaw) * 0.92;
-          const sz = boat.z + Math.cos(boat.yaw) * 0.92;
-          game.extraRings.push({ x: sx, z: sz, life: 0.72, decay: 1.05, tint: [0.76, 0.96, 1.0] });
+        if (spd > 0.35 && boat.wakeTimer <= 0) {
+          const spdNorm = Math.min(1, spd / MAX_BOAT_SPD);
+          boat.wakeTimer = 0.24 - spdNorm * 0.12;
+          const sFwdX = -Math.sin(boat.yaw), sFwdZ = -Math.cos(boat.yaw);
+          const sRightX = Math.cos(boat.yaw), sRightZ = -Math.sin(boat.yaw);
+          const sternX = boat.x - sFwdX * 0.92;
+          const sternZ = boat.z - sFwdZ * 0.92;
+          game.extraRings.push({ x: sternX + sRightX * 0.36, z: sternZ + sRightZ * 0.36, life: 0.65, decay: 1.05, scale: 0.58 + spdNorm * 0.32, tint: [0.80, 0.97, 1.0] });
+          game.extraRings.push({ x: sternX - sRightX * 0.36, z: sternZ - sRightZ * 0.36, life: 0.65, decay: 1.05, scale: 0.58 + spdNorm * 0.32, tint: [0.80, 0.97, 1.0] });
+          if (spd > 1.25) {
+            const bowX = boat.x + sFwdX * 0.88;
+            const bowZ = boat.z + sFwdZ * 0.88;
+            spawnSplashBurst(bowX + sRightX * 0.28, 0.08, bowZ + sRightZ * 0.28, 2, [0.90, 0.99, 1.0], 1.45, 'drop');
+            spawnSplashBurst(bowX - sRightX * 0.28, 0.08, bowZ - sRightZ * 0.28, 2, [0.90, 0.99, 1.0], 1.45, 'drop');
+          }
         }
       }
       pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
@@ -2315,7 +2326,8 @@ window.WildApp = window.WildApp || {};
     const yawRef = fpMode ? fpYaw : camYaw;
     const fX = -Math.sin(yawRef), fZ = -Math.cos(yawRef);
     const rX = Math.cos(yawRef), rZ = -Math.sin(yawRef);
-    const MAX_SPD = 3.35;
+    const isSprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+    const MAX_SPD = isSprinting ? 5.15 : 3.65;
     let wantX = 0, wantZ = 0, wantMag = 0;
 
     const inMag = Math.hypot(inX, inZ);
@@ -2352,7 +2364,7 @@ window.WildApp = window.WildApp || {};
 
     // Acceleration / deceleration for weighty but responsive movement.
     const tvx = wantX * wantMag * MAX_SPD, tvz = wantZ * wantMag * MAX_SPD;
-    const accel = wantMag > 0 ? 18.0 : 14.0;
+    const accel = wantMag > 0 ? 20.5 : 15.5;
     const kv = 1 - Math.exp(-accel * dt);
     pl.vx = (pl.vx || 0) + (tvx - (pl.vx || 0)) * kv;
     pl.vz = (pl.vz || 0) + (tvz - (pl.vz || 0)) * kv;
@@ -2378,17 +2390,18 @@ window.WildApp = window.WildApp || {};
       const dotR = (pl.vx * rX + pl.vz * rZ) / Math.max(spd, 0.001);
       if (dotR > 0.22) pl.facing = -1;
       else if (dotR < -0.22) pl.facing = 1;
-      pl.lean += ((pl.moving ? -dotR * Math.min(1, realSpd / MAX_SPD) * 0.10 : 0) - (pl.lean || 0)) * Math.min(1, dt * 10);
+      pl.lean += ((pl.moving ? -dotR * Math.min(1, realSpd / 3.65) * 0.13 : 0) - (pl.lean || 0)) * Math.min(1, dt * 12);
 
       if (pl.moving) {
-        pl.walkPhase += dt * (5.5 + 5.5 * Math.min(1, realSpd / MAX_SPD));
+        pl.walkPhase += dt * (5.8 + 5.8 * Math.min(1.4, realSpd / 3.65));
         const stepIdx = Math.floor(pl.walkPhase / Math.PI);
         if (stepIdx !== pl.lastStepIdx) {
           pl.lastStepIdx = stepIdx;
           const onWood = pl.x < 4.08;
           Audio.playFootstep(onWood);
           if (!onWood) {
-            spawnSplashBurst(pl.x, pl.y, pl.z, 4, [0.88, 0.62, 0.40], 0.95);
+            const dustCount = realSpd > 4.0 ? 7 : 4;
+            spawnSplashBurst(pl.x, pl.y, pl.z, dustCount, [0.88, 0.64, 0.42], realSpd > 4.0 ? 1.45 : 1.0);
           }
         }
       }
@@ -2798,6 +2811,7 @@ window.WildApp = window.WildApp || {};
           tn.cut = true;
           b.hookedIdx = -1;
           b.reelProgress = 0;
+          game.hitstopTimer = 0.06;
           game.shakeTimer = 0.25; game.shakePower = 0.22;
           if (Audio.playTentacleCut) Audio.playTentacleCut();
           spawnSplashBurst(tn.x, 0.35, tn.z, 16, [0.85, 0.45, 1.0], 3.2, 'star');
@@ -4630,12 +4644,17 @@ window.WildApp = window.WildApp || {};
         camPitch += (tPitch - camPitch) * k;
         camYaw = lerpAngle(camYaw, tYaw, k);
       } else if (!game.rodEquipped) {
-        const txP = isSailingBoat() ? game.boat.x : game.player.x;
-        const tzP = isSailingBoat() ? game.boat.z : game.player.z;
+        const sailNow = isSailingBoat();
+        const velX = sailNow ? (game.boat.vx || 0) : (game.player.vx || 0);
+        const velZ = sailNow ? (game.boat.vz || 0) : (game.player.vz || 0);
+        const leadScale = sailNow ? 0.34 : 0.24;
+        const txP = (sailNow ? game.boat.x : game.player.x) + velX * leadScale;
+        const tzP = (sailNow ? game.boat.z : game.player.z) + velZ * leadScale;
+        const walkBobC = (!sailNow && game.player.moving) ? Math.sin(game.player.walkPhase * 2.0) * 0.045 * Math.min(1, (game.player.speed || 0) / 3.65) : 0;
         camTarget[0] += (txP - camTarget[0]) * k;
-        camTarget[1] += ((game.player.y + 0.85) - camTarget[1]) * k;
+        camTarget[1] += ((game.player.y + 0.85 + walkBobC) - camTarget[1]) * k;
         camTarget[2] += (tzP - camTarget[2]) * k;
-        const tgtD = isSailingBoat() ? Math.max(8.2, Math.min(12.5, camDist)) : Math.max(7.2, Math.min(10.5, camDist));
+        const tgtD = sailNow ? Math.max(8.2, Math.min(12.5, camDist)) : Math.max(7.2, Math.min(10.5, camDist));
         camDist += (tgtD - camDist) * k * 0.3;
       } else if (game.camRestoreTimer > 0 && game.savedCam) {
         game.camRestoreTimer = Math.max(0, game.camRestoreTimer - dt);
@@ -4660,6 +4679,11 @@ window.WildApp = window.WildApp || {};
     } else if (game.state === 'SHOWCASE') {
       const sTier = game.showcase.poseTier || 'SMALL';
       desiredFov = sTier === 'GIANT' ? 44.5 : (sTier === 'MEDIUM' ? 43.0 : 42.0);
+    } else if (game.state === 'CHARGING') {
+      desiredFov = 50.0 - Math.min(1, game.castPower || 0) * 3.0;
+    } else if (!game.rodEquipped) {
+      const moveSpd = isSailingBoat() ? (game.boat.speed || 0) : (game.player.speed || 0);
+      desiredFov = 50.0 + Math.min(4.2, moveSpd * 0.80);
     }
     camFov += (desiredFov - camFov) * Math.min(1, rawDt * 4.5);
 
