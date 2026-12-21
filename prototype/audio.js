@@ -139,6 +139,7 @@ window.WildApp = window.WildApp || {};
   let birdOneShotTimer = 3.2;
   let cricketOneShotTimer = 3.8;
   let boatCreakTimer = 4.5;
+  let windmillCreakTimer = 3.8;
 
   const spatialSnapshot = {
     biome: 'canyon',
@@ -155,6 +156,9 @@ window.WildApp = window.WildApp || {};
     bucketVol: 0,
     bucketActive: false,
     bucketLoadFactor: 0,
+    windmillDist: 99,
+    windmillPan: 0,
+    windmillVol: 0,
     waterLapVol: 0,
     ruinsDripVol: 0,
     birdsVol: 0,
@@ -929,6 +933,54 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playWindmillCreak(pan = 0, intensity = 1.0) {
+    if (!audioOn || !audioCtx) return;
+    const k = Math.max(0.0, Math.min(1.0, Number.isFinite(intensity) ? intensity : 1.0));
+    if (k <= 0.001) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'ambience');
+      const dur = 0.46 + Math.random() * 0.22;
+      const peak = (0.012 + Math.random() * 0.010) * k;
+
+      const osc = audioCtx.createOscillator();
+      const brass = audioCtx.createOscillator();
+      const bp = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+      const brassG = audioCtx.createGain();
+
+      osc.type = 'sawtooth';
+      const f0 = 132 + Math.random() * 34;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.linearRampToValueAtTime(f0 * (0.85 + Math.random() * 0.04), now + dur * 0.56);
+      osc.frequency.linearRampToValueAtTime(f0 * (0.91 + Math.random() * 0.04), now + dur);
+
+      brass.type = 'triangle';
+      brass.frequency.setValueAtTime(f0 * 2.02, now);
+      brass.frequency.linearRampToValueAtTime(f0 * 1.76, now + dur * 0.62);
+      brass.frequency.linearRampToValueAtTime(f0 * 1.88, now + dur);
+
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(260 + Math.random() * 160, now);
+      bp.Q.value = 2.6 + Math.random() * 0.8;
+
+      brassG.gain.setValueAtTime(0.28, now);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.11);
+      g.gain.setValueAtTime(peak * 0.72, now + dur * 0.58);
+      g.gain.exponentialRampToValueAtTime(0.0002, now + dur);
+
+      osc.connect(bp);
+      brass.connect(brassG);
+      brassG.connect(bp);
+      bp.connect(g);
+      g.connect(out);
+      osc.start(now); brass.start(now);
+      osc.stop(now + dur + 0.03); brass.stop(now + dur + 0.03);
+    } catch (e) {}
+  }
+
   function updateSpatialAmbience(state = {}) {
     const dt = Math.max(0.0, Math.min(0.15, state.dt || 0.016));
     const biome = state.biome || 'canyon';
@@ -1061,6 +1113,19 @@ window.WildApp = window.WildApp || {};
     spatialSnapshot.bucketLoadFactor = bLoad;
     spatialSnapshot.bucketActive = bActive;
 
+    // 6. Windmill of Filgaia subtle wood/brass creak (Canyon only)
+    let wmDist = 99, wmPan = 0, wmVol = 0, wmAtt = 0;
+    if (!isSanc && state.windmillPos) {
+      const sp = calcSpatial(state.windmillPos.x, state.windmillPos.z, lx, lz, rx, rz, 8.5, 2.0);
+      wmDist = sp.dist;
+      wmPan = sp.pan;
+      wmAtt = sp.att;
+      wmVol = sp.att * 0.022 * duck;
+    }
+    spatialSnapshot.windmillDist = wmDist;
+    spatialSnapshot.windmillPan = wmPan;
+    spatialSnapshot.windmillVol = wmVol;
+
     // Push target levels & one-shot ambient schedulers when AudioContext is active
     setAmbChannelTarget('waterfall', wfVol, wfPan, wfFreq, 0.24);
     setAmbChannelTarget('campfire', fireVol, firePan, fireFreq, 0.14);
@@ -1145,6 +1210,15 @@ window.WildApp = window.WildApp || {};
         const fast = (state.boatSpeed || 0) > 0.35;
         boatCreakTimer = fast ? (3.5 + Math.random() * 2.5) : (5.8 + Math.random() * 3.8);
         playBoatCreak((Math.random() - 0.5) * 0.4);
+      }
+    }
+    if (!isSanc && wmAtt > 0.02 && !state.isTitle && !state.isFighting) {
+      windmillCreakTimer -= dt;
+      if (windmillCreakTimer <= 0) {
+        windmillCreakTimer = weather === 'WIND'
+          ? (1.9 + Math.random() * 1.7)
+          : (3.2 + Math.random() * 3.0);
+        playWindmillCreak(wmPan, wmAtt * duck);
       }
     }
   }
@@ -3615,6 +3689,7 @@ window.WildApp = window.WildApp || {};
     playFishBucketMove,
     playUpgradeBuy,
     playCampfireCrackle,
+    playWindmillCreak,
     getVolumes,
     setVolume,
     setAudioEnabled,

@@ -42,21 +42,21 @@ flowchart LR
 ## Bloco 2 — Reorganização 3× do Acampamento & Renovação Visual do Mapa 1.0 *(Fundação Espacial)*
 > **Por que antes da Casa e da Fauna?** Triplicar e redistribuir o acampamento primeiro evita retrabalho de coordenadas, colisões (`WALK_RECTS`), iluminação e posicionamento de objetos — e já reserva o terreno exato da futura Casa do Jogador.
 
-* [ ] **2.1 Triplicar e reorganizar a área do Acampamento (3×)** — *`wild-graphics` + `wild-physics` + `wild-systems` + Diretor Macro*
+* [x] **2.1 Triplicar e reorganizar a área do Acampamento (3×)** — *`wild-graphics` + `wild-physics` + `wild-systems` + Diretor Macro*
   * Expandir o platô do acampamento para 3× a área atual, redistribuindo Ark/Oficina, Estaleiro, Fogueira, Mural de Troféus, Moinho e Cartógrafo Vesper com acesso amplo e organizado.
   * Reservar lote dedicado e nivelado para a futura **Casa do Jogador**.
   * Atualizar `WALK_RECTS`, `PLAYER_OBSTACLES`, `getTerrainY` e coordenadas em `data.js`.
-* [ ] **2.2 Caminho / calçada entre o Portão de Entrada e o Píer** — *`wild-graphics`*
+* [x] **2.2 Caminho / calçada entre o Portão de Entrada e o Píer** — *`wild-graphics`*
   * Terreno mais escuro/trilhado ligando claramente o Portal de Entrada até o Píer, acompanhado de placas rústicas nos cruzamentos e lampiões baixos que acendem ao Entardecer/Noite.
-* [ ] **2.3 Rotacionar o Mural de Troféus de frente para o lago** — *`wild-graphics` + Diretor Macro*
+* [x] **2.3 Rotacionar o Mural de Troféus de frente para o lago** — *`wild-graphics` + Diretor Macro*
   * Girar o mural e alinhar os troféus montados voltados para o lago.
-* [ ] **2.4 Corrigir luz da lanterna do Cartógrafo Vesper** — *`wild-graphics` + Diretor Macro*
+* [x] **2.4 Corrigir luz da lanterna do Cartógrafo Vesper** — *`wild-graphics` + Diretor Macro*
   * Alinhar exatamente o brilho/luz da lanterna à posição real da lanterna dele.
-* [ ] **2.5 Substituir pinheiros por árvores de deserto** — *`wild-graphics`*
+* [x] **2.5 Substituir pinheiros por árvores de deserto** — *`wild-graphics`*
   * Remover todos os pinheiros e trocar por árvores coerentes com deserto/fronteira (*Wild Arms 2*: acácias secas, árvores retorcidas, yuccas/palmeiras de oásis) + tufos secos e poeira dourada leve ao vento.
-* [ ] **2.6 Refazer o Moinho (mais detalhado e usual)** — *`wild-graphics` + `wild-audio` + Diretor Macro*
+* [x] **2.6 Refazer o Moinho (mais detalhado e usual)** — *`wild-graphics` + `wild-audio` + Diretor Macro*
   * Novo modelo estruturado com pás bem articuladas girando (acelerando no clima `WIND`), eixo/engrenagens em madeira/latão e leve rangido espacial ao chegar perto.
-* [ ] **2.7 Background panorâmico ao redor do mapa** — *`wild-graphics`*
+* [x] **2.7 Background panorâmico ao redor do mapa** — *`wild-graphics`*
   * Enriquecer o horizonte em volta do mapa com camadas distantes (mesas, cânions, ruínas/arcos ao longe) dando forte sensação de mundo vasto sem pesar na performance.
 
 ---

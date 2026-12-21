@@ -16,7 +16,8 @@ window.WildApp = window.WildApp || {};
   const {
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS,
     BOAT_POS, CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, WATERFALL_POS,
-    SHIPYARD_POS, SHIPYARD_YAW, ENTRANCE_POS, BOAT_DOCK_SIDE,
+    SHIPYARD_POS, SHIPYARD_YAW, ENTRANCE_POS, WINDMILL_POS, GUILD_POLE_POS,
+    HOUSE_LOT, PATH_LANTERNS, BOAT_DOCK_SIDE,
     CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE, WOOD_PLANKS_NEEDED,
     BOF_SPAM_SEC, BOF_SWEET_MIN, BOF_SWEET_MAX, BOF_BAR_MAX, BOF_GRACE_SEC, BOF_DECAY_RATE,
     SAVE_KEY, NORMAL_ZONE, LEGEND_ZONES, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
@@ -4165,7 +4166,7 @@ window.WildApp = window.WildApp || {};
       gl.uniform3f(loc.uCampfireColor, 1.0 * fireInt, 0.52 * fireInt, 0.16 * fireInt);
     }
 
-    gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 38.0 : 54.0);
+    gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 22.0); gl.uniform1f(loc.uFogEnd, isRain ? 44.0 : 82.0);
     const snapVal = game.gfxMode === 'PS1_CLASSIC' ? 2.0 : (game.gfxMode === 'HD_RETRO' ? 1.0 : 0.0);
     const ditherVal = game.gfxMode === 'PS1_CLASSIC' ? 1.0 : (game.gfxMode === 'HD_RETRO' ? 0.5 : 0.0);
     gl.uniform1f(loc.uPs1Snap, snapVal); gl.uniform1f(loc.uDither, ditherVal);
@@ -4194,6 +4195,7 @@ window.WildApp = window.WildApp || {};
         campfirePos: CAMPFIRE_POS,
         bucketPos: BUCKET_POS,
         waterfallPos: WATERFALL_POS,
+        windmillPos: WINDMILL_POS,
         bellPos: BELL_TOWER_POS,
         bucketCount: game.bucket.length,
         bucketWeight,
@@ -4418,19 +4420,25 @@ window.WildApp = window.WildApp || {};
           drawMesh(meshes.passageBuoyGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.38 * gPulse, 1.15 * gPulse, 1.25 * gPulse]);
         });
       }
+      drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id);
+      drawMesh(meshes.campPathTrim, tex.wood, id);
+      drawMesh(meshes.houseLotMarkers, tex.wood, id);
+      drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, id);
+      drawMesh(meshes.pathLanternPosts, tex.wood, id);
+      drawMesh(meshes.pathLanternOrbs, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.72 - 0.14 * lc.nightK]);
       drawMesh(meshes.cacti, tex.cactus, id);
       drawMesh(meshes.trunks, tex.wood, id);
-      drawMesh(meshes.leaves, tex.pine, id);
+      drawMesh(meshes.leaves, tex.desertCanopy || tex.pine, id);
       drawMesh(meshes.tent, tex.tent, id);
       drawMesh(meshes.tentInterior, tex.tentDark, id);
       drawMesh(meshes.tentPoles, tex.wood, id);
       const windMulF = game.weather.type === 'WIND' ? 1.85 : 1.0;
       const flagSway = Math.sin(t * 5.2 * windMulF) * 0.18 * windMulF;
-      const flagMat = M.mul(M.tr(9.16, 2.86, -3.73), M.mul(M.ry(-0.72 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
+      const flagMat = M.mul(M.tr(11.71, 2.86, -5.085), M.mul(M.ry(-0.72 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
       drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
 
-      // Etapa B: Mural de Troféus (TROPHY_POS) + Peixes montados em 2D-em-3D
-      const trophyYaw = -0.22;
+      // Etapa B: Mural de Troféus (TROPHY_POS) rotacionado de frente para o lago (-X)
+      const trophyYaw = -Math.PI / 2;
       const trC = Math.cos(trophyYaw), trS = Math.sin(trophyYaw);
       const trMat = M.mul(M.tr(TROPHY_POS.x, TROPHY_POS.y, TROPHY_POS.z), M.ry(trophyYaw));
       drawMesh(meshes.trophyPosts, tex.wood, trMat);
@@ -4474,7 +4482,7 @@ window.WildApp = window.WildApp || {};
       }
       if (game.rankLv >= 4) {
         drawMesh(meshes.guildPole, tex.ancientBronze, id);
-        const gMat = M.mul(M.tr(9.90, 3.02, 2.50), M.mul(M.ry(-0.62 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
+        const gMat = M.mul(M.tr(GUILD_POLE_POS.x, 3.02, GUILD_POLE_POS.z), M.mul(M.ry(-0.62 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
         drawMesh(meshes.tentFlag, tex.guildFlagTex, gMat, 1, 1);
       }
 
@@ -4556,8 +4564,12 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.campfireLogs, tex.wood, id);
       drawMesh(meshes.campfireTripod, tex.ancientBronze, id);
       drawMesh(meshes.campfirePot, tex.rust, id);
+      drawMesh(meshes.windmillStone, tex.stone, id);
       drawMesh(meshes.windmillTower, tex.wood, id);
-      drawMesh(meshes.windmillBlades, tex.wood, M.mul(M.tr(7.42, 4.15, 6.65), M.mul(M.ry(-Math.PI / 2), M.rz(t * (game.weather.type === 'WIND' ? 3.2 : 1.4)))));
+      drawMesh(meshes.windmillMetal, tex.ancientBronze, id);
+      const wmHubMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(t * (game.weather.type === 'WIND' ? 3.2 : 1.4))));
+      drawMesh(meshes.windmillBlades, tex.wood, wmHubMat);
+      drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmHubMat);
       drawMesh(meshes.waterfallRuins, tex.ruinStone, id);
       drawMesh(meshes.golemPit, tex.vaultAbyss, id);
       drawMesh(meshes.leverBase, tex.ruinStone, id);
@@ -5272,13 +5284,15 @@ window.WildApp = window.WildApp || {};
     if (!isSanctuary()) {
       drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
       if (isCartographerPresent()) drawShadow(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.035, CARTOGRAPHER_POS.z, 1.05, 0.72, 0.72);
-      drawShadow(10.05, 1.345, -4.75, 2.9, 2.9, 0.65);
-      drawShadow(TROPHY_POS.x, 1.345, TROPHY_POS.z, 1.85, 0.95, 0.65);
-      if (game.upgrades.bucketLv >= 2) drawShadow(9.45, 1.345, -2.15, 0.85, 0.85, 0.55);
-      if (game.upgrades.valueLv >= 1) drawShadow(9.75, 1.345, -0.95, 0.85, 0.72, 0.55);
-      if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) drawShadow(9.45, 1.345, -2.75, 0.95, 0.85, 0.55);
-      [[5.8, -6.6], [10.6, 1.8], [9.6, 6.8]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 1.75, 1.75, 0.55));
-      [[4.8, -5.8], [10.2, 5.2], [5.0, 6.4]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
+      drawShadow(12.60, 1.345, -6.10, 2.9, 2.9, 0.65);
+      drawShadow(TROPHY_POS.x, 1.345, TROPHY_POS.z, 0.95, 1.85, 0.65);
+      drawShadow(WINDMILL_POS.x, 1.345, WINDMILL_POS.z, 2.15, 2.15, 0.72);
+      if (game.upgrades.bucketLv >= 2) drawShadow(11.40, 1.345, -2.55, 0.85, 0.85, 0.55);
+      if (game.upgrades.valueLv >= 1) drawShadow(11.85, 1.345, -1.50, 0.85, 0.72, 0.55);
+      if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) drawShadow(11.80, 1.345, -3.55, 0.95, 0.85, 0.55);
+      [[16.80, -7.80], [18.20, -2.40], [13.10, -9.20], [12.40, 9.20], [6.30, 9.30], [19.00, 5.10]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 2.35, 2.15, 0.52));
+      [[5.10, -6.20], [5.20, 7.60], [4.85, -2.60]].forEach(([px0, pz0]) => drawShadow(px0, 1.345, pz0, 1.55, 1.55, 0.48));
+      [[5.10, -8.80], [18.10, -8.40], [16.20, -3.20], [18.60, 9.20], [5.20, 9.10], [11.40, 8.90]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
     }
     const seaFloorY = isSanctuary() ? -1.68 : -1.36;
     game.fishes.forEach(f => {
@@ -5390,15 +5404,24 @@ window.WildApp = window.WildApp || {};
         drawSkyBill(meshes.skyQuad, tex.glowOrb, rel.spot.x, (rel.spot.y || 0.54) + 0.56, rel.spot.z, 1.85, 1.85, gA, [0.88, 0.52, 1.0]);
       });
       if (isCartographerPresent()) {
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, CARTOGRAPHER_POS.x - 0.38, CARTOGRAPHER_POS.y + 0.78, CARTOGRAPHER_POS.z + 0.12, 1.55 * flicker, 1.55 * flicker, 0.44 * flicker, [1.0, 0.76, 0.26]);
+        const cartYawG = Math.atan2(ex - CARTOGRAPHER_POS.x, ez - CARTOGRAPHER_POS.z);
+        const cartFrame = Math.floor(t * 2.1) % 2;
+        const cartLanLX = -0.324;
+        const cartLanLY = 0.731 - (cartFrame === 1 ? 0.048 : 0);
+        const cartLanWx = CARTOGRAPHER_POS.x + Math.cos(cartYawG) * cartLanLX;
+        const cartLanWz = CARTOGRAPHER_POS.z - Math.sin(cartYawG) * cartLanLX;
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, cartLanWx, CARTOGRAPHER_POS.y + cartLanLY, cartLanWz, 1.15 * flicker, 1.15 * flicker, 0.42 * flicker, [1.0, 0.78, 0.28]);
       }
       if (lc.nightK > 0.2) {
         const nk = Math.min(1, lc.nightK);
         drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46 * nk, [1.0, 0.72, 0.24]);
         drawSkyBill(meshes.skyQuad, tex.glowOrb, BOAT_POS.x - 0.22, BOAT_POS.y + 0.64 + boatBob, BOAT_POS.z - 0.60, 1.55, 1.55, 0.42 * nk, [1.0, 0.74, 0.28]);
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, 9.15, 1.95, -3.75, 2.35, 2.35, 0.36 * nk * flicker, [1.0, 0.66, 0.24]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.71, 1.95, -5.09, 2.35, 2.35, 0.36 * nk * flicker, [1.0, 0.66, 0.24]);
+        PATH_LANTERNS.forEach(([lxP, lzP]) => {
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, lxP, 2.15, lzP, 1.85, 1.85, 0.40 * nk * flicker, [1.0, 0.76, 0.28]);
+        });
         if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, 7.25, 2.60, -4.08, 2.15, 2.15, 0.44 * nk * flicker, [0.35, 0.96, 0.95]);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, 8.70, 2.60, -6.58, 2.15, 2.15, 0.44 * nk * flicker, [0.35, 0.96, 0.95]);
         }
         if (mountedTrophies.some(tr => tr.isTrophy || tr.isLegendary)) {
           drawSkyBill(meshes.skyQuad, tex.glowOrb, TROPHY_POS.x, TROPHY_POS.y + 0.92, TROPHY_POS.z, 1.55, 1.55, 0.24 * nk, [1.0, 0.86, 0.32]);
@@ -5643,7 +5666,7 @@ window.WildApp = window.WildApp || {};
     TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, SPECIES_ECOLOGY,
     BIOMES, SANCTUARY_DOCK_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
-    ENTRANCE_POS, BOAT_DOCK_SIDE, CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE,
+    ENTRANCE_POS, WINDMILL_POS, GUILD_POLE_POS, HOUSE_LOT, PATH_LANTERNS, BOAT_DOCK_SIDE, CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE,
     CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, SHIPYARD_POS,
     WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, WOOD_PLANKS_NEEDED,
     isSailingBoat, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked,

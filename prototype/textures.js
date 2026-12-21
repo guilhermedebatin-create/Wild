@@ -132,11 +132,98 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#d4e899'; for (let i = 0; i < 24; i++) g.fillRect((i * 13) % s, (i * 7) % s, 1, 1);
     });
 
-    const pine = makeTex(32, (g, s) => {
-      g.fillStyle = '#1c3f28'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#132c1c'; for (let i = 0; i < 18; i++) g.fillRect((i * 13) % s, 18 + (i * 7) % 12, 5, 3);
-      g.fillStyle = '#2a5738'; for (let i = 0; i < 26; i++) g.fillRect((i * 11) % s, (i * 17) % s, 4, 3);
-      g.fillStyle = '#376b44'; for (let i = 0; i < 16; i++) g.fillRect((i * 7) % s, (i * 5) % 14, 3, 2);
+    const desertCanopy = makeTex(64, (g, s) => {
+      // Olive / dusty sage / warm golden-ochre dry desert foliage (Wild Arms 2)
+      g.fillStyle = '#4c572a'; g.fillRect(0, 0, s, s);
+      // Darker underside clusters
+      g.fillStyle = '#363f1d';
+      for (let i = 0; i < 36; i++) {
+        g.fillRect((i * 19 + 5) % s, (i * 13 + 22) % s, 7, 4);
+      }
+      // Mid olive-sage leaf tufts
+      g.fillStyle = '#657036';
+      for (let i = 0; i < 48; i++) {
+        g.fillRect((i * 17 + 3) % s, (i * 23) % s, 6, 4);
+      }
+      // Warm sun-baked dry golden-olive highlights
+      g.fillStyle = '#8b8e45';
+      for (let i = 0; i < 34; i++) {
+        g.fillRect((i * 13 + 7) % s, (i * 11) % s, 5, 3);
+      }
+      // Pale straw-ochre rim highlights
+      g.fillStyle = '#b4a558';
+      for (let i = 0; i < 20; i++) {
+        g.fillRect((i * 29 + 2) % s, (i * 7) % s, 3, 2);
+      }
+    });
+    const pine = desertCanopy;
+
+    const campPathTex = makeTex(128, (g, s) => {
+      // Darker packed earth & rustic sandstone stepping stones (high contrast vs orange sand)
+      g.fillStyle = '#573624'; g.fillRect(0, 0, s, s);
+      // Subtle packed dirt mottling
+      for (let i = 0; i < 220; i++) {
+        const px = (i * 37 + Math.floor(i / 11) * 13) % s;
+        const py = (i * 29 + Math.floor(i / 13) * 17) % s;
+        g.fillStyle = (i % 3 === 0) ? '#462a1b' : ((i % 2 === 0) ? '#69422c' : '#4f301f');
+        g.fillRect(px, py, 4, 3);
+      }
+      // Rustic staggered flat sandstone pavers
+      const stones = [
+        [6, 6, 28, 20], [40, 4, 34, 22], [80, 6, 38, 19],
+        [4, 32, 36, 22], [46, 30, 32, 24], [84, 32, 34, 22],
+        [8, 60, 30, 22], [44, 60, 38, 20], [88, 58, 30, 24],
+        [4, 88, 38, 20], [48, 86, 30, 22], [84, 88, 36, 20],
+        [10, 112, 28, 12], [46, 112, 34, 12], [88, 112, 30, 12]
+      ];
+      stones.forEach(([sx, sy, sw, sh], idx) => {
+        // Grout shadow
+        g.fillStyle = '#341e13';
+        g.fillRect(sx - 1, sy + 1, sw + 2, sh + 1);
+        // Stone body
+        const tones = ['#7c543c', '#704b36', '#8a6045', '#684430'];
+        g.fillStyle = tones[idx % tones.length];
+        g.fillRect(sx, sy, sw, sh);
+        // Sunlit top bevel
+        g.fillStyle = '#9c7154';
+        g.fillRect(sx + 1, sy + 1, sw - 3, 3);
+        // Lower worn bevel
+        g.fillStyle = '#5a3a28';
+        g.fillRect(sx + 1, sy + sh - 3, sw - 2, 2);
+        // Occasional sandy dust speck in cracks
+        if (idx % 3 === 0) {
+          g.fillStyle = '#ad7b52';
+          g.fillRect(sx + sw - 4, sy + sh - 4, 2, 2);
+        }
+      });
+    });
+
+    const windmillSailTex = makeTex(64, (g, s) => {
+      // Aged cream/beige frontier canvas cloth with stitched cross-ribs
+      g.fillStyle = '#dfd0ab'; g.fillRect(0, 0, s, s);
+      // Woven linen grain
+      for (let y = 0; y < s; y += 2) {
+        g.fillStyle = (y % 4 === 0) ? 'rgba(130, 96, 56, 0.12)' : 'rgba(255, 248, 224, 0.18)';
+        g.fillRect(0, y, s, 1);
+      }
+      for (let x = 0; x < s; x += 4) {
+        g.fillStyle = 'rgba(120, 88, 50, 0.08)';
+        g.fillRect(x, 0, 1, s);
+      }
+      // Subtle weathered patches / gradient
+      g.fillStyle = 'rgba(168, 134, 88, 0.25)';
+      g.fillRect(0, 0, s, 8);
+      g.fillRect(0, s - 10, s, 10);
+      // Stitched dark border trim
+      g.fillStyle = '#6f4b2b';
+      g.fillRect(0, 0, s, 3); g.fillRect(0, s - 3, s, 3);
+      g.fillRect(0, 0, 3, s); g.fillRect(s - 3, 0, 3, s);
+      // Panel seam ribs
+      g.fillStyle = '#8b633c';
+      g.fillRect(0, 20, s, 2); g.fillRect(0, 42, s, 2);
+      // Brass corner grommets
+      g.fillStyle = '#d4a34a';
+      [[5, 5], [s - 7, 5], [5, s - 7], [s - 7, s - 7]].forEach(([gx, gy]) => g.fillRect(gx, gy, 3, 3));
     });
 
     const rust = makeTex(32, (g, s) => {
@@ -2341,13 +2428,23 @@ window.WildApp = window.WildApp || {};
         px(22, 36 + bob, 16, 3, '#451a03'); // Utility belt
         px(26, 36 + bob, 4, 3, '#facc15');  // Brass buckle
 
-        // Left arm extending forward with glowing amber explorer lantern
+        // Left arm extending forward with brass handle/hook holding glowing amber explorer lantern
         px(14, 27 + bob, 8, 4, '#6b5324');
         px(13, 28 + bob, 3, 3, '#f2c99e');
-        px(11, 30 + bob + lanSw, 8, 8, '#78350f');
+        // Crisp dark outline + brass handle/bail connecting hand (x=13..16, y=28..31) to lantern cap (y=30+bob+lanSw)
+        px(13, 29 + bob, 4, 2 + lanSw, '#140b0e');
+        pxHi(28, (29 + bob) * 2, 4, 2 + lanSw * 2, '#facc15'); // Top brass grip loop inside hand
+        pxHi(26, (30 + bob) * 2, 2, 2 + lanSw * 2, '#b45309'); // Left bail wire
+        pxHi(32, (30 + bob) * 2, 2, 2 + lanSw * 2, '#b45309'); // Right bail wire
+        pxHi(29, (29 + bob + lanSw) * 2, 2, 4, '#fde047');     // Central brass hook pin to cap
+        // Brass cap, side cage bars, base plate, and centered luminous core at (15, 34+bob+lanSw)
+        px(11, 30 + bob + lanSw, 8, 1, '#b45309');
+        px(12, 30 + bob + lanSw, 6, 1, '#f59e0b');
+        px(11, 31 + bob + lanSw, 8, 6, '#78350f');
         px(12, 31 + bob + lanSw, 6, 6, '#f59e0b');
         px(13, 32 + bob + lanSw, 4, 4, '#fef08a');
-        pxHi(28, (33 + bob + lanSw) * 2, 4, 4, '#ffffff');
+        px(11, 37 + bob + lanSw, 8, 1, '#92400e');
+        pxHi(28, (33 + bob + lanSw) * 2, 4, 4, '#ffffff');     // Exact center: (30, (34+bob+lanSw)*2) -> logical (15, 34+bob+lanSw)
 
         // Head, bearded explorer face & brass goggles
         px(23, 12 + bob, 12, 10, '#e8be94');
@@ -2414,7 +2511,7 @@ window.WildApp = window.WildApp || {};
     };
 
     return {
-      sand, ground, runes, wood, water, waterfall, foam, cactus, pine, rust, bucket, lantern,
+      sand, ground, campPathTex, runes, wood, water, waterfall, foam, cactus, pine, desertCanopy, windmillSailTex, rust, bucket, lantern,
       mossRock, skyDay, skyNight, skyDawn, skyDusk, distantHaze, lightShaft, rope,
       techTwitch, techDouble, techDrop, techStopGo,
       heroIdle0: makeHeroSprite('IDLE0'),

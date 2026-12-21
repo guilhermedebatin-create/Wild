@@ -8,9 +8,9 @@ window.WildApp = window.WildApp || {};
 
 (function () {
 
-  const ROBOT_POS = { x: 8.35, y: 1.31, z: -3.35 };
+  const ROBOT_POS = { x: 10.20, y: 1.31, z: -4.25 };
 
-  const CAMPFIRE_POS = { x: 6.10, y: 1.31, z: 0.35 };
+  const CAMPFIRE_POS = { x: 7.40, y: 1.31, z: 0.25 };
 
   const BUCKET_POS = { x: 2.35, y: 0.76, z: 0.55 };
 
@@ -18,11 +18,11 @@ window.WildApp = window.WildApp || {};
 
   const GOLEM_POS = { x: -9.6, y: 0.14, z: -7.8 };
 
-  const TROPHY_POS = { x: 9.45, y: 1.31, z: 3.35 };
+  const TROPHY_POS = { x: 5.55, y: 1.31, z: 5.20 };
 
   const BOAT_POS = { x: 0.12, y: 0.08, z: 5.35 };
 
-  const CARTOGRAPHER_POS = { x: 5.25, y: 1.31, z: 1.75 };
+  const CARTOGRAPHER_POS = { x: 6.45, y: 1.31, z: 2.05 };
 
   const RUIN_CLUE_POS = { x: -14.3, y: 1.15, z: 10.4 };
 
@@ -30,11 +30,21 @@ window.WildApp = window.WildApp || {};
 
   const WATERFALL_POS = { x: -2.2, y: 0.08, z: -9.15 };
 
-  const SHIPYARD_POS = { x: 6.15, y: 1.31, z: -3.25 };
+  const SHIPYARD_POS = { x: 7.45, y: 1.31, z: -5.25 };
 
   const SHIPYARD_YAW = 1.24;
 
-  const ENTRANCE_POS = { x: 11.75, y: 1.31, z: 0.25 };
+  const ENTRANCE_POS = { x: 19.85, y: 1.31, z: 0.25 };
+
+  const WINDMILL_POS = { x: 8.90, y: 1.31, z: 7.60 };
+
+  const GUILD_POLE_POS = { x: 5.55, y: 1.31, z: 3.85 };
+
+  const HOUSE_LOT = { minX: 13.20, maxX: 18.20, minZ: 3.20, maxZ: 8.20 };
+
+  const PATH_LANTERNS = [
+    [6.0, -1.25], [9.8, 1.75], [13.8, -1.25], [17.6, 1.75]
+  ];
 
   const BOAT_DOCK_SIDE = { x: 1.42, y: 0.54, z: 5.35 };
 
@@ -557,8 +567,8 @@ window.WildApp = window.WildApp || {};
     { id: 'boardwalk_norte', minX: 1.22, maxX: 1.98, minZ: -3.98, maxZ: -2.15 },
     { id: 'boardwalk_sul', minX: 1.15, maxX: 2.02, minZ: 2.15, maxZ: 5.75 },
     { id: 'south_boat', minX: -0.25, maxX: 0.92, minZ: 4.92, maxZ: 5.78 },
-    { id: 'camp', minX: 4.12, maxX: 11.05, minZ: -7.5, maxZ: 7.8 },
-    { id: 'frontier_trail', minX: 11.00, maxX: 13.4, minZ: -0.55, maxZ: 1.05 }
+    { id: 'camp', minX: 4.12, maxX: 19.60, minZ: -10.80, maxZ: 10.80 },
+    { id: 'frontier_trail', minX: 19.55, maxX: 22.80, minZ: -0.85, maxZ: 1.35 }
   ];
 
   const PLAYER_OBSTACLES = [
@@ -567,21 +577,19 @@ window.WildApp = window.WildApp || {};
     [1.28, -5.00, 0.20], [1.28, -4.00, 0.20], [1.28, 3.60, 0.20], [1.28, 4.60, 0.20],
     [1.02, 5.72, 0.24],
     [CAMPFIRE_POS.x, CAMPFIRE_POS.z, 0.88],
-    [ROBOT_POS.x, ROBOT_POS.z, 0.72],
+    [ROBOT_POS.x, ROBOT_POS.z, 0.76],
     [SHIPYARD_POS.x, SHIPYARD_POS.z, 1.25],
-    [10.05, -4.75, 1.55],
-    [9.45, -2.75, 0.55],
-    [9.65, -1.65, 0.46],
-    [9.75, -0.95, 0.46],
-    [9.45, -2.15, 0.46],
-    [9.90, -1.95, 0.42],
-    [7.25, -4.35, 0.34],
-    [TROPHY_POS.x, TROPHY_POS.z, 0.78],
-    [9.90, 2.50, 0.30],
-    [7.85, 6.65, 0.90],
-    [11.35, -0.95, 0.32], [11.35, 1.45, 0.32],
-    [4.8, -5.8, 0.45], [10.2, 5.2, 0.45], [5.0, 6.4, 0.45],
-    [5.8, -6.6, 0.65], [10.6, 1.8, 0.65], [9.6, 6.8, 0.65]
+    [12.60, -6.10, 1.60],
+    [11.80, -3.55, 0.55],
+    [11.40, -2.55, 0.46],
+    [12.00, -2.30, 0.42],
+    [11.85, -1.50, 0.46],
+    [8.70, -6.85, 0.34],
+    [TROPHY_POS.x, TROPHY_POS.z, 0.82],
+    [GUILD_POLE_POS.x, GUILD_POLE_POS.z, 0.30],
+    [WINDMILL_POS.x, WINDMILL_POS.z, 1.15],
+    [ENTRANCE_POS.x, -0.95, 0.34], [ENTRANCE_POS.x, 1.45, 0.34],
+    [6.0, -1.25, 0.24], [9.8, 1.75, 0.24], [13.8, -1.25, 0.24], [17.6, 1.75, 0.24]
   ];
 
   const TECH_INPUT_COOLDOWN = 0.14;
@@ -669,6 +677,10 @@ window.WildApp = window.WildApp || {};
     SHIPYARD_POS,
     SHIPYARD_YAW,
     ENTRANCE_POS,
+    WINDMILL_POS,
+    GUILD_POLE_POS,
+    HOUSE_LOT,
+    PATH_LANTERNS,
     BOAT_DOCK_SIDE,
     CANYON_SOUTH_PASSAGE,
     SANCTUARY_RETURN_PASSAGE,

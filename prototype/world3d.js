@@ -169,46 +169,52 @@ window.WildApp = window.WildApp || {};
     }
 
     const canyonD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(canyonD, 0.0, -1.9, 0.0, 68, 0.5, 64, 0.22);
-    pushBox(canyonD, -11.4, 1.505, -11.6, 14.8, 3.81, 5.2, 0.3, 0, true);
-    pushBox(canyonD, -12.2, 3.8, -12.6, 11.2, 2.4, 3.8, 0.3);
-    pushBox(canyonD, 3.25, 2.005, -12.0, 14.5, 4.41, 4.5, 0.3, 0, true);
+    pushBox(canyonD, 0.0, -1.9, 0.0, 96, 0.5, 92, 0.22);
+    pushBox(canyonD, -11.4, 1.505, -12.6, 14.8, 3.81, 5.2, 0.3, 0, true);
+    pushBox(canyonD, -12.2, 3.8, -13.6, 11.2, 2.4, 3.8, 0.3);
+    pushBox(canyonD, 7.6, 2.005, -13.8, 26.0, 4.41, 4.8, 0.3, 0, true);
     pushBox(canyonD, -18.8, 1.0, -0.5, 4.4, 3.0, 26.0, 0.3);
-    // Extended East Camp Plateau (no sharp dropoff at x=11.3) & East Frontier Cliffs flanking trail pass (z in [-0.7..1.3])
-    pushBox(canyonD, 12.3, 0.205, 0.25, 16.4, 2.21, 26.5, 0.3, 0, true);
-    pushBox(canyonD, 16.2, 1.66, -7.2, 6.8, 5.12, 11.8, 0.3, 0, true);
-    pushBox(canyonD, 16.2, 1.63, 7.4, 6.8, 5.04, 11.6, 0.3, 0, true);
-    pushBox(canyonD, 20.6, 1.25, 0.2, 3.2, 4.30, 8.0, 0.3);
-    // South River Gorge Cliffs framing the outgoing river channel (x in [-4.8..1.6], z in [9.5..19.5])
-    pushBox(canyonD, -11.6, 1.32, 13.8, 13.2, 4.46, 6.2, 0.3, 0, true);
-    pushBox(canyonD, -12.2, 4.55, 15.6, 10.0, 2.10, 4.2, 0.3);
-    pushBox(canyonD, 7.2, 1.47, 13.6, 11.6, 4.76, 5.8, 0.3, 0, true);
-    pushBox(canyonD, 8.0, 4.65, 15.2, 8.8, 2.00, 4.0, 0.3);
+    // Extended 3x East Camp Plateau: x in [4.12, 19.60] (center 11.86, w 15.48), z in [-10.80, 10.80] (center 0.0, d 21.60), top y = 1.31
+    pushBox(canyonD, 11.86, 0.205, 0.0, 15.48, 2.21, 21.60, 0.3, 0, true);
+    // Frontier Trail corridor plateau extension x in [19.55, 25.0], z in [-3.4, 3.8]
+    pushBox(canyonD, 22.30, 0.205, 0.25, 5.50, 2.21, 7.20, 0.3, 0, true);
+    // Receded East Frontier Cliffs flanking trail pass (x ~ 20.6..25.5, clear of camp plateau & trail z in [-0.85..1.35])
+    pushBox(canyonD, 23.6, 1.66, -7.8, 6.2, 5.12, 11.8, 0.3, 0, true);
+    pushBox(canyonD, 23.6, 1.63, 8.2, 6.2, 5.04, 11.8, 0.3, 0, true);
+    pushBox(canyonD, 27.6, 1.25, 0.2, 3.2, 4.30, 9.0, 0.3);
+    // South River Gorge Cliffs framing the outgoing river channel (receded to z >= 11.4 around camp)
+    pushBox(canyonD, -11.6, 1.32, 14.2, 13.2, 4.46, 6.2, 0.3, 0, true);
+    pushBox(canyonD, -12.2, 4.55, 16.0, 10.0, 2.10, 4.2, 0.3);
+    pushBox(canyonD, 12.2, 1.47, 14.6, 19.6, 4.76, 6.0, 0.3, 0, true);
+    pushBox(canyonD, 13.0, 4.65, 16.4, 15.2, 2.00, 4.2, 0.3);
     // Sculpted layered cliff buttresses & natural strata (expanded lake x in [-16..0], z in [-9.2..9.2])
     pushPrism(canyonD, -16.8, -1.2, -9.2, 2.6, 2.2, 1.7, 1.4, 4.8, 6, 0.35, 0.32);
     pushPrism(canyonD, -12.8, -1.0, -10.2, 2.4, 1.8, 1.5, 1.1, 5.0, 5, 0.2, 0.32);
     pushPrism(canyonD, -7.2, -1.0, -10.0, 2.2, 1.6, 1.3, 1.0, 5.2, 5, 0.25, 0.32);
-    pushPrism(canyonD, 0.1, -1.0, -9.9, 2.2, 1.5, 1.3, 0.9, 5.5, 6, -0.25, 0.32);
-    pushPrism(canyonD, 3.4, -0.8, -9.8, 2.6, 1.7, 1.7, 1.1, 5.4, 5, 0.4, 0.32);
-    pushPrism(canyonD, 7.5, -0.6, -9.6, 3.0, 2.0, 2.0, 1.3, 5.6, 6, 0.15, 0.32);
+    pushPrism(canyonD, 0.1, -1.0, -10.2, 2.2, 1.5, 1.3, 0.9, 5.5, 6, -0.25, 0.32);
+    pushPrism(canyonD, 5.2, -0.8, -12.8, 2.8, 1.8, 1.8, 1.2, 5.4, 5, 0.4, 0.32);
+    pushPrism(canyonD, 11.4, -0.6, -13.0, 3.2, 2.0, 2.1, 1.3, 5.6, 6, 0.15, 0.32);
+    pushPrism(canyonD, 17.6, -0.6, -12.8, 3.0, 2.0, 1.9, 1.3, 5.3, 5, -0.2, 0.32);
     pushPrism(canyonD, -17.0, -1.4, -5.2, 2.0, 2.6, 1.2, 1.7, 4.2, 6, 0.5, 0.35);
     pushPrism(canyonD, -17.1, -1.4, 0.4, 2.1, 3.0, 1.1, 1.9, 4.0, 5, 0.12, 0.35);
     pushPrism(canyonD, -16.9, -1.4, 6.4, 2.2, 2.8, 1.2, 1.7, 3.9, 6, -0.35, 0.35);
-    // East cliff buttresses framing Frontier Trail corridor & back curve
-    pushPrism(canyonD, 13.2, 0.5, -5.8, 2.6, 2.5, 1.6, 1.5, 4.9, 6, 0.22, 0.32);
-    pushPrism(canyonD, 12.9, 0.5, -2.5, 1.9, 1.7, 1.2, 1.0, 4.1, 5, -0.3, 0.32);
-    pushPrism(canyonD, 13.0, 0.5, 2.8, 2.0, 1.8, 1.2, 1.1, 4.2, 5, 0.35, 0.32);
-    pushPrism(canyonD, 13.5, 0.5, 6.4, 2.7, 2.6, 1.6, 1.6, 4.8, 6, -0.2, 0.32);
-    pushPrism(canyonD, 12.2, 0.5, 10.6, 2.8, 2.4, 1.8, 1.5, 4.7, 6, 0.4, 0.32);
+    // Receded East cliff buttresses framing Frontier Trail corridor (all x >= 21.8, clear of camp & trail)
+    pushPrism(canyonD, 22.2, 0.5, -8.8, 2.5, 2.4, 1.5, 1.4, 4.9, 6, 0.22, 0.32);
+    pushPrism(canyonD, 21.8, 0.5, -4.4, 1.8, 1.6, 1.1, 1.0, 4.1, 5, -0.3, 0.32);
+    pushPrism(canyonD, 21.9, 0.5, 4.8, 1.9, 1.7, 1.2, 1.1, 4.2, 5, 0.35, 0.32);
+    pushPrism(canyonD, 22.4, 0.5, 9.2, 2.6, 2.5, 1.6, 1.5, 4.8, 6, -0.2, 0.32);
+    pushPrism(canyonD, 19.6, 0.5, 13.4, 2.8, 2.2, 1.8, 1.4, 4.7, 6, 0.4, 0.32);
     // South Gorge rocky walls narrowing the outgoing river into distance
-    pushPrism(canyonD, -5.6, -1.2, 11.4, 2.4, 2.2, 1.4, 1.3, 4.6, 6, 0.25, 0.34);
+    pushPrism(canyonD, -5.6, -1.2, 11.6, 2.4, 2.2, 1.4, 1.3, 4.6, 6, 0.25, 0.34);
     pushPrism(canyonD, -4.4, -1.2, 14.8, 2.3, 2.4, 1.3, 1.4, 4.9, 5, -0.3, 0.34);
     pushPrism(canyonD, -3.5, -1.2, 18.4, 2.5, 2.5, 1.4, 1.5, 5.2, 6, 0.15, 0.34);
-    pushPrism(canyonD, 2.2, -1.2, 11.2, 2.2, 2.1, 1.3, 1.2, 4.5, 5, -0.2, 0.34);
-    pushPrism(canyonD, 1.8, -1.2, 14.8, 2.3, 2.4, 1.4, 1.4, 4.8, 6, 0.4, 0.34);
-    pushPrism(canyonD, 1.2, -1.2, 18.4, 2.5, 2.5, 1.4, 1.4, 5.1, 5, -0.15, 0.34);
-    pushPrism(canyonD, -15.6, -1.0, 11.2, 2.6, 2.2, 1.6, 1.4, 4.5, 6, 0.3, 0.34);
-    pushPrism(canyonD, -10.2, -1.0, 11.6, 2.5, 2.0, 1.5, 1.3, 4.7, 5, -0.25, 0.34);
+    pushPrism(canyonD, 2.2, -1.2, 12.6, 2.2, 2.1, 1.3, 1.2, 4.5, 5, -0.2, 0.34);
+    pushPrism(canyonD, 1.8, -1.2, 15.6, 2.3, 2.4, 1.4, 1.4, 4.8, 6, 0.4, 0.34);
+    pushPrism(canyonD, 1.2, -1.2, 18.8, 2.5, 2.5, 1.4, 1.4, 5.1, 5, -0.15, 0.34);
+    pushPrism(canyonD, 7.2, -0.8, 13.2, 2.8, 2.0, 1.8, 1.2, 4.6, 6, 0.2, 0.34);
+    pushPrism(canyonD, 13.8, -0.8, 13.4, 3.0, 2.1, 1.9, 1.3, 4.8, 5, -0.25, 0.34);
+    pushPrism(canyonD, -15.6, -1.0, 11.4, 2.6, 2.2, 1.6, 1.4, 4.5, 6, 0.3, 0.34);
+    pushPrism(canyonD, -10.2, -1.0, 11.8, 2.5, 2.0, 1.5, 1.3, 4.7, 5, -0.25, 0.34);
     // East bank rocky ledges framing T-pier without blocking stairs or waterfront deck
     pushPrism(canyonD, 3.9, -1.4, -4.4, 1.2, 2.1, 0.7, 1.4, 2.55, 5, 0.2, 0.4);
     pushPrism(canyonD, 3.8, -1.4, -7.8, 1.4, 2.1, 0.9, 1.4, 2.58, 6, -0.4, 0.4);
@@ -226,13 +232,17 @@ window.WildApp = window.WildApp || {};
     const canyon = createMesh(canyonD.pos, canyonD.norm, canyonD.uv, canyonD.em);
 
     const groundD = { pos:[], norm:[], uv:[], em:[] };
-    pushPlane(groundD, 12.3, 1.31, 0.25, 16.4, 26.5, 10, 10, 14);
-    pushPlane(groundD, 16.2, 4.22, -7.2, 6.8, 11.8, 4, 3, 5);
-    pushPlane(groundD, 16.2, 4.15, 7.4, 6.8, 11.6, 4, 3, 5);
-    pushPlane(groundD, -11.6, 3.55, 13.8, 13.2, 6.2, 4, 6, 3);
-    pushPlane(groundD, 7.2, 3.85, 13.6, 11.6, 5.8, 4, 5, 3);
-    pushPlane(groundD, -11.4, 3.41, -11.6, 14.8, 5.2, 4, 6, 2);
-    pushPlane(groundD, 3.25, 4.21, -12.0, 14.5, 4.5, 3, 6, 2);
+    // 3x Camp plateau top surface (x in [4.12, 19.60], z in [-10.80, 10.80], y = 1.31)
+    pushPlane(groundD, 11.86, 1.31, 0.0, 15.48, 21.60, 10, 12, 14);
+    // Frontier trail ground corridor past East Gate (x in [19.55, 25.05])
+    pushPlane(groundD, 22.30, 1.31, 0.25, 5.50, 7.20, 4, 4, 4);
+    // Receded cliff top shelves
+    pushPlane(groundD, 23.6, 4.22, -7.8, 6.2, 11.8, 4, 3, 5);
+    pushPlane(groundD, 23.6, 4.15, 8.2, 6.2, 11.8, 4, 3, 5);
+    pushPlane(groundD, -11.6, 3.55, 14.2, 13.2, 6.2, 4, 6, 3);
+    pushPlane(groundD, 12.2, 3.85, 14.6, 19.6, 6.0, 6, 8, 3);
+    pushPlane(groundD, -11.4, 3.41, -12.6, 14.8, 5.2, 4, 6, 2);
+    pushPlane(groundD, 7.6, 4.21, -13.8, 26.0, 4.8, 6, 10, 2);
     const ground = createMesh(groundD.pos, groundD.norm, groundD.uv, groundD.em);
 
     const wfD = { pos:[], norm:[], uv:[], em:[] };
@@ -309,21 +319,23 @@ window.WildApp = window.WildApp || {};
       if (bz > 3.50 && bz < 4.65) continue;
       pushRotatedBox(pierD, 1.56, 0.54, bz, 0.96, 0.025, 0.28, 0, Math.sin(bz * 8) * 0.02, 0, 0.65);
     }
-    // East Camp Frontier Gate & Wooden Fences at x = 11.35, y = 1.31 (flanking Frontier Trail pass z = 0.25)
-    pushBox(pierD, 11.35, 2.51, -0.95, 0.26, 2.40, 0.26, 0.5);
-    pushBox(pierD, 11.35, 2.51, 1.45, 0.26, 2.40, 0.26, 0.5);
-    pushBox(pierD, 11.35, 3.64, 0.25, 0.28, 0.26, 3.10, 0.5);
-    pushBox(pierD, 11.35, 3.24, 0.25, 0.12, 0.34, 1.32, 0.7);
-    pushRotatedBox(pierD, 11.35, 3.22, -0.62, 0.14, 0.65, 0.14, 0.65, 0, 0, 0.6);
-    pushRotatedBox(pierD, 11.35, 3.22, 1.12, 0.14, 0.65, 0.14, -0.65, 0, 0, 0.6);
-    // Lateral camp border fence posts & double rails
-    [-6.2, -4.4, -2.6, 3.0, 4.8, 6.6].forEach(fz => {
-      pushBox(pierD, 11.35, 1.80, fz, 0.16, 0.98, 0.16, 0.6);
+    // East Camp Frontier Gate & Wooden Fences at x = 19.85, y = 1.31 (pass z in [-1.0..1.5], fence z in [-10.2..10.2])
+    pushBox(pierD, 19.85, 2.51, -1.00, 0.26, 2.40, 0.26, 0.5);
+    pushBox(pierD, 19.85, 2.51, 1.50, 0.26, 2.40, 0.26, 0.5);
+    pushBox(pierD, 19.85, 3.64, 0.25, 0.28, 0.26, 3.20, 0.5);
+    pushBox(pierD, 19.85, 3.24, 0.25, 0.12, 0.34, 1.36, 0.7);
+    pushRotatedBox(pierD, 19.85, 3.22, -0.66, 0.14, 0.65, 0.14, 0.65, 0, 0, 0.6);
+    pushRotatedBox(pierD, 19.85, 3.22, 1.16, 0.14, 0.65, 0.14, -0.65, 0, 0, 0.6);
+    // Lateral camp border fence posts & double rails from z = -10.2 to z = 10.2
+    [-10.2, -8.35, -6.5, -4.65, -2.8, 3.2, 5.0, 6.8, 8.5, 10.2].forEach(fz => {
+      pushBox(pierD, 19.85, 1.80, fz, 0.16, 0.98, 0.16, 0.6);
     });
-    pushBox(pierD, 11.35, 2.08, -4.4, 0.09, 0.09, 4.4, 0.5);
-    pushBox(pierD, 11.35, 1.72, -4.4, 0.09, 0.09, 4.4, 0.5);
-    pushBox(pierD, 11.35, 2.08, 4.8, 0.09, 0.09, 4.4, 0.5);
-    pushBox(pierD, 11.35, 1.72, 4.8, 0.09, 0.09, 4.4, 0.5);
+    // North fence span (z = -10.2 to -1.0, len 9.2, center -5.6)
+    pushBox(pierD, 19.85, 2.08, -5.6, 0.09, 0.09, 9.2, 0.5);
+    pushBox(pierD, 19.85, 1.72, -5.6, 0.09, 0.09, 9.2, 0.5);
+    // South fence span (z = 1.5 to 10.2, len 8.7, center 5.85)
+    pushBox(pierD, 19.85, 2.08, 5.85, 0.09, 0.09, 8.7, 0.5);
+    pushBox(pierD, 19.85, 1.72, 5.85, 0.09, 0.09, 8.7, 0.5);
     const pier = createMesh(pierD.pos, pierD.norm, pierD.uv, pierD.em);
 
     // Braided ropes around T-pier bollards, South mooring bollard, Frontier Gate lashings & shoreline stones
@@ -333,8 +345,8 @@ window.WildApp = window.WildApp || {};
       pushBox(pierRopeD, bx, 0.42, bz, 0.27, 0.07, 0.27, 1.0);
     });
     pushRotatedBox(pierRopeD, 0.58, 0.36, 5.56, 0.86, 0.05, 0.05, 0.0, 0.25, -0.34, 1.0);
-    pushBox(pierRopeD, 11.35, 3.55, -0.95, 0.30, 0.12, 0.30, 1.0);
-    pushBox(pierRopeD, 11.35, 3.55, 1.45, 0.30, 0.12, 0.30, 1.0);
+    pushBox(pierRopeD, 19.85, 3.55, -1.00, 0.30, 0.12, 0.30, 1.0);
+    pushBox(pierRopeD, 19.85, 3.55, 1.50, 0.30, 0.12, 0.30, 1.0);
     pushRotatedBox(pierRopeD, 1.35, 0.56, 2.25, 0.55, 0.05, 0.22, 0, 0.45, 0, 1.0);
     pushBox(pierRopeD, 2.96, 1.15, -0.98, 0.14, 0.08, 0.14, 1.0);
     pushBox(pierRopeD, 2.96, 1.15, 0.98, 0.14, 0.08, 0.14, 1.0);
@@ -344,10 +356,10 @@ window.WildApp = window.WildApp || {};
     [[0.65, -0.25, -2.35, 0.36, 0.45], [0.65, -0.25, 2.35, 0.36, 0.45], [2.75, -0.20, -0.95, 0.52, 0.58], [2.75, -0.20, 0.95, 0.55, 0.58], [3.35, -0.05, -1.15, 0.65, 0.72], [3.35, -0.05, 1.15, 0.62, 0.70]].forEach(([rx, ry, rz, rad, h]) => {
       pushPrism(pierRockD, rx, ry, rz, rad, rad * 0.9, rad * 0.55, rad * 0.5, h, 5, rx * 0.7, 0.6);
     });
-    // Trail border stones leading out through the Frontier Gate into East horizon
+    // Trail border stones leading out through the Frontier Gate (x = 20.4 to 24.8) into East horizon
     [
-      [12.0, -0.75], [12.1, 1.20], [13.5, -0.82], [13.7, 1.28],
-      [15.2, -0.78], [15.4, 1.25], [17.0, -0.85], [17.2, 1.32]
+      [20.4, -0.92], [20.5, 1.42], [21.6, -0.96], [21.7, 1.46],
+      [22.9, -0.90], [23.1, 1.44], [24.2, -0.94], [24.8, 1.48]
     ].forEach(([tx, tz]) => {
       pushPrism(pierRockD, tx, 1.22, tz, 0.34, 0.28, 0.20, 0.18, 0.24, 5, tx * 0.5, 0.6);
     });
@@ -355,7 +367,7 @@ window.WildApp = window.WildApp || {};
 
     const bucketD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(bucketD, 2.35, 0.76, 0.55, 0.52, 0.44, 0.52, 0.8);
-    pushBox(bucketD, 9.65, 1.56, -1.65, 0.55, 0.50, 0.55, 0.8);
+    pushBox(bucketD, 11.05, 1.56, -1.95, 0.55, 0.50, 0.55, 0.8);
     const bucket = createMesh(bucketD.pos, bucketD.norm, bucketD.uv, bucketD.em);
 
     // Interactive South Pier Wooden Boat (local space around 0,0,0, placed at BOAT_POS with bob/roll/pitch)
@@ -409,47 +421,185 @@ window.WildApp = window.WildApp || {};
       pushBox(cactiD, x + 0.24 * s, y + 0.55 * s, z, 0.26 * s, 0.16 * s, 0.16 * s, 1.0);
       pushBox(cactiD, x + 0.32 * s, y + 0.78 * s, z, 0.16 * s, 0.42 * s, 0.16 * s, 1.0);
     };
-    addCactus(4.8, 1.31, -5.8, 1.0);
-    addCactus(10.2, 1.31, 5.2, 1.15);
-    addCactus(5.0, 1.31, 6.4, 0.95);
-    addCactus(-6.4, 3.41, -10.2, 1.1);
-    addCactus(6.5, 4.21, -11.0, 1.15);
-    addCactus(12.6, 1.31, -3.8, 1.05);
-    addCactus(14.5, 4.22, -4.6, 1.15);
-    addCactus(14.8, 4.15, 5.4, 1.10);
-    addCactus(-8.2, 3.55, 12.2, 1.10);
-    addCactus(5.4, 3.85, 12.1, 1.05);
+    // Camp plateau cacti (outside paths, house lot [13.2..18.2, 3.2..8.2], and props)
+    const cactusCoords = [
+      [5.10, 1.31, -8.80, 1.05],
+      [18.10, 1.31, -8.40, 1.15],
+      [16.20, 1.31, -3.20, 1.00],
+      [18.60, 1.31, 9.20, 1.10],
+      [5.20, 1.31, 9.10, 0.95],
+      [11.40, 1.31, 8.90, 1.05],
+      // Cliff ledge cacti
+      [-6.40, 3.41, -11.20, 1.10],
+      [9.50, 4.21, -13.00, 1.15],
+      [22.40, 4.22, -5.60, 1.15],
+      [22.60, 4.15, 6.40, 1.10],
+      [-8.20, 3.55, 13.00, 1.10],
+      [6.40, 3.85, 13.20, 1.05]
+    ];
+    cactusCoords.forEach(([x, y, z, s]) => addCactus(x, y, z, s));
     const cacti = createMesh(cactiD.pos, cactiD.norm, cactiD.uv, cactiD.em);
 
+    // Desert trees (Wild Arms 2): Acacia (flat wide dry canopy) & Desert Palm (near water/oasis)
     const trunkD = { pos:[], norm:[], uv:[], em:[] };
     const leafD = { pos:[], norm:[], uv:[], em:[] };
-    const addTree = (x, y, z, s = 1) => {
-      pushPrism(trunkD, x, y, z, 0.17 * s, 0.17 * s, 0.10 * s, 0.10 * s, 0.95 * s, 5, x * 0.3, 1.0);
-      pushPrism(leafD, x, y + 0.78 * s, z, 0.76 * s, 0.76 * s, 0.04 * s, 0.04 * s, 0.88 * s, 5, 0.15, 0.65);
-      pushPrism(leafD, x, y + 1.32 * s, z, 0.58 * s, 0.58 * s, 0.03 * s, 0.03 * s, 0.78 * s, 5, 0.75, 0.65);
-      pushPrism(leafD, x, y + 1.82 * s, z, 0.38 * s, 0.38 * s, 0.02 * s, 0.02 * s, 0.64 * s, 5, 1.35, 0.65);
+
+    const addAcacia = (x, y, z, s = 1) => {
+      // Twisted tapering main trunk
+      pushPrism(trunkD, x, y, z, 0.20 * s, 0.19 * s, 0.13 * s, 0.12 * s, 0.95 * s, 5, x * 0.35, 1.0);
+      pushRotatedBox(trunkD, x + 0.08 * s, y + 1.25 * s, z - 0.05 * s, 0.18 * s, 0.78 * s, 0.18 * s, 0.12, x * 0.4, -0.18, 0.85);
+      // 2 spreading angled primary branches
+      pushRotatedBox(trunkD, x - 0.42 * s, y + 1.72 * s, z + 0.12 * s, 0.11 * s, 0.95 * s, 0.11 * s, 0.22, 0.3, 0.78, 0.85);
+      pushRotatedBox(trunkD, x + 0.46 * s, y + 1.80 * s, z - 0.10 * s, 0.11 * s, 1.02 * s, 0.11 * s, -0.18, -0.25, -0.82, 0.85);
+      // Wide, flattened umbrella-style dry acacia canopy slabs
+      pushPrism(leafD, x + 0.06 * s, y + 2.02 * s, z, 1.38 * s, 1.12 * s, 1.02 * s, 0.84 * s, 0.32 * s, 6, 0.2 + x * 0.1, 0.75);
+      pushPrism(leafD, x - 0.56 * s, y + 1.94 * s, z + 0.18 * s, 0.88 * s, 0.76 * s, 0.60 * s, 0.52 * s, 0.26 * s, 6, 0.9, 0.75);
+      pushPrism(leafD, x + 0.62 * s, y + 2.08 * s, z - 0.16 * s, 0.92 * s, 0.78 * s, 0.64 * s, 0.54 * s, 0.26 * s, 6, 1.4, 0.75);
     };
-    addTree(5.8, 1.31, -6.6, 1.15);
-    addTree(10.6, 1.31, 1.8, 1.0);
-    addTree(9.6, 1.31, 6.8, 1.1);
-    addTree(-9.0, 3.41, -11.2, 1.25);
-    addTree(2.8, 4.21, -11.8, 1.15);
-    addTree(8.2, 4.21, -11.5, 1.2);
-    addTree(12.2, 1.31, 4.2, 1.12);
-    addTree(13.8, 4.22, -8.5, 1.25);
-    addTree(15.4, 4.15, 8.8, 1.20);
-    addTree(-12.5, 3.55, 12.8, 1.22);
-    addTree(-7.0, 3.55, 13.4, 1.15);
-    addTree(8.2, 3.85, 12.6, 1.20);
+
+    const addDesertPalm = (x, y, z, s = 1) => {
+      // Gently curving ringed trunk leaning slightly toward the lake (-X)
+      let cx = x, cy = y, cz = z;
+      const segs = 5;
+      const leanDir = (x > 0 ? -1 : 1) * 0.11 * s;
+      for (let i = 0; i < segs; i++) {
+        const sh = 0.52 * s;
+        const r0 = (0.16 - i * 0.012) * s;
+        const r1 = (0.14 - i * 0.012) * s;
+        pushPrism(trunkD, cx, cy, cz, r0, r0, r1, r1, sh, 6, i * 0.4, 1.0);
+        cx += leanDir * (i * 0.26 + 0.35);
+        cy += sh * 0.94;
+        cz += Math.sin(x + i) * 0.03 * s;
+      }
+      // Arched palm fronds radiating from crown
+      const frondCount = 7;
+      for (let i = 0; i < frondCount; i++) {
+        const yaw = (i / frondCount) * Math.PI * 2 + (x * 0.3);
+        const dx = Math.cos(yaw), dz = Math.sin(yaw);
+        pushRotatedBox(leafD, cx + dx * 0.52 * s, cy + 0.16 * s, cz + dz * 0.52 * s, 1.12 * s, 0.08 * s, 0.28 * s, 0, -yaw, -0.28, 0.85);
+        pushRotatedBox(leafD, cx + dx * 1.12 * s, cy - 0.18 * s, cz + dz * 1.12 * s, 0.72 * s, 0.06 * s, 0.22 * s, 0, -yaw, -0.68, 0.85);
+      }
+      // Crown tuft
+      pushPrism(leafD, cx, cy - 0.04 * s, cz, 0.30 * s, 0.30 * s, 0.12 * s, 0.12 * s, 0.26 * s, 5, 0.2, 0.9);
+    };
+
+    const acaciaCoords = [
+      [16.80, 1.31, -7.80, 1.18],
+      [18.20, 1.31, -2.40, 1.06],
+      [13.10, 1.31, -9.20, 1.12],
+      [12.40, 1.31, 9.20, 1.14],
+      [6.30, 1.31, 9.30, 1.02],
+      [19.00, 1.31, 5.10, 1.00],
+      // Cliff ledges (north, east, south)
+      [-9.60, 3.41, -12.00, 1.24],
+      [4.20, 4.21, -13.20, 1.20],
+      [13.60, 4.21, -13.00, 1.26],
+      [22.80, 4.22, -9.40, 1.25],
+      [23.20, 4.15, 9.40, 1.22],
+      [-12.50, 3.55, 13.80, 1.24],
+      [12.60, 3.85, 13.60, 1.20]
+    ];
+    acaciaCoords.forEach(([x, y, z, s]) => addAcacia(x, y, z, s));
+
+    const palmCoords = [
+      [5.10, 1.31, -6.20, 1.12],
+      [5.20, 1.31, 7.60, 1.08],
+      [4.85, 1.31, -2.60, 0.94],
+      [-7.20, 3.55, 12.60, 1.15]
+    ];
+    palmCoords.forEach(([x, y, z, s]) => addDesertPalm(x, y, z, s));
+
     const trunks = createMesh(trunkD.pos, trunkD.norm, trunkD.uv, trunkD.em);
     const leaves = createMesh(leafD.pos, leafD.norm, leafD.uv, leafD.em);
 
-    // Tent at (10.05, 1.31, -4.75) rotated toward campfire/pier (-0.72 rad)
+    // Dry desert grass tufts scattered outside main walkways and house lot
+    const dGrassD = { pos:[], norm:[], uv:[], em:[] };
+    const addGrassTuft = (x, y, z, s = 1) => {
+      for (let i = 0; i < 3; i++) {
+        const yaw = i * 1.05 + x * 0.7;
+        pushRotatedBox(dGrassD, x + Math.cos(yaw) * 0.06 * s, y + 0.14 * s, z + Math.sin(yaw) * 0.06 * s, 0.06 * s, 0.30 * s, 0.22 * s, 0.20, yaw, 0.18, 0.8);
+      }
+    };
+    [
+      [5.8, -4.6, 1.0], [6.6, -7.9, 1.1], [10.4, -8.8, 0.95], [14.8, -7.8, 1.05],
+      [15.4, -4.8, 1.0], [17.4, -5.4, 1.15], [17.8, -2.0, 0.9], [14.2, -2.4, 0.85],
+      [18.4, 2.6, 1.0], [18.8, 7.2, 1.15], [16.8, 9.4, 1.0], [14.2, 9.6, 0.95],
+      [11.4, 6.2, 1.0], [11.8, 2.9, 0.85], [10.2, 8.6, 1.1], [6.4, 7.4, 0.95],
+      [5.0, 2.8, 0.9], [5.4, -1.9, 0.85], [10.2, -4.4, 0.9], [7.8, -9.2, 1.05],
+      [16.2, -9.6, 1.1], [18.6, -9.4, 0.95], [5.8, 9.6, 1.05]
+    ].forEach(([gx, gz, gs]) => addGrassTuft(gx, 1.31, gz, gs));
+    const desertGrass = createMesh(dGrassD.pos, dGrassD.norm, dGrassD.uv, dGrassD.em);
+
+    // 2.2 Camp Paths (main road x=4.12..21.80, z in [-0.85..1.35], y=1.322 anti z-fighting + side branches)
+    const campPathD = { pos:[], norm:[], uv:[], em:[] };
+    // Main road: Gate -> Pier (x in [4.12, 21.80], w=17.68, cx=12.96, z in [-0.85, 1.35], d=2.20, cz=0.25)
+    pushPlane(campPathD, 12.96, 1.322, 0.25, 17.68, 2.20, 7.0, 14, 2);
+    // Branch to Ark / Shipyard (x in [8.2, 10.5], z in [-4.8, -0.85])
+    pushPlane(campPathD, 9.35, 1.321, -2.825, 2.30, 3.95, 2.0, 2, 4);
+    // Branch to Trophy Mural / Windmill (x in [6.2, 8.5], z in [1.35, 5.5])
+    pushPlane(campPathD, 7.35, 1.321, 3.425, 2.30, 4.15, 2.0, 2, 4);
+    // Branch to Player House Lot (x in [14.5, 16.0], z in [1.35, 3.3])
+    pushPlane(campPathD, 15.25, 1.321, 2.325, 1.50, 1.95, 1.2, 2, 2);
+    const campPath = createMesh(campPathD.pos, campPathD.norm, campPathD.uv, campPathD.em);
+
+    // Rustic wooden junction signposts & low border edging (campPathTrim)
+    const campPathTrimD = { pos:[], norm:[], uv:[], em:[] };
+    // Signpost 1 at Ark/Shipyard junction (8.05, 1.31, -1.15)
+    pushBox(campPathTrimD, 8.05, 1.88, -1.15, 0.11, 1.14, 0.11, 0.7);
+    pushBox(campPathTrimD, 8.05, 2.28, -1.08, 0.56, 0.18, 0.06, 0.8);
+    pushRotatedBox(campPathTrimD, 8.12, 2.04, -1.15, 0.44, 0.14, 0.06, 0, Math.PI * 0.5, 0, 0.8);
+    // Signpost 2 at House/Mural junction (14.28, 1.31, 1.62)
+    pushBox(campPathTrimD, 14.28, 1.88, 1.62, 0.11, 1.14, 0.11, 0.7);
+    pushBox(campPathTrimD, 14.28, 2.28, 1.55, 0.58, 0.18, 0.06, 0.8);
+    pushRotatedBox(campPathTrimD, 14.34, 2.04, 1.62, 0.42, 0.14, 0.06, 0, 0.35, 0, 0.8);
+    // Subtle low timber curbing along main road edges near camp center
+    [
+      [6.2, -0.92, 3.2], [12.4, -0.92, 3.4], [17.4, -0.92, 3.6],
+      [11.8, 1.42, 4.4], [17.9, 1.42, 2.8]
+    ].forEach(([cx, cz, len]) => {
+      pushBox(campPathTrimD, cx, 1.34, cz, len, 0.07, 0.12, 0.75);
+    });
+    const campPathTrim = createMesh(campPathTrimD.pos, campPathTrimD.norm, campPathTrimD.uv, campPathTrimD.em);
+
+    // 4 low path lanterns along main road: [6.0, -1.25], [9.8, 1.75], [13.8, -1.25], [17.6, 1.75] (orb at y = 2.15)
+    const pLanPostD = { pos:[], norm:[], uv:[], em:[] };
+    const pLanOrbD = { pos:[], norm:[], uv:[], em:[] };
+    [[6.0, -1.25], [9.8, 1.75], [13.8, -1.25], [17.6, 1.75]].forEach(([lx, lz]) => {
+      pushBox(pLanPostD, lx, 1.36, lz, 0.24, 0.10, 0.24, 0.8);
+      pushBox(pLanPostD, lx, 1.72, lz, 0.10, 0.72, 0.10, 0.7);
+      pushBox(pLanPostD, lx, 2.04, lz, 0.22, 0.06, 0.22, 0.8);
+      pushBox(pLanPostD, lx, 2.28, lz, 0.24, 0.07, 0.24, 0.8);
+      pushBox(pLanOrbD, lx, 2.15, lz, 0.17, 0.19, 0.17, 1.0, 1.0);
+    });
+    const pathLanternPosts = createMesh(pLanPostD.pos, pLanPostD.norm, pLanPostD.uv, pLanPostD.em);
+    const pathLanternOrbs = createMesh(pLanOrbD.pos, pLanOrbD.norm, pLanOrbD.uv, pLanOrbD.em);
+
+    // Reserved Player House Lot markers: x in [13.20, 18.20], z in [3.20, 8.20] (non-blocking corner stakes & low border stones)
+    const houseLotD = { pos:[], norm:[], uv:[], em:[] };
+    // Four corner wooden survey stakes
+    [[13.20, 3.20], [18.20, 3.20], [13.20, 8.20], [18.20, 8.20]].forEach(([hx, hz]) => {
+      pushBox(houseLotD, hx, 1.56, hz, 0.12, 0.50, 0.12, 0.7);
+      pushBox(houseLotD, hx, 1.82, hz, 0.16, 0.06, 0.16, 0.8);
+    });
+    // Small aligned perimeter marker stones (leaving front entrance around x=14.5..16.0, z=3.20 wide open)
+    [
+      [13.65, 3.20], [14.10, 3.20], [16.55, 3.20], [17.15, 3.20], [17.75, 3.20],
+      [13.20, 4.10], [13.20, 5.10], [13.20, 6.20], [13.20, 7.25],
+      [18.20, 4.10], [18.20, 5.10], [18.20, 6.20], [18.20, 7.25],
+      [14.15, 8.20], [15.15, 8.20], [16.20, 8.20], [17.25, 8.20]
+    ].forEach(([sx, sz]) => {
+      pushPrism(houseLotD, sx, 1.29, sz, 0.16, 0.14, 0.11, 0.10, 0.11, 5, sx * 0.7, 0.7);
+    });
+    // Subtle flat leveled earth perimeter pad strips
+    pushPlane(houseLotD, 15.70, 1.318, 5.70, 4.65, 4.65, 3.0, 2, 2);
+    const houseLotMarkers = createMesh(houseLotD.pos, houseLotD.norm, houseLotD.uv, houseLotD.em);
+
+    // Tent at (12.60, 1.31, -6.10) rotated toward campfire/pier (-0.72 rad)
     const tentD = { pos:[], norm:[], uv:[], em:[] };
     const tentIntD = { pos:[], norm:[], uv:[], em:[] };
     const tentPoleD = { pos:[], norm:[], uv:[], em:[] };
     const tYaw = -0.72, tCos = Math.cos(tYaw), tSin = Math.sin(tYaw);
-    const tPt = (lx, ly, lz) => [10.05 + lx * tCos + lz * tSin, 1.31 + ly, -4.75 - lx * tSin + lz * tCos];
+    const tPt = (lx, ly, lz) => [12.60 + lx * tCos + lz * tSin, 1.31 + ly, -6.10 - lx * tSin + lz * tCos];
     const tW = 1.25, tH = 1.85, tL = 1.35;
     const fl = tPt(-tW, 0, tL), fr = tPt(tW, 0, tL), ft = tPt(0, tH, tL);
     const bl = tPt(-tW, 0, -tL), br = tPt(tW, 0, -tL), bt = tPt(0, tH, -tL);
@@ -468,32 +618,32 @@ window.WildApp = window.WildApp || {};
     const tentInterior = createMesh(tentIntD.pos, tentIntD.norm, tentIntD.uv, tentIntD.em);
     const tentPoles = createMesh(tentPoleD.pos, tentPoleD.norm, tentPoleD.uv, tentPoleD.em);
 
-    // Campfire at (6.10, 1.31, 0.35)
+    // Campfire at (7.40, 1.31, 0.25)
     const fireStoneD = { pos:[], norm:[], uv:[], em:[] };
     const fireLogsD = { pos:[], norm:[], uv:[], em:[] };
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      pushBox(fireStoneD, 6.10 + Math.cos(a) * 0.54, 1.40, 0.35 + Math.sin(a) * 0.54, 0.26, 0.18, 0.24, 1.0);
+      pushBox(fireStoneD, 7.40 + Math.cos(a) * 0.54, 1.40, 0.25 + Math.sin(a) * 0.54, 0.26, 0.18, 0.24, 1.0);
     }
-    pushBox(fireStoneD, 6.10, 1.33, 0.35, 0.85, 0.06, 0.85, 1.0);
-    pushBox(fireLogsD, 6.10, 1.44, 0.35, 0.78, 0.12, 0.14, 0.8);
-    pushBox(fireLogsD, 6.10, 1.46, 0.35, 0.14, 0.12, 0.78, 0.8);
-    pushBox(fireLogsD, 6.10, 1.50, 0.35, 0.54, 0.11, 0.16, 0.8);
+    pushBox(fireStoneD, 7.40, 1.33, 0.25, 0.85, 0.06, 0.85, 1.0);
+    pushBox(fireLogsD, 7.40, 1.44, 0.25, 0.78, 0.12, 0.14, 0.8);
+    pushBox(fireLogsD, 7.40, 1.46, 0.25, 0.14, 0.12, 0.78, 0.8);
+    pushBox(fireLogsD, 7.40, 1.50, 0.25, 0.54, 0.11, 0.16, 0.8);
     const campfireStone = createMesh(fireStoneD.pos, fireStoneD.norm, fireStoneD.uv, fireStoneD.em);
     const campfireLogs = createMesh(fireLogsD.pos, fireLogsD.norm, fireLogsD.uv, fireLogsD.em);
 
-    // Suspended Cooking Cauldron & Tripod over Campfire (6.10, 1.31, 0.35)
+    // Suspended Cooking Cauldron & Tripod over Campfire (7.40, 1.31, 0.25)
     const tripodD = { pos:[], norm:[], uv:[], em:[] };
-    pushRotatedBox(tripodD, 6.10 - 0.25, 1.88, 0.35 - 0.22, 0.06, 1.25, 0.06, 0.20, 0, -0.22, 0.6);
-    pushRotatedBox(tripodD, 6.10 + 0.25, 1.88, 0.35 - 0.22, 0.06, 1.25, 0.06, 0.20, 0,  0.22, 0.6);
-    pushRotatedBox(tripodD, 6.10,        1.88, 0.35 + 0.28, 0.06, 1.25, 0.06, -0.24, 0, 0.0, 0.6);
-    pushBox(tripodD, 6.10, 2.38, 0.35, 0.16, 0.12, 0.16, 0.8);
-    pushBox(tripodD, 6.10, 2.15, 0.35, 0.04, 0.42, 0.04, 0.8);
+    pushRotatedBox(tripodD, 7.40 - 0.25, 1.88, 0.25 - 0.22, 0.06, 1.25, 0.06, 0.20, 0, -0.22, 0.6);
+    pushRotatedBox(tripodD, 7.40 + 0.25, 1.88, 0.25 - 0.22, 0.06, 1.25, 0.06, 0.20, 0,  0.22, 0.6);
+    pushRotatedBox(tripodD, 7.40,        1.88, 0.25 + 0.28, 0.06, 1.25, 0.06, -0.24, 0, 0.0, 0.6);
+    pushBox(tripodD, 7.40, 2.38, 0.25, 0.16, 0.12, 0.16, 0.8);
+    pushBox(tripodD, 7.40, 2.15, 0.25, 0.04, 0.42, 0.04, 0.8);
     const campfireTripod = createMesh(tripodD.pos, tripodD.norm, tripodD.uv, tripodD.em);
 
     const potD = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(potD, 6.10, 1.68, 0.35, 0.24, 0.24, 0.28, 0.28, 0.28, 8, 0.2, 0.8);
-    pushPrism(potD, 6.10, 1.96, 0.35, 0.29, 0.29, 0.25, 0.25, 0.06, 8, 0.2, 0.8);
+    pushPrism(potD, 7.40, 1.68, 0.25, 0.24, 0.24, 0.28, 0.28, 0.28, 8, 0.2, 0.8);
+    pushPrism(potD, 7.40, 1.96, 0.25, 0.29, 0.29, 0.25, 0.25, 0.06, 8, 0.2, 0.8);
     const campfirePot = createMesh(potD.pos, potD.norm, potD.uv, potD.em);
 
     // Wild ARMs 2 Golem/Automaton Shopkeeper (local space around 0,0,0, +Z forward)
@@ -627,9 +777,9 @@ window.WildApp = window.WildApp || {};
     const ancientGolemTrim = createMesh(agTrimD.pos, agTrimD.norm, agTrimD.uv, agTrimD.em);
     const ancientGolemRunes = createMesh(agRuneD.pos, agRuneD.norm, agRuneD.uv, agRuneD.em);
 
-    // 1. Sky Dome (inverted cylinder gradient enveloping the canyon)
+    // 1. Sky Dome (inverted cylinder gradient enveloping the canyon & outer horizon ring)
     const skyD = { pos:[], norm:[], uv:[], em:[] };
-    const skySides = 14, skyR = 44.0, skyY0 = -10.0, skyY1 = 30.0;
+    const skySides = 16, skyR = 72.0, skyY0 = -12.0, skyY1 = 38.0;
     for (let i = 0; i < skySides; i++) {
       const a0 = (i / skySides) * Math.PI * 2, a1 = ((i + 1) / skySides) * Math.PI * 2;
       const p00 = [Math.cos(a0) * skyR, skyY0, Math.sin(a0) * skyR];
@@ -641,34 +791,57 @@ window.WildApp = window.WildApp || {};
     }
     const skyDome = createMesh(skyD.pos, skyD.norm, skyD.uv, skyD.em);
 
-    // 2. Distant Horizon Mesas & Colossal Forgotten Monuments (Shadow of the Colossus / Wild ARMs scale)
+    // 2. Vast 360-deg Distant Horizon Mesas & Colossal Forgotten Monuments (32-58m radius; clear of x in [-22,26], z in [-18,18])
     const mesaD = { pos:[], norm:[], uv:[], em:[] };
     [
-      [-28, -26, 7.5, 4.5, 10.5], [-16, -29, 8.2, 5.0, 12.0], [10, -29, 9.0, 5.2, 11.5],
-      [24, -24, 7.2, 4.8, 9.8], [-32, -8, 6.2, 7.5, 9.0], [-30, 10, 6.5, 6.2, 8.2],
-      [25, -10, 6.0, 7.0, 8.8], [28, 7, 6.8, 7.2, 9.8], [18, 22, 7.5, 5.2, 10.5],
-      [3, 27, 8.8, 5.0, 11.8], [-13, 26, 8.0, 5.2, 11.0], [-26, 21, 7.0, 5.5, 9.6]
+      // Mid-outer ring (32-44m)
+      [-34, -28, 8.2, 5.2, 11.5], [-18, -34, 9.0, 5.6, 13.0], [10, -35, 9.5, 5.4, 12.2],
+      [30, -28, 8.4, 5.2, 10.8], [-38, -8, 6.8, 8.2, 9.8], [-36, 12, 7.2, 6.8, 9.0],
+      [34, -10, 6.6, 7.6, 9.4], [36, 9, 7.2, 7.8, 10.6], [28, 28, 8.2, 5.8, 11.2],
+      [4, 34, 9.4, 5.4, 12.6], [-16, 33, 8.8, 5.6, 11.8], [-34, 26, 7.6, 6.0, 10.2],
+      // Far panoramic outer ring (46-58m) for dramatic Wild Arms 2 desert canyon depth
+      [-48, -32, 11.5, 7.5, 15.0], [-28, -48, 12.2, 8.0, 16.5], [-2, -52, 13.5, 7.8, 17.8],
+      [26, -46, 12.0, 7.4, 15.5], [48, -30, 11.2, 7.6, 14.8], [54, -2, 10.5, 9.5, 14.2],
+      [50, 26, 11.8, 7.8, 15.6], [24, 48, 12.6, 7.6, 16.2], [-4, 52, 13.2, 8.0, 17.4],
+      [-32, 46, 11.6, 7.4, 15.2], [-52, 22, 10.8, 8.4, 14.6], [-54, -4, 10.6, 9.0, 14.0]
     ].forEach(([mx, mz, rx, rz, h]) => {
-      pushPrism(mesaD, mx, -2.0, mz, rx, rz, rx * 0.72, rz * 0.72, h * 0.65, 6, mx * 0.1, 0.18);
-      pushPrism(mesaD, mx + rx * 0.12, -2.0 + h * 0.62, mz - rz * 0.08, rx * 0.66, rz * 0.64, rx * 0.52, rz * 0.50, h * 0.42, 6, mx * 0.25, 0.18);
+      pushPrism(mesaD, mx, -2.0, mz, rx, rz, rx * 0.72, rz * 0.72, h * 0.62, 6, mx * 0.1, 0.16);
+      pushPrism(mesaD, mx + rx * 0.10, -2.0 + h * 0.59, mz - rz * 0.08, rx * 0.64, rz * 0.62, rx * 0.48, rz * 0.46, h * 0.40, 6, mx * 0.25, 0.16);
+      pushPrism(mesaD, mx - rx * 0.06, -2.0 + h * 0.94, mz + rz * 0.04, rx * 0.42, rz * 0.40, rx * 0.32, rz * 0.30, h * 0.22, 5, mx * 0.38, 0.18);
     });
     const horizonMesas = createMesh(mesaD.pos, mesaD.norm, mesaD.uv, mesaD.em);
 
     const monD = { pos:[], norm:[], uv:[], em:[] };
-    // Colossal broken twin-tower monument fading into mist behind waterfall
-    pushPrism(monD, -8.5, -1.5, -28.0, 2.2, 2.2, 1.35, 1.35, 18.5, 4, 0.35, 0.2);
-    pushPrism(monD, -3.5, -1.5, -28.5, 2.1, 2.1, 1.30, 1.30, 16.0, 4, 0.25, 0.2);
-    pushRotatedBox(monD, -6.0, 12.2, -28.2, 6.6, 1.4, 1.7, 0.0, -0.06, -0.10, 0.25);
-    pushRotatedBox(monD, -2.4, 13.8, -28.4, 2.4, 1.1, 1.4, 0.0, 0.1, 0.28, 0.25);
-    // Distant tilted western canyon arch silhouette
-    pushRotatedBox(monD, -25.0, 5.2, -16.5, 2.0, 13.5, 2.0, 0.06, 0.2, 0.14, 0.22);
-    pushRotatedBox(monD, -23.5, 4.4, -22.0, 1.9, 11.5, 1.9, -0.05, 0.15, -0.10, 0.22);
-    pushRotatedBox(monD, -24.2, 10.6, -19.2, 1.8, 1.4, 6.8, 0.08, 0.18, 0.0, 0.22);
-    // Distant South gorge aqueduct bridge & East monolith silhouettes
-    pushRotatedBox(monD, -4.5, 4.6, 24.5, 1.8, 12.2, 1.8, -0.05, 0.1, 0.08, 0.22);
-    pushRotatedBox(monD, 1.5, 4.2, 24.8, 1.8, 11.6, 1.8, 0.04, -0.08, -0.06, 0.22);
-    pushRotatedBox(monD, -1.5, 9.6, 24.6, 8.8, 1.4, 1.9, 0.0, 0.03, -0.05, 0.22);
-    pushPrism(monD, 25.5, -1.0, 0.4, 2.0, 2.0, 1.15, 1.15, 15.5, 4, 0.4, 0.2);
+    // Colossal broken twin-tower monument fading into mist behind waterfall (z = -34)
+    pushPrism(monD, -8.5, -1.5, -34.0, 2.4, 2.4, 1.45, 1.45, 19.5, 4, 0.35, 0.2);
+    pushPrism(monD, -3.5, -1.5, -34.5, 2.2, 2.2, 1.35, 1.35, 16.8, 4, 0.25, 0.2);
+    pushRotatedBox(monD, -6.0, 13.0, -34.2, 6.8, 1.5, 1.8, 0.0, -0.06, -0.10, 0.25);
+    pushRotatedBox(monD, -2.4, 14.6, -34.4, 2.6, 1.2, 1.5, 0.0, 0.1, 0.28, 0.25);
+    // Distant tilted western canyon ruined arch (x = -32..-34)
+    pushRotatedBox(monD, -32.0, 5.4, -17.5, 2.1, 14.2, 2.1, 0.06, 0.2, 0.14, 0.22);
+    pushRotatedBox(monD, -30.5, 4.6, -23.5, 2.0, 12.2, 2.0, -0.05, 0.15, -0.10, 0.22);
+    pushRotatedBox(monD, -31.2, 11.2, -20.5, 1.9, 1.5, 7.2, 0.08, 0.18, 0.0, 0.22);
+    // Distant South gorge aqueduct bridge (z = 32)
+    [-8.0, -1.5, 5.0].forEach(ax => {
+      pushRotatedBox(monD, ax, 4.8, 32.0, 1.9, 12.8, 1.9, -0.04, 0.08, 0.05, 0.22);
+    });
+    pushRotatedBox(monD, -1.5, 10.6, 32.0, 15.8, 1.6, 2.0, 0.0, 0.02, -0.03, 0.22);
+    // Distant East frontier aqueduct arches & monolith obelisk beyond the trail (x = 34..46)
+    pushPrism(monD, 36.0, -1.0, 0.4, 2.2, 2.2, 1.20, 1.20, 17.5, 4, 0.4, 0.2);
+    pushPrism(monD, 44.0, -1.0, -14.0, 2.0, 2.0, 1.05, 1.05, 19.0, 4, 0.18, 0.2);
+    pushRotatedBox(monD, 38.0, 4.6, 16.0, 1.9, 12.0, 1.9, 0.04, -0.35, 0.08, 0.22);
+    pushRotatedBox(monD, 43.0, 4.4, 20.0, 1.9, 11.4, 1.9, -0.03, -0.35, -0.05, 0.22);
+    pushRotatedBox(monD, 40.5, 10.0, 18.0, 8.2, 1.4, 1.9, 0.0, -0.68, -0.04, 0.22);
+    // Far NE / NW / SW / SE obelisks & ruined spires (36-50m radius)
+    [
+      [22.0, -38.0, 2.0, 20.5, 0.2],
+      [-26.0, -38.0, 2.2, 18.5, 0.5],
+      [-42.0, 6.0, 2.1, 17.0, 0.3],
+      [-28.0, 36.0, 2.2, 18.0, 0.1],
+      [22.0, 38.0, 2.3, 19.5, 0.4]
+    ].forEach(([ox, oz, r, h, rot]) => {
+      pushPrism(monD, ox, -1.5, oz, r, r, r * 0.42, r * 0.42, h, 4, rot, 0.2);
+    });
     const horizonMonuments = createMesh(monD.pos, monD.norm, monD.uv, monD.em);
 
     // 3. Wet Mossy Rocks around Waterfall & Golem Sanctuary
@@ -753,70 +926,136 @@ window.WildApp = window.WildApp || {};
     const trophyBoard = createMesh(trBoardD.pos, trBoardD.norm, trBoardD.uv, trBoardD.em);
     const trophyTrim = createMesh(trTrimD.pos, trTrimD.norm, trTrimD.uv, trTrimD.em);
 
-    // 8. Etapa B: Ark Camp Visual Evolution Props (spaced camp layout at y = 1.31)
+    // 8. Etapa B: Ark Camp Visual Evolution Props (3x camp layout at y = 1.31)
     const barrelD = { pos:[], norm:[], uv:[], em:[] };
     const barrelTrimD = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(barrelD, 9.45, 1.31, -2.15, 0.30, 0.30, 0.28, 0.28, 0.64, 8, 0.2, 0.8);
-    pushBox(barrelTrimD, 9.45, 1.44, -2.15, 0.58, 0.07, 0.58, 1.0);
-    pushBox(barrelTrimD, 9.45, 1.78, -2.15, 0.56, 0.07, 0.56, 1.0);
+    pushPrism(barrelD, 11.40, 1.31, -2.55, 0.30, 0.30, 0.28, 0.28, 0.64, 8, 0.2, 0.8);
+    pushBox(barrelTrimD, 11.40, 1.44, -2.55, 0.58, 0.07, 0.58, 1.0);
+    pushBox(barrelTrimD, 11.40, 1.78, -2.55, 0.56, 0.07, 0.56, 1.0);
     const campBarrel = createMesh(barrelD.pos, barrelD.norm, barrelD.uv, barrelD.em);
     const campBarrelTrim = createMesh(barrelTrimD.pos, barrelTrimD.norm, barrelTrimD.uv, barrelTrimD.em);
 
     const barrel2D = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(barrel2D, 9.90, 1.31, -1.95, 0.25, 0.25, 0.23, 0.23, 0.54, 8, 0.5, 0.8);
-    pushBox(barrel2D, 9.90, 1.88, -1.95, 0.14, 0.10, 0.14, 1.0, 0.6);
+    pushPrism(barrel2D, 12.00, 1.31, -2.30, 0.25, 0.25, 0.23, 0.23, 0.54, 8, 0.5, 0.8);
+    pushBox(barrel2D, 12.00, 1.88, -2.30, 0.14, 0.10, 0.14, 1.0, 0.6);
     const campBarrel2 = createMesh(barrel2D.pos, barrel2D.norm, barrel2D.uv, barrel2D.em);
 
-    // Ark Steam Boiler & Workbench behind Ark (9.45, 1.31, -2.75)
+    // Ark Steam Boiler & Workbench behind Ark (11.80, 1.31, -3.55)
     const boilerD = { pos:[], norm:[], uv:[], em:[] };
     const boilerGlowD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(boilerD, 9.45, 1.66, -2.75, 0.68, 0.70, 0.52, 0.8);
-    pushPrism(boilerD, 9.45, 2.01, -2.75, 0.20, 0.20, 0.14, 0.14, 0.58, 6, 0.2, 0.8);
-    pushBox(boilerD, 9.45, 2.61, -2.75, 0.26, 0.08, 0.26, 0.8);
-    pushBox(boilerGlowD, 9.45, 1.78, -2.47, 0.22, 0.22, 0.08, 1.0, 1.0);
-    pushBox(boilerGlowD, 9.45, 2.68, -2.75, 0.16, 0.16, 0.16, 1.0, 1.0);
+    pushBox(boilerD, 11.80, 1.66, -3.55, 0.68, 0.70, 0.52, 0.8);
+    pushPrism(boilerD, 11.80, 2.01, -3.55, 0.20, 0.20, 0.14, 0.14, 0.58, 6, 0.2, 0.8);
+    pushBox(boilerD, 11.80, 2.61, -3.55, 0.26, 0.08, 0.26, 0.8);
+    pushBox(boilerGlowD, 11.80, 1.78, -3.27, 0.22, 0.22, 0.08, 1.0, 1.0);
+    pushBox(boilerGlowD, 11.80, 2.68, -3.55, 0.16, 0.16, 0.16, 1.0, 1.0);
     const arkBoiler = createMesh(boilerD.pos, boilerD.norm, boilerD.uv, boilerD.em);
     const arkBoilerGlow = createMesh(boilerGlowD.pos, boilerGlowD.norm, boilerGlowD.uv, boilerGlowD.em);
 
-    // Thermal Merchant Chest beside crate (9.75, 1.31, -0.95)
+    // Thermal Merchant Chest beside crate (11.85, 1.31, -1.50)
     const chestD = { pos:[], norm:[], uv:[], em:[] };
     const chestTrimD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(chestD, 9.75, 1.53, -0.95, 0.58, 0.44, 0.44, 0.8);
-    pushBox(chestTrimD, 9.75, 1.55, -0.95, 0.62, 0.10, 0.48, 1.0);
-    pushBox(chestTrimD, 9.46, 1.55, -0.95, 0.06, 0.14, 0.12, 1.0);
+    pushBox(chestD, 11.85, 1.53, -1.50, 0.58, 0.44, 0.44, 0.8);
+    pushBox(chestTrimD, 11.85, 1.55, -1.50, 0.62, 0.10, 0.48, 1.0);
+    pushBox(chestTrimD, 11.56, 1.55, -1.50, 0.06, 0.14, 0.12, 1.0);
     const merchantChest = createMesh(chestD.pos, chestD.norm, chestD.uv, chestD.em);
     const merchantChestTrim = createMesh(chestTrimD.pos, chestTrimD.norm, chestTrimD.uv, chestTrimD.em);
 
-    // Ark Runic Lamp Post (7.25, 1.31, -4.35)
+    // Ark Runic Lamp Post (8.70, 1.31, -6.85), orb at (8.70, 2.60, -6.58)
     const arkLampD = { pos:[], norm:[], uv:[], em:[] };
     const arkLampOrbD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(arkLampD, 7.25, 2.06, -4.35, 0.11, 1.50, 0.11, 0.7);
-    pushBox(arkLampD, 7.25, 2.78, -4.20, 0.10, 0.08, 0.34, 0.7);
-    pushBox(arkLampOrbD, 7.25, 2.60, -4.08, 0.20, 0.24, 0.20, 1.0, 1.0);
+    pushBox(arkLampD, 8.70, 2.06, -6.85, 0.11, 1.50, 0.11, 0.7);
+    pushBox(arkLampD, 8.70, 2.78, -6.70, 0.10, 0.08, 0.34, 0.7);
+    pushBox(arkLampOrbD, 8.70, 2.60, -6.58, 0.20, 0.24, 0.20, 1.0, 1.0);
     const arkLanternPost = createMesh(arkLampD.pos, arkLampD.norm, arkLampD.uv, arkLampD.em);
     const arkLanternOrb = createMesh(arkLampOrbD.pos, arkLampOrbD.norm, arkLampOrbD.uv, arkLampOrbD.em);
 
-    // ARMS Guild Flagpole beside Trophy Rack (9.90, 1.31, 2.50)
+    // ARMS Guild Flagpole beside Trophy Rack (5.55, 1.31, 3.85)
     const guildPoleD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(guildPoleD, 9.90, 2.36, 2.50, 0.08, 2.10, 0.08, 0.7);
-    pushBox(guildPoleD, 9.90, 3.43, 2.50, 0.14, 0.14, 0.14, 1.0);
+    pushBox(guildPoleD, 5.55, 2.36, 3.85, 0.08, 2.10, 0.08, 0.7);
+    pushBox(guildPoleD, 5.55, 3.43, 3.85, 0.14, 0.14, 0.14, 1.0);
     const guildPole = createMesh(guildPoleD.pos, guildPoleD.norm, guildPoleD.uv, guildPoleD.em);
 
-    // Filgaia Windmill at camp south edge (7.85, 1.31, 6.65), rotating blades at (7.42, 4.15, 6.65)
+    // 2.6 Detailed Filgaia Windmill at (8.90, 1.31, 7.60); blade hub mounted by game.js at (8.14, 4.55, 7.60)
+    const wmX = 8.90, wmY = 1.31, wmZ = 7.60;
+    const wmStoneD = { pos:[], norm:[], uv:[], em:[] };
     const wmTowerD = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(wmTowerD, 7.85, 1.31, 6.65, 0.56, 0.56, 0.36, 0.36, 3.20, 6, 0.25, 0.5);
-    pushBox(wmTowerD, 7.85, 4.55, 6.65, 0.84, 0.20, 0.84, 0.7);
-    pushBox(wmTowerD, 7.52, 4.15, 6.65, 0.42, 0.16, 0.16, 0.8);
+    const wmMetalD = { pos:[], norm:[], uv:[], em:[] };
+
+    // Stone base plinth & corner foundation blocks
+    pushPrism(wmStoneD, wmX, wmY, wmZ, 1.12, 1.12, 0.94, 0.94, 0.56, 8, Math.PI / 8, 0.55);
+    pushPrism(wmStoneD, wmX, wmY + 0.56, wmZ, 0.98, 0.98, 0.88, 0.88, 0.14, 8, Math.PI / 8, 0.65);
+    [[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.78], [0.78, 0.78]].forEach(([ox, oz]) => {
+      pushBox(wmStoneD, wmX + ox, wmY + 0.30, wmZ + oz, 0.32, 0.60, 0.32, 0.6);
+    });
+    const windmillStone = createMesh(wmStoneD.pos, wmStoneD.norm, wmStoneD.uv, wmStoneD.em);
+
+    // Timber frame tower: 4 inclined corner pillars from stone plinth (y=1.98) up to gearhouse deck (y=4.22)
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const px = wmX + sx * 0.56, pz = wmZ + sz * 0.56;
+      pushRotatedBox(wmTowerD, px, wmY + 1.82, pz, 0.14, 2.52, 0.14, sz * 0.11, 0, -sx * 0.11, 0.65);
+    });
+    // Horizontal ring girts at 2 levels + X cross-braces on all 4 sides
+    [1.45, 2.25].forEach((ly, li) => {
+      const hw = li === 0 ? 0.56 : 0.46;
+      pushBox(wmTowerD, wmX, wmY + ly, wmZ - hw, hw * 2.1, 0.10, 0.10, 0.7);
+      pushBox(wmTowerD, wmX, wmY + ly, wmZ + hw, hw * 2.1, 0.10, 0.10, 0.7);
+      pushBox(wmTowerD, wmX - hw, wmY + ly, wmZ, 0.10, 0.10, hw * 2.1, 0.7);
+      pushBox(wmTowerD, wmX + hw, wmY + ly, wmZ, 0.10, 0.10, hw * 2.1, 0.7);
+    });
+    // Diagonal X-bracing struts
+    [-0.50, 0.50].forEach(sz => {
+      pushRotatedBox(wmTowerD, wmX, wmY + 1.85, wmZ + sz, 1.32, 0.08, 0.07, 0, 0, 0.68, 0.75);
+      pushRotatedBox(wmTowerD, wmX, wmY + 1.85, wmZ + sz, 1.32, 0.08, 0.07, 0, 0, -0.68, 0.75);
+    });
+    [-0.50, 0.50].forEach(sx => {
+      pushRotatedBox(wmTowerD, wmX + sx, wmY + 1.85, wmZ, 0.07, 0.08, 1.32, 0.68, 0, 0, 0.75);
+      pushRotatedBox(wmTowerD, wmX + sx, wmY + 1.85, wmZ, 0.07, 0.08, 1.32, -0.68, 0, 0, 0.75);
+    });
+    // Central vertical support column & upper wooden gearhouse cabin
+    pushBox(wmTowerD, wmX, wmY + 1.85, wmZ, 0.24, 2.35, 0.24, 0.65);
+    pushBox(wmTowerD, wmX, wmY + 2.98, wmZ, 1.12, 0.14, 1.12, 0.7); // Deck floor (y = 4.29)
+    pushBox(wmTowerD, wmX, wmY + 3.26, wmZ, 0.96, 0.56, 0.92, 0.6); // Cabin body (center y = 4.57)
+    // Pitched roof over gearhouse
+    pushRotatedBox(wmTowerD, wmX, wmY + 3.66, wmZ - 0.28, 1.16, 0.10, 0.66, 0.42, 0, 0, 0.7);
+    pushRotatedBox(wmTowerD, wmX, wmY + 3.66, wmZ + 0.28, 1.16, 0.10, 0.66, -0.42, 0, 0, 0.7);
+    // Tail vane rudder boom & slatted fin pointing toward +X
+    pushBox(wmTowerD, wmX + 0.92, wmY + 3.24, wmZ, 1.05, 0.10, 0.10, 0.7);
+    pushBox(wmTowerD, wmX + 1.48, wmY + 3.28, wmZ, 0.46, 0.68, 0.06, 0.8);
     const windmillTower = createMesh(wmTowerD.pos, wmTowerD.norm, wmTowerD.uv, wmTowerD.em);
 
+    // Upper brass gearhouse hardware, forward axle shaft (x = 8.90 -> 8.14 at y = 4.55), collar & rim
+    pushBox(wmMetalD, wmX - 0.54, 4.55, wmZ, 0.52, 0.18, 0.18, 0.9); // Main horizontal axle to hub at x=8.14
+    pushBox(wmMetalD, wmX - 0.48, 4.55, wmZ, 0.14, 0.56, 0.56, 0.9); // Brass bearing collar ring
+    pushBox(wmMetalD, wmX, 4.55, wmZ, 1.02, 0.12, 0.98, 0.9);        // Gearhouse brass trim band
+    pushBox(wmMetalD, wmX, wmY + 3.00, wmZ, 1.18, 0.08, 1.18, 0.9);  // Deck brass rim
+    pushBox(wmMetalD, wmX + 0.50, 4.55, wmZ, 0.12, 0.24, 0.24, 0.9); // Tail vane brass pivot bracket
+    pushBox(wmMetalD, wmX + 1.24, wmY + 3.24, wmZ, 0.08, 0.18, 0.14, 0.9);
+    const windmillMetal = createMesh(wmMetalD.pos, wmMetalD.norm, wmMetalD.uv, wmMetalD.em);
+
+    // Rotating 4-arm wooden blade frame (local pivot (0,0,0); game.js places at (8.14, 4.55, 7.60) with ry(-PI/2)*rz(ang))
     const wmBladesD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(wmBladesD, 0, 0, 0, 0.20, 0.20, 0.18, 0.8);
+    const wmSailD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(wmBladesD, 0, 0, 0, 0.26, 0.26, 0.22, 0.8);
     for (let i = 0; i < 4; i++) {
       const ang = (i * Math.PI) / 2;
-      const sx = Math.cos(ang), sy = Math.sin(ang);
-      pushRotatedBox(wmBladesD, sx * 0.75, sy * 0.75, 0.02, 1.45, 0.24, 0.04, 0, 0, ang, 0.8);
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const localPt = (lx, ly) => [lx * ca - ly * sa, lx * sa + ly * ca];
+      // Main radial timber spar (length 1.95m)
+      const sp = localPt(1.00, 0);
+      pushRotatedBox(wmBladesD, sp[0], sp[1], 0.03, 1.92, 0.11, 0.07, 0, 0, ang, 0.75);
+      // Outer parallel lattice rail & 4 cross rungs
+      const rail = localPt(1.22, 0.34);
+      pushRotatedBox(wmBladesD, rail[0], rail[1], 0.03, 1.44, 0.05, 0.04, 0, 0, ang, 0.8);
+      [0.54, 0.96, 1.38, 1.84].forEach(r => {
+        const rung = localPt(r, 0.19);
+        pushRotatedBox(wmBladesD, rung[0], rung[1], 0.03, 0.05, 0.34, 0.04, 0, 0, ang, 0.8);
+      });
+      // Cream/beige canvas sail cloth attached to the arm frame (same local origin (0,0,0))
+      const sail = localPt(1.20, 0.20);
+      pushRotatedBox(wmSailD, sail[0], sail[1], 0.015, 1.38, 0.34, 0.02, 0, 0, ang, 0.9);
     }
     const windmillBlades = createMesh(wmBladesD.pos, wmBladesD.norm, wmBladesD.uv, wmBladesD.em);
+    const windmillSailCloth = createMesh(wmSailD.pos, wmSailD.norm, wmSailD.uv, wmSailD.em);
 
     // Showcase Wooden Weighing Gantry (anchored at ground y=0, hook hangs at local x=0)
     const gantryWoodD = { pos:[], norm:[], uv:[], em:[] };
@@ -1179,10 +1418,11 @@ window.WildApp = window.WildApp || {};
       sunkenFloor, sunkenWater, sunkenCliffs, sunkenRuins, sunkenBellBronze,
       sunkenBellChime, sunkenBellChimeOrb,
       sunkenRunes, sunkenCrystals, sunkenDockWood, sunkenDockLantern,
-      cacti, trunks, leaves, water,
+      cacti, trunks, leaves, desertGrass, water,
+      campPath, campPathTrim, pathLanternPosts, pathLanternOrbs, houseLotMarkers,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
       campfireTripod, campfirePot,
-      windmillTower, windmillBlades, etherCrystals,
+      windmillStone, windmillTower, windmillMetal, windmillBlades, windmillSailCloth, etherCrystals,
       showcaseGantryWood, showcaseGantryMetal,
       flameQuad: pushQuad(0.88, 1.05, 1.0),
       robotBody, robotGlow, robotScarf,
