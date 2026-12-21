@@ -3348,6 +3348,20 @@ button {
 }
 
 /* ===== BLOCO 5: BOSS HUD — ORÁCULO DA FENDA (ARENA 1.2) ===== */
+body.boss-arena-active #centerBanner {
+  top: 108px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  max-width: 90%;
+  text-align: center;
+  z-index: 19;
+}
+body.boss-arena-active #questPill,
+body.boss-arena-active #orderCard,
+body.boss-arena-active #aimZoneLine {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
 #bossHud,
 .boss-hud {
   position: absolute;

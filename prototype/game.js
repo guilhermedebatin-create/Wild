@@ -1054,7 +1054,14 @@ window.WildApp = window.WildApp || {};
 
     if (game.state !== 'FIGHTING') reelBtn.className = isShowcase ? 'reel-btn hidden' : 'reel-btn';
 
-    if (isWalk) {
+    if (isOctopusArena()) {
+      const bp = game.boss.phase;
+      if (bp === 'TIRED') { rIcon.innerText = '🎣'; rLbl.innerText = 'FISGAR!'; }
+      else if (bp === 'REELING_TENTACLE') { rIcon.innerText = '⚡'; rLbl.innerText = 'PUXAR!'; }
+      else if (bp === 'VICTORY') { rIcon.innerText = '🏆'; rLbl.innerText = 'VITÓRIA!'; }
+      else if (bp === 'DEFEAT') { rIcon.innerText = '💦'; rLbl.innerText = 'DERROTA'; }
+      else { rIcon.innerText = '💨'; rLbl.innerText = 'DESVIE!'; }
+    } else if (isWalk) {
       if (near === 'robot') { rIcon.innerText = '🤖'; rLbl.innerText = 'LOJA'; }
       else if (near === 'campfire') { rIcon.innerText = '🔥'; rLbl.innerText = 'FOGUEIRA'; }
       else if (near === 'trophy') { rIcon.innerText = '🏆'; rLbl.innerText = 'MURAL'; }
@@ -1360,6 +1367,11 @@ window.WildApp = window.WildApp || {};
   function toggleRodMode() {
     if (game.titleScreen) startGameFromTitle(true);
     initGameAudio();
+    if (isOctopusArena()) {
+      game.rodEquipped = true;
+      showBanner('🐙 Use [A/D] para desviar e [ESPAÇO / Clique] para fisgar e puxar!', 1.8);
+      return;
+    }
     if (game.rodEquipped) {
       if (['BITE', 'FIGHTING', 'SHOWCASE', 'CASTING', 'CHARGING'].includes(game.state)) {
         Audio.playErrorBeep();
@@ -1634,11 +1646,19 @@ window.WildApp = window.WildApp || {};
     showSimpleModal('📖 DIÁRIO DO SANTUÁRIO', 'ÁREA 1.1 • NOTAS DE CAMPO', html, [{ label: 'FECHAR', primary: true, fn: closeModal }]);
   }
 
-  function pressAction() {
+  function pressAction(fromPointer = false, clickX = null, clickY = null) {
     initGameAudio();
     if (isOctopusArena()) {
-      if (game.boss.phase === 'TIRED') tryHookBossTentacle();
-      else if (game.boss.phase === 'REELING_TENTACLE') game.reeling = true;
+      if (game.boss.phase === 'TIRED') {
+        tryHookBossTentacle(fromPointer, clickX, clickY);
+        game.reeling = true;
+      } else if (game.boss.phase === 'REELING_TENTACLE') {
+        game.reeling = true;
+        game.boss.reelProgress = Math.min(100, (game.boss.reelProgress || 0) + 18);
+        const tn = game.boss.tentacles.find(x => x.id === game.boss.hookedIdx);
+        if (tn) spawnSplashBurst(tn.x, tn.y * 0.5, tn.z, 5, [1.0, 0.90, 0.35], 2.0, 'star');
+        if (Audio.playReelTick) Audio.playReelTick(game.boss.reelProgress / 100, 'aligned');
+      }
       return;
     }
     if (!game.rodEquipped) {
@@ -1882,6 +1902,12 @@ window.WildApp = window.WildApp || {};
     initGameAudio(); canvas.setPointerCapture(e.pointerId);
     game.camRestoreTimer = 0;
     downPos = { x: e.clientX, y: e.clientY, moved: false };
+    if (isOctopusArena() && !isModalOpen() && !game.biomeTravel.active && e.button === 0) {
+      waterHold = true;
+      lx = e.clientX; ly = e.clientY;
+      pressAction(true, e.clientX, e.clientY);
+      return;
+    }
     if (!isModalOpen() && !game.biomeTravel.active && !fpMode && e.button === 0 && game.rodEquipped && game.state === 'IDLE' && canFishHere()) {
       const hit = raycastWater(e.clientX, e.clientY);
       if (hit) { game.aim.x = hit.x; game.aim.z = hit.z; waterHold = true; lx = e.clientX; ly = e.clientY; pressAction(); return; }
@@ -2186,7 +2212,8 @@ window.WildApp = window.WildApp || {};
     bind(meshes.dynLine.vboUv, loc.aUv, 2); bind(meshes.dynLine.vboEm, loc.aEmissive, 1);
     gl.drawArrays(gl.TRIANGLES, 0, segs * 6);
 
-    if (game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE') {
+    const bossReeling = isOctopusArena() && game.boss.phase === 'REELING_TENTACLE';
+    if ((game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE') || bossReeling) {
       gl.uniform1f(loc.uAlphaTest, 0);
       gl.bindTexture(gl.TEXTURE_2D, tex.lantern);
       gl.uniform3f(loc.uTintColor, lineTint[0], lineTint[1], lineTint[2]);
@@ -2713,6 +2740,9 @@ window.WildApp = window.WildApp || {};
     camDist = 14.5;
     Audio.setBattleMusic(false);
     if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(true, false);
+    document.body.classList.add('boss-arena-active');
+    const bEl = document.getElementById('banner');
+    if (bEl) bEl.classList.remove('show');
     showBanner('🐙 ORÁCULO DA FENDA! Desvie da tinta com [A/D] até ele se cansar!', 3.2);
     updateBossHUD();
     updateHUD();
@@ -2724,6 +2754,8 @@ window.WildApp = window.WildApp || {};
     b.inkBolts = [];
     b.inkSplashTimer = 0;
     b.hookedIdx = -1;
+    game.reeling = false;
+    document.body.classList.remove('boss-arena-active');
     if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(false);
     document.getElementById('bossHud')?.classList.add('hidden');
     document.getElementById('bossInkSplash')?.classList.remove('is-active');
@@ -2736,22 +2768,49 @@ window.WildApp = window.WildApp || {};
     updateHUD();
   }
 
-  function tryHookBossTentacle() {
+  function getBossTargetTentacle(fromPointer = false, clickX = null, clickY = null) {
+    const b = game.boss;
+    const alive = b.tentacles.filter(tn => !tn.cut);
+    if (!alive.length) return null;
+    if (fromPointer && clickX !== null && clickY !== null) {
+      const ray = getCamRay(clickX, clickY);
+      if (ray && Math.abs(ray.dz) > 0.05) {
+        let best = null, bestScore = Infinity;
+        for (const tn of alive) {
+          const tHit = (tn.z - ray.ez) / ray.dz;
+          if (tHit <= 0) continue;
+          const wx = ray.ex + ray.dx * tHit;
+          const wy = ray.ey + ray.dy * tHit;
+          const score = Math.hypot((wx - tn.x) * 1.15, (wy - tn.y) * 0.55);
+          if (score < bestScore) { bestScore = score; best = tn; }
+        }
+        if (best) return best;
+      }
+      const wHit = raycastWater(clickX, clickY);
+      if (wHit) {
+        alive.sort((a, c) => Math.abs(a.x - wHit.x) - Math.abs(c.x - wHit.x));
+        return alive[0];
+      }
+    }
+    alive.sort((a, c) => Math.abs(a.x - b.boatX) - Math.abs(c.x - b.boatX));
+    return alive[0];
+  }
+
+  function tryHookBossTentacle(fromPointer = false, clickX = null, clickY = null) {
     const b = game.boss;
     if (!isOctopusArena() || b.phase !== 'TIRED') return false;
-    const alive = b.tentacles.filter(tn => !tn.cut);
-    if (!alive.length) return false;
-    // Choose closest live tentacle horizontally to player's boat X
-    alive.sort((a, c) => Math.abs(a.x - b.boatX) - Math.abs(c.x - b.boatX));
-    const target = alive[0];
+    const target = getBossTargetTentacle(fromPointer, clickX, clickY);
+    if (!target) return false;
     b.hookedIdx = target.id;
     b.phase = 'REELING_TENTACLE';
-    b.reelProgress = 22;
-    game.lure.x = target.x; game.lure.y = target.y; game.lure.z = target.z;
+    b.reelProgress = 24;
+    game.lure.x = target.x; game.lure.y = target.y + 0.5; game.lure.z = target.z;
     if (Audio.playHookSet) Audio.playHookSet();
     else Audio.playSplash(true);
-    spawnSplashBurst(target.x, 0.2, target.z, 10, [1.0, 0.90, 0.35], 2.4, 'star');
+    spawnSplashBurst(target.x, 0.35, target.z, 12, [1.0, 0.90, 0.35], 2.6, 'star');
+    showBanner('⚡ FISGADO! Segure ou toque rápido [ESPAÇO / Clique] para puxar!', 2.2);
     updateBossHUD();
+    updateHUD();
     return true;
   }
 
@@ -2780,8 +2839,11 @@ window.WildApp = window.WildApp || {};
       tn.telegraph = Math.max(0, tn.telegraph - dt);
       tn.movePhase += dt * (lastTwoMoving ? 2.8 : 1.3);
       const swayAmp = lastTwoMoving ? 2.2 : 0.45;
-      tn.x = Math.max(-6.6, Math.min(6.6, tn.baseX + Math.sin(tn.movePhase) * swayAmp));
-      tn.y = 1.35 + Math.sin(tn.movePhase * 1.4) * 0.25;
+      const isHooked = b.phase === 'REELING_TENTACLE' && b.hookedIdx === tn.id;
+      const pullK = isHooked ? (b.reelProgress / 100) : 0;
+      tn.x = Math.max(-6.6, Math.min(6.6, tn.baseX + Math.sin(tn.movePhase) * swayAmp + (isHooked ? Math.sin(t * 36) * 0.14 : 0)));
+      tn.y = 1.35 + Math.sin(tn.movePhase * 1.4) * 0.25 - pullK * 0.55;
+      tn.z = (-2.2 + Math.abs(tn.baseX) * 0.22) + pullK * 1.15;
     });
 
     if (b.phase === 'ATTACKING') {
@@ -2805,7 +2867,8 @@ window.WildApp = window.WildApp || {};
           b.tiredTimer = 7.5;
           if (Audio.playBossTired) Audio.playBossTired();
           if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(true, true);
-          showBanner('😮‍💨 O Polvo cansou! Aproxime-se e pressione [ESPAÇO] para fisgar um tentáculo!', 2.6);
+          showBanner('😮‍💨 O Polvo cansou! Clique num tentáculo ou pressione [ESPAÇO]!', 2.8);
+          updateHUD();
         } else {
           b.shotTimer = Math.max(0.75, 1.35 - (8 - alive.length) * 0.06);
         }
@@ -2817,19 +2880,21 @@ window.WildApp = window.WildApp || {};
         b.shotsLeft = Math.min(5, 3 + Math.floor((8 - alive.length) / 3));
         b.shotTimer = 0.95;
         if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(true, false);
+        updateHUD();
       }
     } else if (b.phase === 'REELING_TENTACLE') {
       const tn = b.tentacles.find(x => x.id === b.hookedIdx);
-      if (!tn || tn.cut) { b.phase = 'TIRED'; b.hookedIdx = -1; }
+      if (!tn || tn.cut) { b.phase = 'TIRED'; b.hookedIdx = -1; updateHUD(); }
       else {
         const pulling = Boolean(keys['Space'] || game.reeling);
-        b.reelProgress += (pulling ? 68 : -16) * dt;
-        game.lure.x = tn.x; game.lure.y = tn.y; game.lure.z = tn.z;
+        b.reelProgress += (pulling ? 72 : -8) * dt;
+        game.lure.x = tn.x; game.lure.y = tn.y + 0.65; game.lure.z = tn.z;
         if (pulling && Audio.playReelTick) Audio.playReelTick(b.reelProgress / 100, 'aligned');
         if (b.reelProgress >= 100) {
           tn.cut = true;
           b.hookedIdx = -1;
           b.reelProgress = 0;
+          game.reeling = false;
           game.hitstopTimer = 0.06;
           game.shakeTimer = 0.25; game.shakePower = 0.22;
           if (Audio.playTentacleCut) Audio.playTentacleCut();
@@ -2852,9 +2917,11 @@ window.WildApp = window.WildApp || {};
             if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(true, false);
             showBanner(`⚔️ Tentáculo cortado! Restam ${remain}/8.`, 1.6);
           }
+          updateHUD();
         } else if (b.reelProgress <= 0) {
           b.hookedIdx = -1;
           b.phase = 'TIRED';
+          updateHUD();
         }
       }
     } else if (b.phase === 'VICTORY') {
@@ -2882,6 +2949,7 @@ window.WildApp = window.WildApp || {};
           b.phase = 'DEFEAT';
           b.defeatTimer = 2.0;
           b.inkBolts = [];
+          updateHUD();
         }
         continue;
       }
@@ -5698,7 +5766,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (!isSanctuary()) {
+    if (!isSanctuary() && !isOctopusArena()) {
       game.wildlife.forEach(w => {
         const wYaw = Math.atan2(ex - w.x, ez - w.z);
         const frameIdx = Math.floor(w.phase) % 2;
@@ -5723,6 +5791,7 @@ window.WildApp = window.WildApp || {};
     }
 
     game.fishes.forEach(f => {
+      if (isOctopusArena()) return;
       const fa = getFishAsset(f.sp);
       const isFightingFish = (game.state === 'FIGHTING' && game.fight.fish === f);
       if (f.y > 0.0) {
@@ -5905,11 +5974,14 @@ window.WildApp = window.WildApp || {};
         if (tens > 75) lineTint = (Math.floor(t * 14) % 2 === 0) ? [1.0, 0.25, 0.25] : [1.0, 0.78, 0.25];
         else if (tens > 45) lineTint = [1.0, 0.85, 0.35];
         else if (game.fight.fishDir !== 0 && Math.sign(game.rodTilt) === game.fight.fishDir && !game.reeling) lineTint = [0.25, 1.0, 0.95];
+      } else if (isOctopusArena() && game.boss.phase === 'REELING_TENTACLE') {
+        lineVib = 0.028 + (game.boss.reelProgress / 100) * 0.026;
+        lineTint = (Math.floor(t * 14) % 2 === 0) ? [1.0, 0.92, 0.36] : [0.38, 0.96, 1.0];
       } else if (game.state === 'FISHING' && (game.strikeActive || (game.lure.linePulse || 0) > 0.05)) {
         lineVib = (game.lure.linePulse || 0) * 0.022;
         if (game.strikeActive) lineTint = [1.0, 0.92, 0.48];
       }
-      const isTaut = game.state === 'FIGHTING' || game.strikeActive || (game.lure.linePulse || 0) > 0.25;
+      const isTaut = game.state === 'FIGHTING' || game.strikeActive || (game.lure.linePulse || 0) > 0.25 || (isOctopusArena() && game.boss.phase === 'REELING_TENTACLE');
       drawRodLine(hx, hy, hz, tipX, tipY, tipZ, rodBend, isTaut, game.equippedRod.tint, lineVib, lineTint, [ex, ey, ez], t);
     }
 
