@@ -777,6 +777,133 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playDistantWolfHowl(pan = 0) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'ambience');
+      const dur = 1.6 + Math.random() * 0.6;
+      const base = 295 + Math.random() * 22;
+      const peak = base * 1.54;
+      const tail = base * 1.08;
+
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(380, now);
+      bp.frequency.exponentialRampToValueAtTime(680, now + dur * 0.34);
+      bp.frequency.exponentialRampToValueAtTime(420, now + dur);
+      bp.Q.value = 1.6;
+
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(0.022, now + dur * 0.24);
+      master.gain.setValueAtTime(0.020, now + dur * 0.56);
+      master.gain.exponentialRampToValueAtTime(0.0003, now + dur);
+
+      bp.connect(master);
+      master.connect(out);
+
+      const osc1 = audioCtx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(base, now);
+      osc1.frequency.exponentialRampToValueAtTime(peak, now + dur * 0.32);
+      osc1.frequency.linearRampToValueAtTime(peak * 0.96, now + dur * 0.60);
+      osc1.frequency.exponentialRampToValueAtTime(tail, now + dur);
+      const g1 = audioCtx.createGain();
+      g1.gain.value = 0.72;
+      osc1.connect(g1); g1.connect(bp);
+
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(base * 1.004, now);
+      osc2.frequency.exponentialRampToValueAtTime(peak * 1.004, now + dur * 0.32);
+      osc2.frequency.linearRampToValueAtTime(peak * 0.964, now + dur * 0.60);
+      osc2.frequency.exponentialRampToValueAtTime(tail * 1.004, now + dur);
+      const g2 = audioCtx.createGain();
+      g2.gain.value = 0.28;
+      osc2.connect(g2); g2.connect(bp);
+
+      osc1.start(now); osc2.start(now);
+      osc1.stop(now + dur + 0.05); osc2.stop(now + dur + 0.05);
+
+      const nBuf = ensureNoiseBuffer();
+      if (nBuf) {
+        const nSrc = audioCtx.createBufferSource();
+        nSrc.buffer = nBuf;
+        const nBp = audioCtx.createBiquadFilter();
+        nBp.type = 'bandpass';
+        nBp.frequency.setValueAtTime(480, now);
+        nBp.frequency.exponentialRampToValueAtTime(640, now + dur * 0.35);
+        nBp.frequency.exponentialRampToValueAtTime(400, now + dur);
+        nBp.Q.value = 2.4;
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.0001, now);
+        ng.gain.linearRampToValueAtTime(0.0045, now + dur * 0.26);
+        ng.gain.exponentialRampToValueAtTime(0.0002, now + dur);
+        nSrc.connect(nBp); nBp.connect(ng); ng.connect(out);
+        nSrc.start(now); nSrc.stop(now + dur + 0.05);
+      }
+    } catch (e) {}
+  }
+
+  function playFlyingGolemEcho(pan = 0) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'ambience');
+      const dur = 2.6;
+
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(260, now);
+      lp.frequency.exponentialRampToValueAtTime(520, now + 0.72);
+      lp.frequency.exponentialRampToValueAtTime(200, now + dur);
+      lp.Q.value = 1.4;
+
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(0.044, now + 0.48);
+      master.gain.setValueAtTime(0.036, now + 1.15);
+      master.gain.exponentialRampToValueAtTime(0.0002, now + dur);
+
+      lp.connect(master);
+      master.connect(out);
+
+      // Resonant sub-bass fundamental
+      const sub = audioCtx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(72, now);
+      sub.frequency.exponentialRampToValueAtTime(64, now + 1.2);
+      sub.frequency.exponentialRampToValueAtTime(56, now + dur);
+      const subG = audioCtx.createGain();
+      subG.gain.value = 0.78;
+      sub.connect(subG); subG.connect(lp);
+
+      // Warm octave body
+      const body = audioCtx.createOscillator();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(144, now);
+      body.frequency.exponentialRampToValueAtTime(128, now + 1.2);
+      body.frequency.exponentialRampToValueAtTime(112, now + dur);
+      const bodyG = audioCtx.createGain();
+      bodyG.gain.value = 0.24;
+      body.connect(bodyG); bodyG.connect(lp);
+
+      // Discreet ethereal fifth
+      const fifth = audioCtx.createOscillator();
+      fifth.type = 'sine';
+      fifth.frequency.setValueAtTime(108, now);
+      fifth.frequency.exponentialRampToValueAtTime(96, now + 1.2);
+      fifth.frequency.exponentialRampToValueAtTime(84, now + dur);
+      const fifthG = audioCtx.createGain();
+      fifthG.gain.value = 0.34;
+      fifth.connect(fifthG); fifthG.connect(lp);
+
+      sub.start(now); body.start(now); fifth.start(now);
+      sub.stop(now + dur + 0.06); body.stop(now + dur + 0.06); fifth.stop(now + dur + 0.06);
+    } catch (e) {}
+  }
+
   function playDistantBirdChirp(pan = 0.2, duskMode = false) {
     if (!audioOn || !audioCtx) return;
     try {
@@ -1011,10 +1138,18 @@ window.WildApp = window.WildApp || {};
     spatialSnapshot.waterfallPan = wfPan;
     spatialSnapshot.waterfallVol = wfVol;
 
-    // 2. Campfire continuous hearth + crackle sparks (Canyon only)
+    // 2. Campfire continuous hearth + crackle sparks (Canyon & Sanctuary camp island)
     let fireDist = 99, firePan = 0, fireVol = 0, fireFreq = 880, fireAtt = 0;
     if (!isSanc && state.campfirePos) {
       const sp = calcSpatial(state.campfirePos.x, state.campfirePos.z, lx, lz, rx, rz, 9.5, 1.45);
+      fireDist = sp.dist;
+      firePan = sp.pan;
+      fireAtt = sp.att;
+      const nightWarmth = timePhase === 'NIGHT' ? 1.12 : 1.0;
+      fireVol = sp.att * 0.25 * nightWarmth * duck;
+      fireFreq = 600 + sp.att * 1150;
+    } else if (isSanc && state.sancCampfirePos) {
+      const sp = calcSpatial(state.sancCampfirePos.x, state.sancCampfirePos.z, lx, lz, rx, rz, 6.8, 1.8);
       fireDist = sp.dist;
       firePan = sp.pan;
       fireAtt = sp.att;
@@ -3690,6 +3825,8 @@ window.WildApp = window.WildApp || {};
     playUpgradeBuy,
     playCampfireCrackle,
     playWindmillCreak,
+    playDistantWolfHowl,
+    playFlyingGolemEcho,
     getVolumes,
     setVolume,
     setAudioEnabled,

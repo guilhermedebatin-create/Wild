@@ -25,7 +25,8 @@ window.WildApp = window.WildApp || {};
     MICRO_HABITATS, SPECIES_ECOLOGY, HABITAT_SPAWN_BIAS,
     ORDER_POOL, RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES,
     SHOWCASE_POSE_LIMITS, TIER_CFG, BEHAVIOR_PROFILES,
-    SANCTUARY_DOCK_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES, BIOMES,
+    SANCTUARY_DOCK_POS, SANCTUARY_CAMP_ISLAND, SANCTUARY_CAMPFIRE_POS, SANCTUARY_TIP_BOARD_POS,
+    SANCTUARY_DOCK_ISLAND_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES, BIOMES,
     WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, PLANK_SPOTS,
     WALK_RECTS, PLAYER_OBSTACLES, DIR_TO_KEY, TECH_PILLS,
     TECH_STEP_TIMEOUT_HIGH, TECH_STEP_TIMEOUT_NORMAL, TECH_INPUT_COOLDOWN, TECH_SPECIAL_META,
@@ -228,6 +229,12 @@ window.WildApp = window.WildApp || {};
       t: 0, dur: 4.2,
       cooldown: 4.5,
       stolenFish: null
+    },
+    wildlife: [],
+    wildlifeTimer: 5.5,
+    flyingGolem: {
+      active: false, x: -24.0, y: 10.6, z: -12.8, dir: 1, spd: 2.3,
+      cooldown: 145, echoPlayed: false, phase: 0
     },
     savedCam: null,
     camRestoreTimer: 0
@@ -594,8 +601,13 @@ window.WildApp = window.WildApp || {};
       const dBellTower = Math.hypot(game.boat.x - BELL_TOWER_POS.x, game.boat.z - BELL_TOWER_POS.z);
       const dBellChime = Math.hypot(game.boat.x - BELL_CHIME_POS.x, game.boat.z - BELL_CHIME_POS.z);
       const dStele = Math.hypot(game.boat.x - RUIN_CLUE_POS.x, game.boat.z - RUIN_CLUE_POS.z);
+      const dIslandDock = Math.hypot(game.boat.x - SANCTUARY_DOCK_ISLAND_POS.x, game.boat.z - SANCTUARY_DOCK_ISLAND_POS.z);
+      const dIslandCenter = Math.hypot(game.boat.x - SANCTUARY_CAMP_ISLAND.x, game.boat.z - SANCTUARY_CAMP_ISLAND.z);
+      const dIslandTip = Math.hypot(game.boat.x - SANCTUARY_TIP_BOARD_POS.x, game.boat.z - SANCTUARY_TIP_BOARD_POS.z);
       if (dDock <= 4.35) candsS.push({ id: 'expedition_dock', score: dDock });
       if (dRet <= 3.8) candsS.push({ id: 'sanctuary_return_passage', score: dRet - 0.5 });
+      if (dIslandDock <= 3.45 || dIslandCenter <= 4.95) candsS.push({ id: 'sanc_campfire', score: Math.min(dIslandDock, dIslandCenter - 1.5) - 0.15 });
+      if (dIslandTip <= 4.15) candsS.push({ id: 'sanc_tipboard', score: dIslandTip - 0.35 });
       if (dBellTower <= 6.4 || dBellChime <= 3.6) candsS.push({ id: 'bell_chime', score: Math.min(dBellChime, dBellTower - 2.0) });
       if (dStele <= 5.4) candsS.push({ id: 'ruin_stele', score: dStele - 0.1 });
       const sancRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_boiler');
@@ -805,6 +817,12 @@ window.WildApp = window.WildApp || {};
       interactPrompt.classList.remove('hidden');
     } else if (near === 'campfire') {
       interactPrompt.innerText = '🔥 [E] Fogueira (Vender & Horário)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'sanc_campfire') {
+      interactPrompt.innerText = '🔥 [E] Fogueira da Ilha (Descansar & Cozinhar)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'sanc_tipboard') {
+      interactPrompt.innerText = '📖 [E] Diário de Dicas (Espécies Raras)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'trophy') {
       interactPrompt.innerText = '🏆 [E] Mural de Troféus (Bestiário)';
@@ -1464,7 +1482,8 @@ window.WildApp = window.WildApp || {};
     } else if (target === 'cartographer') openCartographerModal();
     else if (target === 'ruin_stele') inspectRuinStele();
     else if (target === 'bell_chime') ringSunkenBell('interact');
-    else if (target === 'campfire') goToBase(true);
+    else if (target === 'campfire' || target === 'sanc_campfire') goToBase(true);
+    else if (target === 'sanc_tipboard') openSanctuaryTipBoardModal();
     else if (target === 'trophy') openBestiaryModal();
     else if (target === 'boat') {
       if (!game.woodBoatRepaired) {
@@ -1474,6 +1493,21 @@ window.WildApp = window.WildApp || {};
       }
       boardCanyonBoat();
     }
+  }
+
+  function openSanctuaryTipBoardModal() {
+    const entries = [
+      { name: 'Lúcio de Vidralume', badge: 'RARO', tip: 'Perto de águas frias e da cachoeira/arcos. Procure reflexos prismáticos na superfície.' },
+      { name: 'Raia do Véu Cinzento', badge: 'RARO', tip: 'Extremamente cautelosa! Prefere a Isca Sutil de Seda e apresentações lentas junto às ruínas.' },
+      { name: 'Coroa de Âmbar', badge: 'ÚNICO', tip: 'Mais ativa no Entardecer (Golden Hour) e sob Chuva de Éter perto do Arco de Pedra Leste.' },
+      { name: 'Soberano do Sino Afogado', badge: 'LENDÁRIO', tip: 'Toque o Sino Antigo no abismo a oeste e use a Isca Sino de Bronze para despertar o colosso.' }
+    ];
+    const html = entries.map(e =>
+      `<div style="padding:8px 10px;border:1px solid rgba(250,204,21,0.28);border-radius:8px;margin-bottom:6px;background:rgba(15,23,42,0.55)">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#fde68a;font-size:13px">${e.name}<span style="font-size:10px;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,0.22);color:#bae6fd">${e.badge}</span></div>` +
+      `<div style="color:#e2e8f0;font-size:12px;margin-top:3px;line-height:1.35">${e.tip}</div></div>`
+    ).join('');
+    showSimpleModal('📖 DIÁRIO DO SANTUÁRIO', 'ÁREA 1.1 • NOTAS DE CAMPO', html, [{ label: 'FECHAR', primary: true, fn: closeModal }]);
   }
 
   function pressAction() {
@@ -2443,6 +2477,135 @@ window.WildApp = window.WildApp || {};
     }
   }
 
+  function spawnWildlife(kind = 'wolf') {
+    if (isSanctuary()) return null;
+    if (kind === 'wolf') {
+      const fromNorth = Math.random() < 0.6;
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const w = {
+        kind: 'wolf', dir,
+        x: dir > 0 ? (fromNorth ? -14.5 : 13.5) : (fromNorth ? 12.0 : 21.8),
+        y: fromNorth ? 3.41 : 1.31,
+        z: fromNorth ? (-11.6 + (Math.random() - 0.5) * 0.8) : (0.2 + (Math.random() - 0.5) * 0.7),
+        vx: dir * (2.6 + Math.random() * 0.8),
+        vz: 0, phase: Math.random() * 6.28, life: 14.0, dustT: 0.25,
+        maxX: fromNorth ? 14.5 : 23.0, minX: fromNorth ? -16.5 : 12.5
+      };
+      game.wildlife.push(w);
+      if (getTimePhase() === 'NIGHT' && Audio.playDistantWolfHowl) {
+        Audio.playDistantWolfHowl(fromNorth ? (dir > 0 ? -0.45 : 0.45) : 0.55);
+      }
+      return w;
+    }
+    if (kind === 'rabbit') {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const rx = 14.0 + Math.random() * 4.0;
+      const rz = (Math.random() < 0.5 ? -8.5 : 8.5) + (Math.random() - 0.5) * 1.4;
+      const r = {
+        kind: 'rabbit', dir, x: rx, y: 1.31, z: rz,
+        vx: dir * (1.25 + Math.random() * 0.5), vz: (Math.random() - 0.5) * 0.35,
+        phase: Math.random() * 6.28, life: 12.0, dustT: 0.4
+      };
+      game.wildlife.push(r);
+      return r;
+    }
+    if (kind === 'hawk') {
+      const h = {
+        kind: 'hawk', dir: 1,
+        cx: -3.5 + (Math.random() - 0.5) * 8.0, cz: -3.0 + (Math.random() - 0.5) * 6.0,
+        rad: 7.5 + Math.random() * 5.0, ang: Math.random() * Math.PI * 2,
+        spd: (0.20 + Math.random() * 0.14) * (Math.random() < 0.5 ? 1 : -1),
+        y: 8.8 + Math.random() * 2.4, x: 0, z: 0, phase: Math.random() * 6.28, life: 999
+      };
+      h.x = h.cx + Math.cos(h.ang) * h.rad;
+      h.z = h.cz + Math.sin(h.ang) * h.rad;
+      game.wildlife.push(h);
+      return h;
+    }
+    return null;
+  }
+
+  function spawnFlyingGolem() {
+    if (isSanctuary()) return false;
+    const fg = game.flyingGolem;
+    fg.active = true;
+    fg.dir = Math.random() < 0.5 ? 1 : -1;
+    fg.x = fg.dir > 0 ? -24.5 : 22.5;
+    fg.y = 6.8;
+    fg.z = -11.5;
+    fg.spd = 2.35;
+    fg.echoPlayed = false;
+    fg.phase = 0;
+    if (Audio.playFlyingGolemEcho) Audio.playFlyingGolemEcho(fg.dir > 0 ? -0.6 : 0.6);
+    showBanner('✨ Uma sombra colossal desliza sobre o cânion... Um Golem Antigo cruza o céu!', 3.2);
+    return true;
+  }
+
+  function updateWildlife(dt, t) {
+    if (isSanctuary()) return;
+    // Keep 2 frontier hawks circling lazily over the canyon
+    const hawkCount = game.wildlife.filter(w => w.kind === 'hawk').length;
+    if (hawkCount < 2) spawnWildlife('hawk');
+
+    game.wildlifeTimer -= dt;
+    if (game.wildlifeTimer <= 0) {
+      game.wildlifeTimer = 9.0 + Math.random() * 9.0;
+      const groundCount = game.wildlife.filter(w => w.kind !== 'hawk').length;
+      if (groundCount < 3) {
+        spawnWildlife(Math.random() < 0.55 ? 'wolf' : 'rabbit');
+      }
+    }
+
+    for (let i = game.wildlife.length - 1; i >= 0; i--) {
+      const w = game.wildlife[i];
+      w.phase += dt * (w.kind === 'rabbit' ? 9.5 : (w.kind === 'wolf' ? 8.0 : 4.2));
+      if (w.kind === 'hawk') {
+        const prevX = w.x;
+        w.ang += w.spd * dt;
+        w.x = w.cx + Math.cos(w.ang) * w.rad;
+        w.z = w.cz + Math.sin(w.ang) * w.rad;
+        w.dir = (w.x - prevX) >= 0 ? 1 : -1;
+        continue;
+      }
+      w.life -= dt;
+      w.x += w.vx * dt;
+      w.z += w.vz * dt;
+      if (w.kind === 'wolf' || w.kind === 'rabbit') {
+        w.dustT -= dt;
+        if (w.dustT <= 0) {
+          w.dustT = w.kind === 'wolf' ? 0.35 : 0.55;
+          game.particles.push({
+            x: w.x - w.dir * 0.22, y: w.y + 0.08, z: w.z,
+            vx: (Math.random() - 0.5) * 0.18, vy: 0.25 + Math.random() * 0.15, vz: (Math.random() - 0.5) * 0.18,
+            life: 0.55, decay: 1.0, sz: 0.24, tint: [0.85, 0.72, 0.52]
+          });
+        }
+      }
+      if (w.life <= 0 || (w.kind === 'wolf' && (w.x > (w.maxX || 24) || w.x < (w.minX || -18)))) {
+        game.wildlife.splice(i, 1);
+      }
+    }
+
+    // Super-rare ancient flying Golem drifting high behind the canyon
+    const fg = game.flyingGolem;
+    if (fg.active) {
+      fg.phase += dt;
+      fg.x += fg.dir * fg.spd * dt;
+      fg.y = 6.8 + Math.sin(t * 0.9) * 0.42;
+      if (!fg.echoPlayed && Math.abs(fg.x + 2.0) < 3.0) {
+        fg.echoPlayed = true;
+        if (Audio.playFlyingGolemEcho) Audio.playFlyingGolemEcho(0);
+      }
+      if (fg.x > 26.5 || fg.x < -28.5) {
+        fg.active = false;
+        fg.cooldown = 160 + Math.random() * 140;
+      }
+    } else if (!game.titleScreen) {
+      fg.cooldown -= dt;
+      if (fg.cooldown <= 0) spawnFlyingGolem();
+    }
+  }
+
   function updateBirdThief(dt) {
     if (isModalOpen() || isSanctuary()) return;
     const bt = game.birdThief;
@@ -2701,6 +2864,7 @@ window.WildApp = window.WildApp || {};
         updateLegendarySystem(dt);
         updateHotspotSystem(dt);
         updateBirdThief(dt);
+        updateWildlife(dt, t);
       }
       game.jumpTimer -= dt;
       if (game.jumpTimer <= 0) {
@@ -4193,6 +4357,7 @@ window.WildApp = window.WildApp || {};
         camRx: cp.rx,
         camRz: cp.rz,
         campfirePos: CAMPFIRE_POS,
+        sancCampfirePos: SANCTUARY_CAMPFIRE_POS,
         bucketPos: BUCKET_POS,
         waterfallPos: WATERFALL_POS,
         windmillPos: WINDMILL_POS,
@@ -4363,6 +4528,27 @@ window.WildApp = window.WildApp || {};
         const gPulse = 0.88 + 0.24 * Math.sin(t * 4.2 + bi);
         drawMesh(meshes.passageBuoyGlow, tex.lantern, bMat, 1, 0, 0, [0, 0], [1.15 * gPulse, 0.92 * gPulse, 0.42]);
       });
+
+      // Bloco 3.2: Nova Ilha Acampamento na Área 1.1 (deck, barraca, fogueira, lanterna alta e quadro de dicas)
+      if (meshes.sancIslandBase) {
+        drawMesh(meshes.sancIslandBase, tex.sand, id);
+        drawMesh(meshes.sancIslandGrass, tex.desertCanopy || tex.pine, id);
+        drawMesh(meshes.sancIslandDeck, tex.wood, id);
+        drawMesh(meshes.sancIslandBeaconPost, tex.wood, id);
+        drawMesh(meshes.sancIslandBeaconOrb, tex.lantern, id, 1, 0, 0, [0, 0], [1.05 + 0.25 * lc.nightK, 0.88 + 0.10 * lc.nightK, 0.46]);
+        drawMesh(meshes.sancIslandTent, tex.tent, id);
+        drawMesh(meshes.sancIslandTentInt, tex.tentDark, id);
+        drawMesh(meshes.sancIslandTentPoles, tex.wood, id);
+        drawMesh(meshes.sancIslandFireStone, tex.stone, id);
+        drawMesh(meshes.sancIslandFireLogs, tex.wood, id);
+        drawMesh(meshes.sancIslandTripod, tex.ancientBronze, id);
+        drawMesh(meshes.sancIslandPot, tex.rust, id);
+        drawMesh(meshes.sancIslandBoard, tex.trophyPlaqueTex || tex.wood, id);
+        const sfYaw = Math.atan2(ex - SANCTUARY_CAMPFIRE_POS.x, ez - SANCTUARY_CAMPFIRE_POS.z);
+        const sfTex = (Math.floor(t * 8) % 2 === 0) ? tex.flame0 : tex.flame1;
+        const sfSc = 0.88 + Math.sin(t * 16) * 0.08;
+        drawMesh(meshes.flameQuad, sfTex, M.mul(M.tr(SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.y + 0.16, SANCTUARY_CAMPFIRE_POS.z), M.mul(M.ry(sfYaw), M.sc(sfSc, sfSc, 1))), 1, 1);
+      }
     } else {
       // 1b. Distant Horizon Mesas & Colossal Forgotten Monuments
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 40.0 : 54.0);
@@ -4963,6 +5149,30 @@ window.WildApp = window.WildApp || {};
       }
     }
 
+    if (!isSanctuary()) {
+      game.wildlife.forEach(w => {
+        const wYaw = Math.atan2(ex - w.x, ez - w.z);
+        const frameIdx = Math.floor(w.phase) % 2;
+        if (w.kind === 'wolf') {
+          const wTex = frameIdx === 0 ? (tex.wolf0 || tex.bird) : (tex.wolf1 || tex.wolf0 || tex.bird);
+          const hop = Math.abs(Math.sin(w.phase * 0.9)) * 0.08;
+          drawMesh(meshes.fishCenter, wTex, M.mul(M.tr(w.x, w.y + 0.42 + hop, w.z), M.mul(M.ry(wYaw), M.sc(w.dir * 1.15, 0.95, 1))), 1, 1);
+        } else if (w.kind === 'rabbit') {
+          const rTex = frameIdx === 0 ? (tex.rabbit0 || tex.bird) : (tex.rabbit1 || tex.rabbit0 || tex.bird);
+          const hop = Math.abs(Math.sin(w.phase * 1.1)) * 0.14;
+          drawMesh(meshes.fishCenter, rTex, M.mul(M.tr(w.x, w.y + 0.24 + hop, w.z), M.mul(M.ry(wYaw), M.sc(w.dir * 0.56, 0.56, 1))), 1, 1);
+        } else if (w.kind === 'hawk') {
+          const hTex = frameIdx === 0 ? (tex.hawk0 || tex.bird) : (tex.hawk1 || tex.hawk0 || tex.bird);
+          drawMesh(meshes.birdQuad, hTex, M.mul(M.tr(w.x, w.y, w.z), M.mul(M.ry(wYaw), M.sc(w.dir * 1.65, 1.15, 1))), 1, 1);
+        }
+      });
+      if (game.flyingGolem && game.flyingGolem.active && tex.flyingGolem) {
+        const fg = game.flyingGolem;
+        const fgYaw = Math.atan2(ex - fg.x, ez - fg.z);
+        drawMesh(meshes.fishCenter, tex.flyingGolem, M.mul(M.tr(fg.x, fg.y, fg.z), M.mul(M.ry(fgYaw), M.sc(fg.dir * 6.8, 6.2, 1))), 0.92, 1);
+      }
+    }
+
     game.fishes.forEach(f => {
       const fa = getFishAsset(f.sp);
       const isFightingFish = (game.state === 'FIGHTING' && game.fight.fish === f);
@@ -5293,6 +5503,13 @@ window.WildApp = window.WildApp || {};
       [[16.80, -7.80], [18.20, -2.40], [13.10, -9.20], [12.40, 9.20], [6.30, 9.30], [19.00, 5.10]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 2.35, 2.15, 0.52));
       [[5.10, -6.20], [5.20, 7.60], [4.85, -2.60]].forEach(([px0, pz0]) => drawShadow(px0, 1.345, pz0, 1.55, 1.55, 0.48));
       [[5.10, -8.80], [18.10, -8.40], [16.20, -3.20], [18.60, 9.20], [5.20, 9.10], [11.40, 8.90]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
+      game.wildlife.forEach(w => {
+        if (w.kind === 'wolf') drawShadow(w.x, w.y + 0.035, w.z, 1.15, 0.55, 0.50);
+        else if (w.kind === 'rabbit') drawShadow(w.x, w.y + 0.035, w.z, 0.48, 0.34, 0.42);
+      });
+      if (game.flyingGolem && game.flyingGolem.active) {
+        drawShadow(game.flyingGolem.x, 0.04, -2.5 + Math.sin(game.flyingGolem.phase * 0.45) * 2.2, 7.6, 5.2, 0.34);
+      }
     }
     const seaFloorY = isSanctuary() ? -1.68 : -1.36;
     game.fishes.forEach(f => {
@@ -5362,6 +5579,8 @@ window.WildApp = window.WildApp || {};
         drawSkyBill(meshes.skyQuad, tex.glowOrb, BELL_TOWER_POS.x, 3.55, BELL_TOWER_POS.z, 3.8, 3.8, 0.38 + 0.14 * Math.sin(t * 4.2), [1.0, 0.82, 0.34]);
       }
       drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.66, 1.78, 9.60, 2.0, 2.0, 0.22 + 0.28 * lc.nightK, [1.0, 0.72, 0.28]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, 3.45, 2.55, -0.82, 2.65 * flicker, 2.65 * flicker, 0.34 + 0.36 * lc.nightK, [1.0, 0.78, 0.28]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.y + 0.52, SANCTUARY_CAMPFIRE_POS.z, 2.35 * flicker, 2.35 * flicker, 0.26 + 0.28 * lc.nightK, [1.0, 0.56, 0.18]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.64 + boatBob, boatLanternWz, 1.55, 1.55, 0.18 + 0.27 * lc.nightK, [1.0, 0.76, 0.30]);
       getActiveExploreRelics().forEach(rel => {
         const gA = 0.42 + 0.16 * Math.sin(t * 4.2);
@@ -5664,11 +5883,13 @@ window.WildApp = window.WildApp || {};
     game, SPECIES, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
     RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES, BEHAVIOR_PROFILES, SHOWCASE_POSE_LIMITS,
     TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, SPECIES_ECOLOGY,
-    BIOMES, SANCTUARY_DOCK_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES,
+    BIOMES, SANCTUARY_DOCK_POS, SANCTUARY_CAMP_ISLAND, SANCTUARY_CAMPFIRE_POS, SANCTUARY_TIP_BOARD_POS,
+    BELL_TOWER_POS, SANCTUARY_OBSTACLES,
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS, BOAT_POS,
     ENTRANCE_POS, WINDMILL_POS, GUILD_POLE_POS, HOUSE_LOT, PATH_LANTERNS, BOAT_DOCK_SIDE, CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE,
     CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, SHIPYARD_POS,
     WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, WOOD_PLANKS_NEEDED,
+    spawnWildlife, spawnFlyingGolem, openSanctuaryTipBoardModal,
     isSailingBoat, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked,
     shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt,
     awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal,

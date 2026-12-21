@@ -374,11 +374,20 @@ window.WildApp = window.WildApp || {};
 
   const SANCTUARY_DOCK_POS = { x: 11.8, y: 0.24, z: 10.6 };
 
+  const SANCTUARY_CAMP_ISLAND = { x: 6.2, y: 0.42, z: 0.2, r: 2.95 };
+
+  const SANCTUARY_CAMPFIRE_POS = { x: 5.35, y: 0.42, z: 0.35 };
+
+  const SANCTUARY_TIP_BOARD_POS = { x: 6.15, y: 0.42, z: 1.60 };
+
+  const SANCTUARY_DOCK_ISLAND_POS = { x: 3.15, y: 0.22, z: 0.20 };
+
   const BELL_TOWER_POS = { x: -9.5, y: 5.10, z: -8.5 };
 
   const SANCTUARY_OBSTACLES = [
     { x: -9.5, z: -8.5, hx: 3.45, hz: 3.45, label: 'Torre do Sino Afogado' },
     { x: -13.8, z: 10.2, r: 3.15, label: 'Ilhota Submersa' },
+    { x: 6.2, z: 0.2, r: 2.95, label: 'Ilha do Acampamento' },
     { x: 1.6, z: -11.5, r: 1.75, label: 'Pilar do Arco Leste' },
     { x: 9.4, z: -11.5, r: 1.75, label: 'Pilar do Arco Leste' },
     { x: -17.5, z: -12.0, r: 1.15, label: 'Colunata Oeste' },
@@ -715,6 +724,10 @@ window.WildApp = window.WildApp || {};
     TIER_CFG,
     BEHAVIOR_PROFILES,
     SANCTUARY_DOCK_POS,
+    SANCTUARY_CAMP_ISLAND,
+    SANCTUARY_CAMPFIRE_POS,
+    SANCTUARY_TIP_BOARD_POS,
+    SANCTUARY_DOCK_ISLAND_POS,
     BELL_TOWER_POS,
     SANCTUARY_OBSTACLES,
     BIOMES,

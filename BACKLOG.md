@@ -64,10 +64,10 @@ flowchart LR
 ## Bloco 3 — Mundo Vivo (Fauna + Golem Voador) & Ilha Acampamento na Área 1.1
 > **Por que aqui?** Com o terreno 1.0 finalizado e a câmera 1.1 corrigida, colocamos vida orgânica nos arredores finais e fechamos o loop de exploração da Área 1.1.
 
-* [ ] **3.1 Mais vida e fauna no Mapa 1.0** — *`wild-graphics` + `wild-audio` + Diretor Macro*
+* [x] **3.1 Mais vida e fauna no Mapa 1.0** — *`wild-graphics` + `wild-audio` + Diretor Macro*
   * Animais rondando as áreas ao redor do mapa: **lobos** que surgem e atravessam o entorno (com uivo distante suave à Noite) + outros animais de deserto/fronteira.
   * **Evento super raro:** bem raramente, um **Golem antigo aparece voando** pelos céus ao fundo (*Wild Arms 2*), projetando sombra colossal deslizando sobre a água e eco grave distante.
-* [ ] **3.2 Nova Ilha Acampamento na Área 1.1 (Santuário)** — *`wild-graphics` + `wild-physics` + `wild-systems`*
+* [x] **3.2 Nova Ilha Acampamento na Área 1.1 (Santuário)** — *`wild-graphics` + `wild-physics` + `wild-systems`*
   * Adicionar pequena ilha atracável na Área 1.1 com **deck**, **lanterna alta de sinalização**, **barraca**, **caderno/quadro de dicas das espécies raras** e **fogueira** funcional (descanso, troca de horário e culinária sem voltar à 1.0).
 
 ---

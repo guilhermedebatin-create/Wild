@@ -1206,6 +1206,175 @@ window.WildApp = window.WildApp || {};
     const sunkenDockWood = createMesh(sDockD.pos, sDockD.norm, sDockD.uv, sDockD.em);
     const sunkenDockLantern = createMesh(sLanternD.pos, sLanternD.norm, sLanternD.uv, sLanternD.em);
 
+    // 8b. Bloco 3.2: Nova Ilha Acampamento na Área 1.1 (Santuário do Sino Afogado) — centro (6.2, 0.42, 0.2)
+    const siBaseD = mkMeshAcc();
+    const siGrassD = mkMeshAcc();
+    const siDeckD = mkMeshAcc();
+    const siBeaconPostD = mkMeshAcc();
+    const siBeaconOrbD = mkMeshAcc();
+    const siTentD = mkMeshAcc();
+    const siTentIntD = mkMeshAcc();
+    const siTentPoleD = mkMeshAcc();
+    const siFireStoneD = mkMeshAcc();
+    const siFireLogsD = mkMeshAcc();
+    const siTripodD = mkMeshAcc();
+    const siPotD = mkMeshAcc();
+    const siBoardD = mkMeshAcc();
+
+    const siCX = 6.2, siCY = 0.42, siCZ = 0.2;
+    // Organic stone & sand island emerging from y = -1.6 up to flat top y = 0.42 (radius ~2.7m)
+    pushPrism(siBaseD, siCX, -1.60, siCZ, 3.65, 3.35, 3.15, 2.95, 1.05, 10, 0.18, 0.55);
+    pushPrism(siBaseD, siCX, -0.55, siCZ, 3.22, 2.98, 2.86, 2.68, 0.62, 10, 0.35, 0.68);
+    pushPrism(siBaseD, siCX,  0.07, siCZ, 2.86, 2.68, 2.74, 2.58, 0.35, 10, 0.22, 0.84);
+    // Subtle organic lobes around perimeter (keeping west deck edge clear)
+    [
+      [ 1.35, -1.45, 1.45, 1.30, 0.35],
+      [ 1.60,  1.25, 1.38, 1.28, 0.30],
+      [-0.55,  1.65, 1.32, 1.15, 0.32],
+      [-0.45, -1.72, 1.28, 1.12, 0.32],
+      [ 2.10, -0.15, 1.10, 1.40, 0.28]
+    ].forEach(([ox, oz, r0, r1, h]) => {
+      pushPrism(siBaseD, siCX + ox, -1.55, siCZ + oz, r0 * 1.12, r1 * 1.12, r0 * 0.94, r1 * 0.94, 1.97, 7, ox * 0.5, 0.72);
+      pushPrism(siBaseD, siCX + ox,  0.07, siCZ + oz, r0 * 0.92, r1 * 0.92, r0 * 0.84, r1 * 0.84, h, 7, oz * 0.4, 0.86);
+    });
+
+    // Rim stones, dry grass/moss tufts & 2 discreet oasis palms on east rear edge
+    const addSiTuft = (x, y, z, s = 1.0) => {
+      pushRotatedBox(siGrassD, x, y + 0.14 * s, z, 0.06 * s, 0.30 * s, 0.24 * s, 0.12, 0.4, 0.18, 0.9);
+      pushRotatedBox(siGrassD, x + 0.04 * s, y + 0.12 * s, z - 0.03 * s, 0.06 * s, 0.26 * s, 0.22 * s, -0.14, 1.35, -0.16, 0.88);
+    };
+    [
+      [4.55, -1.35, 1.0], [5.15, -1.95, 1.1], [6.45, -2.05, 0.95], [7.85, -1.45, 1.05],
+      [8.45, -0.35, 1.1], [8.35,  0.85, 1.0], [7.45,  2.15, 1.05], [5.65,  2.35, 0.95],
+      [4.60,  1.65, 1.0], [6.75,  0.85, 0.85], [4.95, -0.85, 0.82]
+    ].forEach(([gx, gz, gs]) => addSiTuft(gx, siCY, gz, gs));
+    [
+      [4.32, -1.22, 0.38, 0.26], [7.62, 1.98, 0.44, 0.30],
+      [8.38,  0.22, 0.42, 0.28], [5.38, 2.28, 0.36, 0.24],
+      [6.95, -2.02, 0.40, 0.26]
+    ].forEach(([rx, rz, rw, rh]) => {
+      pushPrism(siGrassD, rx, siCY - 0.04, rz, rw, rw * 0.88, rw * 0.65, rw * 0.58, rh, 6, rx * 0.7, 0.70);
+    });
+    // 2 discreet oasis palms at (8.05, 0.42, 1.35) and (7.95, 0.42, -1.95)
+    [[8.05, siCY, 1.35, 0.84], [7.95, siCY, -1.95, 0.78]].forEach(([px, py, pz, s]) => {
+      let cx = px, cy = py, cz = pz;
+      for (let i = 0; i < 4; i++) {
+        const sh = 0.46 * s;
+        const r0 = (0.14 - i * 0.012) * s;
+        const r1 = (0.12 - i * 0.012) * s;
+        pushPrism(siGrassD, cx, cy, cz, r0, r0, r1, r1, sh, 6, i * 0.35, 0.72);
+        cx -= 0.06 * s * (i * 0.25 + 0.35);
+        cy += sh * 0.94;
+        cz += Math.sin(px + i) * 0.02 * s;
+      }
+      for (let i = 0; i < 6; i++) {
+        const yaw = (i / 6) * Math.PI * 2 + (pz * 0.4);
+        const dx = Math.cos(yaw), dz = Math.sin(yaw);
+        pushRotatedBox(siGrassD, cx + dx * 0.44 * s, cy + 0.14 * s, cz + dz * 0.44 * s, 0.92 * s, 0.07 * s, 0.22 * s, 0, -yaw, -0.28, 0.9);
+        pushRotatedBox(siGrassD, cx + dx * 0.90 * s, cy - 0.12 * s, cz + dz * 0.90 * s, 0.56 * s, 0.05 * s, 0.18 * s, 0, -yaw, -0.62, 0.88);
+      }
+      pushPrism(siGrassD, cx, cy - 0.03 * s, cz, 0.22 * s, 0.22 * s, 0.10 * s, 0.10 * s, 0.20 * s, 5, 0.2, 0.92);
+    });
+
+    // Small wooden dock/deck extending west (x: 3.15..4.15, z: -0.65..1.05, top y: 0.22)
+    pushBox(siDeckD, 3.65, 0.15, 0.20, 1.00, 0.14, 1.70, 0.80);
+    // Low connecting ramp plank onto island top (0.42)
+    pushRotatedBox(siDeckD, 4.22, 0.28, 0.20, 0.56, 0.10, 1.24, 0, 0, 0.26, 0.82);
+    // Deck cross-bearers
+    pushBox(siDeckD, 3.65, 0.04, -0.52, 1.02, 0.10, 0.14, 0.62);
+    pushBox(siDeckD, 3.65, 0.04,  0.92, 1.02, 0.10, 0.14, 0.62);
+    // Pilings driven into lakebed
+    [[3.26, -0.54], [3.26, 0.94], [4.04, -0.54], [4.04, 0.94]].forEach(([px, pz]) => {
+      pushBox(siDeckD, px, -0.69, pz, 0.18, 1.82, 0.18, 0.58);
+    });
+    // Mooring bollards at west corners
+    pushBox(siDeckD, 3.28, 0.42, -0.52, 0.16, 0.40, 0.16, 0.72);
+    pushBox(siDeckD, 3.28, 0.60, -0.52, 0.24, 0.08, 0.24, 0.78);
+    pushBox(siDeckD, 3.28, 0.42,  0.92, 0.16, 0.40, 0.16, 0.72);
+    pushBox(siDeckD, 3.28, 0.60,  0.92, 0.24, 0.08, 0.24, 0.78);
+
+    // Tall signal lantern post at (3.45, 0.22, -0.82) & glowing orb at (3.45, 2.55, -0.82)
+    pushBox(siBeaconPostD, 3.45, -0.25, -0.82, 0.20, 0.94, 0.20, 0.58);
+    pushBox(siBeaconPostD, 3.45,  1.45, -0.82, 0.16, 2.46, 0.16, 0.72);
+    pushBox(siBeaconPostD, 3.45,  0.29, -0.82, 0.34, 0.14, 0.34, 0.68);
+    pushBox(siBeaconPostD, 3.45,  2.78, -0.82, 0.46, 0.10, 0.46, 0.76);
+    pushBox(siBeaconPostD, 3.45,  2.31, -0.82, 0.34, 0.09, 0.34, 0.72);
+    pushBox(siBeaconPostD, 3.45,  2.55, -0.82, 0.42, 0.06, 0.06, 0.68);
+    pushBox(siBeaconPostD, 3.45,  2.55, -0.82, 0.06, 0.06, 0.42, 0.68);
+    pushBox(siBeaconOrbD, 3.45, 2.55, -0.82, 0.32, 0.38, 0.32, 1.0, 1.0);
+    pushRotatedBox(siBeaconOrbD, 3.45, 2.55, -0.82, 0.26, 0.26, 0.26, 0.35, 0.78, 0.35, 1.0, 1.0);
+
+    // Cozy camp tent at (7.35, 0.42, -0.85) facing campfire (5.35, 0.42, 0.35) — southwest
+    const stX = 7.35, stY = siCY, stZ = -0.85;
+    const stYaw = Math.atan2(5.35 - stX, 0.35 - stZ);
+    const stCos = Math.cos(stYaw), stSin = Math.sin(stYaw);
+    const stPt = (lx, ly, lz) => [stX + lx * stCos + lz * stSin, stY + ly, stZ - lx * stSin + lz * stCos];
+    const stW = 0.96, stH = 1.48, stL = 1.08;
+    const sfl = stPt(-stW, 0, stL), sfr = stPt(stW, 0, stL), sft = stPt(0, stH, stL);
+    const sbl = stPt(-stW, 0, -stL), sbr = stPt(stW, 0, -stL), sbt = stPt(0, stH, -stL);
+    const sil = stPt(-stW * 0.78, 0, stL * 0.92), sir = stPt(stW * 0.78, 0, stL * 0.92), sit = stPt(0, stH * 0.84, stL * 0.92);
+    pushTri(siTentD, sfl, sbl, sbt, [0,1],[1,1],[1,0]); pushTri(siTentD, sfl, sbt, sft, [0,1],[1,0],[0,0]);
+    pushTri(siTentD, sfr, sbt, sbr, [0,1],[1,0],[1,1]); pushTri(siTentD, sfr, sft, sbt, [0,1],[0,0],[1,0]);
+    pushTri(siTentD, sbl, sbr, sbt, [0,1],[1,1],[0.5,0]);
+    pushTri(siTentIntD, sil, sir, sit, [0,1],[1,1],[0.5,0]);
+    pushBox(siTentPoleD, sft[0], stY + stH * 0.5, sft[2], 0.07, stH, 0.07, 0.55);
+    pushBox(siTentPoleD, sbt[0], stY + stH * 0.5, sbt[2], 0.07, stH, 0.07, 0.55);
+
+    // Campfire at (5.35, 0.42, 0.35) (same style as Area 1.0, ready for animated flameQuad)
+    const sfX = 5.35, sfY = siCY, sfZ = 0.35;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      pushBox(siFireStoneD, sfX + Math.cos(a) * 0.50, sfY + 0.09, sfZ + Math.sin(a) * 0.50, 0.24, 0.18, 0.22, 1.0);
+    }
+    pushBox(siFireStoneD, sfX, sfY + 0.02, sfZ, 0.80, 0.06, 0.80, 1.0);
+    pushBox(siFireLogsD, sfX, sfY + 0.13, sfZ, 0.72, 0.11, 0.13, 0.8);
+    pushBox(siFireLogsD, sfX, sfY + 0.15, sfZ, 0.13, 0.11, 0.72, 0.8);
+    pushBox(siFireLogsD, sfX, sfY + 0.19, sfZ, 0.50, 0.10, 0.15, 0.8);
+    // Tripod & cooking pot
+    pushRotatedBox(siTripodD, sfX - 0.24, sfY + 0.56, sfZ - 0.21, 0.055, 1.20, 0.055, 0.20, 0, -0.22, 0.6);
+    pushRotatedBox(siTripodD, sfX + 0.24, sfY + 0.56, sfZ - 0.21, 0.055, 1.20, 0.055, 0.20, 0,  0.22, 0.6);
+    pushRotatedBox(siTripodD, sfX,        sfY + 0.56, sfZ + 0.27, 0.055, 1.20, 0.055, -0.24, 0, 0.0, 0.6);
+    pushBox(siTripodD, sfX, sfY + 1.05, sfZ, 0.15, 0.11, 0.15, 0.8);
+    pushBox(siTripodD, sfX, sfY + 0.82, sfZ, 0.04, 0.40, 0.04, 0.8);
+    pushPrism(siPotD, sfX, sfY + 0.36, sfZ, 0.22, 0.22, 0.26, 0.26, 0.26, 8, 0.2, 0.8);
+    pushPrism(siPotD, sfX, sfY + 0.62, sfZ, 0.27, 0.27, 0.23, 0.23, 0.06, 8, 0.2, 0.8);
+
+    // Rare species tips board/notebook at (6.15, 0.42, 1.60) facing south/west toward the boat
+    const sbX = 6.15, sbY = siCY, sbZ = 1.60;
+    const sbYaw = -0.52, sbCos = Math.cos(sbYaw), sbSin = Math.sin(sbYaw);
+    const addSbPart = (lx, ly, lz, w, h, d, shade = 0.78) => {
+      pushRotatedBox(
+        siBoardD,
+        sbX + lx * sbCos + lz * sbSin,
+        sbY + ly,
+        sbZ - lx * sbSin + lz * sbCos,
+        w, h, d, 0, sbYaw, 0, shade
+      );
+    };
+    addSbPart(-0.46, 0.64, 0.0, 0.10, 1.28, 0.10, 0.64);
+    addSbPart( 0.46, 0.64, 0.0, 0.10, 1.28, 0.10, 0.64);
+    addSbPart( 0.00, 1.26, 0.02, 1.12, 0.11, 0.20, 0.72);
+    addSbPart( 0.00, 0.82, 0.01, 0.88, 0.68, 0.07, 0.90);
+    addSbPart( 0.00, 0.48, 0.02, 1.00, 0.08, 0.12, 0.68);
+    // Raised pinned clue slips on the front face
+    addSbPart(-0.18, 0.92, 0.055, 0.28, 0.22, 0.02, 1.0);
+    addSbPart( 0.20, 0.84, 0.055, 0.26, 0.28, 0.02, 1.0);
+    addSbPart(-0.08, 0.68, 0.055, 0.24, 0.16, 0.02, 1.0);
+
+    const sancIslandBase = createMesh(siBaseD.pos, siBaseD.norm, siBaseD.uv, siBaseD.em);
+    const sancIslandGrass = createMesh(siGrassD.pos, siGrassD.norm, siGrassD.uv, siGrassD.em);
+    const sancIslandDeck = createMesh(siDeckD.pos, siDeckD.norm, siDeckD.uv, siDeckD.em);
+    const sancIslandBeaconPost = createMesh(siBeaconPostD.pos, siBeaconPostD.norm, siBeaconPostD.uv, siBeaconPostD.em);
+    const sancIslandBeaconOrb = createMesh(siBeaconOrbD.pos, siBeaconOrbD.norm, siBeaconOrbD.uv, siBeaconOrbD.em);
+    const sancIslandTent = createMesh(siTentD.pos, siTentD.norm, siTentD.uv, siTentD.em);
+    const sancIslandTentInt = createMesh(siTentIntD.pos, siTentIntD.norm, siTentIntD.uv, siTentIntD.em);
+    const sancIslandTentPoles = createMesh(siTentPoleD.pos, siTentPoleD.norm, siTentPoleD.uv, siTentPoleD.em);
+    const sancIslandFireStone = createMesh(siFireStoneD.pos, siFireStoneD.norm, siFireStoneD.uv, siFireStoneD.em);
+    const sancIslandFireLogs = createMesh(siFireLogsD.pos, siFireLogsD.norm, siFireLogsD.uv, siFireLogsD.em);
+    const sancIslandTripod = createMesh(siTripodD.pos, siTripodD.norm, siTripodD.uv, siTripodD.em);
+    const sancIslandPot = createMesh(siPotD.pos, siPotD.norm, siPotD.uv, siPotD.em);
+    const sancIslandBoard = createMesh(siBoardD.pos, siBoardD.norm, siBoardD.uv, siBoardD.em);
+
     // 9. Estaleiro do Ark & Barco Escalador de Cachoeira (10 Estágios Modulares em espaço local)
     const syBaseD = mkMeshAcc();
     const syBpD = mkMeshAcc();
@@ -1418,6 +1587,9 @@ window.WildApp = window.WildApp || {};
       sunkenFloor, sunkenWater, sunkenCliffs, sunkenRuins, sunkenBellBronze,
       sunkenBellChime, sunkenBellChimeOrb,
       sunkenRunes, sunkenCrystals, sunkenDockWood, sunkenDockLantern,
+      sancIslandBase, sancIslandGrass, sancIslandDeck, sancIslandBeaconPost, sancIslandBeaconOrb,
+      sancIslandTent, sancIslandTentInt, sancIslandTentPoles,
+      sancIslandFireStone, sancIslandFireLogs, sancIslandTripod, sancIslandPot, sancIslandBoard,
       cacti, trunks, leaves, desertGrass, water,
       campPath, campPathTrim, pathLanternPosts, pathLanternOrbs, houseLotMarkers,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,

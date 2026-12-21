@@ -2503,6 +2503,414 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#ffffff'; g.fillRect(15, 7, 2, 4);
     }, false);
 
+    // --- Bloco 3.1: Fauna de Fronteira & Golem Antigo Voador ---
+    function makeWolfSprite(frame) {
+      return makeTexRect(64, 64, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const out = '#1b1410';
+        const coatDark = '#5c4c3c';
+        const coatMid = '#8a7358';
+        const coatLight = '#b59c78';
+        const belly = '#dfd3be';
+        const noseCol = '#201814';
+        const eyeCol = '#f59e0b';
+        const eyeHot = '#fef08a';
+        const bob = frame === 1 ? -2 : 0;
+
+        const px = (x, y, rw, rh, c) => { g.fillStyle = c; g.fillRect(x, y + bob, rw, rh); };
+        const box = (x, y, rw, rh, fill) => {
+          px(x - 1, y - 1, rw + 2, rh + 2, out);
+          px(x, y, rw, rh, fill);
+        };
+
+        // Fluffy tail (behind body)
+        if (frame === 0) {
+          box(7, 29, 9, 6, coatDark);
+          box(11, 27, 8, 6, coatMid);
+          px(8, 30, 5, 3, belly);
+          px(12, 28, 5, 2, coatLight);
+        } else {
+          box(6, 33, 10, 6, coatDark);
+          box(11, 30, 8, 6, coatMid);
+          px(7, 35, 5, 2, belly);
+          px(12, 31, 5, 2, coatLight);
+        }
+
+        // Far-side legs (darker)
+        if (frame === 0) {
+          // Back far leg tucked forward
+          box(20, 42, 4, 11, coatDark);
+          box(23, 50, 5, 4, coatDark);
+          // Front far leg stepping back
+          box(36, 42, 4, 11, coatDark);
+          box(38, 50, 5, 4, coatDark);
+        } else {
+          // Back far leg stretched back
+          box(13, 41, 5, 9, coatDark);
+          box(10, 48, 5, 4, coatDark);
+          // Front far leg reaching forward
+          box(43, 40, 5, 9, coatDark);
+          box(46, 46, 6, 4, coatDark);
+        }
+
+        // Main torso (ochre-grey wolf facing +X)
+        box(16, 28, 22, 13, coatMid);
+        box(32, 26, 13, 15, coatMid);
+        // Back ridge & shading
+        px(16, 28, 24, 3, coatDark);
+        px(20, 29, 18, 2, coatLight);
+        px(32, 26, 11, 3, coatLight);
+        // Lighter chest & belly ruff
+        px(35, 33, 10, 8, belly);
+        px(22, 38, 16, 3, belly);
+        px(18, 36, 10, 3, coatLight);
+        // Shoulder mane texture
+        px(31, 30, 4, 5, coatLight);
+        px(34, 31, 3, 4, coatDark);
+        px(24, 33, 5, 2, coatDark);
+
+        // Near-side legs
+        if (frame === 0) {
+          // Back near leg pushed back
+          box(15, 39, 6, 9, coatMid);
+          box(12, 46, 4, 9, coatMid);
+          box(12, 53, 6, 4, coatLight);
+          px(12, 55, 6, 2, coatDark);
+          // Front near leg extended forward
+          box(40, 38, 5, 10, coatMid);
+          box(43, 45, 5, 9, coatMid);
+          box(45, 52, 6, 4, coatLight);
+          px(45, 54, 6, 2, coatDark);
+        } else {
+          // Back near leg swinging forward
+          box(20, 40, 6, 8, coatMid);
+          box(23, 46, 4, 8, coatMid);
+          box(24, 52, 6, 4, coatLight);
+          px(24, 54, 6, 2, coatDark);
+          // Front near leg pushing back
+          box(36, 39, 5, 9, coatMid);
+          box(34, 46, 5, 8, coatMid);
+          box(33, 52, 6, 4, coatLight);
+          px(33, 54, 6, 2, coatDark);
+        }
+
+        // Neck & head (+X profile)
+        box(39, 20, 10, 12, coatMid);
+        px(41, 25, 8, 6, belly);
+        box(44, 17, 11, 10, coatMid);
+        // Pointed ears
+        box(43, 10, 4, 8, coatDark);
+        px(44, 12, 2, 5, coatLight);
+        box(48, 11, 4, 7, coatMid);
+        px(49, 13, 2, 4, belly);
+        // Snout & muzzle
+        box(52, 20, 8, 5, coatLight);
+        px(52, 23, 7, 2, belly);
+        px(58, 20, 3, 3, noseCol);
+        // Dark forehead & jaw contour
+        px(44, 17, 10, 2, coatDark);
+        px(48, 25, 6, 1, out);
+        // Amber glowing wolf eye
+        px(50, 20, 3, 2, eyeCol);
+        px(51, 20, 1, 1, eyeHot);
+        // Collar / cheek fur tufts
+        px(43, 24, 3, 3, belly);
+        px(45, 22, 3, 2, coatLight);
+      }, false);
+    }
+
+    function makeRabbitSprite(frame) {
+      return makeTexRect(48, 48, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const out = '#241a12';
+        const sandDark = '#9d815d';
+        const sandMid = '#cbb088';
+        const sandLight = '#e8d7b9';
+        const earInner = '#d9a79c';
+        const tailWhite = '#f8f5ee';
+        const eyeCol = '#2a1a12';
+        const lift = frame === 1 ? -6 : 0;
+
+        const px = (x, y, rw, rh, c) => { g.fillStyle = c; g.fillRect(x, y + lift, rw, rh); };
+        const box = (x, y, rw, rh, fill) => {
+          px(x - 1, y - 1, rw + 2, rh + 2, out);
+          px(x, y, rw, rh, fill);
+        };
+
+        // White cotton tail
+        box(9, 27 + (frame === 1 ? 2 : 0), 6, 6, tailWhite);
+        px(10, 28 + (frame === 1 ? 2 : 0), 3, 3, '#ffffff');
+
+        // Hind leg (extended in jump frame)
+        if (frame === 0) {
+          box(14, 32, 10, 7, sandDark);
+          box(18, 36, 9, 4, sandLight);
+        } else {
+          box(10, 31, 9, 6, sandDark);
+          box(5, 36, 10, 4, sandLight);
+        }
+
+        // Body
+        box(14, 24, 15, 11, sandMid);
+        px(15, 24, 13, 3, sandLight);
+        px(17, 32, 11, 3, tailWhite);
+        px(15, 29, 4, 2, sandDark);
+
+        // Front paws
+        if (frame === 0) {
+          box(25, 33, 5, 7, sandMid);
+          px(26, 38, 5, 2, sandLight);
+        } else {
+          box(27, 30, 7, 5, sandMid);
+          px(32, 32, 4, 3, sandLight);
+        }
+
+        // Head (+X profile)
+        box(25, 17, 10, 9, sandMid);
+        px(27, 17, 7, 3, sandLight);
+        px(32, 22, 4, 3, tailWhite);
+        // Nose
+        px(34, 21, 2, 2, '#9f6b60');
+        // Dark eye with specular dot
+        px(30, 19, 2, 2, eyeCol);
+        px(30, 19, 1, 1, '#fef9c3');
+
+        // Long desert hare ears
+        if (frame === 0) {
+          box(23, 5, 4, 13, sandDark);
+          px(24, 7, 2, 9, earInner);
+          box(27, 6, 4, 12, sandMid);
+          px(28, 8, 2, 8, earInner);
+        } else {
+          // Slightly swept back while leaping
+          box(19, 7, 4, 12, sandDark);
+          px(20, 9, 2, 8, earInner);
+          box(24, 6, 4, 12, sandMid);
+          px(25, 8, 2, 8, earInner);
+        }
+      }, false);
+    }
+
+    function makeHawkSprite(frame) {
+      return makeTexRect(64, 48, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const out = '#120d0a';
+        const dark = '#2b2019';
+        const mid = '#4a3525';
+        const tipGold = '#b07b38';
+        const tipBright = '#e0ad58';
+        const beak = '#f59e0b';
+
+        const px = (x, y, rw, rh, c) => { g.fillStyle = c; g.fillRect(x, y, rw, rh); };
+        const box = (x, y, rw, rh, fill) => {
+          px(x - 1, y - 1, rw + 2, rh + 2, out);
+          px(x, y, rw, rh, fill);
+        };
+
+        // Fan tail
+        box(27, 30, 10, 7, dark);
+        px(28, 35, 8, 2, tipGold);
+        px(26, 36, 3, 2, out);
+        px(35, 36, 3, 2, out);
+
+        // Torso & head
+        box(27, 19, 10, 12, dark);
+        px(29, 21, 6, 7, mid);
+        box(29, 14, 6, 6, dark);
+        px(31, 12, 2, 2, beak); // hooked beak silhouette
+
+        if (frame === 0) {
+          // Glide: wide soaring wings raised gently
+          // Left wing
+          box(15, 16, 13, 8, dark);
+          box(7, 13, 10, 7, mid);
+          box(2, 11, 7, 5, tipGold);
+          px(2, 12, 4, 2, tipBright);
+          px(1, 10, 3, 2, out);
+          px(12, 20, 14, 2, mid);
+          // Right wing
+          box(36, 16, 13, 8, dark);
+          box(47, 13, 10, 7, mid);
+          box(55, 11, 7, 5, tipGold);
+          px(58, 12, 4, 2, tipBright);
+          px(60, 10, 3, 2, out);
+          px(38, 20, 14, 2, mid);
+        } else {
+          // Soft down-flap
+          // Left wing
+          box(15, 20, 13, 8, dark);
+          box(7, 23, 10, 7, mid);
+          box(3, 27, 7, 5, tipGold);
+          px(4, 29, 4, 2, tipBright);
+          px(12, 22, 14, 2, mid);
+          // Right wing
+          box(36, 20, 13, 8, dark);
+          box(47, 23, 10, 7, mid);
+          box(54, 27, 7, 5, tipGold);
+          px(56, 29, 4, 2, tipBright);
+          px(38, 22, 14, 2, mid);
+        }
+      }, false);
+    }
+
+    function makeFlyingGolemSprite() {
+      return makeTexRect(128, 128, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const out = '#121820';
+        const stoneDark = '#3f4954';
+        const stoneMid = '#63707d';
+        const stoneLight = '#8b99a8';
+        const brassDark = '#785020';
+        const brassMid = '#b57f34';
+        const brassLight = '#e8ba61';
+        const runeDeep = '#0891b2';
+        const runeGlow = '#22f7e0';
+        const runeCore = '#ecfeff';
+
+        const px = (x, y, rw, rh, c) => { g.fillStyle = c; g.fillRect(x, y, rw, rh); };
+        const box = (x, y, rw, rh, fill) => {
+          px(x - 1, y - 1, rw + 2, rh + 2, out);
+          px(x, y, rw, rh, fill);
+        };
+        const poly = (pts, fill, stroke = out) => {
+          g.beginPath();
+          pts.forEach(([x, y], i) => (i === 0 ? g.moveTo(x, y) : g.lineTo(x, y)));
+          g.closePath();
+          g.fillStyle = fill;
+          g.fill();
+          if (stroke) {
+            g.lineWidth = 2;
+            g.strokeStyle = stroke;
+            g.stroke();
+          }
+        };
+
+        // --- Geometric Relic Wings (symmetric, Wild Arms 2 ancient tech vibe) ---
+        [-1, 1].forEach(dir => {
+          const cx = 64;
+          // Outer upper wing blade (stone)
+          poly([
+            [cx + dir * 16, 36],
+            [cx + dir * 48, 16],
+            [cx + dir * 61, 22],
+            [cx + dir * 56, 46],
+            [cx + dir * 24, 54]
+          ], stoneMid);
+          // Secondary lower geometric vane
+          poly([
+            [cx + dir * 20, 52],
+            [cx + dir * 52, 48],
+            [cx + dir * 44, 68],
+            [cx + dir * 18, 62]
+          ], stoneDark);
+          // Inner brass frame struts
+          poly([
+            [cx + dir * 18, 40],
+            [cx + dir * 46, 21],
+            [cx + dir * 50, 27],
+            [cx + dir * 24, 48]
+          ], brassMid);
+          // Glowing cyan relic wing channels
+          poly([
+            [cx + dir * 28, 40],
+            [cx + dir * 51, 28],
+            [cx + dir * 49, 34],
+            [cx + dir * 30, 44]
+          ], runeGlow, runeDeep);
+          poly([
+            [cx + dir * 26, 54],
+            [cx + dir * 44, 53],
+            [cx + dir * 41, 59],
+            [cx + dir * 24, 58]
+          ], runeGlow, runeDeep);
+          // Brass tip rivets
+          px(dir < 0 ? cx - 57 : cx + 52, 23, 5, 4, brassLight);
+          px(dir < 0 ? cx - 44 : cx + 39, 62, 5, 4, brassLight);
+        });
+
+        // --- Broad Colossus Shoulders (stone & bronze pauldrons) ---
+        box(34, 34, 60, 26, stoneMid);
+        px(36, 34, 56, 5, stoneLight);
+        px(36, 55, 56, 5, stoneDark);
+
+        [-1, 1].forEach(dir => {
+          const sx = dir < 0 ? 22 : 84;
+          box(sx, 31, 22, 24, stoneMid);
+          box(sx + 2, 33, 18, 6, brassMid);
+          px(sx + 3, 34, 16, 2, brassLight);
+          px(sx + 4, 45, 14, 3, stoneDark);
+          // Shoulder rune slit
+          px(sx + 7, 42, 8, 2, runeGlow);
+          // Floating forearm gauntlets
+          const ax = dir < 0 ? 24 : 88;
+          box(ax, 59, 16, 24, stoneDark);
+          box(ax + 1, 63, 14, 6, brassMid);
+          px(ax + 2, 64, 12, 2, brassLight);
+          box(ax + 2, 76, 12, 9, stoneLight);
+          px(ax + 5, 71, 6, 3, runeGlow);
+        });
+
+        // --- Tapered Ancient Stone Torso & Waist ---
+        poly([
+          [42, 58], [86, 58], [76, 86], [52, 86]
+        ], stoneMid);
+        poly([
+          [49, 60], [79, 60], [71, 83], [57, 83]
+        ], stoneDark);
+        // Brass ribplates
+        box(48, 64, 32, 5, brassMid);
+        px(50, 65, 28, 2, brassLight);
+        box(52, 74, 24, 4, brassDark);
+
+        // --- Floating Lower Monolith / Greaves ---
+        poly([
+          [53, 88], [75, 88], [69, 114], [59, 114]
+        ], stoneDark);
+        poly([
+          [57, 90], [71, 90], [67, 108], [61, 108]
+        ], brassMid);
+        px(62, 94, 4, 10, runeGlow);
+        px(63, 96, 2, 6, runeCore);
+        // Levitation halo ring at base
+        px(48, 116, 32, 3, runeDeep);
+        px(53, 117, 22, 2, runeGlow);
+        px(59, 117, 10, 1, runeCore);
+
+        // --- Central Glowing Runic Core ---
+        box(54, 42, 20, 20, brassDark);
+        box(56, 44, 16, 16, brassMid);
+        px(57, 45, 14, 2, brassLight);
+        box(58, 46, 12, 12, runeDeep);
+        px(60, 48, 8, 8, runeGlow);
+        px(62, 50, 4, 4, runeCore);
+
+        // --- Head / Crown Crest ---
+        box(54, 20, 20, 17, stoneMid);
+        px(55, 20, 18, 4, stoneLight);
+        // Brass horned relic crown
+        poly([[53, 21], [47, 11], [57, 17]], brassMid);
+        poly([[75, 21], [81, 11], [71, 17]], brassMid);
+        box(60, 13, 8, 8, brassLight);
+        px(62, 15, 4, 4, runeGlow);
+        // Glowing visor eyes
+        px(56, 28, 16, 4, out);
+        px(57, 29, 5, 2, runeGlow);
+        px(66, 29, 5, 2, runeGlow);
+        px(58, 29, 2, 1, runeCore);
+        px(67, 29, 2, 1, runeCore);
+        // Vertical chin rune
+        px(63, 33, 2, 3, runeDeep);
+      }, false);
+    }
+
+    const wolf0 = makeWolfSprite(0);
+    const wolf1 = makeWolfSprite(1);
+    const rabbit0 = makeRabbitSprite(0);
+    const rabbit1 = makeRabbitSprite(1);
+    const hawk0 = makeHawkSprite(0);
+    const hawk1 = makeHawkSprite(1);
+    const flyingGolem = makeFlyingGolemSprite();
+
     const rods = {
       bamboo: makeRodAssets('bamboo'),
       filgaia: makeRodAssets('filgaia'),
@@ -2591,6 +2999,7 @@ window.WildApp = window.WildApp || {};
       caughtGiant: makeBrightFishTex('giant'),
       caughtLegendary: makeBrightFishTex('legendary'),
       bird,
+      wolf0, wolf1, rabbit0, rabbit1, hawk0, hawk1, flyingGolem,
       tent, tentDark, stone,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),
