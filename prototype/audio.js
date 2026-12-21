@@ -135,7 +135,9 @@ window.WildApp = window.WildApp || {};
   let firePopTimer = 0.45;
   let etherSparkTimer = 1.6;
   let owlTimer = 11.0;
-  let cicadaTimer = 2.5;
+  let cicadaTimer = 9.5;
+  let birdOneShotTimer = 3.2;
+  let cricketOneShotTimer = 3.8;
   let boatCreakTimer = 4.5;
 
   const spatialSnapshot = {
@@ -319,14 +321,14 @@ window.WildApp = window.WildApp || {};
   function setupAmbientLoops() {
     if (!audioCtx || ambLoopsInitialized) return;
     ambLoopsInitialized = true;
-    createLoopChannel('waterfall', { filterType: 'lowpass', freq: 720, q: 0.7 });
-    createLoopChannel('campfire', { filterType: 'bandpass', freq: 920, q: 0.45 });
-    createLoopChannel('water_lap', { filterType: 'lowpass', freq: 880, q: 0.65 });
-    createLoopChannel('ruins_drip', { filterType: 'bandpass', freq: 780, q: 0.75 });
-    createLoopChannel('birds_dawn', { filterType: 'highpass', freq: 420, q: 0.6 });
-    createLoopChannel('crickets_night', { filterType: 'highpass', freq: 1400, q: 0.7 });
-    createLoopChannel('rain', { filterType: 'bandpass', freq: 1550, q: 0.65 });
-    createLoopChannel('wind', { filterType: 'lowpass', freq: 620, q: 0.85 });
+    createLoopChannel('waterfall', { filterType: 'lowpass', freq: 540, q: 0.6 });
+    createLoopChannel('campfire', { filterType: 'bandpass', freq: 880, q: 0.45 });
+    createLoopChannel('water_lap', { filterType: 'lowpass', freq: 500, q: 0.55 });
+    createLoopChannel('ruins_drip', { filterType: 'bandpass', freq: 740, q: 0.7 });
+    createLoopChannel('birds_dawn', { filterType: 'bandpass', freq: 1650, q: 0.55 });
+    createLoopChannel('crickets_night', { filterType: 'bandpass', freq: 2300, q: 0.65 });
+    createLoopChannel('rain', { filterType: 'lowpass', freq: 1050, q: 0.55 });
+    createLoopChannel('wind', { filterType: 'lowpass', freq: 400, q: 0.55 });
     setWeatherAudio(currentWeather);
   }
 
@@ -477,7 +479,23 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
-  function updateLineTensionAudio(active, tension, isStraining = false, isRelieving = false) {
+  function normalizeBattleDirState(dirState) {
+    if (dirState == null) return 'neutral';
+    if (dirState === true || dirState === 1) return 'aligned';
+    if (dirState === false || dirState === -1) return 'opposite';
+    if (typeof dirState === 'string') {
+      const k = dirState.toLowerCase();
+      if (k === 'good' || k === 'aligned' || k === 'ok' || k === 'calm' || k === 'follow' || k === 'relieving' || k === 'right' || k === 'sync') {
+        return 'aligned';
+      }
+      if (k === 'wrong' || k === 'bad' || k === 'opposite' || k === 'strain' || k === 'straining' || k === 'danger' || k === 'against') {
+        return 'opposite';
+      }
+    }
+    return 'neutral';
+  }
+
+  function updateLineTensionAudio(active, tension, isStraining = false, isRelieving = false, dirState = null) {
     if (!audioCtx || !tensionGain) return;
     try {
       const now = audioCtx.currentTime;
@@ -485,13 +503,44 @@ window.WildApp = window.WildApp || {};
         tensionGain.gain.setTargetAtTime(0.0, now, 0.04);
         return;
       }
-      const tNorm = Math.max(0, Math.min(100, tension)) / 100;
-      const baseFreq = 135 + tension * 3.6 + (isStraining ? 45 : 0);
+      const clampedT = Math.max(0, Math.min(100, tension));
+      const tNorm = clampedT / 100;
+      const mode = normalizeBattleDirState(dirState);
+      const opposing = mode === 'opposite' || (mode === 'neutral' && isStraining);
+      const aligned = mode === 'aligned' || (mode === 'neutral' && isRelieving && !isStraining);
+
+      let baseFreq;
+      let osc2Freq;
+      let filterFreq;
+      let filterQ;
+      let targetVol;
+
+      if (opposing) {
+        // Fighting against fish direction: sharper, tighter, slightly dissonant nylon strain
+        baseFreq = 185 + clampedT * 4.35;
+        osc2Freq = baseFreq * 1.062 + 14;
+        filterFreq = 820 + clampedT * 21.0;
+        filterQ = 5.4;
+        targetVol = (0.015 + tNorm * 0.068) * 1.28;
+      } else if (aligned) {
+        // Following fish direction: warm, smooth, controlled harmonic hum
+        baseFreq = 112 + clampedT * 2.15;
+        osc2Freq = baseFreq * 1.004;
+        filterFreq = 360 + clampedT * 7.5;
+        filterQ = 1.8;
+        targetVol = 0.008 + tNorm * 0.036;
+      } else {
+        baseFreq = 135 + clampedT * 3.2;
+        osc2Freq = baseFreq * 1.018;
+        filterFreq = 500 + clampedT * 13.0;
+        filterQ = 3.2;
+        targetVol = 0.011 + tNorm * 0.056;
+      }
+
       tensionOsc1.frequency.setTargetAtTime(baseFreq, now, 0.05);
-      tensionOsc2.frequency.setTargetAtTime(baseFreq * 1.03 + (isStraining ? 10 : 0), now, 0.05);
-      tensionFilter.frequency.setTargetAtTime(500 + tension * 16 + (isStraining ? 250 : 0), now, 0.05);
-      const mult = isStraining ? 1.35 : (isRelieving ? 0.65 : 1.0);
-      const targetVol = (0.012 + tNorm * 0.065) * mult;
+      tensionOsc2.frequency.setTargetAtTime(osc2Freq, now, 0.05);
+      tensionFilter.frequency.setTargetAtTime(filterFreq, now, 0.05);
+      tensionFilter.Q.setTargetAtTime(filterQ, now, 0.06);
       tensionGain.gain.setTargetAtTime(targetVol, now, 0.05);
     } catch (e) {}
   }
@@ -581,21 +630,22 @@ window.WildApp = window.WildApp || {};
       }
       if (rainCh) {
         if (currentWeather === 'RAIN') {
-          rainCh.filter.frequency.setTargetAtTime(1650, now, 0.2);
-          rainCh.gain.gain.setTargetAtTime(0.11, now, 0.3);
+          rainCh.filter.frequency.setTargetAtTime(1050, now, 0.35);
+          rainCh.gain.gain.setTargetAtTime(0.072, now, 0.42);
         } else if (currentWeather === 'ETHER_RAIN') {
-          rainCh.filter.frequency.setTargetAtTime(1950, now, 0.2);
-          rainCh.gain.gain.setTargetAtTime(0.075, now, 0.3);
+          rainCh.filter.frequency.setTargetAtTime(1220, now, 0.35);
+          rainCh.gain.gain.setTargetAtTime(0.052, now, 0.42);
         } else {
-          rainCh.gain.gain.setTargetAtTime(0.0, now, 0.3);
+          rainCh.gain.gain.setTargetAtTime(0.0, now, 0.42);
         }
       }
       if (windCh) {
         if (currentWeather === 'WIND') {
-          windCh.filter.frequency.setTargetAtTime(520, now, 0.2);
-          windCh.gain.gain.setTargetAtTime(0.085, now, 0.3);
+          windCh.filter.frequency.setTargetAtTime(480, now, 0.35);
+          windCh.gain.gain.setTargetAtTime(0.056, now, 0.42);
         } else {
-          windCh.gain.gain.setTargetAtTime(0.018, now, 0.3);
+          windCh.filter.frequency.setTargetAtTime(390, now, 0.35);
+          windCh.gain.gain.setTargetAtTime(0.008, now, 0.42);
         }
       }
     } catch (e) {}
@@ -723,12 +773,102 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playDistantBirdChirp(pan = 0.2, duskMode = false) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const buf = sampleBank.birds_dawn;
+      if (buf && buf.duration > 1.2) {
+        const dur = duskMode ? (0.70 + Math.random() * 0.45) : (0.85 + Math.random() * 0.65);
+        const maxOff = Math.max(0.05, buf.duration - dur - 0.1);
+        const played = playSample('birds_dawn', {
+          vol: duskMode ? 0.016 : 0.024,
+          rate: duskMode ? (0.84 + Math.random() * 0.12) : (0.94 + Math.random() * 0.18),
+          pan,
+          bus: 'ambience',
+          filterType: 'bandpass',
+          filterFreq: duskMode ? 1420 : 1780,
+          filterQ: 0.75,
+          offset: Math.random() * maxOff,
+          dur,
+          fadeIn: 0.14,
+          fadeOut: 0.24
+        });
+        if (played) return;
+      }
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'ambience');
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = duskMode ? 1650 : 2200;
+      lp.connect(out);
+      const base = duskMode ? (740 + Math.random() * 140) : (1040 + Math.random() * 260);
+      const notes = duskMode
+        ? [[base, base * 0.90, 0.0, 0.18], [base * 0.84, base * 0.76, 0.24, 0.22]]
+        : [[base, base * 1.18, 0.0, 0.11], [base * 1.12, base * 1.32, 0.15, 0.14]];
+      notes.forEach(([f0, f1, off, dur]) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f0, now + off);
+        osc.frequency.exponentialRampToValueAtTime(f1, now + off + dur);
+        g.gain.setValueAtTime(0.0001, now + off);
+        g.gain.linearRampToValueAtTime(duskMode ? 0.009 : 0.012, now + off + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0003, now + off + dur);
+        osc.connect(g); g.connect(lp);
+        osc.start(now + off); osc.stop(now + off + dur + 0.02);
+      });
+    } catch (e) {}
+  }
+
+  function playSoftCricketChirp(pan = -0.25, fireAtt = 0) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const fireDuck = 1 - Math.min(0.55, fireAtt * 0.55);
+      const buf = sampleBank.crickets_night;
+      if (buf && buf.duration > 1.2) {
+        const dur = 0.65 + Math.random() * 0.55;
+        const maxOff = Math.max(0.05, buf.duration - dur - 0.1);
+        const played = playSample('crickets_night', {
+          vol: 0.018 * fireDuck,
+          rate: 0.92 + Math.random() * 0.14,
+          pan,
+          bus: 'ambience',
+          filterType: 'bandpass',
+          filterFreq: 2250,
+          filterQ: 0.85,
+          offset: Math.random() * maxOff,
+          dur,
+          fadeIn: 0.12,
+          fadeOut: 0.22
+        });
+        if (played) return;
+      }
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'ambience');
+      const pulses = 2 + (Math.random() < 0.45 ? 1 : 0);
+      for (let i = 0; i < pulses; i++) {
+        const t0 = now + i * 0.11;
+        const osc = audioCtx.createOscillator();
+        const lp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2450 + Math.random() * 140, t0);
+        lp.type = 'lowpass'; lp.frequency.value = 2800;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.0055 * fireDuck, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0002, t0 + 0.075);
+        osc.connect(lp); lp.connect(g); g.connect(out);
+        osc.start(t0); osc.stop(t0 + 0.085);
+      }
+    } catch (e) {}
+  }
+
   function playCicadaPulse(pan = 0) {
     if (!audioOn || !audioCtx) return;
     try {
       const now = audioCtx.currentTime;
       const out = createPanOut(pan, 'ambience');
-      const dur = 0.75;
+      const dur = 0.95;
       const nb = getNoiseBuf();
       if (!nb) return;
       const src = audioCtx.createBufferSource();
@@ -736,13 +876,13 @@ window.WildApp = window.WildApp || {};
       src.loop = true;
       const bp = audioCtx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(4200, now);
-      bp.Q.value = 5.5;
+      bp.frequency.setValueAtTime(2850, now);
+      bp.Q.value = 3.0;
       const g = audioCtx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.011, now + 0.22);
-      g.gain.setValueAtTime(0.009, now + 0.48);
-      g.gain.exponentialRampToValueAtTime(0.0003, now + dur);
+      g.gain.linearRampToValueAtTime(0.0045, now + 0.30);
+      g.gain.setValueAtTime(0.0038, now + 0.60);
+      g.gain.exponentialRampToValueAtTime(0.0002, now + dur);
       src.connect(bp); bp.connect(g); g.connect(out);
       src.start(now); src.stop(now + dur + 0.02);
     } catch (e) {}
@@ -805,70 +945,92 @@ window.WildApp = window.WildApp || {};
     spatialSnapshot.timePhase = timePhase;
     spatialSnapshot.weather = weather;
 
-    // 1. Waterfall (Canyon only)
-    let wfDist = 99, wfPan = 0, wfVol = 0, wfFreq = 680;
+    // 1. Waterfall (Canyon only — tightly localized near the cascade/rapids with warm lowpass)
+    let wfDist = 99, wfPan = 0, wfVol = 0, wfFreq = 480;
     if (!isSanc && state.waterfallPos) {
-      const sp = calcSpatial(state.waterfallPos.x, state.waterfallPos.z, lx, lz, rx, rz, 26.0, 1.35);
+      const sp = calcSpatial(state.waterfallPos.x, state.waterfallPos.z, lx, lz, rx, rz, 11.5, 2.25);
       wfDist = sp.dist;
       wfPan = sp.pan;
-      const baseWf = Math.max(0.048, sp.att * 0.18);
-      wfVol = baseWf * (state.isTitle || state.isFighting ? 0.42 : (state.isShowcase ? 0.65 : 1.0));
-      wfFreq = 480 + sp.att * 2100;
+      const baseWf = sp.att * 0.088;
+      wfVol = baseWf * (state.isTitle || state.isFighting ? 0.38 : (state.isShowcase ? 0.60 : 1.0));
+      wfFreq = 480 + sp.att * 140;
     }
     spatialSnapshot.waterfallDist = wfDist;
     spatialSnapshot.waterfallPan = wfPan;
     spatialSnapshot.waterfallVol = wfVol;
 
     // 2. Campfire continuous hearth + crackle sparks (Canyon only)
-    let fireDist = 99, firePan = 0, fireVol = 0, fireFreq = 920;
+    let fireDist = 99, firePan = 0, fireVol = 0, fireFreq = 880, fireAtt = 0;
     if (!isSanc && state.campfirePos) {
       const sp = calcSpatial(state.campfirePos.x, state.campfirePos.z, lx, lz, rx, rz, 9.5, 1.45);
       fireDist = sp.dist;
       firePan = sp.pan;
-      fireVol = sp.att * 0.26 * duck;
-      fireFreq = 620 + sp.att * 1350;
+      fireAtt = sp.att;
+      const nightWarmth = timePhase === 'NIGHT' ? 1.12 : 1.0;
+      fireVol = sp.att * 0.25 * nightWarmth * duck;
+      fireFreq = 600 + sp.att * 1150;
     }
     spatialSnapshot.campfireDist = fireDist;
     spatialSnapshot.campfirePan = firePan;
     spatialSnapshot.campfireVol = fireVol;
 
-    // 3. Water lap & Sanctuary ruins dripping
+    // 3. Water lap (ultra-subtle & warmly filtered) & Sanctuary ruins dripping
     let waterLapVol = 0;
+    let waterLapFreq = 480;
     let ruinsDripVol = 0;
     let dripPan = 0;
     if (isSanc) {
-      waterLapVol = (state.inBoat ? 0.115 : 0.088) * duck;
+      waterLapVol = (state.inBoat ? 0.056 : 0.052) * duck;
+      waterLapFreq = 500;
       if (state.bellPos) {
         const sp = calcSpatial(state.bellPos.x, state.bellPos.z, lx, lz, rx, rz, 28.0, 1.2);
         dripPan = sp.pan;
-        ruinsDripVol = (0.025 + sp.att * 0.048) * duck;
+        ruinsDripVol = (0.018 + sp.att * 0.036) * duck;
       } else {
-        ruinsDripVol = 0.048 * duck;
+        ruinsDripVol = 0.036 * duck;
       }
-    } else if (lx < 4.8) {
-      const shoreAtt = Math.max(0, Math.min(1, (4.8 - lx) / 4.2));
-      waterLapVol = shoreAtt * 0.048 * duck;
+    } else if (state.inBoat) {
+      const spd = Math.max(0, Math.min(1, state.boatSpeed || 0));
+      waterLapVol = (0.018 + spd * 0.014) * duck;
+      waterLapFreq = 520;
+    } else if (lx < 2.2) {
+      const shoreAtt = Math.pow(Math.max(0, Math.min(1, (2.2 - lx) / 2.6)), 2.0);
+      waterLapVol = shoreAtt * 0.009 * duck;
+      waterLapFreq = 470;
     }
     spatialSnapshot.waterLapVol = waterLapVol;
     spatialSnapshot.ruinsDripVol = ruinsDripVol;
 
-    // 4. Weather & 4-Phase Nature Ambience
+    // 4. Weather & 4-Phase Nature Ambience (warm filters, calm canyon, hearth-focused night)
     const rainOn = weather === 'RAIN' || weather === 'ETHER_RAIN';
-    const rainVol = (weather === 'RAIN' ? 0.115 : (weather === 'ETHER_RAIN' ? 0.078 : 0.0)) * (state.isTitle ? 0.5 : 1.0);
-    let windVol = weather === 'WIND' ? 0.095 : (isSanc ? 0.032 : 0.015);
+    const rainVol = (weather === 'RAIN' ? 0.072 : (weather === 'ETHER_RAIN' ? 0.052 : 0.0)) * (state.isTitle ? 0.45 : 1.0);
+    const rainFreq = weather === 'ETHER_RAIN' ? 1220 : 1050;
+    let windVol = 0;
+    let windFreq = 390;
     let birdsVol = 0;
     let cricketsVol = 0;
-    if (timePhase === 'DAWN') {
-      birdsVol = rainOn ? 0.024 : 0.115;
-      windVol += 0.018;
-    } else if (timePhase === 'DAY') {
-      birdsVol = rainOn ? 0.012 : 0.046;
-    } else if (timePhase === 'DUSK') {
-      birdsVol = rainOn ? 0.008 : 0.018;
-      cricketsVol = rainOn ? 0.010 : 0.028;
-      windVol += 0.042;
-    } else if (timePhase === 'NIGHT') {
-      cricketsVol = rainOn ? 0.035 : 0.098;
+
+    if (isSanc) {
+      windVol = weather === 'WIND' ? 0.022 : 0.014;
+      windFreq = 340;
+    } else {
+      windVol = weather === 'WIND' ? 0.056 : 0.007;
+      windFreq = weather === 'WIND' ? 480 : 390;
+      if (timePhase === 'DAWN') {
+        birdsVol = rainOn ? 0.008 : 0.034;
+        if (weather !== 'WIND') { windVol = 0.011; windFreq = 410; }
+      } else if (timePhase === 'DAY') {
+        birdsVol = rainOn ? 0.0 : 0.008;
+        if (weather !== 'WIND') { windVol = 0.007; windFreq = 390; }
+      } else if (timePhase === 'DUSK') {
+        birdsVol = rainOn ? 0.0 : 0.005;
+        cricketsVol = rainOn ? 0.004 : 0.012;
+        if (weather !== 'WIND') { windVol = 0.016; windFreq = 380; }
+      } else if (timePhase === 'NIGHT') {
+        const fireCalm = 1 - Math.min(0.45, fireAtt * 0.45);
+        cricketsVol = (rainOn ? 0.012 : 0.032) * fireCalm;
+        if (weather !== 'WIND') { windVol = 0.009; windFreq = 360; }
+      }
     }
     birdsVol *= duck;
     cricketsVol *= duck;
@@ -900,14 +1062,14 @@ window.WildApp = window.WildApp || {};
     spatialSnapshot.bucketActive = bActive;
 
     // Push target levels & one-shot ambient schedulers when AudioContext is active
-    setAmbChannelTarget('waterfall', wfVol, wfPan, wfFreq, 0.18);
+    setAmbChannelTarget('waterfall', wfVol, wfPan, wfFreq, 0.24);
     setAmbChannelTarget('campfire', fireVol, firePan, fireFreq, 0.14);
-    setAmbChannelTarget('water_lap', waterLapVol, isSanc ? 0 : -0.35, 860, 0.22);
-    setAmbChannelTarget('ruins_drip', ruinsDripVol, dripPan, 840, 0.22);
-    setAmbChannelTarget('birds_dawn', birdsVol, 0.12, null, 0.28);
-    setAmbChannelTarget('crickets_night', cricketsVol, -0.15, null, 0.28);
-    setAmbChannelTarget('rain', rainVol, 0, weather === 'ETHER_RAIN' ? 1950 : 1550, 0.25);
-    setAmbChannelTarget('wind', windVol, 0.05, timePhase === 'DUSK' ? 540 : 620, 0.25);
+    setAmbChannelTarget('water_lap', waterLapVol, isSanc ? 0 : -0.35, waterLapFreq, 0.30);
+    setAmbChannelTarget('ruins_drip', ruinsDripVol, dripPan, 740, 0.24);
+    setAmbChannelTarget('birds_dawn', birdsVol, 0.12, 1650, 0.35);
+    setAmbChannelTarget('crickets_night', cricketsVol, -0.15, 2300, 0.35);
+    setAmbChannelTarget('rain', rainVol, 0, rainFreq, 0.42);
+    setAmbChannelTarget('wind', windVol, 0.05, windFreq, 0.40);
 
     if (!audioOn || !audioCtx || audioCtx.state !== 'running') return;
 
@@ -915,7 +1077,7 @@ window.WildApp = window.WildApp || {};
     if (fireVol > 0.015 && !state.isTitle && !state.isFighting) {
       firePopTimer -= dt;
       if (firePopTimer <= 0) {
-        firePopTimer = 0.28 + Math.random() * 0.42;
+        firePopTimer = (timePhase === 'NIGHT' ? 0.26 : 0.32) + Math.random() * 0.44;
         playCampfireCrackle(fireDist, firePan);
       }
     }
@@ -933,24 +1095,48 @@ window.WildApp = window.WildApp || {};
     if (weather === 'ETHER_RAIN' && !state.isTitle) {
       etherSparkTimer -= dt;
       if (etherSparkTimer <= 0) {
-        etherSparkTimer = 1.3 + Math.random() * 1.2;
+        etherSparkTimer = 1.4 + Math.random() * 1.3;
         playEtherCrystalSpark((Math.random() - 0.5) * 1.4);
       }
     }
 
-    // Night Owl in Canyon / Warm Dusk Cicada shimmer / Boat wooden hull creak
-    if (timePhase === 'NIGHT' && !isSanc && !state.isTitle && !state.isFighting) {
-      owlTimer -= dt;
-      if (owlTimer <= 0) {
-        owlTimer = 15.0 + Math.random() * 9.0;
-        playDistantOwl(Math.random() < 0.5 ? -0.52 : 0.48);
+    // Canyon living soundscape by time of day (spaced, pleasant one-shots)
+    if (!isSanc && !state.isTitle && !state.isFighting) {
+      if (!rainOn && (timePhase === 'DAWN' || timePhase === 'DAY' || timePhase === 'DUSK')) {
+        birdOneShotTimer -= dt;
+        if (birdOneShotTimer <= 0) {
+          if (timePhase === 'DAWN') {
+            birdOneShotTimer = 5.5 + Math.random() * 5.0;
+            playDistantBirdChirp((Math.random() - 0.5) * 1.3, false);
+          } else if (timePhase === 'DAY') {
+            birdOneShotTimer = 11.0 + Math.random() * 8.0;
+            playDistantBirdChirp((Math.random() - 0.5) * 1.3, false);
+          } else {
+            birdOneShotTimer = 10.5 + Math.random() * 7.5;
+            playDistantBirdChirp((Math.random() - 0.5) * 1.2, true);
+          }
+        }
       }
-    }
-    if (timePhase === 'DUSK' && !state.isTitle && !state.isFighting && !rainOn) {
-      cicadaTimer -= dt;
-      if (cicadaTimer <= 0) {
-        cicadaTimer = 2.8 + Math.random() * 1.4;
-        playCicadaPulse((Math.random() - 0.5) * 0.8);
+      if (!rainOn && (timePhase === 'DAY' || timePhase === 'DUSK')) {
+        cicadaTimer -= dt;
+        if (cicadaTimer <= 0) {
+          cicadaTimer = timePhase === 'DAY' ? (13.0 + Math.random() * 10.0) : (10.0 + Math.random() * 7.0);
+          playCicadaPulse((Math.random() - 0.5) * 1.1);
+        }
+      }
+      if (timePhase === 'NIGHT') {
+        if (!rainOn) {
+          cricketOneShotTimer -= dt;
+          if (cricketOneShotTimer <= 0) {
+            cricketOneShotTimer = 4.8 + Math.random() * 4.4;
+            playSoftCricketChirp((Math.random() - 0.5) * 1.4, fireAtt);
+          }
+        }
+        owlTimer -= dt;
+        if (owlTimer <= 0) {
+          owlTimer = 18.0 + Math.random() * 10.0;
+          playDistantOwl(Math.random() < 0.5 ? -0.52 : 0.48);
+        }
       }
     }
     if (state.inBoat && !state.isTitle && !state.isFighting) {
@@ -1202,13 +1388,56 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
-  function playReelTick(progressBoost = 0) {
+  function playReelTick(progressBoost = 0, dirState = null) {
     if (!audioOn || !audioCtx) return;
     const now = audioCtx.currentTime;
-    if (now - lastReelTick > 0.1) {
-      lastReelTick = now;
-      playPluck(630 + progressBoost * 240 + Math.random() * 85, 0.05, 0.025);
+    const mode = normalizeBattleDirState(dirState);
+    const minInterval = mode === 'opposite' ? 0.075 : (mode === 'aligned' ? 0.095 : 0.1);
+    if (now - lastReelTick <= minInterval) return;
+    lastReelTick = now;
+
+    const p = Math.max(0, Math.min(1, Number.isFinite(progressBoost) ? progressBoost : 0));
+    if (mode === 'neutral') {
+      playPluck(630 + p * 240 + Math.random() * 85, 0.05, 0.025);
+      return;
     }
+    try {
+      const out = getBus('sfx');
+      if (mode === 'aligned') {
+        // Warm, smooth, controlled reel click when following fish direction
+        const f = 510 + p * 185 + Math.random() * 45;
+        const osc = audioCtx.createOscillator();
+        const lp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.82, now + 0.048);
+        lp.type = 'lowpass';
+        lp.frequency.value = 1150;
+        g.gain.setValueAtTime(0.0005, now);
+        g.gain.linearRampToValueAtTime(0.024, now + 0.007);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
+        osc.connect(lp); lp.connect(g); g.connect(out);
+        osc.start(now); osc.stop(now + 0.06);
+      } else {
+        // Tighter, sharper strained click when pulling against fish direction
+        const f = 870 + p * 290 + Math.random() * 75;
+        const osc = audioCtx.createOscillator();
+        const bp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.14, now + 0.036);
+        bp.type = 'bandpass';
+        bp.frequency.value = 1950 + p * 450;
+        bp.Q.value = 2.4;
+        g.gain.setValueAtTime(0.0005, now);
+        g.gain.linearRampToValueAtTime(0.030, now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.042);
+        osc.connect(bp); bp.connect(g); g.connect(out);
+        osc.start(now); osc.stop(now + 0.046);
+      }
+    } catch (e) {}
   }
 
   function playDragClick(tension = 20) {
@@ -1899,21 +2128,22 @@ window.WildApp = window.WildApp || {};
     if (!audioOn || !audioCtx || dist >= 9.5) return;
     try {
       const now = audioCtx.currentTime;
-      const dur = 0.028 + Math.random() * 0.018;
+      const dur = 0.028 + Math.random() * 0.020;
       const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
       const d = buf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
-      const hp = audioCtx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 2100 + Math.random() * 900;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1750 + Math.random() * 750;
+      bp.Q.value = 0.85;
       const att = Math.pow(Math.max(0, 1 - dist / 9.5), 1.35);
-      const vol = 0.042 * Math.max(0.08, att);
+      const vol = 0.044 * Math.max(0.08, att);
       const g = audioCtx.createGain();
       g.gain.setValueAtTime(vol, now);
       g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-      src.connect(hp); hp.connect(g); g.connect(createPanOut(pan, 'ambience'));
+      src.connect(bp); bp.connect(g); g.connect(createPanOut(pan, 'ambience'));
       src.start(now);
     } catch (e) {}
   }

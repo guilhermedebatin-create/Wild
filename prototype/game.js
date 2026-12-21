@@ -478,6 +478,12 @@ window.WildApp = window.WildApp || {};
       ex = camTarget[0] + Math.sin(camYaw) * Math.cos(camPitch) * camDist + sx;
       ey = camTarget[1] + Math.sin(camPitch) * camDist + sy;
       ez = camTarget[2] + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+      if (isSanctuary() && !game.titleScreen) {
+        // Keep 3rd-person camera cleanly inside the Sanctuary open basin so perimeter cliffs never occlude the boat
+        ex = Math.max(-22.2, Math.min(13.1, ex));
+        ez = Math.max(-19.2, Math.min(15.4, ez));
+        ey = Math.max(2.6, ey);
+      }
       tx = camTarget[0] + sx; ty = camTarget[1] + sy; tz = camTarget[2];
       fx = tx - ex; fy = ty - ey; fz = tz - ez;
       const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
@@ -499,9 +505,9 @@ window.WildApp = window.WildApp || {};
     } else {
       fpMode = false;
       lastThirdPreset = p;
-      if (p === 0) { camYaw = 0.44; camPitch = 0.38; camDist = 12.6; camTarget = [-2.2, 0.9, -0.8]; }
-      else if (p === 1) { camYaw = -0.45; camPitch = 0.45; camDist = 14.2; camTarget = [-3.6, 1.3, -2.6]; }
-      else { camYaw = 2.45; camPitch = 0.34; camDist = 9.2; camTarget = [6.3, 2.0, -0.5]; }
+      if (p === 0) { camYaw = 0.44; camPitch = 0.54; camDist = 12.2; camTarget = [-2.4, 1.05, -0.7]; }
+      else if (p === 1) { camYaw = -0.45; camPitch = 0.58; camDist = 13.6; camTarget = [-3.6, 1.25, -2.4]; }
+      else { camYaw = 2.45; camPitch = 0.38; camDist = 9.2; camTarget = [6.3, 2.0, -0.5]; }
       btn.innerText = '🎥 Câmera';
     }
   }
@@ -1307,7 +1313,7 @@ window.WildApp = window.WildApp || {};
         if (fpMode) {
           fpYaw = game.boat.yaw; fpPitch = -0.28;
         } else {
-          game.savedCam = { yaw: camYaw, pitch: 0.40, dist: 10.6, target: [bx, 0.8, bz] };
+          game.savedCam = { yaw: camYaw, pitch: 0.56, dist: 10.2, target: [bx, 0.95, bz] };
           game.camRestoreTimer = 0.85;
         }
         showBanner('⚓ Barco ancorado! Clique em qualquer direção 360° na água para arremessar.', 1.5);
@@ -1317,8 +1323,8 @@ window.WildApp = window.WildApp || {};
           fpYaw = 1.38; fpPitch = -0.30;
         } else {
           game.savedCam = (lastThirdPreset === 1)
-            ? { yaw: -0.45, pitch: 0.45, dist: 14.2, target: [-3.6, 1.3, -2.6] }
-            : { yaw: 0.44, pitch: 0.38, dist: 12.6, target: [-2.2, 0.9, -0.8] };
+            ? { yaw: -0.45, pitch: 0.58, dist: 13.6, target: [-3.6, 1.25, -2.4] }
+            : { yaw: 0.44, pitch: 0.54, dist: 12.2, target: [-2.4, 1.05, -0.7] };
           game.camRestoreTimer = 1.15;
         }
         if (game.player.x > 4.2) {
@@ -1346,6 +1352,10 @@ window.WildApp = window.WildApp || {};
     game.hotspot.active = false;
     game.hotspot.timer = 9;
     game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
+    if (game.birdThief) {
+      game.birdThief.state = 'IDLE';
+      game.birdThief.stolenFish = null;
+    }
     resetTechState();
     game.extraRings = [];
     game.particles = [];
@@ -1371,7 +1381,7 @@ window.WildApp = window.WildApp || {};
       game.player.moveTarget = null; game.player.pendingInteract = null;
       game.rodEquipped = false;
       game.aim.x = 4.2; game.aim.z = 10.6;
-      camTarget = [8.8, 1.0, 10.6]; camYaw = 0.72; camPitch = 0.42; camDist = 11.4;
+      camTarget = [8.8, 1.0, 10.6]; camYaw = 0.62; camPitch = 0.52; camDist = 8.4;
       game.camRestoreTimer = 0;
       if (fpMode) { fpYaw = game.boat.yaw; fpPitch = -0.22; }
       Audio.playSunkenBellToll(146.83, 2.2, 0.075);
@@ -3550,7 +3560,7 @@ window.WildApp = window.WildApp || {};
           const powerResist = Math.max(0.75, 1.0 - Math.max(0, (f.sp.power || 1.0) - 0.85) * 0.14);
           game.fight.dist -= tier.reelRate * reelMult * powerResist * fdt;
           game.fight.tension += 8.2 * tensMult * fdt;
-          Audio.playReelTick(Math.max(0, 1 - game.fight.dist / 25));
+          Audio.playReelTick(Math.max(0, 1 - game.fight.dist / 25), 'aligned');
           game.fight.wakeTimer -= fdt;
           if (game.fight.wakeTimer <= 0) {
             game.fight.wakeTimer = 0.11;
@@ -3594,34 +3604,53 @@ window.WildApp = window.WildApp || {};
       }
 
       const pullDir = game.fight.armorBrace ? game.fight.braceDir : game.fight.fishDir;
+      const activeYawF = fpMode ? fpYaw : camYaw;
+      const scrRX = Math.cos(activeYawF), scrRZ = -Math.sin(activeYawF);
+      let perpX = -game.fight.dirZ, perpZ = game.fight.dirX;
+      if (perpX * scrRX + perpZ * scrRZ < 0) { perpX = -perpX; perpZ = -perpZ; }
+      let latX = scrRX * 0.78 + perpX * 0.22;
+      let latZ = scrRZ * 0.78 + perpZ * 0.22;
+      const latLen = Math.hypot(latX, latZ) || 1;
+      latX /= latLen; latZ /= latLen;
+
       game.fight.burstTimer = Math.max(0, (game.fight.burstTimer || 0) - fdt);
       if (pullDir !== 0 && !game.fight.heavyDive && !game.fight.runicShock) {
-        const burstMult = game.fight.burstTimer > 0 ? 1.55 : 1.0;
-        const targetVel = pullDir * (1.55 + (f.sp.speed || 1.0) * 0.35) * burstMult * (isRelieving ? 0.68 : 1.0);
-        game.fight.sideVel = (game.fight.sideVel || 0) + (targetVel - (game.fight.sideVel || 0)) * Math.min(1, fdt * 9.5);
-        const swimWeave = Math.sin(t * 8.5) * 0.28;
-        game.fight.sideOffset = Math.max(-2.4, Math.min(2.4, game.fight.sideOffset + (game.fight.sideVel + swimWeave) * fdt));
+        const burstMult = game.fight.burstTimer > 0 ? 1.65 : 1.0;
+        const targetVel = pullDir * (1.85 + (f.sp.speed || 1.0) * 0.45) * burstMult * (isRelieving ? 0.65 : 1.0);
+        game.fight.sideVel = (game.fight.sideVel || 0) + (targetVel - (game.fight.sideVel || 0)) * Math.min(1, fdt * 11.0);
+        const swimWeave = Math.sin(t * 9.0) * 0.24;
+        game.fight.sideOffset = Math.max(-2.75, Math.min(2.75, game.fight.sideOffset + (game.fight.sideVel + swimWeave) * fdt));
         game.fight.wakeTimer -= fdt;
         if (game.fight.wakeTimer <= 0) {
           const isHeavyBurst = f.sp.big || f.sp.type === 'LENDÁRIO' || game.fight.burstTimer > 0;
-          game.fight.wakeTimer = isHeavyBurst ? 0.07 : 0.11;
-          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: isHeavyBurst ? 0.72 : 0.58, tint: game.fight.armorBrace ? [1.0, 0.88, 0.32] : (isHeavyBurst ? [0.75, 0.98, 1.0] : [0.95, 1.0, 1.0]) });
-          const sprayCnt = isHeavyBurst ? 3 : 2;
+          game.fight.wakeTimer = isHeavyBurst ? 0.06 : 0.09;
+          const tailX = game.lure.x - latX * pullDir * 0.34;
+          const tailZ = game.lure.z - latZ * pullDir * 0.34;
+          const wakeTint = game.fight.armorBrace
+            ? [1.0, 0.88, 0.32]
+            : (isRelieving ? [0.45, 1.0, 0.96] : (isHeavyBurst ? [0.78, 0.98, 1.0] : [0.95, 1.0, 1.0]));
+          game.extraRings.push({ x: tailX, z: tailZ, life: isHeavyBurst ? 0.74 : 0.58, scale: isHeavyBurst ? 1.12 : 0.88, tint: wakeTint });
+          // Directional V-wake foam droplets streaming clearly opposite to fish heading
+          const sprayCnt = isHeavyBurst ? 4 : 3;
           for (let si = 0; si < sprayCnt; si++) {
-            const latSpread = (si === 0 ? -1 : 1) * (0.4 + Math.random() * 0.6);
+            const vSign = (si % 2 === 0 ? 1 : -1);
+            const vSpread = (0.38 + Math.random() * 0.45) * vSign;
+            const backSpd = 1.85 + Math.random() * 1.15;
             game.particles.push({
-              x: game.lure.x + (Math.random() - 0.5) * 0.2, y: 0.08, z: game.lure.z + (Math.random() - 0.5) * 0.2,
-              vx: -pullDir * (1.5 + Math.random() * 1.1), vy: 1.5 + Math.random() * 1.0, vz: latSpread,
-              life: 0.42, maxLife: 0.45, drop: true, tint: game.fight.armorBrace ? [1.0, 0.90, 0.45] : [0.9, 0.98, 1.0]
+              x: tailX + (Math.random() - 0.5) * 0.14, y: 0.08, z: tailZ + (Math.random() - 0.5) * 0.14,
+              vx: -latX * pullDir * backSpd + (-latZ) * vSpread,
+              vy: 1.35 + Math.random() * 0.95,
+              vz: -latZ * pullDir * backSpd + latX * vSpread,
+              life: 0.44, maxLife: 0.46, drop: true, tint: game.fight.armorBrace ? [1.0, 0.90, 0.45] : wakeTint
             });
           }
         }
       } else {
-        game.fight.sideVel = (game.fight.sideVel || 0) * Math.max(0, 1 - fdt * 6.0);
+        game.fight.sideVel = (game.fight.sideVel || 0) * Math.max(0, 1 - fdt * 6.5);
         if (game.reeling && !game.fight.heavyDive && !game.fight.runicShock) {
-          game.fight.sideOffset *= Math.max(0, 1 - 1.65 * fdt);
+          game.fight.sideOffset *= Math.max(0, 1 - 1.95 * fdt);
         } else {
-          game.fight.sideOffset = Math.max(-2.4, Math.min(2.4, game.fight.sideOffset + Math.sin(t * 3.4) * 0.32 * fdt));
+          game.fight.sideOffset = Math.max(-2.75, Math.min(2.75, game.fight.sideOffset + Math.sin(t * 3.4) * 0.28 * fdt));
         }
       }
 
@@ -3634,7 +3663,8 @@ window.WildApp = window.WildApp || {};
       if (game.fight.tension > 75) Audio.playTensionWarn();
       if (game.fight.tension >= 80) Audio.playTensionHeartbeat(game.fight.tension);
       Audio.setBattleTension(game.fight.tension / 100);
-      Audio.updateLineTensionAudio(true, game.fight.tension, isStraining || game.fight.tension > 75, isRelieving);
+      const audioDirState = isRelieving ? 'aligned' : (wrongTilt ? 'wrong' : 'neutral');
+      Audio.updateLineTensionAudio(true, game.fight.tension, isStraining || game.fight.tension > 75, isRelieving, audioDirState);
 
       game.fight.tension = Math.max(0, Math.min(100, game.fight.tension));
       game.fight.dist = Math.max(0, Math.min(Math.max(35, (game.fight.startDist || 12) + 8), game.fight.dist));
@@ -3642,8 +3672,8 @@ window.WildApp = window.WildApp || {};
       const ancF = isSailingBoat()
         ? { x: game.boat.x + game.fight.dirX * 0.95, z: game.boat.z + game.fight.dirZ * 0.95 }
         : getLureAnchor(game.lure.x, game.lure.z);
-      const rawLureX = ancF.x + game.fight.dirX * wd + (-game.fight.dirZ) * game.fight.sideOffset;
-      const rawLureZ = ancF.z + game.fight.dirZ * wd + (game.fight.dirX) * game.fight.sideOffset;
+      const rawLureX = ancF.x + game.fight.dirX * wd + latX * game.fight.sideOffset;
+      const rawLureZ = ancF.z + game.fight.dirZ * wd + latZ * game.fight.sideOffset;
       const clLure = clampToRiver(rawLureX, rawLureZ);
       game.lure.x = clLure.x;
       game.lure.z = clLure.z;
@@ -3988,13 +4018,13 @@ window.WildApp = window.WildApp || {};
         const sep = Math.hypot(game.player.x - game.lure.x, game.player.z - game.lure.z);
         const dtX = game.player.x * 0.53 + game.lure.x * 0.47;
         const dtZ = game.player.z * 0.53 + game.lure.z * 0.47;
-        const zoomDrama = Math.max(0, (game.fight.tension - 55) / 45) * 0.28 + (game.fight.isJumping ? 0.20 : 0);
+        const zoomDrama = Math.max(0, (game.fight.tension - 55) / 45) * 0.26 + (game.fight.isJumping ? 0.18 : 0);
         const baseDist = isLegFight
-          ? Math.max(3.3, Math.min(6.4, 2.85 + sep * 0.58))
-          : Math.max(3.5, Math.min(6.6, 2.95 + sep * 0.60));
-        const desiredDist = Math.max(3.1, baseDist - zoomDrama);
-        const targetY = game.player.y + (isLegFight ? 0.05 : 0.12);
-        const targetPitch = isLegFight ? 0.15 : 0.19;
+          ? Math.max(3.4, Math.min(6.4, 2.95 + sep * 0.58))
+          : Math.max(3.6, Math.min(6.6, 3.05 + sep * 0.60));
+        const desiredDist = Math.max(3.2, baseDist - zoomDrama);
+        const targetY = game.player.y + (isLegFight ? 0.24 : 0.30);
+        const targetPitch = isLegFight ? 0.42 : 0.46;
         const camK = isLegFight ? Math.min(1, k * 1.25) : Math.min(1, k * 1.15);
         camTarget[0] += (dtX - camTarget[0]) * camK;
         camTarget[1] += (targetY - camTarget[1]) * camK;
@@ -4032,7 +4062,7 @@ window.WildApp = window.WildApp || {};
         camTarget[0] += (txP - camTarget[0]) * k;
         camTarget[1] += ((game.player.y + 0.85) - camTarget[1]) * k;
         camTarget[2] += (tzP - camTarget[2]) * k;
-        const tgtD = isSailingBoat() ? Math.max(9.5, Math.min(13.5, camDist)) : Math.max(7.2, Math.min(10.5, camDist));
+        const tgtD = isSailingBoat() ? Math.max(8.2, Math.min(12.5, camDist)) : Math.max(7.2, Math.min(10.5, camDist));
         camDist += (tgtD - camDist) * k * 0.3;
       } else if (game.camRestoreTimer > 0 && game.savedCam) {
         game.camRestoreTimer = Math.max(0, game.camRestoreTimer - dt);
@@ -4042,6 +4072,11 @@ window.WildApp = window.WildApp || {};
         camDist += (game.savedCam.dist - camDist) * k;
         camPitch += (game.savedCam.pitch - camPitch) * k;
         camYaw += (game.savedCam.yaw - camYaw) * k;
+      } else if (game.rodEquipped && (game.state === 'IDLE' || game.state === 'CHARGING' || game.state === 'CASTING' || game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE')) {
+        // Keep 3rd-person fishing camera elevated enough so pier props and hero never block the bobber or fish
+        if (camPitch < 0.50) {
+          camPitch += (0.54 - camPitch) * k * 0.65;
+        }
       }
       }
     }
@@ -4902,7 +4937,7 @@ window.WildApp = window.WildApp || {};
       });
     }
 
-    if (game.birdThief.state !== 'IDLE') {
+    if (!isSanctuary() && game.birdThief.state !== 'IDLE') {
       const bt = game.birdThief;
       const flapB = 0.45 + 0.55 * Math.abs(Math.sin(t * (bt.state === 'SWOOPING' ? 14 : 18)));
       const bYaw = Math.atan2(ex - bt.x, ez - bt.z);
@@ -5206,33 +5241,7 @@ window.WildApp = window.WildApp || {};
       const hs = 0.7 + (0.55 - game.hookStar.timer) * 2.4;
       drawMesh(meshes.impact, tex.impactStar, M.mul(M.tr(game.hookStar.x, game.hookStar.y, game.hookStar.z), M.mul(M.ry(Math.atan2(ex - game.hookStar.x, ez - game.hookStar.z)), M.mul(M.rz(t * 6), M.sc(hs, hs, 1)))), 1, 1);
     }
-    if (game.state === 'FIGHTING') {
-      const ax = game.lure.x, ay = Math.max(0.58, game.lure.y + 0.55) + Math.sin(t * 9) * 0.06, az = game.lure.z, pulse = 0.95 + Math.sin(t * 12) * 0.16;
-      const cueYaw = Math.atan2(ex - ax, ez - az);
-      if (game.fight.isJumping) {
-        const jumpWin = !game.fight.jumpCritUsed && game.fight.airT >= 0.08 && game.fight.airT <= 0.85;
-        if (jumpWin) {
-          drawMesh(meshes.alert, tex.alert, M.mul(M.tr(ax, game.lure.y + 0.65, az), M.mul(M.ry(cueYaw), M.sc(pulse * 1.15, pulse * 1.15, 1))), 1, 1, 0, [0, 0], [1.0, 0.92, 0.25]);
-        }
-      } else if (game.fight.armorBrace) {
-        const hitBrace = Math.sign(game.rodTilt) === game.fight.braceDir && Math.abs(game.rodTilt) > 0.3;
-        drawMesh(meshes.dirArrow, tex.dirArrow, M.mul(M.tr(ax, ay, az), M.mul(M.ry(cueYaw), M.sc(game.fight.braceDir * pulse * 1.18, pulse * 1.18, 1))), 1, 1, 0, [0, 0], hitBrace ? [0.25, 1.0, 0.95] : [1.0, 0.84, 0.20]);
-      } else if (game.fight.runicShock || game.fight.heavyDive) {
-        const warnTint = game.fight.runicShock ? [0.25, 0.98, 1.0] : [1.0, 0.32, 0.25];
-        drawMesh(meshes.alert, tex.alert, M.mul(M.tr(ax, ay + 0.08, az), M.mul(M.ry(cueYaw), M.sc(pulse * 1.15, pulse * 1.15, 1))), 1, 1, 0, [0, 0], warnTint);
-      } else if (game.fight.fishDir !== 0) {
-        const okTilt = Math.sign(game.rodTilt) === game.fight.fishDir && Math.abs(game.rodTilt) > 0.3 && !game.reeling;
-        const inReact = game.fight.hookSlowTimer > 0 || game.fight.graceTimer > 0;
-        const dAx = ax + (-game.fight.dirZ) * game.fight.fishDir * 0.22;
-        const dAz = az + (game.fight.dirX) * game.fight.fishDir * 0.22;
-        const arrTint = okTilt
-          ? [0.2, 1.0, 0.92]
-          : (inReact ? [1.0, 0.55, 0.12] : ((Math.floor(t * 10) % 2 === 0) ? [1.0, 0.24, 0.20] : [1.0, 0.52, 0.20]));
-        drawMesh(meshes.dirArrow, tex.dirArrow, M.mul(M.tr(dAx, ay, dAz), M.mul(M.ry(Math.atan2(ex - dAx, ez - dAz)), M.sc(game.fight.fishDir * pulse, pulse, 1))), 1, 1, 0, [0, 0], arrTint);
-      } else {
-        drawMesh(meshes.dirArrow, tex.reelCue, M.mul(M.tr(ax, ay, az), M.mul(M.ry(cueYaw), M.sc(pulse * 1.1, pulse * 1.1, 1))), 1, 1, 0, [0, 0], [0.22, 1.0, 0.45]);
-      }
-    }
+    // Sem indicativos flutuantes sobre o peixe durante FIGHTING: leitura 100% natural pelo nado, orientação, rastro em V, linha e som.
 
     game.particles.forEach(p => {
       const pTex = p.star ? tex.starSpark : (p.drop ? tex.dropTex : tex.particle);

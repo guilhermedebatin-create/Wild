@@ -23,16 +23,16 @@ flowchart LR
 ## Bloco 1 — Polimento Crítico de Jogabilidade, Áudio & Bugs *(Prioridade Máxima)*
 > **Por que primeiro?** Melhora imediatamente a experiência em toda sessão de jogo e de teste, além de corrigir bugs ativos antes de expandirmos cenários e chefes.
 
-* [ ] **1.1 Revisão geral dos sons ambientes (Mapa 1.0 e geral)** — *`wild-audio`*
-  * Remover/suavizar o barulho contínuo e incômodo de água no Mapa 1.0.
-  * Auditar e equilibrar todas as camadas contínuas (rio, cachoeira, vento, fogueira, balde, fauna) para um ambiente agradável e relaxante.
-* [ ] **1.2 Câmera mais elevada durante a pesca em 3ª pessoa** — *Diretor Macro (`game.js`)*
-  * Subir ângulo/altura da câmera durante pesca e batalha para que objetos do cenário e o próprio personagem nunca obstruam o peixe ou a boia.
-* [ ] **1.3 Direção intuitiva do peixe na batalha (sem indicativos sobre o peixe)** — *`wild-fishing` + `wild-physics` + Diretor Macro*
+* [x] **1.1 Revisão geral dos sons ambientes (Mapa 1.0 e geral)** — *`wild-audio`*
+  * Remover/suavizar o barulho contínuo e incômodo de água no Mapa 1.0 (cachoeira estritamente espacial só perto da corredeira; marola `water_lap` bem mais suave e quente).
+  * Auditar e equilibrar todas as camadas contínuas por fase do dia (Amanhecer com pássaros leves, Dia calmo de cânion, Entardecer suave, Noite com grilos sutis destacando a fogueira) e adicionar timbre sutil de carretilha na batalha (alívio vs tensão).
+* [x] **1.2 Câmera mais elevada durante a pesca em 3ª pessoa** — *Diretor Macro (`game.js`)*
+  * Subir ângulo/altura da câmera durante pesca e batalha (Píer, Mirantes e Barco) para que objetos do cenário e o próprio personagem nunca obstruam o peixe ou a boia.
+* [x] **1.3 Direção intuitiva do peixe na batalha (sem indicativos sobre o peixe)** — *`wild-fishing` + `wild-physics` + Diretor Macro*
   * Remover as setas/indicativos sobre o peixe durante `FIGHTING`.
-  * Reforçar deslocamento lateral, orientação do sprite, marola e ângulo da linha para o jogador ler naturalmente para qual lado o peixe puxa e responder com `A`/`D`.
-* [ ] **1.4 Correções imediatas da Área 1.1 (câmera de chegada + bug do pássaro)** — *Diretor Macro + `wild-graphics`*
-  * Corrigir a "montanha"/rocha que bloqueia a visão ao chegar na Área 1.1 (visão limpa imediata sem precisar girar a câmera).
+  * Reforçar deslocamento lateral alinhado à tela, orientação do sprite, rastro de espuma em "V" atrás da cauda, ângulo da linha e feedback sonoro para o jogador ler naturalmente para qual lado o peixe puxa e responder com `A`/`D`.
+* [x] **1.4 Correções imediatas da Área 1.1 (câmera de chegada + bug do pássaro)** — *Diretor Macro + `wild-graphics`*
+  * Corrigir a "montanha"/rocha que bloqueia a visão ao chegar na Área 1.1 (câmera anti-penhasco com visão limpa imediata sem precisar girar a câmera).
   * Corrigir o pássaro que fica voando parado no ar exibindo `!` na Área 1.1.
 
 *Paralelismo possível:* `wild-audio` (1.1) em paralelo com `wild-fishing` / Diretor Macro (1.2 + 1.3 + 1.4).
@@ -47,15 +47,15 @@ flowchart LR
   * Reservar lote dedicado e nivelado para a futura **Casa do Jogador**.
   * Atualizar `WALK_RECTS`, `PLAYER_OBSTACLES`, `getTerrainY` e coordenadas em `data.js`.
 * [ ] **2.2 Caminho / calçada entre o Portão de Entrada e o Píer** — *`wild-graphics`*
-  * Terreno mais escuro/trilhado ligando claramente o Portal de Entrada até o Píer.
+  * Terreno mais escuro/trilhado ligando claramente o Portal de Entrada até o Píer, acompanhado de placas rústicas nos cruzamentos e lampiões baixos que acendem ao Entardecer/Noite.
 * [ ] **2.3 Rotacionar o Mural de Troféus de frente para o lago** — *`wild-graphics` + Diretor Macro*
   * Girar o mural e alinhar os troféus montados voltados para o lago.
 * [ ] **2.4 Corrigir luz da lanterna do Cartógrafo Vesper** — *`wild-graphics` + Diretor Macro*
   * Alinhar exatamente o brilho/luz da lanterna à posição real da lanterna dele.
 * [ ] **2.5 Substituir pinheiros por árvores de deserto** — *`wild-graphics`*
-  * Remover todos os pinheiros e trocar por árvores coerentes com deserto/fronteira (*Wild Arms 2*: acácias secas, árvores retorcidas, yuccas/palmeiras de oásis).
-* [ ] **2.6 Refazer o Moinho (mais detalhado e usual)** — *`wild-graphics` + Diretor Macro*
-  * Novo modelo estruturado com pás bem articuladas girando, eixo e detalhes em madeira/latão.
+  * Remover todos os pinheiros e trocar por árvores coerentes com deserto/fronteira (*Wild Arms 2*: acácias secas, árvores retorcidas, yuccas/palmeiras de oásis) + tufos secos e poeira dourada leve ao vento.
+* [ ] **2.6 Refazer o Moinho (mais detalhado e usual)** — *`wild-graphics` + `wild-audio` + Diretor Macro*
+  * Novo modelo estruturado com pás bem articuladas girando (acelerando no clima `WIND`), eixo/engrenagens em madeira/latão e leve rangido espacial ao chegar perto.
 * [ ] **2.7 Background panorâmico ao redor do mapa** — *`wild-graphics`*
   * Enriquecer o horizonte em volta do mapa com camadas distantes (mesas, cânions, ruínas/arcos ao longe) dando forte sensação de mundo vasto sem pesar na performance.
 
@@ -65,10 +65,10 @@ flowchart LR
 > **Por que aqui?** Com o terreno 1.0 finalizado e a câmera 1.1 corrigida, colocamos vida orgânica nos arredores finais e fechamos o loop de exploração da Área 1.1.
 
 * [ ] **3.1 Mais vida e fauna no Mapa 1.0** — *`wild-graphics` + `wild-audio` + Diretor Macro*
-  * Animais rondando as áreas ao redor do mapa: **lobos** que surgem e atravessam o entorno + outros animais de deserto/fronteira.
-  * **Evento super raro:** bem raramente, um **Golem antigo aparece voando** pelos céus ao fundo (*Wild Arms 2*).
+  * Animais rondando as áreas ao redor do mapa: **lobos** que surgem e atravessam o entorno (com uivo distante suave à Noite) + outros animais de deserto/fronteira.
+  * **Evento super raro:** bem raramente, um **Golem antigo aparece voando** pelos céus ao fundo (*Wild Arms 2*), projetando sombra colossal deslizando sobre a água e eco grave distante.
 * [ ] **3.2 Nova Ilha Acampamento na Área 1.1 (Santuário)** — *`wild-graphics` + `wild-physics` + `wild-systems`*
-  * Adicionar pequena ilha atracável na Área 1.1 com **deck**, **barraca** e **fogueira** funcional (descanso, troca de horário e culinária sem voltar à 1.0).
+  * Adicionar pequena ilha atracável na Área 1.1 com **deck**, **lanterna alta de sinalização**, **barraca**, **caderno/quadro de dicas das espécies raras** e **fogueira** funcional (descanso, troca de horário e culinária sem voltar à 1.0).
 
 ---
 
@@ -77,14 +77,14 @@ flowchart LR
 
 * [ ] **4.1 Recursos coletáveis & Upgrades do Acampamento no Ark** — *`wild-systems` + `wild-graphics`*
   * Nova aba **Upgrades do Acampamento** na oficina do Ark.
-  * Recurso inicial **Madeira Velha** coletável no Mapa 1.0 para construir a Casa do Jogador (estrutura extensível para novos materiais em mapas futuros ampliarem a casa).
+  * Recurso inicial **Madeira Velha** coletável no Mapa 1.0 para construir a Casa do Jogador (estrutura em níveis expansível com novos materiais nos próximos mundos, ex.: Cristais e Ferro no Mundo 2).
 * [ ] **4.2 Casa do Jogador — Exterior & Interior** — *`wild-graphics` + `wild-systems` + `wild-physics` + `wild-audio` + Diretor Macro*
-  * **Exterior no acampamento:** cabana construída no lote reservado com **chaminé metálica visível do lado de fora** (ligada ao aquecedor interno).
+  * **Exterior no acampamento:** cabana construída no lote reservado com **chaminé metálica visível do lado de fora** (com fumaça suave subindo, especialmente à Noite/Chuva).
   * **Interior inicial:**
-    * **Cama de palha no chão:** interativa para **salvar o jogo** ou **dormir**.
-    * **Janela com iluminação dinâmica:** feixe de **luz do sol** entrando de dia e **luz da lua** entrando à noite.
+    * **Cama de palha no chão:** interativa para **salvar o jogo** ou **dormir** (com dica de clima/fase ao acordar).
+    * **Janela com iluminação dinâmica:** feixe de **luz do sol** entrando de dia, **luz da lua** à noite, som abafado de chuva no telhado e reflexo de Chuva de Éter pela janela.
     * **Baú:** presente no interior *(ainda sem utilidade, reservado para expansão futura)*.
-    * **Quadro de Peixe Emoldurado:** jogador escolhe qual peixe capturado fica exposto na parede.
+    * **Quadro de Peixe Emoldurado:** jogador escolhe qual peixe capturado fica exposto na parede (expansível para mais quadros nos níveis futuros).
     * **Aquecedor antigo:** com **chaminé metálica** saindo para fora da casa (visível também no exterior).
 
 ---
@@ -93,9 +93,9 @@ flowchart LR
 > **Por que aqui?** Já aproveita a câmera elevada (Bloco 1), combate mais intuitivo (Bloco 1) e a Área 1.1 completa (Bloco 3) para brilhar como grande clímax do Mundo 1.
 
 * [ ] **5.1 Batalha de Chefe: Polvo Gigante** — *Todos os 5 especialistas + Diretor Macro*
-  * Polvo colossal estilizado no tema *Wild Arms 2*.
-  * Ataque de **tinta jogada no jogador** durante o confronto.
-  * **Mecânica:** "pescar" os **8 tentáculos** acertando a isca nas pontas e recolhendo **1 a 1**, com os **2 últimos tentáculos se movendo** dinamicamente.
+  * Polvo colossal estilizado no tema *Wild Arms 2*, precedido por rumor/alerta narrativo do Ark ou Vesper.
+  * Ataque de **tinta jogada no jogador** com telegraph (olhos rúnicos brilhando antes do jato) criando manchas translúcidas nas bordas que escorrem e limpam mais rápido ao balançar `A`/`D`.
+  * **Mecânica:** "pescar" os **8 tentáculos** acertando a isca nas pontas e recolhendo **1 a 1**, com os **2 últimos tentáculos se movendo** dinamicamente, trilha acelerando e recompensa de troféu único exibível no Quadro da Casa.
   * *Pré-requisito:* alinhar local do encontro, comportamento da tinta na tela, feedback sonoro e recompensa antes de codar.
 
 ---
@@ -105,6 +105,6 @@ flowchart LR
 
 * [ ] **6.1 Bioma Mundo 2 — Gruta Celestial** — *Todos os 5 especialistas em paralelo + Diretor Macro*
   * Acesso subindo a cachoeira com o **Barco de Madeira com 2 Turbinas Metálicas**.
-  * Caverna cristalina com lago interno, cristais espalhados e **fábrica abandonada** de mineração/processamento de cristais à beira do lago.
-  * **Redemoinho inacessível** (usando `sampleWhirlpoolField` já pronto em `prototype/physics.js`) reservado para a passagem à **Fase 3**.
-  * Novos materiais/recursos integráveis à ampliação futura da **Casa do Jogador** (80% pesca / 20% exploração).
+  * Caverna cristalina com lago interno, fauna cristalina-mecânica, ecos reais de caverna, cristais espalhados e **fábrica abandonada** interativa (alavancas/holofotes sobre o lago + recursos para ampliar a Casa do Jogador).
+  * **Redemoinho inacessível** (usando `sampleWhirlpoolField` já pronto em `prototype/physics.js` + puxão gradual e rugido grave com empurrão seguro antes do núcleo) reservado para a passagem à **Fase 3**.
+  * Proporção 80% pesca / 20% exploração.
