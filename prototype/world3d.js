@@ -1559,6 +1559,160 @@ window.WildApp = window.WildApp || {};
     const relicCrystal = createMesh(relicCrystD.pos, relicCrystD.norm, relicCrystD.uv, relicCrystD.em);
     const relicRing = createMesh(relicRingD.pos, relicRingD.norm, relicRingD.uv, relicRingD.em);
 
+    // =========================================================================
+    // Bloco 4 — Recurso Madeira Velha & Casa do Jogador (HOUSE_LOT)
+    // =========================================================================
+
+    // 4.1 oldWoodPile: pilha local centrada em (0,0,0), base y=0, altura ~0.42m, largura ~0.78m
+    const woodPileD = mkMeshAcc();
+    // Base layer (3 weathered planks)
+    pushBox(woodPileD,  0.00, 0.045, -0.18, 0.76, 0.09, 0.16, 0.72);
+    pushBox(woodPileD, -0.01, 0.045,  0.00, 0.78, 0.09, 0.17, 0.75);
+    pushBox(woodPileD,  0.01, 0.045,  0.18, 0.74, 0.09, 0.16, 0.70);
+    // Middle layer (2 planks slightly staggered)
+    pushRotatedBox(woodPileD, -0.02, 0.145, -0.09, 0.74, 0.09, 0.16, 0.0,  0.05,  0.01, 0.74);
+    pushRotatedBox(woodPileD,  0.02, 0.145,  0.10, 0.72, 0.09, 0.16, 0.0, -0.04, -0.01, 0.72);
+    // Top layer (angled weathered plank + short top piece)
+    pushRotatedBox(woodPileD,  0.00, 0.250,  0.00, 0.70, 0.09, 0.18, 0.01, 0.07, -0.02, 0.78);
+    pushRotatedBox(woodPileD, -0.03, 0.340, -0.01, 0.44, 0.08, 0.15, 0.0, -0.10,  0.02, 0.76);
+    // Rope / bronze binding straps wrapping the pile (height reaches ~0.42m)
+    [-0.21, 0.21].forEach((bx) => {
+      pushBox(woodPileD, bx, 0.16,  0.275, 0.045, 0.30, 0.035, 0.92, 0.04);
+      pushBox(woodPileD, bx, 0.16, -0.275, 0.045, 0.30, 0.035, 0.92, 0.04);
+      pushBox(woodPileD, bx, 0.31,  0.00,  0.045, 0.04, 0.57,  0.92, 0.04);
+      pushBox(woodPileD, bx, 0.02,  0.00,  0.045, 0.03, 0.57,  0.92, 0.04);
+      // Small bronze buckle/knot on top edge
+      pushBox(woodPileD, bx, 0.395, 0.00,  0.06,  0.05, 0.06,  0.95, 0.06);
+    });
+    const oldWoodPile = createMesh(woodPileD.pos, woodPileD.norm, woodPileD.uv, woodPileD.em);
+
+    // 4.2 Casa do Jogador — Exterior sobre HOUSE_LOT centrado em (15.70, 1.31, 5.70), frente para -Z
+    const hFloorD = mkMeshAcc();
+    const hWallsD = mkMeshAcc();
+    const hRoofD = mkMeshAcc();
+    const hDoorD = mkMeshAcc();
+    const hWindowD = mkMeshAcc();
+    const hChimneyD = mkMeshAcc();
+
+    const hCX = 15.70, hY0 = 1.31, hYDeck = 1.48;
+    const hWallTop = 3.35, hRidgeY = 4.48, hWallCZ = 5.725;
+
+    // Deck / Base de madeira (x: 13.65..17.75, z: 3.70..7.55, y: 1.31..1.48)
+    pushBox(hFloorD, hCX, (hY0 + hYDeck) * 0.5, 5.625, 4.10, hYDeck - hY0, 3.85, 0.72);
+    // Subtle perimeter deck fascia & corner footing blocks
+    pushBox(hFloorD, hCX, 1.465, 3.71, 4.16, 0.05, 0.08, 0.85);
+    pushBox(hFloorD, hCX, 1.465, 7.54, 4.16, 0.05, 0.08, 0.85);
+    pushBox(hFloorD, 13.66, 1.465, 5.625, 0.08, 0.05, 3.90, 0.85);
+    pushBox(hFloorD, 17.74, 1.465, 5.625, 0.08, 0.05, 3.90, 0.85);
+    // Two slender porch corner posts framing the facade without blocking door/window
+    pushBox(hFloorD, 13.84, 2.34, 3.82, 0.14, 1.72, 0.14, 0.75);
+    pushBox(hFloorD, 17.56, 2.34, 3.82, 0.14, 1.72, 0.14, 0.75);
+    pushBox(hFloorD, hCX, 3.22, 3.82, 3.86, 0.12, 0.14, 0.78);
+    // 2 degraus frontais centrados em (15.25, 1.31..1.48, 3.45)
+    pushBox(hFloorD, 15.25, 1.3525, 3.33, 1.24, 0.085, 0.24, 0.76);
+    pushBox(hFloorD, 15.25, 1.395,  3.57, 1.24, 0.170, 0.24, 0.76);
+
+    // Paredes rústicas Wild Arms 2 (x: 13.90..17.50, z: 4.10..7.35, y: 1.48..3.35)
+    pushBox(hWallsD, hCX, (hYDeck + hWallTop) * 0.5, hWallCZ, 3.60, hWallTop - hYDeck, 3.25, 0.65);
+    // Rodapé de pedra/madeira escura
+    pushBox(hWallsD, hCX, hYDeck + 0.18, hWallCZ, 3.68, 0.36, 3.33, 0.52);
+    // Molduras/pilares verticais nos cantos
+    [[13.92, 4.12], [17.48, 4.12], [13.92, 7.33], [17.48, 7.33]].forEach(([px, pz]) => {
+      pushBox(hWallsD, px, (hYDeck + hWallTop) * 0.5 + 0.01, pz, 0.15, hWallTop - hYDeck + 0.04, 0.15, 0.80);
+    });
+    // Friso intermediário e viga superior de madeira
+    pushBox(hWallsD, hCX, hYDeck + 0.37, hWallCZ, 3.70, 0.07, 3.35, 0.82);
+    pushBox(hWallsD, hCX, hWallTop - 0.05, hWallCZ, 3.70, 0.10, 3.35, 0.82);
+    // Empenas triangulares (gables) nas laterais oeste e leste sob o telhado
+    const gZ0 = 4.10, gZ1 = 7.35, gY0 = hWallTop, gY1 = hRidgeY - 0.06;
+    [
+      { x: 13.90, flip: true },
+      { x: 17.50, flip: false }
+    ].forEach(({ x, flip }) => {
+      const pA = [x, gY0, gZ0], pB = [x, gY0, gZ1], pC = [x, gY1, hWallCZ];
+      if (flip) {
+        pushTri(hWallsD, pB, pA, pC, [0, 0.8], [1.6, 0.8], [0.8, 0]);
+      } else {
+        pushTri(hWallsD, pA, pB, pC, [0, 0.8], [1.6, 0.8], [0.8, 0]);
+      }
+    });
+
+    // Telhado de duas águas com beirais proeminentes e cumeeira ao longo do eixo X
+    const rLenX = 4.52;
+    const rFrontZ = 3.52, rBackZ = 7.93, rEaveY = 3.16;
+    const rDz = hWallCZ - rFrontZ;
+    const rDy = hRidgeY - rEaveY;
+    const rSlopeLen = Math.hypot(rDz, rDy);
+    const rPitch = Math.atan2(rDy, rDz);
+    // Front (-Z) and back (+Z) roof planes
+    pushRotatedBox(hRoofD, hCX, (hRidgeY + rEaveY) * 0.5, (rFrontZ + hWallCZ) * 0.5, rLenX, 0.14, rSlopeLen, -rPitch, 0, 0, 0.72);
+    pushRotatedBox(hRoofD, hCX, (hRidgeY + rEaveY) * 0.5, (rBackZ + hWallCZ) * 0.5,  rLenX, 0.14, rSlopeLen,  rPitch, 0, 0, 0.72);
+    // Central ridge cap beam along X
+    pushBox(hRoofD, hCX, hRidgeY + 0.04, hWallCZ, rLenX + 0.08, 0.16, 0.24, 0.88);
+    // Gable fascia trim rafters
+    [13.48, 17.92].forEach((fx) => {
+      pushRotatedBox(hRoofD, fx, (hRidgeY + rEaveY) * 0.5, (rFrontZ + hWallCZ) * 0.5, 0.08, 0.20, rSlopeLen + 0.04, -rPitch, 0, 0, 0.86);
+      pushRotatedBox(hRoofD, fx, (hRidgeY + rEaveY) * 0.5, (rBackZ + hWallCZ) * 0.5,  0.08, 0.20, rSlopeLen + 0.04,  rPitch, 0, 0, 0.86);
+    });
+
+    // Porta emoldurada voltada para -Z em (15.25, 1.48..2.90, 4.08) com maçaneta de latão
+    pushBox(hDoorD, 15.25, 2.18, 4.08, 0.80, 1.38, 0.08, 0.78);
+    // Raised plank panels
+    pushBox(hDoorD, 15.25, 2.50, 4.035, 0.62, 0.48, 0.03, 0.84);
+    pushBox(hDoorD, 15.25, 1.88, 4.035, 0.62, 0.48, 0.03, 0.84);
+    // Frame jambs & lintel
+    pushBox(hDoorD, 14.80, 2.20, 4.055, 0.11, 1.46, 0.11, 0.70);
+    pushBox(hDoorD, 15.70, 2.20, 4.055, 0.11, 1.46, 0.11, 0.70);
+    pushBox(hDoorD, 15.25, 2.92, 4.045, 1.06, 0.12, 0.13, 0.72);
+    // Brass doorknob
+    pushBox(hDoorD, 15.53, 2.12, 4.00, 0.08, 0.08, 0.09, 0.95, 0.08);
+
+    // Janelas com caixilho de madeira e vidro emissivo (cor modulada pelo horário em game.js)
+    // Frontal -Z em (16.55, 2.05..2.75, 4.07)
+    pushBox(hWindowD, 16.55, 2.40, 4.07, 0.72, 0.62, 0.05, 1.0, 1.0);
+    pushBox(hWindowD, 16.55, 2.75, 4.045, 0.88, 0.08, 0.09, 0.78);
+    pushBox(hWindowD, 16.55, 2.04, 4.035, 0.92, 0.09, 0.12, 0.78);
+    pushBox(hWindowD, 16.16, 2.40, 4.045, 0.08, 0.70, 0.09, 0.78);
+    pushBox(hWindowD, 16.94, 2.40, 4.045, 0.08, 0.70, 0.09, 0.78);
+    pushBox(hWindowD, 16.55, 2.40, 4.038, 0.05, 0.62, 0.06, 0.80);
+    pushBox(hWindowD, 16.55, 2.40, 4.038, 0.72, 0.05, 0.06, 0.80);
+    // Oeste -X em (13.88, 2.05..2.75, 5.70)
+    pushBox(hWindowD, 13.88, 2.40, 5.70, 0.05, 0.62, 0.72, 1.0, 1.0);
+    pushBox(hWindowD, 13.855, 2.75, 5.70, 0.09, 0.08, 0.88, 0.78);
+    pushBox(hWindowD, 13.845, 2.04, 5.70, 0.12, 0.09, 0.92, 0.78);
+    pushBox(hWindowD, 13.855, 2.40, 5.31, 0.09, 0.70, 0.08, 0.78);
+    pushBox(hWindowD, 13.855, 2.40, 6.09, 0.09, 0.70, 0.08, 0.78);
+    pushBox(hWindowD, 13.848, 2.40, 5.70, 0.06, 0.62, 0.05, 0.80);
+    pushBox(hWindowD, 13.848, 2.40, 5.70, 0.06, 0.05, 0.72, 0.80);
+
+    // Chaminé metálica externa no lado leste (17.65, 1.31..4.65, 5.70)
+    // Base pad & footing collar
+    pushBox(hChimneyD, 17.65, 1.395, 5.70, 0.42, 0.17, 0.42, 0.82);
+    // Cano vertical metálico principal
+    pushPrism(hChimneyD, 17.65, 1.48, 5.70, 0.145, 0.145, 0.14, 0.14, 2.98, 8, 0.2, 0.88);
+    // Cotovelo ligando à parede leste (x: 17.42..17.65, y: 2.35)
+    pushBox(hChimneyD, 17.535, 2.35, 5.70, 0.25, 0.24, 0.24, 0.90);
+    pushBox(hChimneyD, 17.50,  2.35, 5.70, 0.06, 0.32, 0.32, 0.95, 0.04);
+    // Braçadeiras de latão e ancoragens na parede
+    [2.02, 2.74, 3.44, 4.10].forEach((by) => {
+      pushPrism(hChimneyD, 17.65, by, 5.70, 0.175, 0.175, 0.175, 0.175, 0.075, 8, 0.2, 0.95, 0.06);
+      if (by > 2.5 && by < 3.6) {
+        pushBox(hChimneyD, 17.54, by + 0.037, 5.70, 0.16, 0.055, 0.18, 0.95, 0.05);
+      }
+    });
+    // Suportes e chapéu de chuva no topo em y = 4.65
+    [[-0.10, -0.10], [0.10, -0.10], [-0.10, 0.10], [0.10, 0.10]].forEach(([ox, oz]) => {
+      pushBox(hChimneyD, 17.65 + ox, 4.505, 5.70 + oz, 0.03, 0.11, 0.03, 0.90);
+    });
+    pushPrism(hChimneyD, 17.65, 4.55, 5.70, 0.27, 0.27, 0.05, 0.05, 0.10, 8, 0.2, 0.92);
+
+    const houseFloor = createMesh(hFloorD.pos, hFloorD.norm, hFloorD.uv, hFloorD.em);
+    const houseWalls = createMesh(hWallsD.pos, hWallsD.norm, hWallsD.uv, hWallsD.em);
+    const houseRoof = createMesh(hRoofD.pos, hRoofD.norm, hRoofD.uv, hRoofD.em);
+    const houseDoor = createMesh(hDoorD.pos, hDoorD.norm, hDoorD.uv, hDoorD.em);
+    const houseWindow = createMesh(hWindowD.pos, hWindowD.norm, hWindowD.uv, hWindowD.em);
+    const houseChimney = createMesh(hChimneyD.pos, hChimneyD.norm, hChimneyD.uv, hChimneyD.em);
+
     // Left-edge pivoted quad for the hero's dynamic flowing crimson scarf tail
     const scarfTail = (() => {
       const w = 0.56, hh = 0.14;
@@ -1574,6 +1728,8 @@ window.WildApp = window.WildApp || {};
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
       floatingPlank, passageBuoyWood, passageBuoyGlow,
+      oldWoodPile,
+      houseFloor, houseWalls, houseRoof, houseDoor, houseWindow, houseChimney,
       shipyardBase, shipyardBlueprint,
       tbStage1Keel, tbStage2Hull, tbStage3Prow,
       tbStage4HelmWood, tbStage4HelmMetal,

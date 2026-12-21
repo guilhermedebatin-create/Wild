@@ -42,6 +42,32 @@ window.WildApp = window.WildApp || {};
 
   const HOUSE_LOT = { minX: 13.20, maxX: 18.20, minZ: 3.20, maxZ: 8.20 };
 
+  const HOUSE_CENTER = { x: 15.70, y: 1.31, z: 5.70 };
+
+  const HOUSE_DOOR_POS = { x: 15.25, y: 1.31, z: 3.65 };
+
+  const HOUSE_CHIMNEY_POS = { x: 17.65, y: 4.65, z: 5.70 };
+
+  const HOUSE_OLD_WOOD_NEEDED = 6;
+
+  const HOUSE_BUILD_COST = 120;
+
+  const OLD_WOOD_SPOTS = [
+    [16.8, 1.31, -6.2],
+    [18.1, 1.31, -4.0],
+    [14.2, 1.31, -8.5],
+    [11.8, 1.31, 8.8],
+    [18.6, 1.31, 7.6],
+    [6.6, 1.31, -8.4],
+    [6.4, 1.31, 8.8],
+    [14.2, 1.31, 9.2]
+  ];
+
+  const CAMP_UPGRADES = [
+    { lv: 1, name: 'Cabana Inicial do Pescador', wood: 6, gold: 120, desc: 'Cama de palha (salvar/dormir), janela dinâmica, baú, quadro de peixe e aquecedor com chaminé metálica.' },
+    { lv: 2, name: 'Expansão Oficina de Cristais (Mundo 2)', locked: true, desc: 'Requer Cristais e Ferro encontrados na Gruta Celestial (Mundo 2).' }
+  ];
+
   const PATH_LANTERNS = [
     [6.0, -1.25], [9.8, 1.75], [13.8, -1.25], [17.6, 1.75]
   ];
@@ -689,6 +715,13 @@ window.WildApp = window.WildApp || {};
     WINDMILL_POS,
     GUILD_POLE_POS,
     HOUSE_LOT,
+    HOUSE_CENTER,
+    HOUSE_DOOR_POS,
+    HOUSE_CHIMNEY_POS,
+    HOUSE_OLD_WOOD_NEEDED,
+    HOUSE_BUILD_COST,
+    OLD_WOOD_SPOTS,
+    CAMP_UPGRADES,
     PATH_LANTERNS,
     BOAT_DOCK_SIDE,
     CANYON_SOUTH_PASSAGE,

@@ -180,6 +180,88 @@
         </div>
       </div>
 
+      <!-- Player House Interior Overlay (Bloco 4.2) -->
+      <div id="houseOverlay" class="house-overlay hidden">
+        <div class="house-shell">
+          <div class="house-header">
+            <div class="house-header-title">🏠 CABANA DO PESCADOR <span id="houseLvBadge" class="house-badge">NV.1</span></div>
+            <div class="house-header-meta">
+              <span id="houseTimeBadge" class="house-meta-pill">☀️ Dia • Limpo</span>
+              <button id="btnHouseExit" class="btn-tool" type="button">🚪 Sair [Esc]</button>
+            </div>
+          </div>
+
+          <div id="houseRoom" class="house-room phase-DAY wx-CLEAR">
+            <div class="house-wall">
+              <div class="house-roof-beam"></div>
+
+              <!-- Dynamic Window -->
+              <div id="houseWindow" class="house-window" title="Janela da Cabana">
+                <div class="house-window-sky"></div>
+                <div class="house-window-celestial"></div>
+                <div class="house-window-mullion-v"></div>
+                <div class="house-window-mullion-h"></div>
+                <div id="houseWindowLabel" class="house-window-label">Luz do Sol</div>
+              </div>
+              <div id="houseSunbeam" class="house-sunbeam"></div>
+
+              <!-- Framed Fish Trophy Plaque -->
+              <button id="houseFrameBtn" class="house-hotspot house-frame" type="button" title="Escolher Peixe Exposto">
+                <div class="house-frame-mat">
+                  <img id="houseFrameImg" class="house-frame-img pixelated hidden" alt="Peixe Exposto" />
+                  <div id="houseFrameEmpty" class="house-frame-empty">🐟 Escolher Peixe</div>
+                </div>
+                <span id="houseFrameCaption" class="house-hotspot-lbl">🖼️ Quadro de Peixe</span>
+              </button>
+
+              <!-- Metallic Chimney Pipe rising from Antique Heater out through the roof -->
+              <div class="house-chimney-pipe" title="Chaminé Metálica (visível fora da casa)">
+                <div class="house-chimney-collar"></div>
+              </div>
+            </div>
+
+            <div class="house-floor">
+              <!-- Straw Bed on Floor -->
+              <button id="houseBedBtn" class="house-hotspot house-bed" type="button" title="Salvar o Jogo ou Dormir">
+                <div class="house-bed-straw"></div>
+                <div class="house-bed-pillow"></div>
+                <div class="house-bed-blanket"></div>
+                <span class="house-hotspot-lbl">🛏️ Cama de Palha (Salvar / Dormir)</span>
+              </button>
+
+              <!-- Wooden Chest (reserved for future utility) -->
+              <button id="houseChestBtn" class="house-hotspot house-chest" type="button" title="Baú (futuro)">
+                <div class="house-chest-body"></div>
+                <div class="house-chest-latch"></div>
+                <span class="house-hotspot-lbl">🧰 Baú</span>
+              </button>
+
+              <!-- Antique Heater connected to Metallic Chimney -->
+              <div class="house-heater" title="Aquecedor Antigo">
+                <div class="house-heater-top"></div>
+                <div class="house-heater-body">
+                  <div class="house-heater-ember"></div>
+                </div>
+                <span class="house-hotspot-lbl">🔥 Aquecedor Antigo</span>
+              </div>
+            </div>
+
+            <!-- Fish Frame Picker Sub-Panel -->
+            <div id="houseFramePicker" class="house-picker hidden">
+              <div class="house-picker-head">
+                <span>🖼️ Escolher Peixe para o Quadro</span>
+                <button id="btnHousePickerClose" class="btn-tool" type="button">Fechar</button>
+              </div>
+              <div id="houseFramePickerList" class="house-picker-list"></div>
+            </div>
+          </div>
+
+          <div class="house-status-bar">
+            <span id="houseFeedback">Clique na cama para salvar ou dormir, no quadro para expor um peixe, ou observe a janela dinâmica.</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Opening Title Screen (Alternating Day & Night) -->
       <div id="titleOverlay" class="title-overlay title-theme-day">
         <div id="titleFadeCurtain" class="title-fade-curtain"></div>

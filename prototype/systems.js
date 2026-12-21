@@ -10,6 +10,8 @@ window.WildApp = window.WildApp || {};
       ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS,
       BOAT_POS, CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, WATERFALL_POS,
       SHIPYARD_POS, ENTRANCE_POS, BOAT_DOCK_SIDE, WOOD_PLANKS_NEEDED,
+      HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS, HOUSE_OLD_WOOD_NEEDED,
+      HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
       SAVE_KEY, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
       TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, MAX_ACTIVE_FISH, ORDER_POOL, RANKS, STORY_CONTRACTS,
       BESTIARY_MILESTONES, SHOWCASE_POSE_LIMITS, SANCTUARY_DOCK_POS, BELL_TOWER_POS,
@@ -190,6 +192,12 @@ window.WildApp = window.WildApp || {};
           arkIntroDone: Boolean(game.arkIntroDone),
           woodPlanks: Math.max(0, Math.min(WOOD_PLANKS_NEEDED, Math.floor(game.woodPlanks || 0))),
           woodBoatRepaired: Boolean(game.woodBoatRepaired),
+          oldWood: Math.max(0, Math.floor(game.oldWood || 0)),
+          collectedWoodSpots: Array.isArray(game.collectedWoodSpots)
+            ? Array.from(new Set(game.collectedWoodSpots.filter(i => Number.isInteger(i) && i >= 0 && i < OLD_WOOD_SPOTS.length)))
+            : [],
+          houseLv: Math.max(0, Math.floor(game.houseLv || 0)),
+          houseFrameFishId: game.houseFrameFishId || null,
           unlockedCluePacks: Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(game.unlockedCluePacks || 0))),
           canyonBoatMode: Boolean(game.canyonBoatMode),
           biome: game.biome,
@@ -211,6 +219,11 @@ window.WildApp = window.WildApp || {};
         if (typeof localStorage === 'undefined') return;
         const raw = localStorage.getItem(SAVE_KEY);
         if (!raw) {
+          game.oldWood = Math.max(0, Math.floor(game.oldWood || 0));
+          game.collectedWoodSpots = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
+          game.houseLv = Math.max(0, Math.floor(game.houseLv || 0));
+          game.houseFrameFishId = game.houseFrameFishId || null;
+          game.inHouse = false;
           ensureFloatingPlanks();
           return;
         }
@@ -291,6 +304,15 @@ window.WildApp = window.WildApp || {};
         game.woodPlanks = typeof data.woodPlanks === 'number'
           ? Math.max(0, Math.min(WOOD_PLANKS_NEEDED, Math.floor(data.woodPlanks)))
           : (game.woodBoatRepaired ? WOOD_PLANKS_NEEDED : 0);
+        game.oldWood = typeof data.oldWood === 'number' ? Math.max(0, Math.floor(data.oldWood)) : 0;
+        game.collectedWoodSpots = Array.isArray(data.collectedWoodSpots)
+          ? Array.from(new Set(data.collectedWoodSpots.filter(i => Number.isInteger(i) && i >= 0 && i < OLD_WOOD_SPOTS.length)))
+          : [];
+        game.houseLv = typeof data.houseLv === 'number' ? Math.max(0, Math.floor(data.houseLv)) : 0;
+        game.houseFrameFishId = (typeof data.houseFrameFishId === 'string' && SPECIES.some(s => s.id === data.houseFrameFishId))
+          ? data.houseFrameFishId
+          : null;
+        game.inHouse = false;
         if (typeof data.unlockedCluePacks === 'number') {
           game.unlockedCluePacks = Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(data.unlockedCluePacks)));
         } else if (game.pastFragments.found.length > 0) {
@@ -373,6 +395,15 @@ window.WildApp = window.WildApp || {};
       game.arkIntroDone = false;
       game.woodPlanks = 0;
       game.woodBoatRepaired = false;
+      game.oldWood = 0;
+      game.collectedWoodSpots = [];
+      game.houseLv = 0;
+      game.houseFrameFishId = null;
+      game.inHouse = false;
+      const hoEl = document.getElementById('houseOverlay');
+      if (hoEl) hoEl.classList.add('hidden');
+      const hpEl = document.getElementById('houseFramePicker');
+      if (hpEl) hpEl.classList.add('hidden');
       game.unlockedCluePacks = 0;
       game.floatingPlanks = [];
       game.boat.x = BOAT_POS.x; game.boat.z = BOAT_POS.z; game.boat.vx = 0; game.boat.vz = 0;
@@ -1511,7 +1542,8 @@ window.WildApp = window.WildApp || {};
         { id: 'lures', label: '🪝 Iscas' },
         { id: 'rods', label: '🎣 Varas' },
         { id: 'materials', label: '🧂 Suprimentos' },
-        { id: 'boat', label: boatTabLbl }
+        { id: 'boat', label: boatTabLbl },
+        { id: 'camp', label: '🏠 Acampamento' }
       ].forEach(tb => {
         const b = document.createElement('button');
         b.className = `modal-tab ${tab === tb.id ? 'modal-tab-active' : ''}`;
@@ -1693,6 +1725,72 @@ window.WildApp = window.WildApp || {};
         if (delBtn) delBtn.addEventListener('click', () => deliverPastFragments(false));
         const revBtn = document.getElementById('btnTestTurbines');
         if (revBtn) revBtn.addEventListener('click', () => triggerTurbineTest(true));
+      } else if (tab === 'camp') {
+        const curWood = Math.max(0, Math.floor(game.oldWood || 0));
+        const curHouseLv = Math.max(0, Math.floor(game.houseLv || 0));
+        const collectedCnt = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots.length : 0;
+        const canBuild = curHouseLv === 0 && curWood >= HOUSE_OLD_WOOD_NEEDED && game.coins >= HOUSE_BUILD_COST;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'camp-tab-wrap';
+        wrap.style.gridColumn = '1 / -1';
+        wrap.style.display = 'flex';
+        wrap.style.flexDirection = 'column';
+        wrap.style.gap = '10px';
+
+        const statusBar = document.createElement('div');
+        statusBar.className = 'shop-counter-bar';
+        statusBar.innerHTML =
+          `<span><b>🏠 Casa do Jogador:</b> ${curHouseLv === 0 ? 'Lote vazio no Acampamento (Nv.0)' : `Cabana Inicial do Pescador (Nv.${curHouseLv}) ✓`}</span>` +
+          `<span class="rod-meta">🪵 <b>Madeira Velha:</b> ${curWood}/${HOUSE_OLD_WOOD_NEEDED} (Pontos coletados: ${collectedCnt}/${OLD_WOOD_SPOTS.length}) • 🪙 Moedas: <b>${game.coins}/${HOUSE_BUILD_COST}G</b></span>`;
+        wrap.appendChild(statusBar);
+
+        CAMP_UPGRADES.forEach(upg => {
+          const isLocked = Boolean(upg.locked);
+          const isBuilt = !isLocked && curHouseLv >= upg.lv;
+          const card = document.createElement('div');
+          card.className = `rod-card ${isBuilt ? 'rod-card-active' : ''} ${isLocked ? 'rod-card-locked' : ''}`;
+
+          const info = document.createElement('div');
+          info.className = 'rod-info';
+          if (upg.lv === 1) {
+            info.innerHTML =
+              `<b>🏠 Nv.1 — ${upg.name}</b>` +
+              `<span class="rod-meta">${upg.desc}</span>` +
+              `<span class="rod-meta">${isBuilt
+                ? '✓ Cabana construída no lote leste do acampamento! Aproxime-se da porta e pressione [E] para entrar.'
+                : `Requer: 🪵 ${upg.wood} Madeira Velha (${curWood}/${upg.wood}) • 🪙 ${upg.gold}G`}</span>`;
+          } else {
+            info.innerHTML =
+              `<b>🔒 Nv.${upg.lv} — ${upg.name}</b>` +
+              `<span class="rod-meta">${upg.desc}</span>` +
+              `<span class="rod-lock-note">🔒 Expansão futura • Requer Cristais + Ferro (Mundo 2)</span>`;
+          }
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (isLocked) {
+            btn.className = 'btn-tool';
+            btn.innerText = '🔒 Mundo 2';
+            btn.disabled = true;
+          } else if (isBuilt) {
+            btn.className = 'btn-tool';
+            btn.innerText = '✓ Construída';
+            btn.disabled = true;
+          } else {
+            btn.id = 'btnBuildHouseLv1';
+            btn.className = canBuild ? 'btn-primary' : 'btn-tool';
+            btn.innerText = `CONSTRUIR CABANA (${HOUSE_OLD_WOOD_NEEDED} 🪵 • ${HOUSE_BUILD_COST}G)`;
+            btn.disabled = !canBuild;
+            btn.onclick = () => { buildOrUpgradeHouse(); };
+          }
+
+          card.appendChild(info);
+          card.appendChild(btn);
+          wrap.appendChild(card);
+        });
+
+        list.appendChild(wrap);
       } else {
         renderRodCards(list, () => openRobotShop('rods', true));
       }
@@ -2224,6 +2322,263 @@ window.WildApp = window.WildApp || {};
       }
     }
 
+    function collectOldWoodSpot(idx) {
+      if (!Number.isInteger(idx) || idx < 0 || idx >= OLD_WOOD_SPOTS.length) return false;
+      if (!Array.isArray(game.collectedWoodSpots)) game.collectedWoodSpots = [];
+      if (game.collectedWoodSpots.includes(idx)) return false;
+      game.collectedWoodSpots.push(idx);
+      game.oldWood = Math.max(0, Math.floor(game.oldWood || 0)) + 1;
+      if (Audio.playPickup) Audio.playPickup();
+      else if (Audio.playCoin) Audio.playCoin();
+      else if (Audio.playClueChime) Audio.playClueChime();
+      else Audio.playUiBlip(820);
+      const spot = OLD_WOOD_SPOTS[idx];
+      if (spot) {
+        spawnSplashBurst(spot[0], spot[1] + 0.35, spot[2], 10, [0.95, 0.78, 0.38], 2.2, 'star');
+      }
+      flashVignette('#f59e0b', 0.22);
+      const ready = (game.houseLv || 0) === 0 && game.oldWood >= HOUSE_OLD_WOOD_NEEDED;
+      showBanner(
+        ready
+          ? `🪵 Madeira Velha (${game.oldWood}/${HOUSE_OLD_WOOD_NEEDED})! Fale com o Ark (aba 🏠 Acampamento) para construir sua cabana!`
+          : `🪵 Coletou Madeira Velha! (${game.oldWood}/${HOUSE_OLD_WOOD_NEEDED} p/ construir a cabana)`,
+        2.5
+      );
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+
+    function buildOrUpgradeHouse() {
+      const curLv = Math.max(0, Math.floor(game.houseLv || 0));
+      if (curLv !== 0) {
+        Audio.playErrorBeep();
+        showBanner('🏠 Sua Cabana Inicial já foi construída!', 1.5);
+        return false;
+      }
+      const curWood = Math.max(0, Math.floor(game.oldWood || 0));
+      if (curWood < HOUSE_OLD_WOOD_NEEDED) {
+        Audio.playErrorBeep();
+        showBanner(`🪵 Faltam ${HOUSE_OLD_WOOD_NEEDED - curWood} Madeira(s) Velha(s)! Colete ao redor do acampamento.`, 1.8);
+        return false;
+      }
+      if ((game.coins || 0) < HOUSE_BUILD_COST) {
+        Audio.playErrorBeep();
+        showBanner(`🪙 Precisa de ${HOUSE_BUILD_COST}G para construir a Cabana Inicial!`, 1.8);
+        return false;
+      }
+      game.oldWood = curWood - HOUSE_OLD_WOOD_NEEDED;
+      game.coins -= HOUSE_BUILD_COST;
+      game.houseLv = 1;
+      initGameAudio();
+      if (Audio.playSuccess) Audio.playSuccess();
+      else if (Audio.playLevelUp) Audio.playLevelUp();
+      else Audio.playVictoryFanfare();
+      Audio.playRobotReaction('cheer');
+      game.robotAnim.cheerT = 2.0;
+      flashVignette('#facc15', 0.45);
+      triggerImpactFlash('gold', 0.42);
+      spawnSplashBurst(HOUSE_CENTER.x, HOUSE_CENTER.y + 1.2, HOUSE_CENTER.z, 20, [1.0, 0.88, 0.34], 3.0, 'star');
+      spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.0, ROBOT_POS.z, 12, [0.45, 0.96, 1.0], 2.4, 'star');
+      showBanner('🏠 CABANA INICIAL CONSTRUÍDA! Entre pela porta no lote leste para descansar, salvar e exibir seu peixe favorito!', 3.6);
+      saveProgress();
+      updateHUD();
+      if (isModalOpen()) openRobotShop('camp', true);
+      return true;
+    }
+
+    function setHouseFeedback(msg) {
+      const fb = document.getElementById('houseFeedback');
+      if (fb) fb.innerText = msg || '';
+    }
+
+    function renderHouseInterior() {
+      const overlay = document.getElementById('houseOverlay');
+      if (!overlay) return;
+      const phase = getTimePhase();
+      const wx = (game.weather && game.weather.type) ? game.weather.type : 'CLEAR';
+      const phaseClasses = ['phase-DAWN', 'phase-DAY', 'phase-DUSK', 'phase-NIGHT'];
+      const wxClasses = ['wx-CLEAR', 'wx-RAIN', 'wx-ETHER_RAIN', 'wx-WIND'];
+      phaseClasses.forEach(c => overlay.classList.remove(c));
+      wxClasses.forEach(c => overlay.classList.remove(c));
+      overlay.classList.add(`phase-${phase}`);
+      overlay.classList.add(`wx-${wx}`);
+
+      const phInfo = TIME_PHASE_INFO[phase] || TIME_PHASE_INFO.DAY;
+      const wxMap = { CLEAR: 'Céu Limpo', RAIN: 'Chuva', ETHER_RAIN: 'Chuva de Éter', WIND: 'Vento Forte' };
+      const wxLbl = wxMap[wx] || 'Céu Limpo';
+      const winText = `${phInfo.icon} ${phInfo.label} • ${wxLbl}`;
+      const winEl = document.getElementById('houseWindowText') || document.getElementById('houseWindowStatus');
+      if (winEl) winEl.innerText = winText;
+      const timeBadgeEl = document.getElementById('houseTimeBadge');
+      if (timeBadgeEl) timeBadgeEl.innerText = winText;
+      const winLblEl = document.getElementById('houseWindowLabel');
+      if (winLblEl) {
+        winLblEl.innerText = wx === 'ETHER_RAIN'
+          ? 'Chuva de Éter'
+          : (phase === 'NIGHT' ? 'Luz da Lua' : (phase === 'DAWN' ? 'Amanhecer' : (phase === 'DUSK' ? 'Entardecer' : 'Luz do Sol')));
+      }
+      const roomEl = document.getElementById('houseRoom');
+      if (roomEl) {
+        phaseClasses.forEach(c => roomEl.classList.remove(c));
+        wxClasses.forEach(c => roomEl.classList.remove(c));
+        roomEl.classList.add(`phase-${phase}`);
+        roomEl.classList.add(`wx-${wx}`);
+      }
+
+      const isCold = phase === 'NIGHT' || phase === 'DUSK' || phase === 'DAWN' || wx === 'RAIN' || wx === 'ETHER_RAIN';
+      const heaterEl = document.getElementById('houseHeaterState') || document.getElementById('houseHeaterStatus');
+      if (heaterEl) {
+        heaterEl.innerText = isCold
+          ? '🔥 Aquecedor aceso — fumaça subindo pela chaminé metálica'
+          : '🪵 Aquecedor em brasa baixa (dia claro)';
+        heaterEl.classList.toggle('is-lit', isCold);
+      }
+      overlay.classList.toggle('heater-on', isCold);
+
+      const frameEl = document.getElementById('houseFrameFish');
+      const frameImg = document.getElementById('houseFrameImg');
+      const frameLbl = document.getElementById('houseFrameLabel');
+      const frameEmpty = document.getElementById('houseFrameEmpty');
+      const frameCap = document.getElementById('houseFrameCaption');
+      const fid = game.houseFrameFishId;
+      const sp = fid ? SPECIES.find(s => s.id === fid) : null;
+      const rec = (sp && game.bestiary) ? game.bestiary[sp.id] : null;
+      const fa = sp ? getFishAsset(sp) : null;
+      if (sp && rec && rec.count > 0) {
+        const cmTxt = rec.maxCm ? `${rec.maxCm} cm` : '';
+        const text = `${sp.name}${cmTxt ? ` — ${cmTxt}` : ''}`;
+        if (frameImg) {
+          if (fa && fa.iconUrl) frameImg.src = fa.iconUrl;
+          frameImg.alt = sp.name;
+          frameImg.classList.remove('hidden');
+        }
+        if (frameEmpty) frameEmpty.classList.add('hidden');
+        if (frameCap) frameCap.innerText = `🖼️ ${text}`;
+        if (frameLbl) frameLbl.innerText = text;
+        if (frameEl && !frameImg && !frameLbl) {
+          frameEl.innerHTML =
+            (fa && fa.iconUrl ? `<img class="pixelated house-frame-sprite" src="${fa.iconUrl}" alt="${sp.name}" />` : '') +
+            `<div class="house-frame-caption">${text}</div>`;
+        }
+      } else {
+        if (frameImg) frameImg.classList.add('hidden');
+        if (frameEmpty) frameEmpty.classList.remove('hidden');
+        if (frameCap) frameCap.innerText = '🖼️ Quadro de Peixe';
+        if (frameLbl) frameLbl.innerText = 'Quadro vazio — clique para exibir um peixe';
+        if (frameEl && !frameImg && !frameLbl) {
+          frameEl.innerHTML = `<div class="house-frame-caption">Quadro vazio — clique para exibir um peixe</div>`;
+        }
+      }
+    }
+
+    function enterPlayerHouse() {
+      if ((game.houseLv || 0) < 1) {
+        Audio.playErrorBeep();
+        showBanner('🏠 Construa sua Cabana Inicial na aba Acampamento do Ark primeiro!', 1.9);
+        return false;
+      }
+      if (isModalOpen()) closeModal();
+      game.inHouse = true;
+      game.state = 'IDLE';
+      game.reeling = false;
+      if (game.player) {
+        game.player.moveTarget = null;
+        game.player.pendingInteract = null;
+        game.player.vx = 0;
+        game.player.vz = 0;
+        game.player.speed = 0;
+      }
+      const overlay = document.getElementById('houseOverlay');
+      if (overlay) overlay.classList.remove('hidden');
+      const picker = document.getElementById('houseFramePicker');
+      if (picker) picker.classList.add('hidden');
+      setHouseFeedback('Bem-vindo de volta à sua Cabana Inicial!');
+      renderHouseInterior();
+      Audio.playUiBlip(620);
+      return true;
+    }
+
+    function exitPlayerHouse() {
+      game.inHouse = false;
+      const overlay = document.getElementById('houseOverlay');
+      if (overlay) overlay.classList.add('hidden');
+      const picker = document.getElementById('houseFramePicker');
+      if (picker) picker.classList.add('hidden');
+      Audio.playUiBlip(500);
+      return true;
+    }
+
+    function sleepInHouseBed() {
+      saveProgress();
+      advanceTimePhase();
+      spawnFishes(true);
+      const ph = getTimePhase();
+      const phInfo = TIME_PHASE_INFO[ph] || TIME_PHASE_INFO.DAY;
+      const wx = (game.weather && game.weather.type) ? game.weather.type : 'CLEAR';
+      const wxMap = { CLEAR: 'céu limpo', RAIN: 'chuva suave', ETHER_RAIN: 'chuva de éter ✨', WIND: 'vento fresco' };
+      const wxDesc = wxMap[wx] || 'céu limpo';
+      setHouseFeedback(`💤 Jogo salvo! Você acordou no ${phInfo.icon} ${phInfo.label} (${wxDesc}). ${getPhaseFaunaHint()}`);
+      if (Audio.playClueChime) Audio.playClueChime();
+      else Audio.playUiBlip(680);
+      renderHouseInterior();
+      updateHUD();
+      saveProgress();
+      return true;
+    }
+
+    function openHouseFramePicker() {
+      const picker = document.getElementById('houseFramePicker');
+      if (!picker) return false;
+      const listEl = document.getElementById('houseFramePickerList') || document.getElementById('houseFramePickerGrid') || picker;
+      if (listEl !== picker) listEl.innerHTML = '';
+      const captured = SPECIES.filter(sp => game.bestiary && game.bestiary[sp.id] && game.bestiary[sp.id].count > 0);
+      if (captured.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rod-meta';
+        empty.innerText = 'Nenhum peixe registrado no Bestiário ainda. Pesque uma espécie para emoldurar!';
+        listEl.appendChild(empty);
+      } else {
+        captured.forEach(sp => {
+          const rec = game.bestiary[sp.id];
+          const fa = getFishAsset(sp);
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = `rod-card house-frame-option ${game.houseFrameFishId === sp.id ? 'rod-card-active' : ''}`;
+          item.innerHTML =
+            (fa && fa.iconUrl ? `<img class="fish-list-icon pixelated" src="${fa.iconUrl}" alt="${sp.name}" />` : '') +
+            `<div class="rod-info"><b>${sp.name}</b><span class="rod-meta">Recorde: ${rec.maxCm || sp.avgCm || sp.baseCm} cm${rec.trophy ? ' 👑' : ''}</span></div>`;
+          item.onclick = () => { selectHouseFrameFish(sp.id); };
+          listEl.appendChild(item);
+        });
+      }
+      picker.classList.remove('hidden');
+      Audio.playUiBlip(640);
+      return true;
+    }
+
+    function selectHouseFrameFish(id) {
+      const valid = id && SPECIES.some(s => s.id === id);
+      game.houseFrameFishId = valid ? id : null;
+      saveProgress();
+      const picker = document.getElementById('houseFramePicker');
+      if (picker) picker.classList.add('hidden');
+      renderHouseInterior();
+      if (valid) {
+        const sp = SPECIES.find(s => s.id === id);
+        const rec = game.bestiary ? game.bestiary[id] : null;
+        setHouseFeedback(`🖼️ ${sp.name}${rec && rec.maxCm ? ` (${rec.maxCm} cm)` : ''} colocado no quadro da parede!`);
+      }
+      Audio.playUiBlip(780);
+      return true;
+    }
+
+    function interactHouseChest() {
+      setHouseFeedback('Baú rústico ainda vazio — reservado para expansão futura.');
+      Audio.playUiBlip(480);
+      return true;
+    }
+
     return {
       getRankInfo,
       grantXp,
@@ -2304,7 +2659,16 @@ window.WildApp = window.WildApp || {};
       cookCampfireRecipe,
       renderCampfireRecipes,
       goToBase,
-      openExpeditionMap
+      openExpeditionMap,
+      collectOldWoodSpot,
+      buildOrUpgradeHouse,
+      renderHouseInterior,
+      enterPlayerHouse,
+      exitPlayerHouse,
+      sleepInHouseBed,
+      openHouseFramePicker,
+      selectHouseFrameFish,
+      interactHouseChest
     };
   }
 

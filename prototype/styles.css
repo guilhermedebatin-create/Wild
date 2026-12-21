@@ -2887,5 +2887,466 @@ button {
   }
 }
 
+/* =========================================================================
+   Bloco 4.2 — Interior da Casa do Jogador (#houseOverlay)
+   Estética Wild Arms 2: azul-índigo retrô PS1 + madeira quente + latão
+   ========================================================================= */
+
+@keyframes houseEmberGlow {
+  0%, 100% {
+    opacity: 0.78;
+    box-shadow: 0 0 10px rgba(251, 146, 60, 0.75), inset 0 0 6px rgba(254, 240, 138, 0.55);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 18px rgba(234, 88, 12, 0.92), inset 0 0 10px rgba(253, 224, 71, 0.85);
+  }
+}
+
+@keyframes houseSunPulse {
+  0%, 100% { opacity: 0.82; }
+  50% { opacity: 0.96; }
+}
+
+@keyframes houseRainStreak {
+  0% { background-position: 0 0; }
+  100% { background-position: -18px 54px; }
+}
+
+.house-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, rgba(16, 22, 48, 0.78), rgba(6, 9, 22, 0.94));
+  backdrop-filter: blur(4px);
+}
+
+.house-overlay.hidden,
+.house-overlay[hidden] {
+  display: none !important;
+}
+
+.house-shell {
+  position: relative;
+  width: min(94vw, calc(88vh * 16 / 9), 1120px);
+  aspect-ratio: 16 / 9;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 2px solid #d4a64a;
+  background: linear-gradient(180deg, #1b285e 0%, #10193c 100%);
+  box-shadow:
+    0 0 0 2px rgba(26, 17, 7, 0.9),
+    0 22px 54px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 232, 168, 0.35);
+}
+
+.house-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, #243574 0%, #172352 100%);
+  border-bottom: 2px solid #c9983e;
+  color: #fef3c7;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.house-room {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  /* Parede de tábuas rústicas (68%) + rodapé + piso de pranchas de madeira (32%) */
+  background:
+    /* Rodapé de madeira escura com friso de latão */
+    linear-gradient(180deg, transparent 66.2%, #c9983e 66.2%, #7c5620 66.9%, #3d2411 67.2%, #2b180b 70.0%, transparent 70.0%),
+    /* Piso de pranchas horizontais quentes */
+    repeating-linear-gradient(
+      180deg,
+      rgba(34, 18, 8, 0.36) 0px,
+      rgba(34, 18, 8, 0.36) 2px,
+      transparent 2px,
+      transparent 22px
+    ),
+    linear-gradient(180deg, #4b2d18 0%, #4b2d18 68%, #6e4120 68%, #522e15 84%, #381e0d 100%);
+}
+
+/* Textura sutil de tábuas verticais na parede */
+.house-room::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 32% 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(22, 11, 4, 0.28) 0px,
+      rgba(22, 11, 4, 0.28) 2px,
+      rgba(255, 200, 128, 0.03) 2px,
+      rgba(255, 200, 128, 0.03) 56px,
+      rgba(16, 8, 3, 0.22) 56px,
+      rgba(16, 8, 3, 0.22) 58px
+    );
+}
+
+/* Janela com caixilho de madeira e iluminação dinâmica */
+.house-window {
+  position: absolute;
+  top: 14%;
+  left: 38%;
+  width: 19%;
+  height: 30%;
+  border-radius: 3px;
+  border: 5px solid #4a2a13;
+  box-shadow:
+    0 0 0 2px #c9983e,
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    inset 0 0 18px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 72%, #fef3c7 100%);
+  z-index: 2;
+}
+
+.house-window::before,
+.house-window::after {
+  content: "";
+  position: absolute;
+  background: #3d210e;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Caixilho vertical e horizontal */
+.house-window::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 5px;
+  transform: translateX(-50%);
+}
+
+.house-window::after {
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 5px;
+  transform: translateY(-50%);
+}
+
+/* Feixe de luz atravessando a janela para dentro da casa */
+.house-sunbeam {
+  position: absolute;
+  top: 16%;
+  left: 33%;
+  width: 34%;
+  height: 82%;
+  pointer-events: none;
+  z-index: 1;
+  clip-path: polygon(18% 0%, 72% 0%, 100% 100%, 0% 100%);
+  background: linear-gradient(180deg, rgba(254, 249, 195, 0.34) 0%, rgba(254, 240, 138, 0.14) 60%, rgba(254, 240, 138, 0) 100%);
+  animation: houseSunPulse 6s ease-in-out infinite;
+}
+
+/* Variantes de horário (aplicadas em .house-room ou .house-shell ou .house-overlay) */
+.phase-DAWN .house-window {
+  background: linear-gradient(180deg, #4338ca 0%, #f97316 58%, #fde68a 100%);
+}
+.phase-DAWN .house-sunbeam {
+  background: linear-gradient(180deg, rgba(253, 186, 116, 0.38) 0%, rgba(254, 215, 170, 0.18) 58%, rgba(251, 146, 60, 0) 100%);
+}
+
+.phase-DAY .house-window {
+  background: linear-gradient(180deg, #0284c7 0%, #7dd3fc 62%, #fef9c3 100%);
+}
+.phase-DAY .house-sunbeam {
+  background: linear-gradient(180deg, rgba(255, 251, 235, 0.36) 0%, rgba(254, 249, 195, 0.16) 62%, rgba(254, 240, 138, 0) 100%);
+}
+
+.phase-DUSK .house-window {
+  background: linear-gradient(180deg, #312e81 0%, #ea580c 54%, #fcd34d 100%);
+}
+.phase-DUSK .house-sunbeam {
+  background: linear-gradient(180deg, rgba(251, 146, 60, 0.36) 0%, rgba(253, 224, 71, 0.14) 60%, rgba(194, 65, 12, 0) 100%);
+}
+
+.phase-NIGHT .house-window {
+  background:
+    radial-gradient(circle at 72% 28%, #f8fafc 0%, #cbd5e1 10%, rgba(148, 163, 184, 0.25) 18%, transparent 32%),
+    linear-gradient(180deg, #090f29 0%, #1e293b 78%, #334155 100%);
+}
+.phase-NIGHT .house-sunbeam {
+  background: linear-gradient(180deg, rgba(203, 213, 225, 0.20) 0%, rgba(148, 163, 184, 0.08) 60%, rgba(148, 163, 184, 0) 100%);
+}
+
+/* Variantes climáticas */
+.wx-RAIN .house-window {
+  filter: saturate(0.75) brightness(0.84);
+  background-image:
+    repeating-linear-gradient(110deg, rgba(186, 230, 253, 0.35) 0px, rgba(186, 230, 253, 0.35) 1px, transparent 1px, transparent 14px),
+    linear-gradient(180deg, #1e293b 0%, #334155 68%, #64748b 100%);
+  animation: houseRainStreak 0.9s linear infinite;
+}
+.wx-RAIN .house-sunbeam {
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.18) 0%, rgba(100, 116, 139, 0.06) 62%, transparent 100%);
+}
+
+.wx-ETHER_RAIN .house-window {
+  box-shadow:
+    0 0 0 2px #67e8f9,
+    0 0 24px rgba(168, 85, 247, 0.55),
+    inset 0 0 20px rgba(34, 211, 238, 0.45);
+  background:
+    repeating-linear-gradient(112deg, rgba(103, 232, 249, 0.45) 0px, rgba(103, 232, 249, 0.45) 1.5px, transparent 1.5px, transparent 16px),
+    linear-gradient(180deg, #2e1065 0%, #4c1d95 45%, #0e7490 100%);
+  animation: houseRainStreak 1.15s linear infinite;
+}
+.wx-ETHER_RAIN .house-sunbeam {
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.34) 0%, rgba(34, 211, 238, 0.20) 56%, rgba(34, 211, 238, 0) 100%);
+}
+
+/* Hotspots interativos da casa */
+.house-hotspot {
+  position: absolute;
+  cursor: pointer;
+  z-index: 4;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  background: transparent;
+}
+
+.house-hotspot:hover,
+.house-hotspot:focus-visible {
+  outline: none;
+  border-color: #facc15;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.55);
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.house-hotspot::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%) translateY(4px);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid #d4a64a;
+  background: rgba(16, 25, 60, 0.94);
+  color: #fef3c7;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.house-hotspot:hover::after,
+.house-hotspot:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Cama de palha rústica no chão */
+.house-bed {
+  left: 7%;
+  bottom: 10%;
+  width: 24%;
+  height: 22%;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, #e7d3a3 0%, #d4b26a 24%, #9a3412 24%, #7c2d12 100%);
+  box-shadow:
+    inset 0 -8px 0 #4a2a13,
+    inset 0 4px 0 rgba(254, 243, 199, 0.25),
+    0 10px 20px rgba(0, 0, 0, 0.55);
+  border-color: rgba(120, 53, 15, 0.85);
+}
+
+/* Baú de madeira com ferragens de latão */
+.house-chest {
+  left: 38%;
+  bottom: 12%;
+  width: 15%;
+  height: 18%;
+  border-radius: 6px 6px 3px 3px;
+  background:
+    linear-gradient(90deg, transparent 16%, #d4a64a 16%, #9f7426 22%, transparent 22%, transparent 78%, #d4a64a 78%, #9f7426 84%, transparent 84%),
+    linear-gradient(180deg, #783f1a 0%, #5c2d10 38%, #361909 38%, #361909 42%, #6d3616 42%, #4a230d 100%);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
+  border-color: rgba(212, 166, 74, 0.45);
+}
+
+/* Quadro emoldurado na parede para o peixe escolhido */
+.house-frame {
+  top: 15%;
+  left: 11%;
+  width: 20%;
+  height: 28%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 6px solid #78481d;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1b2a61 0%, #0f173a 100%);
+  box-shadow:
+    0 0 0 2px #d4a64a,
+    0 8px 18px rgba(0, 0, 0, 0.58),
+    inset 0 0 14px rgba(0, 0, 0, 0.5);
+  color: #fef3c7;
+  font-size: 11px;
+  text-align: center;
+}
+
+.house-frame img,
+.house-frame canvas {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* Aquecedor antigo de ferro com brasas animadas */
+.house-heater {
+  position: absolute;
+  right: 10%;
+  bottom: 16%;
+  width: 17%;
+  height: 52%;
+  z-index: 4;
+  border-radius: 10px 10px 4px 4px;
+  background:
+    linear-gradient(180deg, #334155 0%, #1e293b 52%, #0f172a 100%);
+  border: 2px solid #475569;
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.65),
+    inset 0 2px 0 rgba(148, 163, 184, 0.35);
+}
+
+/* Grelha/fornalha com brasas vivas dentro do aquecedor */
+.house-heater::before {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 20%;
+  height: 34%;
+  border-radius: 4px;
+  border: 2px solid #334155;
+  background:
+    repeating-linear-gradient(90deg, rgba(15, 23, 42, 0.72) 0px, rgba(15, 23, 42, 0.72) 4px, transparent 4px, transparent 10px),
+    radial-gradient(circle at 50% 75%, #fef08a 0%, #f97316 48%, #9a3412 85%, #431407 100%);
+  animation: houseEmberGlow 2.4s ease-in-out infinite;
+}
+
+/* Cano metálico da chaminé subindo do aquecedor até o teto */
+.house-chimney-pipe {
+  position: absolute;
+  right: 16%;
+  top: 0;
+  bottom: 0;
+  width: 5%;
+  pointer-events: none;
+  z-index: 3;
+  background:
+    linear-gradient(90deg, #1e293b 0%, #64748b 30%, #94a3b8 48%, #334155 76%, #0f172a 100%);
+  border-left: 1px solid rgba(15, 23, 42, 0.85);
+  border-right: 1px solid rgba(15, 23, 42, 0.85);
+  box-shadow: 4px 0 12px rgba(0, 0, 0, 0.45);
+}
+
+.house-chimney-pipe::before,
+.house-chimney-pipe::after {
+  content: "";
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #78481d 0%, #facc15 45%, #a16207 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.house-chimney-pipe::before { top: 28%; }
+.house-chimney-pipe::after { top: 72%; }
+
+/* Barra de status inferior */
+.house-status-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  background: linear-gradient(180deg, #16224e 0%, #0e1636 100%);
+  border-top: 2px solid #c9983e;
+  color: #e2e8f0;
+  font-size: 11.5px;
+}
+
+/* Seletor compacto de peixe para o quadro */
+.house-picker {
+  position: absolute;
+  top: 16%;
+  left: 33%;
+  z-index: 8;
+  width: min(280px, 46%);
+  max-height: 62%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 2px solid #d4a64a;
+  background: linear-gradient(180deg, rgba(25, 38, 90, 0.97) 0%, rgba(12, 19, 48, 0.98) 100%);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72);
+  color: #fef3c7;
+  font-size: 11.5px;
+}
+
+.house-picker.hidden,
+.house-picker[hidden] {
+  display: none !important;
+}
+
+.house-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 166, 74, 0.45);
+  background: rgba(15, 23, 58, 0.85);
+  color: #f8fafc;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.house-picker button:hover {
+  border-color: #facc15;
+  background: rgba(45, 64, 130, 0.92);
+}
+
+
 
 

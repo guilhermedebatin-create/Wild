@@ -17,7 +17,9 @@ window.WildApp = window.WildApp || {};
     ROBOT_POS, CAMPFIRE_POS, BUCKET_POS, LEVER_POS, GOLEM_POS, TROPHY_POS,
     BOAT_POS, CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, WATERFALL_POS,
     SHIPYARD_POS, SHIPYARD_YAW, ENTRANCE_POS, WINDMILL_POS, GUILD_POLE_POS,
-    HOUSE_LOT, PATH_LANTERNS, BOAT_DOCK_SIDE,
+    HOUSE_LOT, HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS,
+    HOUSE_OLD_WOOD_NEEDED, HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
+    PATH_LANTERNS, BOAT_DOCK_SIDE,
     CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE, WOOD_PLANKS_NEEDED,
     BOF_SPAM_SEC, BOF_SWEET_MIN, BOF_SWEET_MAX, BOF_BAR_MAX, BOF_GRACE_SEC, BOF_DECAY_RATE,
     SAVE_KEY, NORMAL_ZONE, LEGEND_ZONES, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
@@ -236,6 +238,12 @@ window.WildApp = window.WildApp || {};
       active: false, x: -24.0, y: 10.6, z: -12.8, dir: 1, spd: 2.3,
       cooldown: 145, echoPlayed: false, phase: 0
     },
+    oldWood: 0,
+    collectedWoodSpots: [],
+    houseLv: 0,
+    houseFrameFishId: null,
+    inHouse: false,
+    chimneySmokeTimer: 0,
     savedCam: null,
     camRestoreTimer: 0
   };
@@ -300,7 +308,8 @@ window.WildApp = window.WildApp || {};
     getTerrainY, getWaterRegion, getMicroHabitat, getLureAnchor, isSanctuarySpotBlocked, isCanyonGolemBlocked, castPowerToDist, distToCastPower, getCastTol, updateAimReqPower, getCastZone, clampToRiver, clampBoatPos, walkRegionOf, projectToWalkable, isWalkable, clampPlayerPos, getSteerTarget, sampleWaterCurrent, LURE_PHYSICS_PROFILES, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics
   } = Physics;
   const {
-    getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap
+    getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
+    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest
   } = Systems;
   const {
     getRarityIndex, getFishSizeFactor, computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist, advanceBattleRound, getLureBehaviorEffect, getAttractRadiusForFish, hasLureTechSynergy, getTechStepTimeout, resetTechState, getTechWindow, getEffectiveTechForFish, rollFishCatch, drawDepthSonar, updateDepthHUD, getConfidenceMult, buildStalkPlan, beginFishStalk, acquireStalkFish, acquireFishFocus, beginEffectiveAttack, getActiveTechQueue, renderTechKeysHtml, updateSincBarHUD, updateTechHUD, scareFish, triggerFishEscape, triggerFishBackoff, getSpeciesTimeWeatherMult, getBiomeSpeciesWeight, getBiomeSpeciesPool, pickSpawnPoint, pickWeightedSpecies, spawnFishes, replenishOneFish, enterShowcase, exitShowcase, checkPrematureStalkSpook, hookAndStartFight, tryJumpCrit, advanceStepBuffer, matchGenericSeq, spawnTechFloatText, clearTechFloatTexts, spawnBattleFloatText, updateTechFloatTexts, triggerTechSpecialFx, applyTechLureImpulse, registerTechInput, triggerTech
@@ -642,6 +651,17 @@ window.WildApp = window.WildApp || {};
     if (dFire < 2.6) cands.push({ id: 'campfire', score: dFire });
     if (dTrophy < 2.25) cands.push({ id: 'trophy', score: dTrophy - 0.15 });
     if (dBoat < 2.15) cands.push({ id: 'boat', score: dBoat - 0.15 });
+    if (game.houseLv >= 1) {
+      const dDoor = Math.hypot(game.player.x - HOUSE_DOOR_POS.x, game.player.z - HOUSE_DOOR_POS.z);
+      if (dDoor < 2.65) cands.push({ id: 'house_door', score: dDoor - 0.45 });
+    }
+    const collectedSet = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
+    for (let wi = 0; wi < OLD_WOOD_SPOTS.length; wi++) {
+      if (collectedSet.includes(wi)) continue;
+      const ws = OLD_WOOD_SPOTS[wi];
+      const dw = Math.hypot(game.player.x - ws[0], game.player.z - ws[2]);
+      if (dw < 2.15) cands.push({ id: `old_wood:${wi}`, score: dw - 0.55 });
+    }
     const canyonRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_turb_l');
     if (canyonRelic && !isFragmentFound(canyonRelic.id) && isFragmentClueUnlocked(canyonRelic)) {
       const dRelC = Math.hypot(game.player.x - canyonRelic.spot.x, game.player.z - canyonRelic.spot.z);
@@ -826,6 +846,12 @@ window.WildApp = window.WildApp || {};
       interactPrompt.classList.remove('hidden');
     } else if (near === 'trophy') {
       interactPrompt.innerText = '🏆 [E] Mural de Troféus (Bestiário)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'house_door') {
+      interactPrompt.innerText = '🏠 [E] Entrar na Cabana do Pescador';
+      interactPrompt.classList.remove('hidden');
+    } else if (near && near.startsWith('old_wood:')) {
+      interactPrompt.innerText = `🪵 [E] Coletar Madeira Velha (${game.oldWood || 0}/${HOUSE_OLD_WOOD_NEEDED})`;
       interactPrompt.classList.remove('hidden');
     } else if (near === 'boat') {
       if (!game.woodBoatRepaired) {
@@ -1485,6 +1511,10 @@ window.WildApp = window.WildApp || {};
     else if (target === 'campfire' || target === 'sanc_campfire') goToBase(true);
     else if (target === 'sanc_tipboard') openSanctuaryTipBoardModal();
     else if (target === 'trophy') openBestiaryModal();
+    else if (target === 'house_door') enterPlayerHouse();
+    else if (target && target.startsWith('old_wood:')) {
+      collectOldWoodSpot(parseInt(target.split(':')[1], 10));
+    }
     else if (target === 'boat') {
       if (!game.woodBoatRepaired) {
         Audio.playErrorBeep();
@@ -1683,6 +1713,10 @@ window.WildApp = window.WildApp || {};
     }
     if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
+    if (game.inHouse) {
+      if (e.code === 'Escape') { Audio.playUiBlip(540); exitPlayerHouse(); }
+      return;
+    }
     const modalOpen = isModalOpen();
     if (modalOpen) {
       if (e.code === 'Escape') { Audio.playUiBlip(540); closeModal(); }
@@ -4608,7 +4642,43 @@ window.WildApp = window.WildApp || {};
       }
       drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id);
       drawMesh(meshes.campPathTrim, tex.wood, id);
-      drawMesh(meshes.houseLotMarkers, tex.wood, id);
+      if (game.houseLv >= 1 && meshes.houseWalls) {
+        drawMesh(meshes.houseFloor, tex.wood, id);
+        drawMesh(meshes.houseWalls, tex.wood, id);
+        drawMesh(meshes.houseRoof, tex.stone, id);
+        drawMesh(meshes.houseDoor, tex.tent, id);
+        const winTint = phaseNow === 'NIGHT'
+          ? [1.25, 0.96, 0.48]
+          : (game.weather.type === 'ETHER_RAIN' ? [0.65, 0.92, 1.30] : [1.05, 1.0, 0.78]);
+        drawMesh(meshes.houseWindow, tex.lantern, id, 1, 0, 0, [0, 0], winTint);
+        drawMesh(meshes.houseChimney, tex.rust, id);
+        game.chimneySmokeTimer -= rawDt;
+        if (game.chimneySmokeTimer <= 0) {
+          const isCold = phaseNow === 'NIGHT' || game.weather.type === 'RAIN' || game.weather.type === 'ETHER_RAIN';
+          game.chimneySmokeTimer = isCold ? 0.22 : 0.44;
+          game.particles.push({
+            x: HOUSE_CHIMNEY_POS.x + (Math.random() - 0.5) * 0.14,
+            y: HOUSE_CHIMNEY_POS.y + 0.18,
+            z: HOUSE_CHIMNEY_POS.z + (Math.random() - 0.5) * 0.14,
+            vx: 0.28 + (game.weather.type === 'WIND' ? 0.65 : 0.08),
+            vy: 0.62 + Math.random() * 0.24,
+            vz: (Math.random() - 0.5) * 0.16,
+            life: isCold ? 1.55 : 1.10,
+            decay: 0.72,
+            sz: isCold ? 0.42 : 0.30,
+            tint: game.weather.type === 'ETHER_RAIN' ? [0.72, 0.88, 1.0] : [0.84, 0.84, 0.88]
+          });
+        }
+      } else {
+        drawMesh(meshes.houseLotMarkers, tex.wood, id);
+      }
+      if (meshes.oldWoodPile) {
+        const cWood = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
+        OLD_WOOD_SPOTS.forEach((ws, wi) => {
+          if (cWood.includes(wi)) return;
+          drawMesh(meshes.oldWoodPile, tex.wood, M.mul(M.tr(ws[0], ws[1], ws[2]), M.ry(wi * 0.7)));
+        });
+      }
       drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, id);
       drawMesh(meshes.pathLanternPosts, tex.wood, id);
       drawMesh(meshes.pathLanternOrbs, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.72 - 0.14 * lc.nightK]);
@@ -5890,6 +5960,8 @@ window.WildApp = window.WildApp || {};
     CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, SHIPYARD_POS,
     WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, WOOD_PLANKS_NEEDED,
     spawnWildlife, spawnFlyingGolem, openSanctuaryTipBoardModal,
+    HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS, HOUSE_OLD_WOOD_NEEDED, HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
+    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest,
     isSailingBoat, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked,
     shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt,
     awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal,
@@ -5913,6 +5985,15 @@ window.WildApp = window.WildApp || {};
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
     setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; }
   };
+
+  // Bloco 4: Bind Player House interior interactive buttons
+  document.getElementById('btnHouseExit')?.addEventListener('click', () => { Audio.playUiBlip(540); exitPlayerHouse(); });
+  document.getElementById('houseBedBtn')?.addEventListener('click', () => { sleepInHouseBed(); });
+  document.getElementById('houseChestBtn')?.addEventListener('click', () => { interactHouseChest(); });
+  document.getElementById('houseFrameBtn')?.addEventListener('click', () => { openHouseFramePicker(); });
+  document.getElementById('btnHousePickerClose')?.addEventListener('click', () => {
+    document.getElementById('houseFramePicker')?.classList.add('hidden');
+  });
 
   loadProgress();
   ensureFloatingPlanks();

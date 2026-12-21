@@ -75,10 +75,10 @@ flowchart LR
 ## Bloco 4 — Upgrades do Acampamento no Ark, Recursos & Casa do Jogador
 > **Por que depois do Bloco 2?** Usa o lote reservado no acampamento 3× e inaugura o sistema de recursos/construção que continuará nos próximos mundos.
 
-* [ ] **4.1 Recursos coletáveis & Upgrades do Acampamento no Ark** — *`wild-systems` + `wild-graphics`*
+* [x] **4.1 Recursos coletáveis & Upgrades do Acampamento no Ark** — *`wild-systems` + `wild-graphics`*
   * Nova aba **Upgrades do Acampamento** na oficina do Ark.
   * Recurso inicial **Madeira Velha** coletável no Mapa 1.0 para construir a Casa do Jogador (estrutura em níveis expansível com novos materiais nos próximos mundos, ex.: Cristais e Ferro no Mundo 2).
-* [ ] **4.2 Casa do Jogador — Exterior & Interior** — *`wild-graphics` + `wild-systems` + `wild-physics` + `wild-audio` + Diretor Macro*
+* [x] **4.2 Casa do Jogador — Exterior & Interior** — *`wild-graphics` + `wild-systems` + `wild-physics` + `wild-audio` + Diretor Macro*
   * **Exterior no acampamento:** cabana construída no lote reservado com **chaminé metálica visível do lado de fora** (com fumaça suave subindo, especialmente à Noite/Chuva).
   * **Interior inicial:**
     * **Cama de palha no chão:** interativa para **salvar o jogo** ou **dormir** (com dica de clima/fase ao acordar).
