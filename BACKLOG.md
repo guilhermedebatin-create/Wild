@@ -92,11 +92,11 @@ flowchart LR
 ## Bloco 5 — Chefe Polvo Gigante (*Wild Arms 2*) *(Alinhar design via `/grill-me` antes)*
 > **Por que aqui?** Já aproveita a câmera elevada (Bloco 1), combate mais intuitivo (Bloco 1) e a Área 1.1 completa (Bloco 3) para brilhar como grande clímax do Mundo 1.
 
-* [ ] **5.1 Batalha de Chefe: Polvo Gigante** — *Todos os 5 especialistas + Diretor Macro*
-  * Polvo colossal estilizado no tema *Wild Arms 2*, precedido por rumor/alerta narrativo do Ark ou Vesper.
-  * Ataque de **tinta jogada no jogador** com telegraph (olhos rúnicos brilhando antes do jato) criando manchas translúcidas nas bordas que escorrem e limpam mais rápido ao balançar `A`/`D`.
-  * **Mecânica:** "pescar" os **8 tentáculos** acertando a isca nas pontas e recolhendo **1 a 1**, com os **2 últimos tentáculos se movendo** dinamicamente, trilha acelerando e recompensa de troféu único exibível no Quadro da Casa.
-  * *Pré-requisito:* alinhar local do encontro, comportamento da tinta na tela, feedback sonoro e recompensa antes de codar.
+* [x] **5.1 Batalha de Chefe: Polvo Gigante (`Área 1.2 • Oráculo da Fenda`)** — *Todos os 5 especialistas + Diretor Macro*
+  * Polvo colossal estilizado no tema *Wild Arms 2* × *Ultros* (FF6), com tema musical próprio de chefe em 148 BPM (Ré menor harmônico) e nova arena dedicada acessada na primeira viagem com o Barco Turbo (derrota com 3 hits retorna ao Mapa 1.0).
+  * **Fase de Ataque:** jatos de tinta disparados dos tentáculos restantes; jogador desvia com `A`/`D` (3 hits = derrota, com splash translúcido nas bordas).
+  * **Fase Cansada & 8 Tentáculos:** após alguns jatos, o Polvo cansa (olhos espirais), jogador arremessa a isca na ponta de 1 tentáculo (os **2 últimos se movem lateralmente**) e puxa com mini-luta rápida para cortar `1 a 1`.
+  * **Recompensa:** Troféu Único (`trophyKrakenUrl` exibível no Quadro da Casa), `+800G`, `+450 XP` e liberação da rota do Barco Turbo para o Mundo 2 (Gruta Celestial).
 
 ---
 

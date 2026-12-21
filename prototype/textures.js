@@ -2903,6 +2903,511 @@ window.WildApp = window.WildApp || {};
       }, false);
     }
 
+    function makeOctopusBodySprite(isTired = false) {
+      return makeTexRect(192, 192, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const outline = '#160824';
+        const darkPurple = '#38125c';
+        const midPurple = '#6d28a8';
+        const lightPurple = '#9d4edd';
+        const hiPurple = '#c084fc';
+        const specPurple = '#f3e8ff';
+        const bellyPurple = '#b794f4';
+        const brassDark = '#5c3415';
+        const brassMid = '#c98f3a';
+        const brassLight = '#f2cf7e';
+        const runeDeep = '#0e7490';
+        const runeGlow = '#22f7e0';
+        const runeCore = '#ecfeff';
+
+        const drawCircle = (cx, cy, r, fill) => {
+          g.fillStyle = fill;
+          g.beginPath();
+          g.arc(cx, cy, r, 0, Math.PI * 2);
+          g.fill();
+        };
+
+        const drawEllipse = (cx, cy, rx, ry, rot, fill) => {
+          g.fillStyle = fill;
+          g.beginPath();
+          g.ellipse(cx, cy, rx, ry, rot || 0, 0, Math.PI * 2);
+          g.fill();
+        };
+
+        const drawPoly = (pts, fill) => {
+          g.fillStyle = fill;
+          g.beginPath();
+          g.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+          g.closePath();
+          g.fill();
+        };
+
+        // --- Subtle aura glow behind crown / rune plates ---
+        if (!isTired) {
+          drawEllipse(96, 46, 46, 26, 0, 'rgba(34, 247, 224, 0.14)');
+        }
+
+        // --- Stubby rear tentacle shoulders at base (silhouette anchor) ---
+        drawPoly([
+          [18, 174], [34, 138], [58, 130], [72, 168], [54, 184], [24, 184]
+        ], outline);
+        drawPoly([
+          [24, 174], [38, 142], [56, 136], [66, 168], [52, 180], [28, 180]
+        ], darkPurple);
+        drawPoly([
+          [30, 166], [42, 144], [54, 142], [52, 168]
+        ], midPurple);
+
+        drawPoly([
+          [174, 174], [158, 138], [134, 130], [120, 168], [138, 184], [168, 184]
+        ], outline);
+        drawPoly([
+          [168, 174], [154, 142], [136, 136], [126, 168], [140, 180], [164, 180]
+        ], darkPurple);
+        drawPoly([
+          [162, 166], [150, 144], [138, 142], [140, 168]
+        ], midPurple);
+
+        // --- Main Bulbous Head Silhouette (PS1 dark outline) ---
+        drawEllipse(96, 94, 62, 56, 0, outline);
+        drawEllipse(54, 72, 34, 30, -0.35, outline);
+        drawEllipse(138, 72, 34, 30, 0.35, outline);
+        drawEllipse(96, 56, 46, 36, 0, outline);
+        drawEllipse(96, 142, 54, 34, 0, outline);
+
+        // Base dark purple fill
+        drawEllipse(96, 94, 57, 51, 0, darkPurple);
+        drawEllipse(54, 72, 29, 25, -0.35, darkPurple);
+        drawEllipse(138, 72, 29, 25, 0.35, darkPurple);
+        drawEllipse(96, 56, 41, 31, 0, darkPurple);
+        drawEllipse(96, 142, 49, 29, 0, darkPurple);
+
+        // Vibrant mid-purple body
+        drawEllipse(96, 91, 51, 45, 0, midPurple);
+        drawEllipse(56, 70, 24, 21, -0.32, midPurple);
+        drawEllipse(136, 70, 24, 21, 0.32, midPurple);
+        drawEllipse(96, 55, 36, 27, 0, midPurple);
+        drawEllipse(96, 138, 43, 25, 0, midPurple);
+
+        // Lighter dome & bulbous cheek lobes
+        drawEllipse(94, 78, 42, 32, -0.05, lightPurple);
+        drawEllipse(60, 64, 18, 15, -0.3, lightPurple);
+        drawEllipse(132, 66, 16, 14, 0.3, lightPurple);
+        drawEllipse(96, 144, 34, 16, 0, bellyPurple);
+
+        // Specular highlights on crown of mantle
+        drawEllipse(80, 56, 22, 11, -0.25, hiPurple);
+        drawEllipse(74, 52, 10, 5, -0.25, specPurple);
+        drawCircle(116, 56, 5, hiPurple);
+        drawCircle(49, 64, 7, hiPurple);
+        drawCircle(140, 67, 5, hiPurple);
+
+        // Subtle organic spots/warts on dome (classic FF6 octopus charm)
+        drawCircle(48, 86, 5, darkPurple);
+        drawCircle(47, 85, 3, lightPurple);
+        drawCircle(144, 88, 6, darkPurple);
+        drawCircle(143, 87, 3, lightPurple);
+        drawCircle(66, 48, 4, darkPurple);
+        drawCircle(126, 49, 4, darkPurple);
+
+        // --- Mantle Collar Skirt / Lower Brass Rim (Wild Arms 2) ---
+        drawPoly([
+          [42, 146], [150, 146], [158, 160], [140, 166], [96, 170], [52, 166], [34, 160]
+        ], outline);
+        drawPoly([
+          [46, 149], [146, 149], [153, 159], [138, 163], [96, 166], [54, 163], [39, 159]
+        ], brassDark);
+        drawPoly([
+          [49, 151], [143, 151], [149, 157], [136, 160], [96, 163], [56, 160], [43, 157]
+        ], brassMid);
+        g.fillStyle = brassLight;
+        g.fillRect(56, 152, 80, 2);
+
+        // Glowing cyan runes along brass collar
+        const collarRunes = [58, 76, 96, 116, 134];
+        collarRunes.forEach((rx) => {
+          drawCircle(rx, 158, 4, outline);
+          drawCircle(rx, 158, 3, isTired ? runeDeep : runeGlow);
+          if (!isTired) drawCircle(rx, 157, 1.5, runeCore);
+        });
+
+        // --- Ornamental Brass Side Cheek Plates with Cyan Runes ---
+        // Left plate
+        drawPoly([[32, 96], [48, 92], [52, 126], [38, 132], [28, 116]], outline);
+        drawPoly([[35, 99], [46, 96], [49, 124], [39, 128], [32, 115]], brassDark);
+        drawPoly([[37, 101], [44, 99], [47, 121], [40, 125], [35, 114]], brassMid);
+        g.fillStyle = brassLight;
+        g.fillRect(37, 102, 4, 12);
+        g.fillStyle = isTired ? runeDeep : runeGlow;
+        g.fillRect(39, 106, 4, 11);
+        if (!isTired) {
+          g.fillStyle = runeCore;
+          g.fillRect(40, 108, 2, 6);
+        }
+
+        // Right plate
+        drawPoly([[160, 96], [144, 92], [140, 126], [154, 132], [164, 116]], outline);
+        drawPoly([[157, 99], [146, 96], [143, 124], [153, 128], [160, 115]], brassDark);
+        drawPoly([[155, 101], [148, 99], [145, 121], [152, 125], [157, 114]], brassMid);
+        g.fillStyle = brassLight;
+        g.fillRect(151, 102, 4, 12);
+        g.fillStyle = isTired ? runeDeep : runeGlow;
+        g.fillRect(149, 106, 4, 11);
+        if (!isTired) {
+          g.fillStyle = runeCore;
+          g.fillRect(150, 108, 2, 6);
+        }
+
+        // --- Brass Crown with Runic Gem (Wild Arms 2) ---
+        g.save();
+        if (isTired) {
+          g.translate(96, 42);
+          g.rotate(-0.12);
+          g.translate(-96, -42);
+        }
+        // Outer silhouette
+        drawPoly([
+          [54, 48], [46, 22], [68, 34], [96, 8], [124, 34], [146, 22], [138, 48], [120, 56], [72, 56]
+        ], outline);
+        // Dark brass body
+        drawPoly([
+          [58, 46], [51, 26], [70, 38], [96, 14], [122, 38], [141, 26], [134, 46], [118, 52], [74, 52]
+        ], brassDark);
+        // Mid brass sheen
+        drawPoly([
+          [61, 44], [55, 29], [72, 40], [96, 19], [120, 40], [137, 29], [131, 44], [117, 49], [75, 49]
+        ], brassMid);
+        // Gold rim highlight
+        drawPoly([[74, 41], [96, 20], [118, 41], [114, 44], [96, 26], [78, 44]], brassLight);
+        // Crown side rivets
+        drawCircle(63, 45, 2.5, brassLight);
+        drawCircle(129, 45, 2.5, brassLight);
+        drawCircle(55, 28, 3, brassLight);
+        drawCircle(137, 28, 3, brassLight);
+        // Central forehead rune diamond
+        drawPoly([[96, 25], [107, 40], [96, 55], [85, 40]], outline);
+        drawPoly([[96, 29], [103, 40], [96, 51], [89, 40]], isTired ? runeDeep : runeGlow);
+        drawPoly([[96, 33], [100, 40], [96, 47], [92, 40]], isTired ? '#38bdf8' : runeCore);
+        g.restore();
+
+        // --- Facial Expression ---
+        if (!isTired) {
+          // Mischievous / menacing glowing yellow eyes
+          // Eye sockets
+          drawEllipse(74, 102, 18, 16, 0.14, outline);
+          drawEllipse(118, 102, 18, 16, -0.14, outline);
+
+          // Yellow sclera
+          drawEllipse(74, 103, 14, 12, 0.14, '#facc15');
+          drawEllipse(118, 103, 14, 12, -0.14, '#facc15');
+          drawEllipse(74, 100, 12, 8, 0.14, '#fef08a');
+          drawEllipse(118, 100, 12, 8, -0.14, '#fef08a');
+
+          // Menacing slit pupils
+          drawEllipse(77, 104, 5, 9, 0.08, '#1b0726');
+          drawEllipse(115, 104, 5, 9, -0.08, '#1b0726');
+
+          // Eye glints
+          drawCircle(72, 99, 3, '#ffffff');
+          drawCircle(112, 99, 3, '#ffffff');
+
+          // Heavy angled mischievous brows
+          drawPoly([[50, 84], [91, 96], [89, 103], [48, 92]], outline);
+          drawPoly([[52, 86], [88, 97], [87, 100], [51, 90]], darkPurple);
+          drawPoly([[142, 84], [101, 96], [103, 103], [144, 92]], outline);
+          drawPoly([[140, 86], [104, 97], [105, 100], [141, 90]], darkPurple);
+
+          // Smirking wide mouth / beak with roguish grin
+          drawPoly([
+            [68, 126], [96, 134], [126, 122], [120, 140], [96, 146], [74, 140]
+          ], outline);
+          drawPoly([
+            [73, 129], [96, 136], [121, 126], [117, 137], [96, 142], [77, 137]
+          ], '#2b0736');
+          // Cheeky fangs / teeth highlights
+          drawPoly([[78, 131], [86, 133], [83, 139]], '#f8fafc');
+          drawPoly([[107, 132], [116, 129], [112, 138]], '#f8fafc');
+        } else {
+          // Vulnerable / Tired phase: dizzy spiral eyes & panting mouth!
+          drawCircle(74, 103, 18, outline);
+          drawCircle(118, 103, 18, outline);
+          drawCircle(74, 103, 14.5, '#fef3c7');
+          drawCircle(118, 103, 14.5, '#fef3c7');
+
+          // Crisp spiral swirls inside both eyes
+          const drawSpiral = (cx, cy, phase) => {
+            g.strokeStyle = '#1b0726';
+            g.lineWidth = 2.8;
+            g.lineCap = 'round';
+            g.beginPath();
+            for (let a = 0; a < Math.PI * 5.2; a += 0.25) {
+              const r = (a / (Math.PI * 5.2)) * 12;
+              const px = cx + Math.cos(a + phase) * r;
+              const py = cy + Math.sin(a + phase) * r;
+              if (a === 0) g.moveTo(px, py);
+              else g.lineTo(px, py);
+            }
+            g.stroke();
+          };
+          drawSpiral(74, 103, 0.2);
+          drawSpiral(118, 103, 2.4);
+
+          // Droopy tired eyelids
+          drawPoly([[54, 92], [88, 86], [88, 92], [54, 98]], darkPurple);
+          drawPoly([[138, 92], [104, 86], [104, 92], [138, 98]], darkPurple);
+
+          // Sweat drops on sides of head
+          const drawDrop = (dx, dy, s) => {
+            drawPoly([[dx, dy - 10 * s], [dx + 6 * s, dy + 2 * s], [dx, dy + 8 * s], [dx - 6 * s, dy + 2 * s]], outline);
+            drawPoly([[dx, dy - 7 * s], [dx + 4 * s, dy + 2 * s], [dx, dy + 5 * s], [dx - 4 * s, dy + 2 * s]], '#38bdf8');
+            drawCircle(dx - 1.5 * s, dy + 1 * s, 1.5 * s, '#e0f2fe');
+          };
+          drawDrop(44, 62, 1.0);
+          drawDrop(150, 74, 0.85);
+
+          // Open panting mouth + drooping tongue
+          drawEllipse(96, 134, 18, 12, 0, outline);
+          drawEllipse(96, 134, 14, 9, 0, '#2b0736');
+          drawEllipse(96, 139, 9, 5, 0, '#f43f5e');
+          drawEllipse(96, 138, 6, 2.5, 0, '#fda4af');
+        }
+      }, false);
+    }
+
+    function makeOctopusTentacleSprite() {
+      return makeTexRect(64, 128, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const outline = '#160824';
+        const darkPurple = '#38125c';
+        const midPurple = '#6d28a8';
+        const lightPurple = '#9d4edd';
+        const innerPurple = '#d8b4fe';
+        const suckerFill = '#f5d0fe';
+        const suckerRing = '#581c87';
+        const tipGold = '#fbbf24';
+        const tipGoldHi = '#fef08a';
+        const tipCyan = '#22f7e0';
+        const tipCore = '#ecfeff';
+
+        const drawCircle = (cx, cy, r, fill) => {
+          g.fillStyle = fill;
+          g.beginPath();
+          g.arc(cx, cy, r, 0, Math.PI * 2);
+          g.fill();
+        };
+
+        // Helper to stroke curved tentacle spine
+        const drawSpine = (widthBase, widthTip, color, shiftX = 0) => {
+          const steps = 32;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const y = 122 - t * 102;
+            const x = 32 + Math.sin(t * Math.PI * 1.45 - 0.3) * 12 + shiftX;
+            const r = widthBase + (widthTip - widthBase) * Math.pow(t, 0.85);
+            drawCircle(x, y, r, color);
+          }
+        };
+
+        // Subtle luminous halo at tip (targetable weak-point cue)
+        drawCircle(24, 21, 18, 'rgba(34, 247, 224, 0.28)');
+        drawCircle(24, 21, 13, 'rgba(250, 204, 21, 0.34)');
+
+        // Tentacle outline & main purple body
+        drawSpine(20, 9.5, outline, 0);
+        drawSpine(16.5, 6.8, darkPurple, 0);
+        drawSpine(13.5, 5.5, midPurple, -1);
+        drawSpine(9.0, 3.8, lightPurple, -3);
+
+        // Lighter inner ridge facing suckers
+        const innerSteps = 22;
+        for (let i = 0; i <= innerSteps; i++) {
+          const t = i / innerSteps;
+          const y = 118 - t * 88;
+          const x = 32 + Math.sin(t * Math.PI * 1.45 - 0.3) * 12 + 4.5 * (1 - t * 0.45);
+          const r = 6.2 - t * 3.0;
+          drawCircle(x, y, r, innerPurple);
+        }
+
+        // Cream/lilac suckers along inner edge
+        const suckers = [0.10, 0.24, 0.38, 0.52, 0.65, 0.77];
+        suckers.forEach((t) => {
+          const y = 122 - t * 102;
+          const sx = 32 + Math.sin(t * Math.PI * 1.45 - 0.3) * 12 + 7.5 * (1 - t * 0.38);
+          const r = 5.4 - t * 2.2;
+          drawCircle(sx, y, r + 1.4, outline);
+          drawCircle(sx, y, r, suckerFill);
+          drawCircle(sx + 0.6, y + 0.4, r * 0.52, suckerRing);
+          drawCircle(sx - 0.7, y - 0.7, r * 0.24, '#ffffff');
+        });
+
+        // Brass band collar near tip (Wild Arms 2 relic ornament)
+        const collarT = 0.80;
+        const cy = 122 - collarT * 102;
+        const cx = 32 + Math.sin(collarT * Math.PI * 1.45 - 0.3) * 12;
+        g.save();
+        g.translate(cx, cy);
+        g.rotate(0.28);
+        g.fillStyle = outline;
+        g.fillRect(-10, -4, 20, 8);
+        g.fillStyle = '#c98f3a';
+        g.fillRect(-8, -2.5, 16, 5);
+        g.fillStyle = tipGoldHi;
+        g.fillRect(-6, -2, 12, 2);
+        g.restore();
+
+        // Highlighted luminous golden/cyan tip
+        const tx = 32 + Math.sin(1.0 * Math.PI * 1.45 - 0.3) * 12;
+        const ty = 20;
+        drawCircle(tx, ty, 10.5, outline);
+        drawCircle(tx, ty, 8.2, tipGold);
+        drawCircle(tx, ty, 6.2, tipGoldHi);
+        drawCircle(tx, ty, 4.4, tipCyan);
+        drawCircle(tx - 1, ty - 1, 2.2, tipCore);
+      }, false);
+    }
+
+    function makeInkBoltSprite() {
+      return makeTexRect(48, 48, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const drawCircle = (cx, cy, r, fill) => {
+          g.fillStyle = fill;
+          g.beginPath();
+          g.arc(cx, cy, r, 0, Math.PI * 2);
+          g.fill();
+        };
+
+        // Soft outer violet aura
+        drawCircle(24, 24, 22, 'rgba(139, 92, 246, 0.25)');
+        drawCircle(24, 24, 18, 'rgba(88, 28, 135, 0.45)');
+
+        // Ink droplets flying off perimeter
+        drawCircle(9, 14, 3.2, '#1a072d');
+        drawCircle(39, 12, 2.6, '#2e1065');
+        drawCircle(40, 34, 3.0, '#1a072d');
+        drawCircle(11, 36, 2.4, '#2e1065');
+
+        // Crisp dark outline & core ink sphere
+        drawCircle(24, 24, 15.5, '#090310');
+        drawCircle(24, 24, 13.5, '#190829');
+        drawCircle(23, 23, 10.5, '#2b0b47');
+
+        // Violet inner rim & specular highlight
+        drawCircle(20, 19, 6.8, '#581c87');
+        drawCircle(19, 18, 4.2, '#a855f7');
+        drawCircle(17.5, 16.5, 2.2, '#e9d5ff');
+        drawCircle(16.5, 15.5, 1.0, '#ffffff');
+        // Secondary bottom-right bounce glint
+        drawCircle(31, 30, 2.0, 'rgba(192, 132, 252, 0.65)');
+      }, false);
+    }
+
+    function makeTrophyKrakenSprite(withUrl = false) {
+      return makeTexRect(96, 64, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        const outline = '#160824';
+        const brassDark = '#5c3415';
+        const brassMid = '#c98f3a';
+        const brassLight = '#f2cf7e';
+        const goldBright = '#fde047';
+        const purpleDark = '#3b0764';
+        const purpleMid = '#7e22ce';
+        const purpleLight = '#c084fc';
+        const runeGlow = '#22f7e0';
+        const runeCore = '#ecfeff';
+
+        const drawCircle = (cx, cy, r, fill) => {
+          g.fillStyle = fill;
+          g.beginPath();
+          g.arc(cx, cy, r, 0, Math.PI * 2);
+          g.fill();
+        };
+        const drawEllipse = (cx, cy, rx, ry, rot, fill) => {
+          g.fillStyle = fill;
+          g.beginPath();
+          g.ellipse(cx, cy, rx, ry, rot || 0, 0, Math.PI * 2);
+          g.fill();
+        };
+        const drawPoly = (pts, fill) => {
+          g.fillStyle = fill;
+          g.beginPath();
+          g.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+          g.closePath();
+          g.fill();
+        };
+
+        // --- Ornate wooden/brass backing plaque ---
+        drawPoly([
+          [8, 8], [88, 8], [92, 14], [92, 50], [86, 56], [10, 56], [4, 50], [4, 14]
+        ], outline);
+        drawPoly([
+          [10, 10], [86, 10], [89, 15], [89, 49], [84, 53], [12, 53], [7, 49], [7, 15]
+        ], '#3b2110');
+        drawPoly([
+          [12, 12], [84, 12], [86, 16], [86, 47], [82, 50], [14, 50], [10, 47], [10, 16]
+        ], '#1e1b4b');
+
+        // Brass frame trim & corner rivets
+        g.strokeStyle = brassMid;
+        g.lineWidth = 2;
+        g.strokeRect(12, 12, 72, 38);
+        [[14, 14], [82, 14], [14, 48], [82, 48]].forEach(([rx, ry]) => {
+          drawCircle(rx, ry, 2, brassLight);
+        });
+
+        // --- Curled golden-purple trophy tentacles flanking center ---
+        const drawCurl = (dir) => {
+          const steps = 16;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const x = 48 + dir * (12 + t * 20 + Math.sin(t * Math.PI * 1.4) * 4);
+            const y = 41 - t * 14 + Math.cos(t * Math.PI * 1.6) * 6;
+            const r = 6.2 - t * 2.8;
+            drawCircle(x, y, r + 1.2, outline);
+            drawCircle(x, y, r, t > 0.68 ? goldBright : purpleMid);
+            drawCircle(x, y - 0.8, r * 0.55, t > 0.68 ? '#fef9c3' : purpleLight);
+          }
+          // Glowing sucker tips
+          const ex = 48 + dir * 32;
+          const ey = 28;
+          drawCircle(ex, ey, 3.2, goldBright);
+          drawCircle(ex, ey, 1.8, runeGlow);
+        };
+        drawCurl(-1);
+        drawCurl(1);
+
+        // --- Central gilded-purple octopus crest ---
+        drawEllipse(48, 30, 15, 14, 0, outline);
+        drawEllipse(48, 30, 13, 12, 0, purpleDark);
+        drawEllipse(48, 29, 11, 10, 0, purpleMid);
+        drawEllipse(45, 25, 6, 4.5, -0.3, purpleLight);
+
+        // Mini brass crown atop crest
+        drawPoly([[38, 21], [36, 13], [43, 17], [48, 9], [53, 17], [60, 13], [58, 21]], outline);
+        drawPoly([[39, 20], [38, 15], [44, 18], [48, 11], [52, 18], [58, 15], [57, 20]], brassMid);
+        drawPoly([[41, 19], [48, 13], [55, 19]], goldBright);
+        drawCircle(48, 17, 2.2, runeGlow);
+        drawCircle(48, 17, 1.0, runeCore);
+
+        // Fierce golden trophy eyes
+        drawEllipse(43, 31, 3.5, 2.8, 0.2, outline);
+        drawEllipse(53, 31, 3.5, 2.8, -0.2, outline);
+        drawEllipse(43, 31, 2.3, 1.8, 0.2, goldBright);
+        drawEllipse(53, 31, 2.3, 1.8, -0.2, goldBright);
+
+        // Brass trophy nameplate at bottom
+        g.fillStyle = outline;
+        g.fillRect(30, 44, 36, 8);
+        g.fillStyle = brassDark;
+        g.fillRect(31, 45, 34, 6);
+        g.fillStyle = brassMid;
+        g.fillRect(32, 46, 32, 4);
+        g.fillStyle = brassLight;
+        g.fillRect(34, 46, 28, 1.5);
+      }, false, withUrl);
+    }
+
     const wolf0 = makeWolfSprite(0);
     const wolf1 = makeWolfSprite(1);
     const rabbit0 = makeRabbitSprite(0);
@@ -2910,6 +3415,13 @@ window.WildApp = window.WildApp || {};
     const hawk0 = makeHawkSprite(0);
     const hawk1 = makeHawkSprite(1);
     const flyingGolem = makeFlyingGolemSprite();
+    const octopusBody = makeOctopusBodySprite(false);
+    const octopusBodyTired = makeOctopusBodySprite(true);
+    const octopusTentacle = makeOctopusTentacleSprite();
+    const inkBolt = makeInkBoltSprite();
+    const trophyKrakenAsset = makeTrophyKrakenSprite(true);
+    const trophyKraken = trophyKrakenAsset.tex;
+    const trophyKrakenUrl = trophyKrakenAsset.url;
 
     const rods = {
       bamboo: makeRodAssets('bamboo'),
@@ -3000,6 +3512,7 @@ window.WildApp = window.WildApp || {};
       caughtLegendary: makeBrightFishTex('legendary'),
       bird,
       wolf0, wolf1, rabbit0, rabbit1, hawk0, hawk1, flyingGolem,
+      octopusBody, octopusBodyTired, octopusTentacle, inkBolt, trophyKraken, trophyKrakenUrl,
       tent, tentDark, stone,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),

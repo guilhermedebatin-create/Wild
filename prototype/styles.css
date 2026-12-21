@@ -3347,6 +3347,247 @@ button {
   background: rgba(45, 64, 130, 0.92);
 }
 
+/* ===== BLOCO 5: BOSS HUD — ORÁCULO DA FENDA (ARENA 1.2) ===== */
+#bossHud,
+.boss-hud {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: min(440px, 78%);
+  padding: 7px 12px 8px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(24, 34, 86, 0.94) 0%, rgba(16, 12, 42, 0.96) 100%);
+  border: 2px solid var(--brass);
+  box-shadow:
+    inset 0 0 0 1px rgba(242, 207, 126, 0.36),
+    0 0 0 1px var(--brass-dark),
+    0 6px 18px rgba(0, 0, 0, 0.68),
+    0 0 18px rgba(139, 92, 246, 0.24);
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+
+#bossHud.hidden,
+.boss-hud.hidden {
+  display: none !important;
+}
+
+.boss-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.boss-name {
+  font-family: var(--font-western);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fde6a6;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(168, 85, 247, 0.45);
+  white-space: nowrap;
+}
+
+.boss-phase-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: rgba(59, 7, 100, 0.88);
+  border: 1px solid #c084fc;
+  color: #f3e8ff;
+  box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.28);
+}
+
+.boss-phase-badge.is-tired {
+  background: rgba(14, 116, 144, 0.9);
+  border-color: #22f7e0;
+  color: #ecfeff;
+  animation: bossBadgePulse 0.9s ease-in-out infinite alternate;
+}
+
+.boss-phase-badge.is-reel {
+  background: rgba(146, 64, 14, 0.92);
+  border-color: #fde047;
+  color: #fef9c3;
+  animation: bossBadgePulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes bossBadgePulse {
+  from { filter: brightness(1); box-shadow: 0 0 4px rgba(250, 204, 21, 0.25); }
+  to { filter: brightness(1.22); box-shadow: 0 0 12px rgba(34, 247, 224, 0.55); }
+}
+
+.boss-hud-meters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.boss-tentacles-row,
+.boss-hp-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.boss-hud-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #b9c4de;
+  margin-right: 2px;
+}
+
+/* 8 ícones/bolinhas de tentáculos */
+.boss-tentacle-pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e9d5ff 0%, #9333ea 55%, #3b0764 100%);
+  border: 1.5px solid #f2cf7e;
+  box-shadow: 0 0 6px rgba(168, 85, 247, 0.65);
+  transition: transform 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+}
+
+.boss-tentacle-pip.is-cut {
+  background: #1e1633;
+  border-color: rgba(148, 163, 184, 0.4);
+  box-shadow: none;
+  opacity: 0.38;
+  transform: scale(0.76);
+  filter: grayscale(1);
+}
+
+/* 3 corações/vidas do jogador na arena */
+.boss-hp-pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 12px;
+  position: relative;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 65%, #881337 100%);
+  border: 1.5px solid #fde6a6;
+  box-shadow: 0 0 7px rgba(244, 63, 94, 0.65);
+  transition: transform 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+}
+
+.boss-hp-pip::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 241, 242, 0.72);
+  transform: translate(-1.5px, -1.5px);
+}
+
+.boss-hp-pip.is-lost {
+  background: #171226;
+  border-color: rgba(148, 163, 184, 0.35);
+  box-shadow: none;
+  opacity: 0.32;
+  transform: scale(0.8);
+  filter: grayscale(1);
+}
+
+.boss-hp-pip.is-lost::before {
+  display: none;
+}
+
+/* Barra compacta de progresso/tensão ao puxar um tentáculo */
+.boss-reel-bar {
+  position: relative;
+  width: 100%;
+  height: 9px;
+  margin-top: 1px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #070b1e;
+  border: 1.5px solid rgba(242, 207, 126, 0.78);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.boss-reel-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #9333ea 0%, #22f7e0 55%, #fde047 100%);
+  box-shadow: 0 0 10px rgba(34, 247, 224, 0.6);
+  transition: width 0.08s linear;
+}
+
+/* Manchas translúcidas roxas-escuras nas bordas da tela ao sofrer hit de tinta */
+#bossInkSplash,
+.boss-ink-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 17;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease-out;
+  background:
+    radial-gradient(ellipse 32% 28% at 6% 12%, rgba(28, 7, 48, 0.88) 0%, rgba(59, 7, 100, 0.52) 52%, transparent 80%),
+    radial-gradient(ellipse 28% 26% at 94% 16%, rgba(24, 5, 42, 0.86) 0%, rgba(76, 29, 149, 0.48) 50%, transparent 78%),
+    radial-gradient(ellipse 34% 26% at 10% 90%, rgba(22, 6, 38, 0.88) 0%, rgba(59, 7, 100, 0.5) 54%, transparent 82%),
+    radial-gradient(ellipse 30% 24% at 90% 88%, rgba(28, 7, 48, 0.84) 0%, rgba(88, 28, 135, 0.46) 50%, transparent 80%),
+    radial-gradient(circle at 2% 48%, rgba(30, 8, 52, 0.62) 0%, transparent 24%),
+    radial-gradient(circle at 98% 54%, rgba(30, 8, 52, 0.62) 0%, transparent 24%);
+  -webkit-mask-image: radial-gradient(ellipse 56% 52% at 50% 50%, transparent 56%, rgba(0, 0, 0, 0.92) 96%);
+  mask-image: radial-gradient(ellipse 56% 52% at 50% 50%, transparent 56%, rgba(0, 0, 0, 0.92) 96%);
+}
+
+#bossInkSplash.is-active,
+.boss-ink-splash.is-active {
+  opacity: 1;
+  transition: opacity 0.06s ease-in;
+}
+
+@media (max-width: 720px) {
+  #bossHud,
+  .boss-hud {
+    width: min(360px, 92%);
+    padding: 5px 8px 6px;
+    gap: 4px;
+  }
+
+  .boss-name {
+    font-size: 11px;
+  }
+
+  .boss-phase-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+
+  .boss-tentacle-pip {
+    width: 9px;
+    height: 9px;
+  }
+
+  .boss-hp-pip {
+    width: 11px;
+    height: 10px;
+  }
+}
+
 
 
 

@@ -448,6 +448,17 @@ window.WildApp = window.WildApp || {};
         ruins_abyss: { minX: -15.2, maxX: -3.8, minZ: -14.5, maxZ: -2.8 },
         deep_west: { minX: -22.2, maxX: -13.2, minZ: -14.5, maxZ: 5.0 }
       }
+    },
+    octopus_arena: {
+      id: 'octopus_arena',
+      areaCode: '1.2',
+      name: 'Área 1.2 • Fenda do Oráculo',
+      shortName: '1.2 Fenda do Polvo',
+      waterBounds: { minX: -16.0, maxX: 16.0, minZ: -16.0, maxZ: 16.0 },
+      clampBounds: { minX: -14.0, maxX: 14.0, minZ: -14.0, maxZ: 14.0 },
+      boatBounds: { minX: -7.5, maxX: 7.5, minZ: 4.5, maxZ: 8.5 },
+      normalZone: { minX: -10.0, maxX: 10.0, minZ: -10.0, maxZ: 4.0 },
+      legendZones: {}
     }
   };
 

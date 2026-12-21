@@ -244,6 +244,14 @@ window.WildApp = window.WildApp || {};
     houseFrameFishId: null,
     inHouse: false,
     chimneySmokeTimer: 0,
+    boss: {
+      active: false, phase: 'ATTACKING', hp: 3, maxHp: 3,
+      boatX: 0, boatZ: 6.4,
+      tentacles: [], inkBolts: [],
+      shotTimer: 1.4, shotsLeft: 4, tiredTimer: 0,
+      hookedIdx: -1, reelProgress: 0,
+      inkSplashTimer: 0, hitFlash: 0, victoryTimer: 0, defeatTimer: 0
+    },
     savedCam: null,
     camRestoreTimer: 0
   };
@@ -1542,6 +1550,11 @@ window.WildApp = window.WildApp || {};
 
   function pressAction() {
     initGameAudio();
+    if (isOctopusArena()) {
+      if (game.boss.phase === 'TIRED') tryHookBossTentacle();
+      else if (game.boss.phase === 'REELING_TENTACLE') game.reeling = true;
+      return;
+    }
     if (!game.rodEquipped) {
       const near = getActiveInteract();
       if (near) triggerInteraction(near);
@@ -2511,6 +2524,270 @@ window.WildApp = window.WildApp || {};
     }
   }
 
+  function isOctopusArena() {
+    return game.biome === 'octopus_arena' || Boolean(game.boss && game.boss.active);
+  }
+
+  function buildBossTentacles() {
+    const xs = [-5.6, -4.1, -2.5, -1.0, 1.0, 2.5, 4.1, 5.6];
+    return xs.map((bx, i) => ({
+      id: i, cut: false,
+      baseX: bx, x: bx, y: 1.2, z: -2.2 + Math.abs(bx) * 0.22,
+      telegraph: 0, movePhase: i * 0.9
+    }));
+  }
+
+  function updateBossHUD() {
+    const hud = document.getElementById('bossHud');
+    if (!hud) return;
+    if (!isOctopusArena()) { hud.classList.add('hidden'); return; }
+    hud.classList.remove('hidden');
+    const b = game.boss;
+    const badge = document.getElementById('bossPhaseBadge');
+    if (badge) {
+      badge.className = 'boss-phase-badge' + (b.phase === 'TIRED' ? ' is-tired' : (b.phase === 'REELING_TENTACLE' ? ' is-reel' : ''));
+      badge.innerText = b.phase === 'TIRED'
+        ? 'CANSADO — ARREMESSE [ESPAÇO]!'
+        : (b.phase === 'REELING_TENTACLE'
+          ? 'PUXE O TENTÁCULO [ESPAÇO]!'
+          : (b.phase === 'VICTORY'
+            ? 'VITÓRIA!'
+            : (b.phase === 'DEFEAT' ? 'DERROTADO!' : 'DESVIE DA TINTA [A/D]')));
+    }
+    const hpRow = document.getElementById('bossHpRow');
+    if (hpRow) {
+      hpRow.innerHTML = Array.from({ length: b.maxHp }, (_, i) =>
+        `<span class="boss-hp-pip ${i >= b.hp ? 'is-lost' : ''}" title="Vida"></span>`
+      ).join('');
+    }
+    const tRow = document.getElementById('bossTentaclesRow');
+    if (tRow) {
+      tRow.innerHTML = b.tentacles.map(tn =>
+        `<span class="boss-tentacle-pip ${tn.cut ? 'is-cut' : ''}"></span>`
+      ).join('');
+    }
+    const reelWrap = document.getElementById('bossReelWrap');
+    const reelFill = document.getElementById('bossReelFill');
+    if (reelWrap && reelFill) {
+      const showR = b.phase === 'REELING_TENTACLE';
+      reelWrap.classList.toggle('hidden', !showR);
+      reelFill.style.width = `${Math.max(0, Math.min(100, b.reelProgress))}%`;
+    }
+    const splash = document.getElementById('bossInkSplash');
+    if (splash) splash.classList.toggle('is-active', b.inkSplashTimer > 0);
+  }
+
+  function enterOctopusArena() {
+    if (isModalOpen()) closeModal();
+    if (game.inHouse) exitPlayerHouse();
+    game.biome = 'octopus_arena';
+    game.state = 'IDLE';
+    game.reeling = false;
+    game.rodEquipped = true;
+    game.canyonBoatMode = true;
+    const b = game.boss;
+    b.active = true;
+    b.phase = 'ATTACKING';
+    b.hp = 3;
+    b.maxHp = 3;
+    b.boatX = 0;
+    b.boatZ = 6.4;
+    b.tentacles = buildBossTentacles();
+    b.inkBolts = [];
+    b.shotsLeft = 3;
+    b.shotTimer = 1.25;
+    b.tiredTimer = 0;
+    b.hookedIdx = -1;
+    b.reelProgress = 0;
+    b.inkSplashTimer = 0;
+    b.hitFlash = 0;
+    b.victoryTimer = 0;
+    b.defeatTimer = 0;
+    game.boat.x = 0; game.boat.z = 6.4; game.boat.yaw = 0;
+    game.player.x = 0; game.player.y = 0.24; game.player.z = 6.4;
+    camTarget = [0, 1.8, 0.2];
+    camYaw = 0;
+    camPitch = 0.34;
+    camDist = 14.5;
+    Audio.setBattleMusic(false);
+    if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(true, false);
+    showBanner('🐙 ORÁCULO DA FENDA! Desvie da tinta com [A/D] até ele se cansar!', 3.2);
+    updateBossHUD();
+    updateHUD();
+  }
+
+  function exitOctopusArena(victory = false) {
+    const b = game.boss;
+    b.active = false;
+    b.inkBolts = [];
+    b.inkSplashTimer = 0;
+    b.hookedIdx = -1;
+    if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(false);
+    document.getElementById('bossHud')?.classList.add('hidden');
+    document.getElementById('bossInkSplash')?.classList.remove('is-active');
+    travelToBiome('canyon', true);
+    if (victory) {
+      showBanner('🏆 ORÁCULO DERROTADO! +800G • +450 XP • Troféu Único ganho & rota do Mundo 2 liberada!', 4.2);
+    } else {
+      showBanner('💦 Atingido 3× pela tinta! Você retornou à Área 1.0 (Cânion de Filgaia).', 3.2);
+    }
+    updateHUD();
+  }
+
+  function tryHookBossTentacle() {
+    const b = game.boss;
+    if (!isOctopusArena() || b.phase !== 'TIRED') return false;
+    const alive = b.tentacles.filter(tn => !tn.cut);
+    if (!alive.length) return false;
+    // Choose closest live tentacle horizontally to player's boat X
+    alive.sort((a, c) => Math.abs(a.x - b.boatX) - Math.abs(c.x - b.boatX));
+    const target = alive[0];
+    b.hookedIdx = target.id;
+    b.phase = 'REELING_TENTACLE';
+    b.reelProgress = 22;
+    game.lure.x = target.x; game.lure.y = target.y; game.lure.z = target.z;
+    if (Audio.playHookSet) Audio.playHookSet();
+    else Audio.playSplash(true);
+    spawnSplashBurst(target.x, 0.2, target.z, 10, [1.0, 0.90, 0.35], 2.4, 'star');
+    updateBossHUD();
+    return true;
+  }
+
+  function updateOctopusBoss(dt, t) {
+    if (!isOctopusArena()) return;
+    const b = game.boss;
+    b.inkSplashTimer = Math.max(0, b.inkSplashTimer - dt);
+    b.hitFlash = Math.max(0, b.hitFlash - dt);
+
+    // Smooth lateral dodge movement for player boat (A/D or Left/Right)
+    let moveDir = 0;
+    if (keys['KeyA'] || keys['ArrowLeft']) moveDir -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) moveDir += 1;
+    if (b.phase !== 'VICTORY' && b.phase !== 'DEFEAT') {
+      b.boatX = Math.max(-6.4, Math.min(6.4, b.boatX + moveDir * 7.2 * dt));
+      game.boat.x = b.boatX; game.boat.z = b.boatZ;
+      game.player.x = b.boatX; game.player.z = b.boatZ; game.player.y = 0.24;
+    }
+
+    const alive = b.tentacles.filter(tn => !tn.cut);
+    const lastTwoMoving = alive.length <= 2;
+
+    // Animate tentacles (last 2 weave dynamically!)
+    b.tentacles.forEach(tn => {
+      if (tn.cut) return;
+      tn.telegraph = Math.max(0, tn.telegraph - dt);
+      tn.movePhase += dt * (lastTwoMoving ? 2.8 : 1.3);
+      const swayAmp = lastTwoMoving ? 2.2 : 0.45;
+      tn.x = Math.max(-6.6, Math.min(6.6, tn.baseX + Math.sin(tn.movePhase) * swayAmp));
+      tn.y = 1.35 + Math.sin(tn.movePhase * 1.4) * 0.25;
+    });
+
+    if (b.phase === 'ATTACKING') {
+      b.shotTimer -= dt;
+      if (b.shotTimer <= 0 && alive.length > 0) {
+        const shooter = alive[Math.floor(Math.random() * alive.length)];
+        shooter.telegraph = 0.65;
+        const speed = 7.4 + (8 - alive.length) * 0.45;
+        const dx = b.boatX - shooter.x;
+        const dz = b.boatZ - shooter.z;
+        const len = Math.hypot(dx, dz) || 1;
+        b.inkBolts.push({
+          x: shooter.x, y: 1.25, z: shooter.z + 0.35,
+          vx: (dx / len) * speed, vz: (dz / len) * speed,
+          life: 3.5
+        });
+        if (Audio.playInkLaunch) Audio.playInkLaunch();
+        b.shotsLeft -= 1;
+        if (b.shotsLeft <= 0) {
+          b.phase = 'TIRED';
+          b.tiredTimer = 7.5;
+          if (Audio.playBossTired) Audio.playBossTired();
+          if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(true, true);
+          showBanner('😮‍💨 O Polvo cansou! Aproxime-se e pressione [ESPAÇO] para fisgar um tentáculo!', 2.6);
+        } else {
+          b.shotTimer = Math.max(0.75, 1.35 - (8 - alive.length) * 0.06);
+        }
+      }
+    } else if (b.phase === 'TIRED') {
+      b.tiredTimer -= dt;
+      if (b.tiredTimer <= 0) {
+        b.phase = 'ATTACKING';
+        b.shotsLeft = Math.min(5, 3 + Math.floor((8 - alive.length) / 3));
+        b.shotTimer = 0.95;
+        if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(true, false);
+      }
+    } else if (b.phase === 'REELING_TENTACLE') {
+      const tn = b.tentacles.find(x => x.id === b.hookedIdx);
+      if (!tn || tn.cut) { b.phase = 'TIRED'; b.hookedIdx = -1; }
+      else {
+        const pulling = Boolean(keys['Space'] || game.reeling);
+        b.reelProgress += (pulling ? 68 : -16) * dt;
+        game.lure.x = tn.x; game.lure.y = tn.y; game.lure.z = tn.z;
+        if (pulling && Audio.playReelTick) Audio.playReelTick(b.reelProgress / 100, 'aligned');
+        if (b.reelProgress >= 100) {
+          tn.cut = true;
+          b.hookedIdx = -1;
+          b.reelProgress = 0;
+          game.shakeTimer = 0.25; game.shakePower = 0.22;
+          if (Audio.playTentacleCut) Audio.playTentacleCut();
+          spawnSplashBurst(tn.x, 0.35, tn.z, 16, [0.85, 0.45, 1.0], 3.2, 'star');
+          const remain = b.tentacles.filter(x => !x.cut).length;
+          if (remain === 0) {
+            b.phase = 'VICTORY';
+            b.victoryTimer = 2.6;
+            game.octopusBossDefeated = true;
+            game.coins += 800;
+            grantXp(450, 'boss');
+            saveProgress();
+            if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(false);
+            if (Audio.playBossVictory) Audio.playBossVictory();
+            showBanner('🏆 TODOS OS 8 TENTÁCULOS CORTADOS! VITÓRIA ÉPICA!', 3.2);
+          } else {
+            b.phase = 'ATTACKING';
+            b.shotsLeft = Math.min(5, 3 + Math.floor((8 - remain) / 3));
+            b.shotTimer = 1.05;
+            if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(true, false);
+            showBanner(`⚔️ Tentáculo cortado! Restam ${remain}/8.`, 1.6);
+          }
+        } else if (b.reelProgress <= 0) {
+          b.hookedIdx = -1;
+          b.phase = 'TIRED';
+        }
+      }
+    } else if (b.phase === 'VICTORY') {
+      b.victoryTimer -= dt;
+      if (b.victoryTimer <= 0) exitOctopusArena(true);
+    } else if (b.phase === 'DEFEAT') {
+      b.defeatTimer -= dt;
+      if (b.defeatTimer <= 0) exitOctopusArena(false);
+    }
+
+    // Update ink bolts & collision against player boat
+    for (let i = b.inkBolts.length - 1; i >= 0; i--) {
+      const bolt = b.inkBolts[i];
+      bolt.life -= dt;
+      bolt.x += bolt.vx * dt;
+      bolt.z += bolt.vz * dt;
+      if (bolt.z >= b.boatZ - 0.55 && bolt.z <= b.boatZ + 0.85 && Math.abs(bolt.x - b.boatX) < 1.05 && b.phase !== 'DEFEAT' && b.phase !== 'VICTORY') {
+        b.inkBolts.splice(i, 1);
+        b.hp -= 1;
+        b.inkSplashTimer = 1.8;
+        b.hitFlash = 0.35;
+        game.shakeTimer = 0.25; game.shakePower = 0.25;
+        if (Audio.playInkHit) Audio.playInkHit();
+        if (b.hp <= 0) {
+          b.phase = 'DEFEAT';
+          b.defeatTimer = 2.0;
+          b.inkBolts = [];
+        }
+        continue;
+      }
+      if (bolt.life <= 0 || bolt.z > 10.5) b.inkBolts.splice(i, 1);
+    }
+
+    updateBossHUD();
+  }
+
   function spawnWildlife(kind = 'wolf') {
     if (isSanctuary()) return null;
     if (kind === 'wolf') {
@@ -2899,6 +3176,7 @@ window.WildApp = window.WildApp || {};
         updateHotspotSystem(dt);
         updateBirdThief(dt);
         updateWildlife(dt, t);
+        updateOctopusBoss(dt, t);
       }
       game.jumpTimer -= dt;
       if (game.jumpTimer <= 0) {
@@ -4191,6 +4469,13 @@ window.WildApp = window.WildApp || {};
           fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k * 0.85);
           fpPitch += (targetPitch - fpPitch) * (k * 0.85);
         }
+      } else if (isOctopusArena()) {
+        camTarget[0] += (0.0 - camTarget[0]) * k;
+        camTarget[1] += (1.75 - camTarget[1]) * k;
+        camTarget[2] += (0.35 - camTarget[2]) * k;
+        camYaw = lerpAngle(camYaw, 0.0, k);
+        camPitch += (0.34 - camPitch) * k;
+        camDist += (14.6 - camDist) * k;
       } else if (sf.active && !isSanctuary()) {
         camTarget[0] += ((SHIPYARD_POS.x + 0.25) - camTarget[0]) * k;
         camTarget[1] += ((SHIPYARD_POS.y + 0.72) - camTarget[1]) * k;
@@ -4509,7 +4794,18 @@ window.WildApp = window.WildApp || {};
       : [0.85 + 0.20 * lc.nightK, 1.05 + 0.30 * lc.nightK, 1.25 + 0.40 * lc.nightK];
     let mountedTrophies = [];
 
-    if (isSanctuary()) {
+    if (isOctopusArena()) {
+      gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 54.0);
+      drawMesh(meshes.sunkenFloor, tex.ground, id, 1, 0, 0, [0, 0], [0.45, 0.36, 0.62]);
+      drawMesh(meshes.sunkenCliffs, tex.mossRock, id, 1, 0, 0, [0, 0], [0.55, 0.44, 0.72]);
+      drawMesh(meshes.sunkenRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [0.65, 0.55, 0.85]);
+      drawMesh(meshes.sunkenCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [1.1, 0.72, 1.5]);
+      const bossBoatMat = M.mul(M.tr(game.boss.boatX, 0.14 + boatBob, game.boss.boatZ), M.mul(M.ry(0), M.rz(boatRoll)));
+      drawMesh(meshes.boatHull, tex.wood, bossBoatMat);
+      drawMesh(meshes.boatTrim, tex.ancientBronze, bossBoatMat);
+      drawMesh(meshes.boatOars, tex.wood, bossBoatMat);
+      drawMesh(meshes.boatLantern, tex.lantern, bossBoatMat, 1, 0, 0, [0, 0], [1.15, 0.92, 0.52]);
+    } else if (isSanctuary()) {
       gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 36.0 : 52.0);
       drawMesh(meshes.sunkenFloor, tex.ground, id);
       drawMesh(meshes.sunkenCliffs, tex.mossRock, id);
@@ -5205,7 +5501,35 @@ window.WildApp = window.WildApp || {};
       });
     }
 
-    if (!isSanctuary() && game.birdThief.state !== 'IDLE') {
+    if (isOctopusArena()) {
+      const b = game.boss;
+      const bodyTex = (b.phase === 'TIRED' || b.phase === 'REELING_TENTACLE') ? (tex.octopusBodyTired || tex.octopusBody) : tex.octopusBody;
+      if (bodyTex) {
+        const bBob = Math.sin(t * (b.phase === 'TIRED' ? 4.5 : 2.2)) * (b.phase === 'TIRED' ? 0.22 : 0.16);
+        const bYaw = Math.atan2(ex - 0, ez - (-4.2));
+        const bTint = b.phase === 'VICTORY' ? [1.2, 0.9, 1.3] : (b.hitFlash > 0 ? [1.4, 0.8, 0.8] : [1, 1, 1]);
+        drawMesh(meshes.fishCenter, bodyTex, M.mul(M.tr(0, 3.05 + bBob, -4.2), M.mul(M.ry(bYaw), M.sc(8.2, 7.6, 1))), 1, 1, 0, [0, 0], bTint);
+      }
+      if (tex.octopusTentacle) {
+        b.tentacles.forEach(tn => {
+          if (tn.cut) return;
+          const isHooked = b.hookedIdx === tn.id;
+          const isGlow = tn.telegraph > 0 || b.phase === 'TIRED' || isHooked;
+          const tTint = tn.telegraph > 0 ? [1.45, 0.65, 1.45] : (isGlow ? [1.28, 1.18, 0.72] : [1, 1, 1]);
+          const tYaw = Math.atan2(ex - tn.x, ez - tn.z);
+          const tRoll = Math.sin(tn.movePhase * 1.1) * 0.18;
+          drawMesh(meshes.fishCenter, tex.octopusTentacle, M.mul(M.tr(tn.x, tn.y, tn.z), M.mul(M.ry(tYaw), M.mul(M.rz(tRoll), M.sc(1.85, 3.2, 1)))), 1, 1, 0, [0, 0], tTint);
+        });
+      }
+      if (tex.inkBolt) {
+        b.inkBolts.forEach(bolt => {
+          const kYaw = Math.atan2(ex - bolt.x, ez - bolt.z);
+          drawMesh(meshes.fishCenter, tex.inkBolt, M.mul(M.tr(bolt.x, bolt.y, bolt.z), M.mul(M.ry(kYaw), M.sc(1.15, 1.15, 1))), 1, 1);
+        });
+      }
+    }
+
+    if (!isSanctuary() && !isOctopusArena() && game.birdThief.state !== 'IDLE') {
       const bt = game.birdThief;
       const flapB = 0.45 + 0.55 * Math.abs(Math.sin(t * (bt.state === 'SWOOPING' ? 14 : 18)));
       const bYaw = Math.atan2(ex - bt.x, ez - bt.z);
@@ -5593,7 +5917,9 @@ window.WildApp = window.WildApp || {};
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // Water + Shoreline Foam + Water Surface Sun/Moon Glints, Reflections & Species Signs
-    if (isSanctuary()) {
+    if (isOctopusArena()) {
+      drawMesh(meshes.sunkenWater, tex.water, id, 0.68, 0, 0.08, [t * 0.018, -t * 0.048], [0.36, 0.24, 0.64], 1);
+    } else if (isSanctuary()) {
       drawMesh(meshes.sunkenWater, tex.water, id, phaseNow === 'NIGHT' ? 0.56 : 0.60, 0, 0.055, [t * 0.012, -t * 0.032], lc.waterTint, 1);
       if (lc.nightK > 0.2) {
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.34 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
@@ -5960,6 +6286,7 @@ window.WildApp = window.WildApp || {};
     CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, SHIPYARD_POS,
     WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, WOOD_PLANKS_NEEDED,
     spawnWildlife, spawnFlyingGolem, openSanctuaryTipBoardModal,
+    isOctopusArena, enterOctopusArena, exitOctopusArena, tryHookBossTentacle,
     HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS, HOUSE_OLD_WOOD_NEEDED, HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
     collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest,
     isSailingBoat, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked,

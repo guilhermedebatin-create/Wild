@@ -198,6 +198,7 @@ window.WildApp = window.WildApp || {};
             : [],
           houseLv: Math.max(0, Math.floor(game.houseLv || 0)),
           houseFrameFishId: game.houseFrameFishId || null,
+          octopusBossDefeated: Boolean(game.octopusBossDefeated),
           unlockedCluePacks: Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(game.unlockedCluePacks || 0))),
           canyonBoatMode: Boolean(game.canyonBoatMode),
           biome: game.biome,
@@ -312,6 +313,7 @@ window.WildApp = window.WildApp || {};
         game.houseFrameFishId = (typeof data.houseFrameFishId === 'string' && SPECIES.some(s => s.id === data.houseFrameFishId))
           ? data.houseFrameFishId
           : null;
+        game.octopusBossDefeated = Boolean(data.octopusBossDefeated);
         game.inHouse = false;
         if (typeof data.unlockedCluePacks === 'number') {
           game.unlockedCluePacks = Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(data.unlockedCluePacks)));
@@ -399,6 +401,7 @@ window.WildApp = window.WildApp || {};
       game.collectedWoodSpots = [];
       game.houseLv = 0;
       game.houseFrameFishId = null;
+      game.octopusBossDefeated = false;
       game.inHouse = false;
       const hoEl = document.getElementById('houseOverlay');
       if (hoEl) hoEl.classList.add('hidden');
