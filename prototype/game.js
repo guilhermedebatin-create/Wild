@@ -290,6 +290,7 @@ window.WildApp = window.WildApp || {};
       spawnWaterSign: (...a) => spawnWaterSign(...a),
       startGameFromTitle: (...a) => startGameFromTitle(...a),
       travelToBiome: (...a) => travelToBiome(...a),
+      enterOctopusArena: (...a) => enterOctopusArena(...a),
       getFishAsset: (...a) => getFishAsset(...a),
       getCam: () => ({ camYaw, camPitch, camDist, camTarget, camPreset, camFov, fpMode, lastThirdPreset, fpYaw, fpPitch }),
       setCam: (p) => {
@@ -812,7 +813,9 @@ window.WildApp = window.WildApp || {};
     updateAimZoneHUD();
 
     if (expeditionMapBtn) {
-      expeditionMapBtn.innerText = isSanctuary() ? '⛵ 1.1 Sino Afogado' : '⛵ 1.0 Cânion';
+      const bMeta = BIOMES[game.biome] || BIOMES.canyon;
+      const bIcon = game.biome === 'celestial_grotto' ? '💎' : (game.biome === 'octopus_arena' ? '🐙' : '⛵');
+      expeditionMapBtn.innerText = `${bIcon} ${bMeta.shortName}`;
       expeditionMapBtn.classList.toggle('badge-map-sanctuary', isSanctuary());
     }
 
@@ -855,7 +858,9 @@ window.WildApp = window.WildApp || {};
       if (carryCnt > 0) {
         interactPrompt.innerText = `🔧 [E] Estaleiro — Montar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''} (${boatStageNow}/10)`;
       } else if (boatStageNow >= PAST_FRAGMENTS.length) {
-        interactPrompt.innerText = '🚀 [E] Barco Turbina 10/10 (Testar Turbinas / Gruta Celestial)';
+        interactPrompt.innerText = game.octopusBossDefeated
+          ? '🚀 [E] Barco Turbo 10/10 (Zarpar para Gruta Celestial 2.0)'
+          : '🐙 [E] Barco Turbo 10/10 (Enfrentar Oráculo da Fenda → 2.0)';
       } else {
         interactPrompt.innerText = `⛵ [E] Estaleiro do Ark (Barco Turbina ${boatStageNow}/10)`;
       }
@@ -1534,10 +1539,22 @@ window.WildApp = window.WildApp || {};
       showBanner(`🪵 O Barco de Madeira está quebrado! Pesque ${WOOD_PLANKS_NEEDED} tábuas e entregue ao Ark (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}).`, 2.4);
       return false;
     }
-    if (dest === 'celestial_grotto' && !instant && getInstalledBoatStage() < PAST_FRAGMENTS.length && !game.octopusBossDefeated) {
-      Audio.playErrorBeep();
-      showBanner('💎 Monte o Barco com 2 Turbinas (10/10) ou derrote o Oráculo da Fenda para subir à Gruta Celestial!', 2.6);
-      return false;
+    if (dest === 'celestial_grotto' && !instant) {
+      if (getInstalledBoatStage() < PAST_FRAGMENTS.length) {
+        Audio.playErrorBeep();
+        showBanner(`💎 Monte o Barco com Turbo (${getInstalledBoatStage()}/10) para zarpar rumo à Gruta Celestial!`, 2.6);
+        return false;
+      }
+      if (!game.octopusBossDefeated) {
+        if (game.state !== 'IDLE' || game.biomeTravel.active) {
+          Audio.playErrorBeep();
+          showBanner('⚠️ Termine a ação atual antes de zarpar!', 1.2);
+          return false;
+        }
+        enterOctopusArena();
+        showBanner('🐙 O Oráculo da Fenda bloqueia o caminho para a Gruta Celestial! Derrote-o primeiro!', 3.4);
+        return true;
+      }
     }
     if (game.state !== 'IDLE' || (game.biomeTravel.active && !instant)) {
       Audio.playErrorBeep();
@@ -1569,6 +1586,8 @@ window.WildApp = window.WildApp || {};
     } else if (target === 'shipyard') {
       if (getCarriedFragments().length > 0) {
         deliverPastFragments(false);
+      } else if (getInstalledBoatStage() >= PAST_FRAGMENTS.length) {
+        travelToBiome('celestial_grotto', false);
       } else {
         openRobotShop('boat', false);
       }

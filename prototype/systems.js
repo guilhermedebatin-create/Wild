@@ -40,6 +40,7 @@ window.WildApp = window.WildApp || {};
     const saveCamSnapshot = () => ctx.Core.saveCamSnapshot();
     const startGameFromTitle = (...a) => ctx.Core.startGameFromTitle(...a);
     const travelToBiome = (...a) => ctx.Core.travelToBiome(...a);
+    const enterOctopusArena = (...a) => ctx.Core.enterOctopusArena(...a);
     const getFishAsset = (...a) => ctx.Core.getFishAsset(...a);
     const getTerrainY = (...a) => ctx.Physics.getTerrainY(...a);
     const getMicroHabitat = (...a) => ctx.Physics.getMicroHabitat(...a);
@@ -343,7 +344,7 @@ window.WildApp = window.WildApp || {};
         game.canyonBoatMode = Boolean(data.canyonBoatMode) && game.woodBoatRepaired;
         if (game.storyStep >= 7) game.campaign.sonarCalibrated = true;
         if (game.storyStep >= 10) game.campaign.chronicleDone = true;
-        const grottoUnlocked = getInstalledBoatStage() >= PAST_FRAGMENTS.length || game.octopusBossDefeated;
+        const grottoUnlocked = getInstalledBoatStage() >= PAST_FRAGMENTS.length && Boolean(data.octopusBossDefeated);
         game.biome = (data.biome === 'celestial_grotto' && grottoUnlocked)
           ? 'celestial_grotto'
           : ((data.biome === 'sunken_bell' && game.woodBoatRepaired) ? 'sunken_bell' : 'canyon');
@@ -2270,7 +2271,8 @@ window.WildApp = window.WildApp || {};
       const isSancQuest = game.order && (game.order.id === 'c9_ambar' || game.order.id === 'c10_soberano') && !game.order.done;
       const boatSt = getInstalledBoatStage();
       const boatReady = boatSt >= PAST_FRAGMENTS.length;
-      const grottoUnlocked = boatReady || Boolean(game.octopusBossDefeated);
+      const bossPending = boatReady && !game.octopusBossDefeated;
+      const grottoUnlocked = boatReady && Boolean(game.octopusBossDefeated);
       const carryCnt = getCarriedFragments().length;
       const woodReady = Boolean(game.woodBoatRepaired);
       const html = `
@@ -2312,24 +2314,28 @@ window.WildApp = window.WildApp || {};
               ${loc === 'sunken_bell' ? '✓ Você está aqui' : (woodReady ? '⛵ Zarpar para a Área 1.1' : `🔒 Requer Barco Reparado (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} tábuas)`)}
             </button>
           </div>
-          <div class="expedition-card expedition-card-next ${loc === 'celestial_grotto' ? 'is-current' : (grottoUnlocked ? 'is-ready' : '')}">
+          <div class="expedition-card expedition-card-next ${loc === 'celestial_grotto' ? 'is-current' : ((grottoUnlocked || bossPending) ? 'is-ready' : '')}">
             <div>
               <div class="expedition-head">
                 <span class="expedition-title">💎 Área 2.0 • Gruta Celestial</span>
-                <span class="expedition-state">${loc === 'celestial_grotto' ? 'Local Atual' : (grottoUnlocked ? 'Desbloqueada' : `🔒 Barco Turbina ${boatSt}/10`)}</span>
+                <span class="expedition-state">${loc === 'celestial_grotto' ? 'Local Atual' : (grottoUnlocked ? 'Desbloqueada' : (bossPending ? '🐙 Chefe Pendente' : `🔒 Barco Turbo ${boatSt}/10`))}</span>
               </div>
               <p class="expedition-desc">${grottoUnlocked
                 ? 'Caverna cristalina com lago interno, fábrica abandonada de mineração de cristais, jazidas de Cristais e Ferro e o redemoinho misterioso para a Fase 3!'
-                : `Acima da grande cachoeira do Deserto de Filgaia repousa uma caverna cristalina com uma antiga fábrica abandonada. Reúna os 10 Fragmentos do Passado (${boatSt}/10 montados${carryCnt > 0 ? `, ${carryCnt} na bolsa` : ''}) ou derrote o Oráculo.`}</p>
+                : (bossPending
+                  ? 'Seu Barco com Turbo (10/10) está pronto! Mas na primeira travessia você precisa derrotar o Oráculo da Fenda (Área 1.2) para liberar a passagem à Gruta Celestial.'
+                  : `Acima da grande cachoeira repousa uma caverna cristalina com uma antiga fábrica abandonada. Reúna os 10 Fragmentos do Passado (${boatSt}/10 montados${carryCnt > 0 ? `, ${carryCnt} na bolsa` : ''}) para montar o Barco Turbo e enfrentar o Oráculo da Fenda.`)}</p>
               <div class="expedition-tags">
-                <span class="expedition-tag">Caverna Cristalina</span>
-                <span class="expedition-tag">Fábrica Abandonada</span>
+                <span class="expedition-tag">Barco Turbo 10/10</span>
+                <span class="expedition-tag">${game.octopusBossDefeated ? '✓ Oráculo Derrotado' : 'Chefe: Oráculo da Fenda'}</span>
                 <span class="expedition-tag">Cristais &amp; Ferro</span>
               </div>
             </div>
-            <button class="expedition-go-btn" data-biome-go="celestial_grotto" ${(loc === 'celestial_grotto' || !grottoUnlocked) ? 'disabled' : ''}>
-              ${loc === 'celestial_grotto' ? '✓ Você está aqui' : (grottoUnlocked ? '💎 Entrar na Área 2.0 (Gruta Celestial)' : `🔒 Requer Barco Turbina (${boatSt}/10) ou Oráculo`)}
-            </button>
+            ${bossPending
+              ? `<button class="expedition-go-btn" data-boss-go="octopus_arena">🐙 Zarpar c/ Barco Turbo → Chefe Oráculo da Fenda (1.2)</button>`
+              : `<button class="expedition-go-btn" data-biome-go="celestial_grotto" ${(loc === 'celestial_grotto' || !grottoUnlocked) ? 'disabled' : ''}>
+                  ${loc === 'celestial_grotto' ? '✓ Você está aqui' : (grottoUnlocked ? '💎 Entrar na Área 2.0 (Gruta Celestial)' : `🔒 Requer Barco Turbo (${boatSt}/10)`)}
+                </button>`}
           </div>
         </div>`;
       showSimpleModal('⛵ Mapa de Expedição', 'MUNDO 1 (1.0 & 1.1) • MUNDO 2 (2.0)', html, [{ label: 'Fechar', fn: closeModal }]);
@@ -2342,16 +2348,24 @@ window.WildApp = window.WildApp || {};
           travelToBiome(dest, false);
         });
       });
+      document.querySelectorAll('[data-boss-go]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          closeModal();
+          if (game.state !== 'IDLE' || game.biomeTravel.active) {
+            Audio.playErrorBeep();
+            showBanner('⚠️ Termine a ação atual antes de zarpar!', 1.2);
+            return;
+          }
+          enterOctopusArena();
+        });
+      });
       const w2Btn = document.getElementById('btnWorld2Action');
       if (w2Btn) {
         w2Btn.addEventListener('click', () => {
           closeModal();
           if (boatReady) {
-            if (isSanctuary()) {
-              showBanner('🚀 Retorne à Área 1.0 para testar as turbinas do Barco no Estaleiro do Ark!', 2.4);
-            } else {
-              triggerTurbineTest(true);
-            }
+            travelToBiome('celestial_grotto', false);
           } else {
             openRobotShop('boat', false);
           }
