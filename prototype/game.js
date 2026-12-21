@@ -29,6 +29,7 @@ window.WildApp = window.WildApp || {};
     SHOWCASE_POSE_LIMITS, TIER_CFG, BEHAVIOR_PROFILES,
     SANCTUARY_DOCK_POS, SANCTUARY_CAMP_ISLAND, SANCTUARY_CAMPFIRE_POS, SANCTUARY_TIP_BOARD_POS,
     SANCTUARY_DOCK_ISLAND_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES, BIOMES,
+    GROTTO_DOCK_POS, GROTTO_WHIRLPOOL_POS, GROTTO_FACTORY_LEVER_POS, GROTTO_CRYSTAL_SPOTS,
     WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, PLANK_SPOTS,
     WALK_RECTS, PLAYER_OBSTACLES, DIR_TO_KEY, TECH_PILLS,
     TECH_STEP_TIMEOUT_HIGH, TECH_STEP_TIMEOUT_NORMAL, TECH_INPUT_COOLDOWN, TECH_SPECIAL_META,
@@ -252,6 +253,11 @@ window.WildApp = window.WildApp || {};
       hookedIdx: -1, reelProgress: 0,
       inkSplashTimer: 0, hitFlash: 0, victoryTimer: 0, defeatTimer: 0
     },
+    grottoFactoryPowered: false,
+    grottoCrystals: 0,
+    grottoIron: 0,
+    collectedGrottoSpots: [],
+    whirlpoolWarnCd: 0,
     savedCam: null,
     camRestoreTimer: 0
   };
@@ -317,7 +323,8 @@ window.WildApp = window.WildApp || {};
   } = Physics;
   const {
     getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
-    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest
+    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest,
+    collectGrottoResource, toggleGrottoFactoryLever
   } = Systems;
   const {
     getRarityIndex, getFishSizeFactor, computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist, advanceBattleRound, getLureBehaviorEffect, getAttractRadiusForFish, hasLureTechSynergy, getTechStepTimeout, resetTechState, getTechWindow, getEffectiveTechForFish, rollFishCatch, drawDepthSonar, updateDepthHUD, getConfidenceMult, buildStalkPlan, beginFishStalk, acquireStalkFish, acquireFishFocus, beginEffectiveAttack, getActiveTechQueue, renderTechKeysHtml, updateSincBarHUD, updateTechHUD, scareFish, triggerFishEscape, triggerFishBackoff, getSpeciesTimeWeatherMult, getBiomeSpeciesWeight, getBiomeSpeciesPool, pickSpawnPoint, pickWeightedSpecies, spawnFishes, replenishOneFish, enterShowcase, exitShowcase, checkPrematureStalkSpook, hookAndStartFight, tryJumpCrit, advanceStepBuffer, matchGenericSeq, spawnTechFloatText, clearTechFloatTexts, spawnBattleFloatText, updateTechFloatTexts, triggerTechSpecialFx, applyTechLureImpulse, registerTechInput, triggerTech
@@ -611,6 +618,22 @@ window.WildApp = window.WildApp || {};
 
   function getActiveInteract() {
     if (game.rodEquipped || game.state !== 'IDLE') return null;
+    if (isCelestialGrotto()) {
+      const candsG = [];
+      const dDockG = Math.hypot(game.boat.x - GROTTO_DOCK_POS.x, game.boat.z - GROTTO_DOCK_POS.z);
+      const dLevG = Math.hypot(game.boat.x - GROTTO_FACTORY_LEVER_POS.x, game.boat.z - GROTTO_FACTORY_LEVER_POS.z);
+      if (dDockG <= 4.6) candsG.push({ id: 'expedition_dock', score: dDockG });
+      if (dLevG <= 4.8) candsG.push({ id: 'grotto_lever', score: dLevG - 0.35 });
+      const cg = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
+      GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
+        if (cg.includes(gi)) return;
+        const dg = Math.hypot(game.boat.x - gs[0], game.boat.z - gs[2]);
+        if (dg <= 4.2) candsG.push({ id: `grotto_res:${gi}`, score: dg - 0.45 });
+      });
+      if (!candsG.length) return null;
+      candsG.sort((a, b) => a.score - b.score);
+      return candsG[0].id;
+    }
     if (isSanctuary()) {
       const candsS = [];
       const dDock = Math.hypot(game.boat.x - SANCTUARY_DOCK_POS.x, game.boat.z - SANCTUARY_DOCK_POS.z);
@@ -854,6 +877,14 @@ window.WildApp = window.WildApp || {};
       interactPrompt.classList.remove('hidden');
     } else if (near === 'trophy') {
       interactPrompt.innerText = '🏆 [E] Mural de Troféus (Bestiário)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'grotto_lever') {
+      interactPrompt.innerText = game.grottoFactoryPowered
+        ? '⚙️ [E] Fábrica Ligada (Holofotes Ativos)'
+        : '🔌 [E] Puxar Alavanca da Fábrica Abandonada';
+      interactPrompt.classList.remove('hidden');
+    } else if (near && near.startsWith('grotto_res:')) {
+      interactPrompt.innerText = '💎 [E] Coletar Cristal & Ferro Antigo';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'house_door') {
       interactPrompt.innerText = '🏠 [E] Entrar na Cabana do Pescador';
@@ -1392,9 +1423,11 @@ window.WildApp = window.WildApp || {};
   }
 
   function applyBiomeSwitch(targetBiome) {
-    const dest = targetBiome === 'sunken_bell' ? 'sunken_bell' : 'canyon';
+    const dest = targetBiome === 'sunken_bell'
+      ? 'sunken_bell'
+      : (targetBiome === 'celestial_grotto' ? 'celestial_grotto' : 'canyon');
     game.biome = dest;
-    game.canyonBoatMode = false;
+    game.canyonBoatMode = dest === 'celestial_grotto';
     game.passageCooldown = 1.8;
     game.state = 'IDLE';
     game.reeling = false;
@@ -1419,8 +1452,30 @@ window.WildApp = window.WildApp || {};
     game.bellEvent.swayAmp = 0;
     game.lightSnap = true;
     Audio.setBattleMusic(false);
+    if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(false);
     Audio.updateCastChargeAudio(false, 0, 'YELLOW');
     Audio.updateLineTensionAudio(false, 0, false, false);
+
+    if (dest === 'celestial_grotto') {
+      game.boat.x = 7.4; game.boat.y = 0.08; game.boat.z = 9.4;
+      game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
+      game.boat.yaw = 0.65;
+      game.boat.oarPhase = 0; game.boat.lastOarIdx = 0; game.boat.wakeTimer = 0;
+      game.boat.moveTarget = null; game.boat.pendingInteract = null;
+      game.player.x = game.boat.x; game.player.y = 0.24; game.player.z = game.boat.z;
+      game.player.dirX = -Math.sin(game.boat.yaw); game.player.dirZ = -Math.cos(game.boat.yaw);
+      game.player.vx = 0; game.player.vz = 0; game.player.speed = 0; game.player.moving = false;
+      game.player.moveTarget = null; game.player.pendingInteract = null;
+      game.rodEquipped = false;
+      camTarget = [1.5, 1.2, 0.5];
+      camYaw = 0.42;
+      camPitch = 0.46;
+      camDist = 18.0;
+      showBanner('💎 Mundo 2 • Gruta Celestial! Explore a fábrica abandonada, colete Cristais/Ferro e cuidado com o Redemoinho!', 3.6);
+      saveProgress();
+      updateHUD();
+      return;
+    }
 
     if (dest === 'sunken_bell') {
       game.boat.x = 8.8; game.boat.y = 0.08; game.boat.z = 10.6;
@@ -1468,12 +1523,19 @@ window.WildApp = window.WildApp || {};
   }
 
   function travelToBiome(targetBiome, instant = false) {
-    const dest = targetBiome === 'sunken_bell' ? 'sunken_bell' : 'canyon';
+    const dest = targetBiome === 'sunken_bell'
+      ? 'sunken_bell'
+      : (targetBiome === 'celestial_grotto' ? 'celestial_grotto' : 'canyon');
     if (dest === game.biome) return false;
     if (game.titleScreen) startGameFromTitle(true);
     if (dest === 'sunken_bell' && !game.woodBoatRepaired) {
       Audio.playErrorBeep();
       showBanner(`🪵 O Barco de Madeira está quebrado! Pesque ${WOOD_PLANKS_NEEDED} tábuas e entregue ao Ark (${game.woodPlanks}/${WOOD_PLANKS_NEEDED}).`, 2.4);
+      return false;
+    }
+    if (dest === 'celestial_grotto' && !instant && getInstalledBoatStage() < PAST_FRAGMENTS.length && !game.octopusBossDefeated) {
+      Audio.playErrorBeep();
+      showBanner('💎 Monte o Barco com 2 Turbinas (10/10) ou derrote o Oráculo da Fenda para subir à Gruta Celestial!', 2.6);
       return false;
     }
     if (game.state !== 'IDLE' || (game.biomeTravel.active && !instant)) {
@@ -1519,6 +1581,10 @@ window.WildApp = window.WildApp || {};
     else if (target === 'campfire' || target === 'sanc_campfire') goToBase(true);
     else if (target === 'sanc_tipboard') openSanctuaryTipBoardModal();
     else if (target === 'trophy') openBestiaryModal();
+    else if (target === 'grotto_lever') toggleGrottoFactoryLever();
+    else if (target && target.startsWith('grotto_res:')) {
+      collectGrottoResource(parseInt(target.split(':')[1], 10));
+    }
     else if (target === 'house_door') enterPlayerHouse();
     else if (target && target.startsWith('old_wood:')) {
       collectOldWoodSpot(parseInt(target.split(':')[1], 10));
@@ -2524,6 +2590,10 @@ window.WildApp = window.WildApp || {};
     }
   }
 
+  function isCelestialGrotto() {
+    return game.biome === 'celestial_grotto';
+  }
+
   function isOctopusArena() {
     return game.biome === 'octopus_arena' || Boolean(game.boss && game.boss.active);
   }
@@ -3177,6 +3247,25 @@ window.WildApp = window.WildApp || {};
         updateBirdThief(dt);
         updateWildlife(dt, t);
         updateOctopusBoss(dt, t);
+        if (isCelestialGrotto()) {
+          game.whirlpoolWarnCd = Math.max(0, (game.whirlpoolWarnCd || 0) - dt);
+          const dx = game.boat.x - GROTTO_WHIRLPOOL_POS.x;
+          const dz = game.boat.z - GROTTO_WHIRLPOOL_POS.z;
+          const wpDist = Math.hypot(dx, dz);
+          if (wpDist < 3.45 && wpDist > 0.01) {
+            const nx = dx / wpDist, nz = dz / wpDist;
+            game.boat.x = GROTTO_WHIRLPOOL_POS.x + nx * 3.85;
+            game.boat.z = GROTTO_WHIRLPOOL_POS.z + nz * 3.85;
+            game.boat.vx = nx * 2.2;
+            game.boat.vz = nz * 2.2;
+            game.player.x = game.boat.x; game.player.z = game.boat.z;
+            if (game.whirlpoolWarnCd <= 0) {
+              game.whirlpoolWarnCd = 1.6;
+              if (Audio.playWhirlpoolPush) Audio.playWhirlpoolPush();
+              showBanner('🌀 Correnteza intensa! O redemoinho ainda é inacessível (passagem para a Fase 3).', 2.4);
+            }
+          }
+        }
       }
       game.jumpTimer -= dt;
       if (game.jumpTimer <= 0) {
@@ -4680,6 +4769,7 @@ window.WildApp = window.WildApp || {};
         bucketPos: BUCKET_POS,
         waterfallPos: WATERFALL_POS,
         windmillPos: WINDMILL_POS,
+        whirlpoolPos: isCelestialGrotto() ? GROTTO_WHIRLPOOL_POS : null,
         bellPos: BELL_TOWER_POS,
         bucketCount: game.bucket.length,
         bucketWeight,
@@ -4805,6 +4895,28 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.boatTrim, tex.ancientBronze, bossBoatMat);
       drawMesh(meshes.boatOars, tex.wood, bossBoatMat);
       drawMesh(meshes.boatLantern, tex.lantern, bossBoatMat, 1, 0, 0, [0, 0], [1.15, 0.92, 0.52]);
+    } else if (isCelestialGrotto()) {
+      gl.uniform1f(loc.uFogStart, 20.0); gl.uniform1f(loc.uFogEnd, 62.0);
+      drawMesh(meshes.grottoFloor, tex.ground, id, 1, 0, 0, [0, 0], [0.52, 0.56, 0.72]);
+      drawMesh(meshes.grottoWalls, tex.mossRock, id, 1, 0, 0, [0, 0], [0.58, 0.62, 0.78]);
+      drawMesh(meshes.grottoCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [0.85, 1.35, 1.65]);
+      drawMesh(meshes.grottoFactory, tex.ruinStone, id, 1, 0, 0, [0, 0], [0.85, 0.80, 0.74]);
+      const levTint = game.grottoFactoryPowered ? [0.45, 1.45, 1.35] : [1.25, 0.82, 0.35];
+      drawMesh(meshes.grottoFactoryLever, tex.ancientBronze, id, 1, 0, 0, [0, 0], levTint);
+      const spotTint = game.grottoFactoryPowered ? [1.45, 1.42, 0.92] : [0.55, 0.58, 0.68];
+      drawMesh(meshes.grottoSpotlights, tex.lantern, id, 1, 0, 0, [0, 0], spotTint);
+      drawMesh(meshes.grottoDock, tex.wood, id);
+      const cgSpots = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
+      GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
+        if (cgSpots.includes(gi)) return;
+        const rMatG = M.mul(M.tr(gs[0], gs[1] + 0.38 + Math.sin(t * 2.8 + gi) * 0.12, gs[2]), M.ry(t * 1.4 + gi));
+        drawMesh(meshes.relicCrystal, tex.robotCore, rMatG, 1, 0, 0, [0, 0], [0.75, 1.38, 1.55]);
+      });
+      const gBoatMat = M.mul(M.tr(game.boat.x, game.boat.y + boatBob, game.boat.z), M.mul(M.ry(game.boat.yaw), M.rz(boatRoll)));
+      drawMesh(meshes.boatHull, tex.wood, gBoatMat);
+      drawMesh(meshes.boatTrim, tex.ancientBronze, gBoatMat);
+      drawMesh(meshes.boatOars, tex.wood, gBoatMat);
+      drawMesh(meshes.boatLantern, tex.lantern, gBoatMat, 1, 0, 0, [0, 0], [1.10, 0.96, 0.65]);
     } else if (isSanctuary()) {
       gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 36.0 : 52.0);
       drawMesh(meshes.sunkenFloor, tex.ground, id);
@@ -5919,6 +6031,15 @@ window.WildApp = window.WildApp || {};
     // Water + Shoreline Foam + Water Surface Sun/Moon Glints, Reflections & Species Signs
     if (isOctopusArena()) {
       drawMesh(meshes.sunkenWater, tex.water, id, 0.68, 0, 0.08, [t * 0.018, -t * 0.048], [0.36, 0.24, 0.64], 1);
+    } else if (isCelestialGrotto()) {
+      drawMesh(meshes.grottoWater, tex.water, id, 0.58, 0, 0.06, [t * 0.014, -t * 0.036], [0.28, 0.78, 0.96], 1);
+      if (meshes.grottoWhirlpoolRing) {
+        drawMesh(meshes.grottoWhirlpoolRing, tex.foam, M.mul(M.tr(GROTTO_WHIRLPOOL_POS.x, 0.08, GROTTO_WHIRLPOOL_POS.z), M.ry(-t * 1.45)), 0.72, 0, 0, [0, 0], [0.42, 0.96, 1.0]);
+      }
+      if (game.grottoFactoryPowered) {
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(4.2, 0.08, -1.2), M.mul(M.rx(-Math.PI / 2), M.sc(5.8, 5.8, 1))), 0.34, 0, 0, [0, 0], [1.0, 0.96, 0.68]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(10.2, 0.08, -0.5), M.mul(M.rx(-Math.PI / 2), M.sc(5.2, 5.2, 1))), 0.30, 0, 0, [0, 0], [1.0, 0.96, 0.68]);
+      }
     } else if (isSanctuary()) {
       drawMesh(meshes.sunkenWater, tex.water, id, phaseNow === 'NIGHT' ? 0.56 : 0.60, 0, 0.055, [t * 0.012, -t * 0.032], lc.waterTint, 1);
       if (lc.nightK > 0.2) {
@@ -6287,6 +6408,7 @@ window.WildApp = window.WildApp || {};
     WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, WOOD_PLANKS_NEEDED,
     spawnWildlife, spawnFlyingGolem, openSanctuaryTipBoardModal,
     isOctopusArena, enterOctopusArena, exitOctopusArena, tryHookBossTentacle,
+    isCelestialGrotto, GROTTO_DOCK_POS, GROTTO_WHIRLPOOL_POS, GROTTO_FACTORY_LEVER_POS, GROTTO_CRYSTAL_SPOTS, collectGrottoResource, toggleGrottoFactoryLever,
     HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS, HOUSE_OLD_WOOD_NEEDED, HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
     collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest,
     isSailingBoat, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked,

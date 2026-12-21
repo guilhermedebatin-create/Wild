@@ -15,7 +15,7 @@ window.WildApp = window.WildApp || {};
       SAVE_KEY, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
       TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, MAX_ACTIVE_FISH, ORDER_POOL, RANKS, STORY_CONTRACTS,
       BESTIARY_MILESTONES, SHOWCASE_POSE_LIMITS, SANCTUARY_DOCK_POS, BELL_TOWER_POS,
-      BIOMES, WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, PLANK_SPOTS,
+      BIOMES, GROTTO_FACTORY_LEVER_POS, GROTTO_CRYSTAL_SPOTS, WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, PLANK_SPOTS,
       TECH_PILLS, formatFishWeight, getSpeciesEcology
     } = Data;
 
@@ -199,6 +199,12 @@ window.WildApp = window.WildApp || {};
           houseLv: Math.max(0, Math.floor(game.houseLv || 0)),
           houseFrameFishId: game.houseFrameFishId || null,
           octopusBossDefeated: Boolean(game.octopusBossDefeated),
+          grottoFactoryPowered: Boolean(game.grottoFactoryPowered),
+          grottoCrystals: Math.max(0, Math.floor(game.grottoCrystals || 0)),
+          grottoIron: Math.max(0, Math.floor(game.grottoIron || 0)),
+          collectedGrottoSpots: Array.isArray(game.collectedGrottoSpots)
+            ? Array.from(new Set(game.collectedGrottoSpots.filter(i => Number.isInteger(i) && i >= 0 && i < GROTTO_CRYSTAL_SPOTS.length)))
+            : [],
           unlockedCluePacks: Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(game.unlockedCluePacks || 0))),
           canyonBoatMode: Boolean(game.canyonBoatMode),
           biome: game.biome,
@@ -224,6 +230,10 @@ window.WildApp = window.WildApp || {};
           game.collectedWoodSpots = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
           game.houseLv = Math.max(0, Math.floor(game.houseLv || 0));
           game.houseFrameFishId = game.houseFrameFishId || null;
+          game.grottoFactoryPowered = false;
+          game.grottoCrystals = Math.max(0, Math.floor(game.grottoCrystals || 0));
+          game.grottoIron = Math.max(0, Math.floor(game.grottoIron || 0));
+          game.collectedGrottoSpots = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
           game.inHouse = false;
           ensureFloatingPlanks();
           return;
@@ -314,6 +324,12 @@ window.WildApp = window.WildApp || {};
           ? data.houseFrameFishId
           : null;
         game.octopusBossDefeated = Boolean(data.octopusBossDefeated);
+        game.grottoFactoryPowered = Boolean(data.grottoFactoryPowered);
+        game.grottoCrystals = typeof data.grottoCrystals === 'number' ? Math.max(0, Math.floor(data.grottoCrystals)) : 0;
+        game.grottoIron = typeof data.grottoIron === 'number' ? Math.max(0, Math.floor(data.grottoIron)) : 0;
+        game.collectedGrottoSpots = Array.isArray(data.collectedGrottoSpots)
+          ? Array.from(new Set(data.collectedGrottoSpots.filter(i => Number.isInteger(i) && i >= 0 && i < GROTTO_CRYSTAL_SPOTS.length)))
+          : [];
         game.inHouse = false;
         if (typeof data.unlockedCluePacks === 'number') {
           game.unlockedCluePacks = Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(data.unlockedCluePacks)));
@@ -327,7 +343,10 @@ window.WildApp = window.WildApp || {};
         game.canyonBoatMode = Boolean(data.canyonBoatMode) && game.woodBoatRepaired;
         if (game.storyStep >= 7) game.campaign.sonarCalibrated = true;
         if (game.storyStep >= 10) game.campaign.chronicleDone = true;
-        game.biome = (data.biome === 'sunken_bell' && game.woodBoatRepaired) ? 'sunken_bell' : 'canyon';
+        const grottoUnlocked = getInstalledBoatStage() >= PAST_FRAGMENTS.length || game.octopusBossDefeated;
+        game.biome = (data.biome === 'celestial_grotto' && grottoUnlocked)
+          ? 'celestial_grotto'
+          : ((data.biome === 'sunken_bell' && game.woodBoatRepaired) ? 'sunken_bell' : 'canyon');
         if (typeof data.boatX === 'number' && typeof data.boatZ === 'number') {
           const bb = isSanctuary() ? BIOMES.sunken_bell.boatBounds : BIOMES.canyon.boatBounds;
           game.boat.x = Math.max(bb.minX, Math.min(bb.maxX, data.boatX));
@@ -402,6 +421,10 @@ window.WildApp = window.WildApp || {};
       game.houseLv = 0;
       game.houseFrameFishId = null;
       game.octopusBossDefeated = false;
+      game.grottoFactoryPowered = false;
+      game.grottoCrystals = 0;
+      game.grottoIron = 0;
+      game.collectedGrottoSpots = [];
       game.inHouse = false;
       const hoEl = document.getElementById('houseOverlay');
       if (hoEl) hoEl.classList.add('hidden');
@@ -1731,8 +1754,11 @@ window.WildApp = window.WildApp || {};
       } else if (tab === 'camp') {
         const curWood = Math.max(0, Math.floor(game.oldWood || 0));
         const curHouseLv = Math.max(0, Math.floor(game.houseLv || 0));
+        const curCrystals = Math.max(0, Math.floor(game.grottoCrystals || 0));
+        const curIron = Math.max(0, Math.floor(game.grottoIron || 0));
         const collectedCnt = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots.length : 0;
         const canBuild = curHouseLv === 0 && curWood >= HOUSE_OLD_WOOD_NEEDED && game.coins >= HOUSE_BUILD_COST;
+        const canUpgradeLv2 = curHouseLv === 1 && curCrystals >= 3 && curIron >= 3;
 
         const wrap = document.createElement('div');
         wrap.className = 'camp-tab-wrap';
@@ -1744,13 +1770,14 @@ window.WildApp = window.WildApp || {};
         const statusBar = document.createElement('div');
         statusBar.className = 'shop-counter-bar';
         statusBar.innerHTML =
-          `<span><b>🏠 Casa do Jogador:</b> ${curHouseLv === 0 ? 'Lote vazio no Acampamento (Nv.0)' : `Cabana Inicial do Pescador (Nv.${curHouseLv}) ✓`}</span>` +
-          `<span class="rod-meta">🪵 <b>Madeira Velha:</b> ${curWood}/${HOUSE_OLD_WOOD_NEEDED} (Pontos coletados: ${collectedCnt}/${OLD_WOOD_SPOTS.length}) • 🪙 Moedas: <b>${game.coins}/${HOUSE_BUILD_COST}G</b></span>`;
+          `<span><b>🏠 Casa do Jogador:</b> ${curHouseLv === 0 ? 'Lote vazio no Acampamento (Nv.0)' : (curHouseLv >= 2 ? 'Oficina de Cristais (Nv.2) ✓' : `Cabana Inicial do Pescador (Nv.${curHouseLv}) ✓`)}</span>` +
+          `<span class="rod-meta">🪵 <b>Madeira Velha:</b> ${curWood}/${HOUSE_OLD_WOOD_NEEDED} (Pontos: ${collectedCnt}/${OLD_WOOD_SPOTS.length}) • 💎 <b>Cristais:</b> ${curCrystals}/3 • 🔩 <b>Ferro:</b> ${curIron}/3 • 🪙 <b>${game.coins}/${HOUSE_BUILD_COST}G</b></span>`;
         wrap.appendChild(statusBar);
 
         CAMP_UPGRADES.forEach(upg => {
-          const isLocked = Boolean(upg.locked);
-          const isBuilt = !isLocked && curHouseLv >= upg.lv;
+          const isLv2 = upg.lv === 2;
+          const isBuilt = curHouseLv >= upg.lv;
+          const isLocked = isLv2 ? (!isBuilt && !canUpgradeLv2) : Boolean(upg.locked);
           const card = document.createElement('div');
           card.className = `rod-card ${isBuilt ? 'rod-card-active' : ''} ${isLocked ? 'rod-card-locked' : ''}`;
 
@@ -1765,21 +1792,27 @@ window.WildApp = window.WildApp || {};
                 : `Requer: 🪵 ${upg.wood} Madeira Velha (${curWood}/${upg.wood}) • 🪙 ${upg.gold}G`}</span>`;
           } else {
             info.innerHTML =
-              `<b>🔒 Nv.${upg.lv} — ${upg.name}</b>` +
+              `<b>${isBuilt ? '💎' : (canUpgradeLv2 ? '✨' : '🔒')} Nv.${upg.lv} — ${upg.name}</b>` +
               `<span class="rod-meta">${upg.desc}</span>` +
-              `<span class="rod-lock-note">🔒 Expansão futura • Requer Cristais + Ferro (Mundo 2)</span>`;
+              `<span class="${isBuilt || canUpgradeLv2 ? 'rod-meta' : 'rod-lock-note'}">${isBuilt
+                ? '✓ Oficina de Cristais instalada! Recursos da Gruta Celestial integrados.'
+                : `Requer: Cabana Nv.1 (${curHouseLv >= 1 ? '✓' : '✗'}) • 💎 Cristais (${curCrystals}/3) • 🔩 Ferro (${curIron}/3)`}</span>`;
           }
 
           const btn = document.createElement('button');
           btn.type = 'button';
-          if (isLocked) {
+          if (isBuilt) {
             btn.className = 'btn-tool';
-            btn.innerText = '🔒 Mundo 2';
+            btn.innerText = isLv2 ? '✓ Expandida' : '✓ Construída';
             btn.disabled = true;
-          } else if (isBuilt) {
-            btn.className = 'btn-tool';
-            btn.innerText = '✓ Construída';
-            btn.disabled = true;
+          } else if (isLv2) {
+            btn.id = 'btnBuildHouseLv2';
+            btn.className = canUpgradeLv2 ? 'btn-primary' : 'btn-tool';
+            btn.innerText = canUpgradeLv2
+              ? 'EXPANSÃO OFICINA DE CRISTAIS (Nv.2)'
+              : '🔒 EXPANSÃO OFICINA DE CRISTAIS (Nv.2)';
+            btn.disabled = !canUpgradeLv2;
+            btn.onclick = () => { buildOrUpgradeHouse(); };
           } else {
             btn.id = 'btnBuildHouseLv1';
             btn.className = canBuild ? 'btn-primary' : 'btn-tool';
@@ -2237,6 +2270,7 @@ window.WildApp = window.WildApp || {};
       const isSancQuest = game.order && (game.order.id === 'c9_ambar' || game.order.id === 'c10_soberano') && !game.order.done;
       const boatSt = getInstalledBoatStage();
       const boatReady = boatSt >= PAST_FRAGMENTS.length;
+      const grottoUnlocked = boatReady || Boolean(game.octopusBossDefeated);
       const carryCnt = getCarriedFragments().length;
       const woodReady = Boolean(game.woodBoatRepaired);
       const html = `
@@ -2278,27 +2312,27 @@ window.WildApp = window.WildApp || {};
               ${loc === 'sunken_bell' ? '✓ Você está aqui' : (woodReady ? '⛵ Zarpar para a Área 1.1' : `🔒 Requer Barco Reparado (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} tábuas)`)}
             </button>
           </div>
-          <div class="expedition-card expedition-card-next ${boatReady ? 'is-ready' : ''}">
+          <div class="expedition-card expedition-card-next ${loc === 'celestial_grotto' ? 'is-current' : (grottoUnlocked ? 'is-ready' : '')}">
             <div>
               <div class="expedition-head">
-                <span class="expedition-title">💎 Mundo 2: Gruta Celestial</span>
-                <span class="expedition-state">${boatReady ? '🚀 Barco Pronto • Em Breve' : `🔒 Barco Turbina ${boatSt}/10`}</span>
+                <span class="expedition-title">💎 Área 2.0 • Gruta Celestial</span>
+                <span class="expedition-state">${loc === 'celestial_grotto' ? 'Local Atual' : (grottoUnlocked ? 'Desbloqueada' : `🔒 Barco Turbina ${boatSt}/10`)}</span>
               </div>
-              <p class="expedition-desc">${boatReady
-                ? 'O Barco Escalador de Cachoeira (2 turbinas metálicas) está 100% montado! Próxima expedição: caverna cristalina com fábrica abandonada de mineração de cristais junto ao lago interno e um redemoinho misterioso para a Fase 3.'
-                : `Acima da grande cachoeira do Deserto de Filgaia repousa uma caverna cristalina com uma antiga fábrica abandonada. Compre pistas com o Ark e reúna os 10 Fragmentos do Passado (${boatSt}/10 montados${carryCnt > 0 ? `, ${carryCnt} na bolsa` : ''}).`}</p>
+              <p class="expedition-desc">${grottoUnlocked
+                ? 'Caverna cristalina com lago interno, fábrica abandonada de mineração de cristais, jazidas de Cristais e Ferro e o redemoinho misterioso para a Fase 3!'
+                : `Acima da grande cachoeira do Deserto de Filgaia repousa uma caverna cristalina com uma antiga fábrica abandonada. Reúna os 10 Fragmentos do Passado (${boatSt}/10 montados${carryCnt > 0 ? `, ${carryCnt} na bolsa` : ''}) ou derrote o Oráculo.`}</p>
               <div class="expedition-tags">
                 <span class="expedition-tag">Caverna Cristalina</span>
                 <span class="expedition-tag">Fábrica Abandonada</span>
-                <span class="expedition-tag">Redemoinho • Fase 3</span>
+                <span class="expedition-tag">Cristais &amp; Ferro</span>
               </div>
             </div>
-            <button id="btnWorld2Action" class="expedition-go-btn" type="button">
-              ${boatReady ? '🔥 Testar Turbinas no Estaleiro' : `⚙️ Abrir Estaleiro do Ark (${boatSt}/10)`}
+            <button class="expedition-go-btn" data-biome-go="celestial_grotto" ${(loc === 'celestial_grotto' || !grottoUnlocked) ? 'disabled' : ''}>
+              ${loc === 'celestial_grotto' ? '✓ Você está aqui' : (grottoUnlocked ? '💎 Entrar na Área 2.0 (Gruta Celestial)' : `🔒 Requer Barco Turbina (${boatSt}/10) ou Oráculo`)}
             </button>
           </div>
         </div>`;
-      showSimpleModal('⛵ Mapa de Expedição', 'MUNDO 1: DESERTO DE FILGAIA (1.0 & 1.1)', html, [{ label: 'Fechar', fn: closeModal }]);
+      showSimpleModal('⛵ Mapa de Expedição', 'MUNDO 1 (1.0 & 1.1) • MUNDO 2 (2.0)', html, [{ label: 'Fechar', fn: closeModal }]);
       document.getElementById('modalCard').classList.add('modal-card-lg');
       document.querySelectorAll('[data-biome-go]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2354,9 +2388,35 @@ window.WildApp = window.WildApp || {};
 
     function buildOrUpgradeHouse() {
       const curLv = Math.max(0, Math.floor(game.houseLv || 0));
+      if (curLv === 1) {
+        const curCrystals = Math.max(0, Math.floor(game.grottoCrystals || 0));
+        const curIron = Math.max(0, Math.floor(game.grottoIron || 0));
+        if (curCrystals < 3 || curIron < 3) {
+          Audio.playErrorBeep();
+          showBanner(`💎 Faltam recursos da Gruta Celestial (Cristais ${curCrystals}/3 • Ferro ${curIron}/3)!`, 2.0);
+          return false;
+        }
+        game.grottoCrystals = curCrystals - 3;
+        game.grottoIron = curIron - 3;
+        game.houseLv = 2;
+        initGameAudio();
+        if (Audio.playSuccess) Audio.playSuccess();
+        else if (Audio.playLevelUp) Audio.playLevelUp();
+        else Audio.playVictoryFanfare();
+        Audio.playRobotReaction('cheer');
+        game.robotAnim.cheerT = 2.2;
+        flashVignette('#38bdf8', 0.45);
+        triggerImpactFlash('cyan', 0.45);
+        spawnSplashBurst(HOUSE_CENTER.x, HOUSE_CENTER.y + 1.3, HOUSE_CENTER.z, 22, [0.42, 0.96, 1.0], 3.2, 'star');
+        showBanner('💎 OFICINA DE CRISTAIS (Nv.2) CONSTRUÍDA! Sua cabana foi expandida com energia da Gruta Celestial!', 3.6);
+        saveProgress();
+        updateHUD();
+        if (isModalOpen()) openRobotShop('camp', true);
+        return true;
+      }
       if (curLv !== 0) {
         Audio.playErrorBeep();
-        showBanner('🏠 Sua Cabana Inicial já foi construída!', 1.5);
+        showBanner('💎 Sua Oficina de Cristais (Nv.2) já foi construída!', 1.5);
         return false;
       }
       const curWood = Math.max(0, Math.floor(game.oldWood || 0));
@@ -2582,6 +2642,64 @@ window.WildApp = window.WildApp || {};
       return true;
     }
 
+    function collectGrottoResource(idx) {
+      if (!Number.isInteger(idx) || idx < 0 || idx >= GROTTO_CRYSTAL_SPOTS.length) return false;
+      if (!Array.isArray(game.collectedGrottoSpots)) game.collectedGrottoSpots = [];
+      if (game.collectedGrottoSpots.includes(idx)) return false;
+      game.collectedGrottoSpots.push(idx);
+      const gainCrystal = 1;
+      const gainIron = 1;
+      game.grottoCrystals = Math.max(0, Math.floor(game.grottoCrystals || 0)) + gainCrystal;
+      game.grottoIron = Math.max(0, Math.floor(game.grottoIron || 0)) + gainIron;
+      if (Audio.playPickup) Audio.playPickup();
+      else if (Audio.playClueChime) Audio.playClueChime();
+      else Audio.playUiBlip(880);
+      const spot = GROTTO_CRYSTAL_SPOTS[idx];
+      if (spot) {
+        spawnSplashBurst(spot[0], spot[1] + 0.35, spot[2], 14, [0.42, 0.96, 1.0], 2.5, 'star');
+      }
+      flashVignette('#38bdf8', 0.28);
+      const readyLv2 = (game.houseLv || 0) === 1 && game.grottoCrystals >= 3 && game.grottoIron >= 3;
+      showBanner(
+        readyLv2
+          ? `💎 +${gainCrystal} Cristal & 🔩 +${gainIron} Ferro! Recursos completos para a Oficina de Cristais (Nv.2) no Ark!`
+          : `💎 +${gainCrystal} Cristal (${game.grottoCrystals}/3) & 🔩 +${gainIron} Ferro (${game.grottoIron}/3) coletados na Gruta Celestial!`,
+        2.6
+      );
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+
+    function toggleGrottoFactoryLever() {
+      game.grottoFactoryPowered = !game.grottoFactoryPowered;
+      const powered = Boolean(game.grottoFactoryPowered);
+      initGameAudio();
+      if (Audio.playLeverActivate) Audio.playLeverActivate();
+      else Audio.playUiBlip(powered ? 720 : 420);
+      game.shakeTimer = 0.28;
+      game.shakePower = 0.08;
+      flashVignette(powered ? '#22d3ee' : '#64748b', 0.32);
+      spawnSplashBurst(
+        GROTTO_FACTORY_LEVER_POS.x,
+        GROTTO_FACTORY_LEVER_POS.y + 0.45,
+        GROTTO_FACTORY_LEVER_POS.z,
+        14,
+        powered ? [0.28, 0.98, 0.96] : [0.58, 0.64, 0.72],
+        2.4,
+        'star'
+      );
+      showBanner(
+        powered
+          ? '⚙️ Fábrica de Cristais RELIGADA! As luzes e turbinas da Gruta Celestial voltaram à vida!'
+          : '⚙️ Energia da Fábrica de Cristais desligada.',
+        2.5
+      );
+      saveProgress();
+      updateHUD();
+      return powered;
+    }
+
     return {
       getRankInfo,
       grantXp,
@@ -2671,7 +2789,9 @@ window.WildApp = window.WildApp || {};
       sleepInHouseBed,
       openHouseFramePicker,
       selectHouseFrameFish,
-      interactHouseChest
+      interactHouseChest,
+      collectGrottoResource,
+      toggleGrottoFactoryLever
     };
   }
 

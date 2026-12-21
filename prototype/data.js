@@ -275,7 +275,9 @@ window.WildApp = window.WildApp || {};
     abyss_lantern:         { hab: 'ABYSS',    phase: { NIGHT: 1.4 } },
     leviathan:             { hab: 'ABYSS',    phase: { DAY: 1.2, DUSK: 1.45 } },
     stone_guardian:        { hab: 'SHALLOWS', phase: { DAWN: 1.25, NIGHT: 1.25 } },
-    soberano_sino_afogado: { hab: 'ABYSS',    phase: { DUSK: 1.5, NIGHT: 1.8 }, weather: { RAIN: 1.35, ETHER_RAIN: 2.0 }, cue: 'sovereignWake', peakLabel: '🔔 Sino / 🌇🌙' }
+    soberano_sino_afogado: { hab: 'ABYSS',    phase: { DUSK: 1.5, NIGHT: 1.8 }, weather: { RAIN: 1.35, ETHER_RAIN: 2.0 }, cue: 'sovereignWake', peakLabel: '🔔 Sino / 🌇🌙' },
+    prisma_caverna:        { hab: 'ABYSS',    phase: { DAY: 1.2, DUSK: 1.4, NIGHT: 1.5 }, weather: { ETHER_RAIN: 1.8 }, cue: 'prism', peakLabel: '💎 Gruta Celestial' },
+    automato_escamado:     { hab: 'ABYSS',    phase: { DAY: 1.25, DUSK: 1.35, NIGHT: 1.4 }, cue: 'bottomBubbles', peakLabel: '⚙️ Fábrica Submersa' }
   };
 
   const HABITAT_SPAWN_BIAS = 0.78;
@@ -459,8 +461,29 @@ window.WildApp = window.WildApp || {};
       boatBounds: { minX: -7.5, maxX: 7.5, minZ: 4.5, maxZ: 8.5 },
       normalZone: { minX: -10.0, maxX: 10.0, minZ: -10.0, maxZ: 4.0 },
       legendZones: {}
+    },
+    celestial_grotto: {
+      id: 'celestial_grotto',
+      areaCode: '2.0',
+      name: 'Área 2.0 • Gruta Celestial',
+      shortName: '2.0 Gruta Celestial',
+      waterBounds: { minX: -22, maxX: 18, minZ: -18, maxZ: 16 },
+      clampBounds: { minX: -20.5, maxX: 16.5, minZ: -16.5, maxZ: 14.5 },
+      boatBounds: { minX: -19.5, maxX: 15.5, minZ: -15.5, maxZ: 13.5 },
+      normalZone: { minX: -18.0, maxX: 14.0, minZ: -14.0, maxZ: 12.0 },
+      legendZones: {
+        whirlpool: { minX: -14.5, maxX: -6.5, minZ: -11.2, maxZ: -3.2 }
+      }
     }
   };
+
+  const GROTTO_DOCK_POS = { x: 10.5, y: 0.24, z: 9.8 };
+
+  const GROTTO_WHIRLPOOL_POS = { x: -10.5, y: 0.08, z: -7.2 };
+
+  const GROTTO_FACTORY_LEVER_POS = { x: 6.2, y: 0.55, z: -5.2 };
+
+  const GROTTO_CRYSTAL_SPOTS = [[13.5, 0.25, 1.5], [12.0, 0.25, -4.0], [-4.5, 0.25, 10.2]];
 
   const WORLD_ROADMAP = {
     world1: {
@@ -471,7 +494,7 @@ window.WildApp = window.WildApp || {};
     world2: {
       id: 'celestial_grotto',
       title: 'Mundo 2 • Gruta Celestial',
-      status: 'UPCOMING',
+      status: 'AVAILABLE',
       requiredArtifact: 'Barco Escalador de Cachoeira (2 Turbinas)',
       concept: 'Caverna cristalina com lago interno, fábrica abandonada de mineração/processamento de cristais e um redemoinho inacessível reservado para a passagem à Fase 3.'
     }
@@ -672,7 +695,10 @@ window.WildApp = window.WildApp || {};
     // LENDÁRIOS (4 técnicas)
     { id:'leviathan', name:'Lúcio Guardião de Meria', type:'LENDÁRIO', tier:'HARD', val:560, baseCm:185, minCm:140, avgCm:185, maxCm:248, baseKg:34.00, minKg:18.00, maxKg:68.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[1.0,0.86,0.28], big:true, canFightJump:true, biteMin:2.05, biteMax:3.10, scale:[1.75,1.5], y:-0.90, speed:1.30, power:2.0, spawnWeight:0.44, reqTech:'PULO_DUPLO', techOrder:['PULO_DUPLO', 'TWITCHING', 'ONDA_TRIPLA', 'QUEDA_FUNDO'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:1.05, circleRadius:0.86, observeDur:[1.50,2.45], nibbles:[1,2], fakeBites:[1,2] }, specialMove:'DOUBLE_JUMP', glowTint:[1.0, 0.86, 0.34], lore:'Soberano solar das antigas muralhas de Meria, coroado por espinhos dourados.', zoneHint:'Lendário • Ruínas • 4 técnicas' },
     { id:'stone_guardian', name:'Guardião Abissal de Pedra', type:'LENDÁRIO', tier:'HARD', val:720, baseCm:215, minCm:165, avgCm:215, maxCm:285, baseKg:48.00, minKg:26.00, maxKg:96.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[0.35,0.96,0.88], big:true, canFightJump:true, biteMin:2.00, biteMax:3.05, scale:[1.85,1.55], y:-1.04, speed:1.25, power:2.15, spawnWeight:0.34, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'PULO_DUPLO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:4, time:'BOTH', zone:'golem_pool', golemOnly:true, behavior:{ profile:'APEX', approachSpeedMult:0.78, circleRadius:0.82, observeDur:[1.65,2.60], nibbles:[1,2], fakeBites:[2,2] }, specialMove:'HEAVY_DIVE', glowTint:[0.28, 0.96, 0.92], lore:'Peixe-relíquia moldado em rocha viva e bronze que desperta junto ao golem da cachoeira.', zoneHint:'Lendário • Cachoeira • 4 técnicas' },
-    { id:'soberano_sino_afogado', name:'Soberano do Sino Afogado', type:'LENDÁRIO', tier:'HARD', val:850, baseCm:240, minCm:180, avgCm:240, maxCm:320, baseKg:92.00, minKg:40.00, maxKg:160.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[0.42,0.82,1.0], big:true, canFightJump:true, biteMin:2.15, biteMax:3.25, scale:[2.05,1.72], y:-1.14, speed:1.16, power:2.28, spawnWeight:0.22, heavyWake:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO', 'TWITCHING'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:0.62, circleRadius:0.96, circleSpeed:1.25, nibbles:[1,3], fakeBites:[2,3], observeDur:[1.85,2.85] }, specialMove:'HEAVY_DIVE', glowTint:[0.30, 0.88, 1.0], lore:'Existem histórias sobre o som grave de suas placas ósseas confundido com sinos vindos do fundo dos lagos.', zoneHint:'Lendário • Abismo • 4 técnicas' }
+    { id:'soberano_sino_afogado', name:'Soberano do Sino Afogado', type:'LENDÁRIO', tier:'HARD', val:850, baseCm:240, minCm:180, avgCm:240, maxCm:320, baseKg:92.00, minKg:40.00, maxKg:160.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[0.42,0.82,1.0], big:true, canFightJump:true, biteMin:2.15, biteMax:3.25, scale:[2.05,1.72], y:-1.14, speed:1.16, power:2.28, spawnWeight:0.22, heavyWake:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO', 'TWITCHING'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:0.62, circleRadius:0.96, circleSpeed:1.25, nibbles:[1,3], fakeBites:[2,3], observeDur:[1.85,2.85] }, specialMove:'HEAVY_DIVE', glowTint:[0.30, 0.88, 1.0], lore:'Existem histórias sobre o som grave de suas placas ósseas confundido com sinos vindos do fundo dos lagos.', zoneHint:'Lendário • Abismo • 4 técnicas' },
+    // GRUTA CELESTIAL (Mundo 2 — cristalino-mecânicas)
+    { id:'prisma_caverna', name:'Prisma de Caverna', type:'RARO', tier:'MEDIUM', val:260, baseCm:45, minCm:32, avgCm:45, maxCm:58, baseKg:2.40, minKg:1.10, maxKg:4.60, texKey:'fishSleek', caughtTexKey:'caughtSleek', tint:[0.48,0.86,1.0], big:false, canFightJump:true, biteMin:1.35, biteMax:2.05, scale:[1.02,0.92], y:-0.78, speed:0.96, power:1.42, spawnWeight:0.52, reqTech:'ONDA_TRIPLA', techOrder:['ONDA_TRIPLA', 'TWITCHING'], reqTechLv:2, time:'BOTH', biomeOnly:'celestial_grotto', behavior:{ profile:'CAUTIOUS', observeDur:[0.95,1.65], nibbles:[1,2], fakeBites:[1,1], spookOnEarly:'BACKOFF' }, glowTint:[0.62, 0.42, 1.0], lore:'Peixe translúcido de escamas facetadas que refrata os cristais ciano-violeta da Gruta Celestial.', zoneHint:'Raro • Gruta Celestial • 2 técnicas' },
+    { id:'automato_escamado', name:'Autômato Escamado', type:'ÚNICO', tier:'HARD', val:460, baseCm:80, minCm:62, avgCm:80, maxCm:98, baseKg:14.20, minKg:7.50, maxKg:24.50, texKey:'fishGiant', caughtTexKey:'caughtGiant', tint:[0.84,0.62,0.34], big:true, canFightJump:false, biteMin:1.75, biteMax:2.65, scale:[1.34,1.18], y:-1.04, speed:0.86, power:1.78, spawnWeight:0.32, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:3, time:'BOTH', biomeOnly:'celestial_grotto', behavior:{ profile:'APEX', approachSpeedMult:0.68, observeDur:[1.35,2.20], nibbles:[1,2], fakeBites:[1,2], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[0.24, 0.96, 0.94], lore:'Relíquia de bronze e placas de ciano deixada pela antiga fábrica submersa da Gruta Celestial.', zoneHint:'Único • Gruta Celestial • 3 técnicas' }
   ];
 
   function buildSpecies(tex) {
@@ -775,6 +801,10 @@ window.WildApp = window.WildApp || {};
     BELL_TOWER_POS,
     SANCTUARY_OBSTACLES,
     BIOMES,
+    GROTTO_DOCK_POS,
+    GROTTO_WHIRLPOOL_POS,
+    GROTTO_FACTORY_LEVER_POS,
+    GROTTO_CRYSTAL_SPOTS,
     WORLD_ROADMAP,
     PAST_FRAGMENTS,
     FRAGMENT_CLUE_PACKS,

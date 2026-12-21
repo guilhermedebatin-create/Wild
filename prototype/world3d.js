@@ -1713,6 +1713,252 @@ window.WildApp = window.WildApp || {};
     const houseWindow = createMesh(hWindowD.pos, hWindowD.norm, hWindowD.uv, hWindowD.em);
     const houseChimney = createMesh(hChimneyD.pos, hChimneyD.norm, hChimneyD.uv, hChimneyD.em);
 
+    // ─── BIOME 3: GRUTA CELESTIAL (celestial_grotto) ───
+    const gFloorD = mkMeshAcc();
+    const gWallsD = mkMeshAcc();
+    const gWaterD = mkMeshAcc();
+    const gCrystD = mkMeshAcc();
+    const gFactoryD = mkMeshAcc();
+    const gLeverD = mkMeshAcc();
+    const gSpotD = mkMeshAcc();
+    const gWhirlD = mkMeshAcc();
+    const gDockD = mkMeshAcc();
+
+    // 1. Piso mineral submerso (x: -24..20, z: -20..18, y: -1.65)
+    pushPlane(gFloorD, -2.0, -1.65, -1.0, 44.0, 38.0, 12, 16, 14);
+    // Terraços minerais discretos no fundo submerso
+    pushBox(gFloorD, 9.5, -1.52, -7.5, 11.2, 0.26, 9.4, 0.35, 0.0);
+    pushBox(gFloorD, -15.5, -1.50, -11.5, 7.6, 0.30, 6.2, 0.32, 0.0);
+    pushBox(gFloorD, -14.8, -1.50, 9.6, 6.4, 0.30, 5.4, 0.32, 0.0);
+    pushBox(gFloorD, 11.0, -1.52, 9.8, 7.2, 0.26, 5.6, 0.34, 0.0);
+
+    // 2. Plano de água cristalina (x: -22..18, z: -18..16, y: 0.0)
+    pushPlane(gWaterD, -2.0, 0.0, -1.0, 40.0, 34.0, 14, 22, 18);
+
+    // 3. Paredes rochosas perimetrais e arcos superiores parciais (centro aberto para a câmera)
+    const grottoWallSegs = [
+      // Norte (altas, fundo da caverna)
+      [-21.5, -19.8, 8.8, 7.6, 4.4], [-13.2, -20.2, 9.4, 8.6, 4.2], [-4.2, -20.4, 10.2, 8.2, 4.4],
+      [4.8, -20.2, 9.8, 8.8, 4.2], [13.5, -19.8, 9.6, 8.4, 4.4], [19.6, -18.8, 6.0, 7.8, 5.6],
+      // Oeste
+      [-23.8, -13.5, 4.4, 7.4, 10.2], [-24.2, -3.5, 4.8, 8.0, 10.8], [-23.8, 6.5, 4.6, 6.8, 10.4],
+      [-22.8, 14.8, 5.6, 5.6, 7.6],
+      // Leste
+      [19.8, -11.5, 4.6, 7.8, 10.2], [20.2, -1.5, 4.8, 7.2, 10.4], [19.8, 8.5, 4.6, 5.8, 10.2],
+      [19.0, 15.6, 5.6, 4.8, 7.2],
+      // Sul (mais baixas para não bloquear câmera aérea / 3ª pessoa)
+      [-15.2, 17.8, 11.4, 3.8, 4.0], [-4.2, 18.2, 12.2, 3.4, 3.8], [7.0, 18.0, 11.8, 3.6, 4.0],
+      [15.4, 17.5, 8.0, 4.0, 4.2]
+    ];
+    grottoWallSegs.forEach(([cx, cz, sx, h, sz]) => {
+      const fullH = h + 1.8;
+      pushBox(gWallsD, cx, -1.8 + fullH * 0.5, cz, sx, fullH, sz, 0.24, 0.0);
+      pushBox(gWallsD, cx + 0.3, -1.8 + fullH + 0.55, cz - 0.2, sx * 0.72, 1.1, sz * 0.72, 0.28, 0.0);
+    });
+
+    // Contrafortes prismáticos nas bordas para silhueta natural de gruta
+    [
+      [-21.2, -15.6, 2.4, 2.1, 6.2], [-18.5, -17.6, 2.6, 2.0, 6.8], [-8.8, -17.9, 2.8, 2.1, 7.0],
+      [1.2, -17.9, 2.5, 2.0, 6.6], [15.8, -16.8, 2.6, 2.2, 6.8], [-21.4, -7.2, 2.2, 2.4, 5.8],
+      [-21.6, 2.2, 2.1, 2.5, 5.6], [17.4, -1.8, 2.1, 2.2, 5.4], [17.4, 5.2, 2.0, 2.1, 4.6]
+    ].forEach(([bx, bz, rx, rz, h], i) => {
+      pushPrism(gWallsD, bx, -1.75, bz, rx, rz, rx * 0.58, rz * 0.58, h, 6, i * 0.42, 0.26, 0.0);
+    });
+
+    // Arcos rochosos superiores parciais (somente periferia, deixando o centro do lago livre)
+    const archRibs = [
+      // Costelas no canto NW e lado Norte
+      [-19.6, 5.8, -15.8, 5.6, 2.4, 2.2, 0.0, 0.65, -0.58],
+      [-14.2, 7.0, -17.4, 6.4, 2.1, 2.0, 0.45, 0.22, -0.18],
+      [-5.6, 7.4, -17.9, 7.2, 2.0, 2.0, 0.52, 0.0, 0.0],
+      [4.2, 7.5, -17.7, 6.8, 2.0, 2.0, 0.50, -0.18, 0.14],
+      // Costelas no canto NE e flanco Oeste
+      [15.6, 6.6, -15.4, 5.8, 2.2, 2.1, 0.25, -0.62, 0.52],
+      [-21.0, 6.0, -5.8, 5.6, 2.2, 2.4, 0.0, 0.0, -0.56],
+      [-20.8, 5.4, 4.6, 5.2, 2.1, 2.3, 0.0, 0.0, -0.54]
+    ];
+    archRibs.forEach(([x, y, z, len, w, h, rx, ry, rz]) => {
+      pushRotatedBox(gWallsD, x, y, z, len, h, w, rx, ry, rz, 0.25, 0.0);
+    });
+
+    // Ilhotas rochosas marginais para apoio dos aglomerados de cristais (livres da rota do barco)
+    const grottoIslets = [
+      [-16.2, -13.2, 2.5, 2.1, 2.2],
+      [-15.8, 9.6, 2.3, 1.9, 2.05],
+      [-4.2, -14.8, 2.1, 1.7, 1.95],
+      [15.2, 3.8, 2.2, 1.8, 2.0]
+    ];
+    grottoIslets.forEach(([ix, iz, rx, rz, h], idx) => {
+      pushPrism(gWallsD, ix, -1.75, iz, rx, rz, rx * 0.72, rz * 0.72, h, 6, idx * 0.55, 0.30, 0.0);
+    });
+
+    // 4. 14 aglomerados de cristais luminosos facetados (em = 1.0) nas bordas e ilhotas
+    const pushCrystalCluster = (acc, cx, cy, cz, scale, rotBase) => {
+      // Cristal principal facetado (ponta afunilada)
+      pushPrism(acc, cx, cy, cz, 0.36 * scale, 0.32 * scale, 0.03, 0.03, 1.65 * scale, 6, rotBase, 0.75, 1.0);
+      // Dois cristais secundários inclinados
+      const ox1 = Math.cos(rotBase + 1.1) * 0.34 * scale, oz1 = Math.sin(rotBase + 1.1) * 0.34 * scale;
+      const ox2 = Math.cos(rotBase + 3.4) * 0.28 * scale, oz2 = Math.sin(rotBase + 3.4) * 0.28 * scale;
+      pushPrism(acc, cx + ox1, cy - 0.06, cz + oz1, 0.22 * scale, 0.20 * scale, 0.02, 0.02, 1.05 * scale, 5, rotBase + 0.7, 0.75, 1.0);
+      pushRotatedBox(acc, cx + ox2, cy + 0.38 * scale, cz + oz2, 0.20 * scale, 0.92 * scale, 0.20 * scale, 0.26, rotBase, -0.22, 0.75, 1.0);
+    };
+    [
+      [-16.2, 0.35, -13.2, 1.25, 0.3],
+      [-15.8, 0.22, 9.6, 1.15, 1.4],
+      [-4.2, 0.14, -14.8, 1.20, 2.2],
+      [15.2, 0.18, 3.8, 1.10, 0.9],
+      [-19.6, 0.10, -10.8, 1.05, 0.5],
+      [-20.2, 0.05, -2.2, 1.18, 1.8],
+      [-19.4, 0.05, 5.4, 0.98, 2.7],
+      [-10.6, 0.05, -16.8, 1.30, 0.8],
+      [0.8, 0.05, -16.5, 1.15, 2.0],
+      [14.8, 0.08, -14.4, 1.12, 1.1],
+      [-9.8, 0.02, 14.8, 0.96, 0.4],
+      [1.8, 0.02, 15.0, 1.02, 1.9],
+      [15.6, 0.05, 13.8, 0.95, 2.5],
+      [17.0, 0.05, -5.8, 1.08, 0.6]
+    ].forEach(([cx, cy, cz, sc, rot]) => pushCrystalCluster(gCrystD, cx, cy, cz, sc, rot));
+
+    // 5. Fábrica Abandonada de mineração/processamento de cristais (margem NE: x=9.5, z=-7.5)
+    // Base de pedra ancorada no fundo da caverna até y = 0.55
+    pushBox(gFactoryD, 9.5, -0.625, -7.5, 9.4, 2.35, 7.6, 0.28, 0.0);
+    pushBox(gFactoryD, 9.5, 0.62, -7.5, 8.6, 0.18, 6.8, 0.34, 0.0);
+    // Degrau frontal / cais de serviço voltado para a alavanca e o lago
+    pushBox(gFactoryD, 6.2, -0.65, -5.2, 2.6, 2.30, 2.4, 0.32, 0.0);
+
+    // Pilares industriais de aço/pedra (estrutura aberta)
+    [[6.2, -10.0], [9.5, -10.0], [12.8, -10.0], [6.2, -5.8], [12.8, -5.8]].forEach(([px, pz]) => {
+      pushBox(gFactoryD, px, 2.75, pz, 0.58, 4.10, 0.58, 0.42, 0.0);
+      pushBox(gFactoryD, px, 0.92, pz, 0.86, 0.44, 0.86, 0.45, 0.0);
+    });
+    // Vigas superiores e meia-cobertura industrial inclinada
+    pushBox(gFactoryD, 9.5, 4.82, -10.0, 7.4, 0.46, 0.64, 0.42, 0.0);
+    pushBox(gFactoryD, 9.5, 4.82, -5.8, 7.4, 0.42, 0.56, 0.42, 0.0);
+    pushBox(gFactoryD, 6.2, 4.82, -7.9, 0.56, 0.42, 4.6, 0.42, 0.0);
+    pushBox(gFactoryD, 12.8, 4.82, -7.9, 0.56, 0.42, 4.6, 0.42, 0.0);
+    pushRotatedBox(gFactoryD, 9.5, 5.25, -8.3, 7.8, 0.22, 4.8, 0.16, 0, 0, 0.38, 0.0);
+
+    // Caixas de máquinas e fornalha de processamento
+    pushBox(gFactoryD, 8.6, 1.55, -8.2, 2.4, 1.75, 2.1, 0.48, 0.0);
+    pushBox(gFactoryD, 11.2, 1.45, -7.8, 1.9, 1.55, 2.3, 0.48, 0.0);
+    pushBox(gFactoryD, 9.5, 2.62, -8.4, 1.25, 0.65, 1.25, 0.55, 0.04);
+    // Dutos de ligação entre as máquinas
+    pushBox(gFactoryD, 9.95, 1.95, -8.0, 0.95, 0.36, 0.36, 0.62, 0.0);
+    pushBox(gFactoryD, 7.15, 1.35, -7.2, 1.2, 0.42, 0.42, 0.62, 0.0);
+
+    // Engrenagens / cilindros de bronze (caldeira e rodas industriais)
+    pushPrism(gFactoryD, 10.6, 0.72, -6.2, 0.72, 0.72, 0.72, 0.72, 1.65, 8, 0.2, 0.68, 0.05);
+    pushPrism(gFactoryD, 10.6, 2.37, -6.2, 0.54, 0.54, 0.38, 0.38, 0.38, 8, 0.2, 0.72, 0.06);
+    pushPrism(gFactoryD, 8.2, 1.85, -6.4, 0.58, 0.18, 0.58, 0.18, 0.92, 8, 0.0, 0.75, 0.06);
+    pushRotatedBox(gFactoryD, 8.2, 2.28, -6.95, 1.28, 1.28, 0.16, 0, 0, 0.39, 0.72, 0.05);
+    pushRotatedBox(gFactoryD, 8.2, 2.28, -6.95, 1.28, 1.28, 0.16, 0, 0, 1.18, 0.72, 0.05);
+
+    // Chaminé industrial alta no canto NE da fábrica
+    pushPrism(gFactoryD, 12.2, 0.72, -9.6, 0.78, 0.78, 0.58, 0.58, 6.9, 8, 0.2, 0.52, 0.0);
+    pushPrism(gFactoryD, 12.2, 5.2, -9.6, 0.72, 0.72, 0.72, 0.72, 0.28, 8, 0.2, 0.72, 0.04);
+    pushPrism(gFactoryD, 12.2, 7.55, -9.6, 0.68, 0.68, 0.52, 0.52, 0.34, 8, 0.2, 0.65, 0.04);
+
+    // Esteira curta voltada para o lago (em direção a -X/+Z)
+    pushRotatedBox(gFactoryD, 6.55, 0.92, -6.75, 3.6, 0.22, 0.96, 0, -0.32, -0.10, 0.58, 0.0);
+    pushRotatedBox(gFactoryD, 6.55, 1.06, -7.18, 3.6, 0.18, 0.12, 0, -0.32, -0.10, 0.68, 0.0);
+    pushRotatedBox(gFactoryD, 6.55, 1.06, -6.32, 3.6, 0.18, 0.12, 0, -0.32, -0.10, 0.68, 0.0);
+    // Suportes da esteira
+    pushBox(gFactoryD, 5.35, 0.35, -6.35, 0.22, 1.15, 0.82, 0.45, 0.0);
+    pushBox(gFactoryD, 7.55, 0.52, -7.10, 0.22, 1.05, 0.82, 0.45, 0.0);
+
+    // 6. Alavanca industrial da fábrica em (6.2, 0.55, -5.2)
+    pushBox(gLeverD, 6.2, 0.68, -5.2, 0.72, 0.26, 0.58, 0.58, 0.0);
+    pushBox(gLeverD, 6.2, 0.86, -5.2, 0.34, 0.18, 0.46, 0.72, 0.05);
+    pushRotatedBox(gLeverD, 6.2, 1.32, -5.06, 0.11, 0.96, 0.11, 0.28, 0, 0, 0.82, 0.08);
+    pushBox(gLeverD, 6.2, 1.76, -4.92, 0.28, 0.16, 0.20, 0.95, 1.0);
+
+    // 7. Dois postes de holofotes industriais sobre a água na frente da fábrica com lentes emissivas (em = 1.0)
+    [
+      [4.2, 0.5, -3.5, -0.65],
+      [10.2, 0.5, -2.5, -0.45]
+    ].forEach(([sx, sy, sz, yaw]) => {
+      // Base de concreto/metal ancorada do fundo até y = 0.5
+      pushBox(gSpotD, sx, -0.575, sz, 0.88, 2.15, 0.88, 0.45, 0.0);
+      pushBox(gSpotD, sx, sy + 0.06, sz, 1.04, 0.16, 1.04, 0.55, 0.0);
+      // Mastro vertical e suporte
+      pushBox(gSpotD, sx, sy + 1.65, sz, 0.22, 3.15, 0.22, 0.62, 0.0);
+      pushRotatedBox(gSpotD, sx, sy + 3.22, sz, 0.68, 0.52, 0.58, 0.26, yaw, 0, 0.62, 0.0);
+      // Lente frontal emissiva voltada para o lago (+Z girado por yaw)
+      const lx = sx + Math.sin(yaw) * 0.30;
+      const lz = sz + Math.cos(yaw) * 0.30;
+      pushRotatedBox(gSpotD, lx, sy + 3.16, lz, 0.56, 0.40, 0.10, 0.26, yaw, 0, 1.0, 1.0);
+    });
+
+    // 8. Anel/espiral plana do redemoinho centrada em espaço local (0, 0, 0), raio ~5.5m
+    // game.js posiciona em (-10.5, 0.08, -7.2) e gira continuamente
+    const pushFlatRingBand = (acc, rIn, rOut, segs, a0, a1, emVal) => {
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs, t1 = (i + 1) / segs;
+        const ang0 = a0 + (a1 - a0) * t0;
+        const ang1 = a0 + (a1 - a0) * t1;
+        const c0 = Math.cos(ang0), s0 = Math.sin(ang0);
+        const c1 = Math.cos(ang1), s1 = Math.sin(ang1);
+        const p0 = [c0 * rIn, 0, s0 * rIn];
+        const p1 = [c0 * rOut, 0, s0 * rOut];
+        const p2 = [c1 * rOut, 0, s1 * rOut];
+        const p3 = [c1 * rIn, 0, s1 * rIn];
+        pushTri(acc, p0, p1, p2, [t0, 0], [t0, 1], [t1, 1], emVal);
+        pushTri(acc, p0, p2, p3, [t0, 0], [t1, 1], [t1, 0], emVal);
+      }
+    };
+    // Anel externo sutil (r = 4.9..5.5m)
+    pushFlatRingBand(gWhirlD, 4.95, 5.50, 28, 0, Math.PI * 2, 0.85);
+    // Anel intermediário (r = 2.85..3.32m)
+    pushFlatRingBand(gWhirlD, 2.85, 3.32, 22, 0, Math.PI * 2, 0.92);
+    // 3 braços espirais convergindo para o centro
+    for (let arm = 0; arm < 3; arm++) {
+      const baseAng = (arm / 3) * Math.PI * 2;
+      const steps = 16;
+      for (let i = 0; i < steps; i++) {
+        const t0 = i / steps, t1 = (i + 1) / steps;
+        const r0 = 0.75 + t0 * 4.65;
+        const r1 = 0.75 + t1 * 4.65;
+        const w0 = 0.22 + (1 - t0) * 0.26;
+        const w1 = 0.22 + (1 - t1) * 0.26;
+        const ang0 = baseAng + t0 * 2.55;
+        const ang1 = baseAng + t1 * 2.55;
+        const p0 = [Math.cos(ang0) * (r0 - w0), 0, Math.sin(ang0) * (r0 - w0)];
+        const p1 = [Math.cos(ang0) * (r0 + w0), 0, Math.sin(ang0) * (r0 + w0)];
+        const p2 = [Math.cos(ang1) * (r1 + w1), 0, Math.sin(ang1) * (r1 + w1)];
+        const p3 = [Math.cos(ang1) * (r1 - w1), 0, Math.sin(ang1) * (r1 - w1)];
+        pushTri(gWhirlD, p0, p1, p2, [t0, 0], [t0, 1], [t1, 1], 1.0);
+        pushTri(gWhirlD, p0, p2, p3, [t0, 0], [t1, 1], [t1, 0], 1.0);
+      }
+    }
+
+    // 9. Deck de atracamento de madeira/metal em (10.5, 0.24, 9.8) com poste de lanterna
+    pushBox(gDockD, 10.5, 0.24, 9.8, 4.8, 0.22, 2.5, 0.55, 0.0);
+    // Passarela de ligação para a borda sudeste
+    pushBox(gDockD, 14.3, 0.24, 9.8, 3.0, 0.20, 1.9, 0.55, 0.0);
+    // Vigas/cantoneiras metálicas laterais
+    pushBox(gDockD, 10.5, 0.24, 8.52, 4.9, 0.26, 0.14, 0.72, 0.0);
+    pushBox(gDockD, 10.5, 0.24, 11.08, 4.9, 0.26, 0.14, 0.72, 0.0);
+    // Estacas ancoradas no fundo da água
+    [[8.3, 8.75], [8.3, 10.85], [10.5, 8.75], [10.5, 10.85], [12.7, 8.75], [12.7, 10.85], [15.4, 9.0], [15.4, 10.6]].forEach(([px, pz]) => {
+      pushBox(gDockD, px, -0.72, pz, 0.26, 2.02, 0.26, 0.5, 0.0);
+    });
+    // Cabeços de amarração e poste de lanterna no lado voltado para o lago
+    pushBox(gDockD, 8.42, 0.56, 8.78, 0.26, 0.48, 0.26, 0.65, 0.0);
+    pushBox(gDockD, 8.42, 0.56, 10.82, 0.26, 0.48, 0.26, 0.65, 0.0);
+    pushBox(gDockD, 9.15, 1.25, 8.78, 0.16, 1.95, 0.16, 0.60, 0.0);
+    pushBox(gDockD, 8.88, 2.16, 8.78, 0.68, 0.12, 0.14, 0.65, 0.0);
+    pushBox(gDockD, 8.64, 1.94, 8.78, 0.26, 0.30, 0.26, 1.0, 1.0);
+
+    const grottoFloor = createMesh(gFloorD.pos, gFloorD.norm, gFloorD.uv, gFloorD.em);
+    const grottoWalls = createMesh(gWallsD.pos, gWallsD.norm, gWallsD.uv, gWallsD.em);
+    const grottoWater = createMesh(gWaterD.pos, gWaterD.norm, gWaterD.uv, gWaterD.em);
+    const grottoCrystals = createMesh(gCrystD.pos, gCrystD.norm, gCrystD.uv, gCrystD.em);
+    const grottoFactory = createMesh(gFactoryD.pos, gFactoryD.norm, gFactoryD.uv, gFactoryD.em);
+    const grottoFactoryLever = createMesh(gLeverD.pos, gLeverD.norm, gLeverD.uv, gLeverD.em);
+    const grottoSpotlights = createMesh(gSpotD.pos, gSpotD.norm, gSpotD.uv, gSpotD.em);
+    const grottoWhirlpoolRing = createMesh(gWhirlD.pos, gWhirlD.norm, gWhirlD.uv, gWhirlD.em);
+    const grottoDock = createMesh(gDockD.pos, gDockD.norm, gDockD.uv, gDockD.em);
+
     // Left-edge pivoted quad for the hero's dynamic flowing crimson scarf tail
     const scarfTail = (() => {
       const w = 0.56, hh = 0.14;
@@ -1743,6 +1989,8 @@ window.WildApp = window.WildApp || {};
       sunkenFloor, sunkenWater, sunkenCliffs, sunkenRuins, sunkenBellBronze,
       sunkenBellChime, sunkenBellChimeOrb,
       sunkenRunes, sunkenCrystals, sunkenDockWood, sunkenDockLantern,
+      grottoFloor, grottoWalls, grottoWater, grottoCrystals, grottoFactory,
+      grottoFactoryLever, grottoSpotlights, grottoWhirlpoolRing, grottoDock,
       sancIslandBase, sancIslandGrass, sancIslandDeck, sancIslandBeaconPost, sancIslandBeaconOrb,
       sancIslandTent, sancIslandTentInt, sancIslandTentPoles,
       sancIslandFireStone, sancIslandFireLogs, sancIslandTripod, sancIslandPot, sancIslandBoard,

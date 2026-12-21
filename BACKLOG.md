@@ -103,8 +103,8 @@ flowchart LR
 ## Bloco 6 — Mundo 2: Gruta Celestial *(Próxima Grande Expansão)*
 > **Por que por último?** Fecha o arco do **Barco com 2 Turbinas** (10 Fragmentos do Passado) e aproveita toda a arquitetura modular + física de vórtice já pronta para rodar os 5 especialistas em paralelo.
 
-* [ ] **6.1 Bioma Mundo 2 — Gruta Celestial** — *Todos os 5 especialistas em paralelo + Diretor Macro*
-  * Acesso subindo a cachoeira com o **Barco de Madeira com 2 Turbinas Metálicas**.
-  * Caverna cristalina com lago interno, fauna cristalina-mecânica, ecos reais de caverna, cristais espalhados e **fábrica abandonada** interativa (alavancas/holofotes sobre o lago + recursos para ampliar a Casa do Jogador).
-  * **Redemoinho inacessível** (usando `sampleWhirlpoolField` já pronto em `prototype/physics.js` + puxão gradual e rugido grave com empurrão seguro antes do núcleo) reservado para a passagem à **Fase 3**.
+* [x] **6.1 Bioma Mundo 2 — Gruta Celestial (`Área 2.0`)** — *Todos os 5 especialistas em paralelo + Diretor Macro*
+  * Acesso subindo a cachoeira com o **Barco de Madeira com 2 Turbinas Metálicas** (ou após derrotar o Oráculo da Fenda) pelo Mapa de Expedição.
+  * Caverna cristalina com lago interno, **2 espécies cristalino-mecânicas** (`Prisma de Caverna`, `Autômato Escamado`), ambiência/ecos reais de caverna, cristais luminosos espalhados e **fábrica abandonada** interativa (alavanca ligando os holofotes sobre o lago + coleta de **Cristais & Ferro** para o **Nv.2 — Expansão Oficina de Cristais** da Casa do Jogador no Ark).
+  * **Redemoinho inacessível** (`grottoWhirlpoolRing` girando + rugido espacial grave com empurrão seguro fora do núcleo `dist >= 3.45m`) reservado para a passagem à **Fase 3**.
   * Proporção 80% pesca / 20% exploração.

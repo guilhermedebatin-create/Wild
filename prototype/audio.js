@@ -163,6 +163,9 @@ window.WildApp = window.WildApp || {};
     windmillDist: 99,
     windmillPan: 0,
     windmillVol: 0,
+    whirlpoolDist: 99,
+    whirlpoolPan: 0,
+    whirlpoolVol: 0,
     waterLapVol: 0,
     ruinsDripVol: 0,
     birdsVol: 0,
@@ -1116,6 +1119,7 @@ window.WildApp = window.WildApp || {};
     const dt = Math.max(0.0, Math.min(0.15, state.dt || 0.016));
     const biome = state.biome || 'canyon';
     const isSanc = biome === 'sunken_bell';
+    const isGrotto = biome === 'celestial_grotto';
     const timePhase = state.timePhase || 'DAY';
     const weather = state.weather || currentWeather || 'CLEAR';
     const lx = state.playerX || 0;
@@ -1130,7 +1134,7 @@ window.WildApp = window.WildApp || {};
 
     // 1. Waterfall (Canyon only — tightly localized near the cascade/rapids with warm lowpass)
     let wfDist = 99, wfPan = 0, wfVol = 0, wfFreq = 480;
-    if (!isSanc && state.waterfallPos) {
+    if (!isSanc && !isGrotto && state.waterfallPos) {
       const sp = calcSpatial(state.waterfallPos.x, state.waterfallPos.z, lx, lz, rx, rz, 11.5, 2.25);
       wfDist = sp.dist;
       wfPan = sp.pan;
@@ -1144,7 +1148,7 @@ window.WildApp = window.WildApp || {};
 
     // 2. Campfire continuous hearth + crackle sparks (Canyon & Sanctuary camp island)
     let fireDist = 99, firePan = 0, fireVol = 0, fireFreq = 880, fireAtt = 0;
-    if (!isSanc && state.campfirePos) {
+    if (!isSanc && !isGrotto && state.campfirePos) {
       const sp = calcSpatial(state.campfirePos.x, state.campfirePos.z, lx, lz, rx, rz, 9.5, 1.45);
       fireDist = sp.dist;
       firePan = sp.pan;
@@ -1165,12 +1169,17 @@ window.WildApp = window.WildApp || {};
     spatialSnapshot.campfirePan = firePan;
     spatialSnapshot.campfireVol = fireVol;
 
-    // 3. Water lap (ultra-subtle & warmly filtered) & Sanctuary ruins dripping
+    // 3. Water lap (ultra-subtle & warmly filtered), Sanctuary ruins & Celestial Grotto dripping
     let waterLapVol = 0;
     let waterLapFreq = 480;
     let ruinsDripVol = 0;
     let dripPan = 0;
-    if (isSanc) {
+    if (isGrotto) {
+      waterLapVol = 0.036 * duck;
+      waterLapFreq = 460;
+      ruinsDripVol = 0.056 * duck;
+      dripPan = 0;
+    } else if (isSanc) {
       waterLapVol = (state.inBoat ? 0.056 : 0.052) * duck;
       waterLapFreq = 500;
       if (state.bellPos) {
@@ -1193,15 +1202,18 @@ window.WildApp = window.WildApp || {};
     spatialSnapshot.ruinsDripVol = ruinsDripVol;
 
     // 4. Weather & 4-Phase Nature Ambience (warm filters, calm canyon, hearth-focused night)
-    const rainOn = weather === 'RAIN' || weather === 'ETHER_RAIN';
-    const rainVol = (weather === 'RAIN' ? 0.072 : (weather === 'ETHER_RAIN' ? 0.052 : 0.0)) * (state.isTitle ? 0.45 : 1.0);
+    const rainOn = !isGrotto && (weather === 'RAIN' || weather === 'ETHER_RAIN');
+    const rainVol = isGrotto ? 0.0 : (weather === 'RAIN' ? 0.072 : (weather === 'ETHER_RAIN' ? 0.052 : 0.0)) * (state.isTitle ? 0.45 : 1.0);
     const rainFreq = weather === 'ETHER_RAIN' ? 1220 : 1050;
     let windVol = 0;
     let windFreq = 390;
     let birdsVol = 0;
     let cricketsVol = 0;
 
-    if (isSanc) {
+    if (isGrotto) {
+      windVol = 0.032;
+      windFreq = 210;
+    } else if (isSanc) {
       windVol = weather === 'WIND' ? 0.022 : 0.014;
       windFreq = 340;
     } else {
@@ -1236,7 +1248,7 @@ window.WildApp = window.WildApp || {};
     const bCount = Math.max(0, state.bucketCount || 0);
     const bWeight = Math.max(0, state.bucketWeight || 0);
     let bDist = 99, bPan = 0, bVol = 0, bLoad = 0, bActive = false;
-    if (!isSanc && bCount > 0 && state.bucketPos && !state.isTitle && !state.isFighting) {
+    if (!isSanc && !isGrotto && bCount > 0 && state.bucketPos && !state.isTitle && !state.isFighting) {
       const sp = calcSpatial(state.bucketPos.x, state.bucketPos.z, lx, lz, rx, rz, 7.5, 1.35);
       bDist = sp.dist;
       bPan = sp.pan;
@@ -1254,7 +1266,7 @@ window.WildApp = window.WildApp || {};
 
     // 6. Windmill of Filgaia subtle wood/brass creak (Canyon only)
     let wmDist = 99, wmPan = 0, wmVol = 0, wmAtt = 0;
-    if (!isSanc && state.windmillPos) {
+    if (!isSanc && !isGrotto && state.windmillPos) {
       const sp = calcSpatial(state.windmillPos.x, state.windmillPos.z, lx, lz, rx, rz, 8.5, 2.0);
       wmDist = sp.dist;
       wmPan = sp.pan;
@@ -1265,11 +1277,23 @@ window.WildApp = window.WildApp || {};
     spatialSnapshot.windmillPan = wmPan;
     spatialSnapshot.windmillVol = wmVol;
 
+    // 7. Inaccessible Whirlpool spatial attenuation (radius 12.5m, curve 1.7)
+    let wpDist = 99, wpPan = 0, wpVol = 0;
+    if (state.whirlpoolPos) {
+      const sp = calcSpatial(state.whirlpoolPos.x, state.whirlpoolPos.z, lx, lz, rx, rz, 12.5, 1.7);
+      wpDist = sp.dist;
+      wpPan = sp.pan;
+      wpVol = sp.att * 0.22 * duck;
+    }
+    spatialSnapshot.whirlpoolDist = wpDist;
+    spatialSnapshot.whirlpoolPan = wpPan;
+    spatialSnapshot.whirlpoolVol = wpVol;
+
     // Push target levels & one-shot ambient schedulers when AudioContext is active
     setAmbChannelTarget('waterfall', wfVol, wfPan, wfFreq, 0.24);
     setAmbChannelTarget('campfire', fireVol, firePan, fireFreq, 0.14);
-    setAmbChannelTarget('water_lap', waterLapVol, isSanc ? 0 : -0.35, waterLapFreq, 0.30);
-    setAmbChannelTarget('ruins_drip', ruinsDripVol, dripPan, 740, 0.24);
+    setAmbChannelTarget('water_lap', waterLapVol, (isSanc || isGrotto) ? 0 : -0.35, waterLapFreq, 0.30);
+    setAmbChannelTarget('ruins_drip', ruinsDripVol, dripPan, isGrotto ? 860 : 740, 0.24);
     setAmbChannelTarget('birds_dawn', birdsVol, 0.12, 1650, 0.35);
     setAmbChannelTarget('crickets_night', cricketsVol, -0.15, 2300, 0.35);
     setAmbChannelTarget('rain', rainVol, 0, rainFreq, 0.42);
@@ -1296,7 +1320,7 @@ window.WildApp = window.WildApp || {};
     }
 
     // Ether Rain crystalline sparkles
-    if (weather === 'ETHER_RAIN' && !state.isTitle) {
+    if (weather === 'ETHER_RAIN' && !isGrotto && !state.isTitle) {
       etherSparkTimer -= dt;
       if (etherSparkTimer <= 0) {
         etherSparkTimer = 1.4 + Math.random() * 1.3;
@@ -1305,7 +1329,7 @@ window.WildApp = window.WildApp || {};
     }
 
     // Canyon living soundscape by time of day (spaced, pleasant one-shots)
-    if (!isSanc && !state.isTitle && !state.isFighting) {
+    if (!isSanc && !isGrotto && !state.isTitle && !state.isFighting) {
       if (!rainOn && (timePhase === 'DAWN' || timePhase === 'DAY' || timePhase === 'DUSK')) {
         birdOneShotTimer -= dt;
         if (birdOneShotTimer <= 0) {
@@ -1351,7 +1375,7 @@ window.WildApp = window.WildApp || {};
         playBoatCreak((Math.random() - 0.5) * 0.4);
       }
     }
-    if (!isSanc && wmAtt > 0.02 && !state.isTitle && !state.isFighting) {
+    if (!isSanc && !isGrotto && wmAtt > 0.02 && !state.isTitle && !state.isFighting) {
       windmillCreakTimer -= dt;
       if (windmillCreakTimer <= 0) {
         windmillCreakTimer = weather === 'WIND'
@@ -4155,6 +4179,152 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  let lastWhirlpoolPush = 0;
+
+  function playGrottoLever() {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('sfx');
+
+      // Heavy metallic clank / latch snap
+      const body = audioCtx.createOscillator();
+      const bodyG = audioCtx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(148, now);
+      body.frequency.exponentialRampToValueAtTime(48, now + 0.28);
+      bodyG.gain.setValueAtTime(0.0001, now);
+      bodyG.gain.linearRampToValueAtTime(0.18, now + 0.008);
+      bodyG.gain.exponentialRampToValueAtTime(0.0006, now + 0.30);
+      body.connect(bodyG); bodyG.connect(out);
+      body.start(now); body.stop(now + 0.32);
+
+      // Metallic ping overtone
+      const clang = audioCtx.createOscillator();
+      const clangG = audioCtx.createGain();
+      clang.type = 'square';
+      clang.frequency.setValueAtTime(780, now);
+      clang.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+      const clangBp = audioCtx.createBiquadFilter();
+      clangBp.type = 'bandpass';
+      clangBp.frequency.value = 1150;
+      clangBp.Q.value = 3.2;
+      clangG.gain.setValueAtTime(0.0001, now);
+      clangG.gain.linearRampToValueAtTime(0.085, now + 0.005);
+      clangG.gain.exponentialRampToValueAtTime(0.0005, now + 0.18);
+      clang.connect(clangBp); clangBp.connect(clangG); clangG.connect(out);
+      clang.start(now); clang.stop(now + 0.20);
+
+      // Mechanical latch noise burst
+      const nb = getNoiseBuf();
+      if (nb) {
+        const src = audioCtx.createBufferSource(); src.buffer = nb;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(920, now);
+        bp.frequency.exponentialRampToValueAtTime(420, now + 0.18);
+        bp.Q.value = 1.6;
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.14, now);
+        ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.19);
+        src.connect(bp); bp.connect(ng); ng.connect(out);
+        src.start(now); src.stop(now + 0.21);
+      }
+
+      // Low ancient machinery power-up hum
+      const hum = audioCtx.createOscillator();
+      const humLp = audioCtx.createBiquadFilter();
+      const humG = audioCtx.createGain();
+      hum.type = 'sawtooth';
+      hum.frequency.setValueAtTime(73.42, now + 0.10);
+      hum.frequency.exponentialRampToValueAtTime(110.0, now + 0.95);
+      humLp.type = 'lowpass';
+      humLp.frequency.setValueAtTime(180, now + 0.10);
+      humLp.frequency.exponentialRampToValueAtTime(620, now + 0.95);
+      humG.gain.setValueAtTime(0.0001, now + 0.10);
+      humG.gain.linearRampToValueAtTime(0.055, now + 0.28);
+      humG.gain.exponentialRampToValueAtTime(0.0005, now + 1.18);
+      hum.connect(humLp); humLp.connect(humG); humG.connect(out);
+      hum.start(now + 0.10); hum.stop(now + 1.22);
+
+      // Ascending chord of ancient celestial machines relighting
+      const chord = [
+        [220.00, 0.18, 0.85, 0.055],
+        [293.66, 0.28, 0.92, 0.058],
+        [369.99, 0.38, 0.98, 0.055],
+        [440.00, 0.48, 1.05, 0.052],
+        [587.33, 0.60, 1.15, 0.048]
+      ];
+      chord.forEach(([freq, off, dur, vol]) => {
+        const t0 = now + off;
+        const o1 = audioCtx.createOscillator();
+        const o2 = audioCtx.createOscillator();
+        const lp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        o1.type = 'triangle';
+        o2.type = 'sine';
+        o1.frequency.setValueAtTime(freq, t0);
+        o2.frequency.setValueAtTime(freq * 2.0, t0);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1600, t0);
+        lp.frequency.exponentialRampToValueAtTime(680, t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(vol, t0 + 0.035);
+        g.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
+        o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(out);
+        o1.start(t0); o2.start(t0);
+        o1.stop(t0 + dur + 0.04); o2.stop(t0 + dur + 0.04);
+      });
+    } catch (e) {}
+  }
+
+  function playWhirlpoolPush() {
+    if (!audioOn || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    if (now - lastWhirlpoolPush < 0.38) return;
+    lastWhirlpoolPush = now;
+    try {
+      const out = getBus('sfx');
+
+      // Deep, reassuring aquatic pushback rumble
+      const sub = audioCtx.createOscillator();
+      const subG = audioCtx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(68, now);
+      sub.frequency.exponentialRampToValueAtTime(46, now + 0.42);
+      subG.gain.setValueAtTime(0.0001, now);
+      subG.gain.linearRampToValueAtTime(0.12, now + 0.055);
+      subG.gain.exponentialRampToValueAtTime(0.0006, now + 0.48);
+      sub.connect(subG); subG.connect(out);
+      sub.start(now); sub.stop(now + 0.50);
+
+      // Filtered swirling water surge
+      const dur = 0.52;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < d.length; i++) {
+        last = (last + 0.08 * (Math.random() * 2 - 1)) / 1.08;
+        const k = i / d.length;
+        d[i] = last * Math.sin(k * Math.PI) * 1.6;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(140, now);
+      lp.frequency.exponentialRampToValueAtTime(340, now + 0.14);
+      lp.frequency.exponentialRampToValueAtTime(120, now + dur);
+      lp.Q.value = 1.4;
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.linearRampToValueAtTime(0.15, now + 0.06);
+      ng.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      src.connect(lp); lp.connect(ng); ng.connect(out);
+      src.start(now); src.stop(now + dur + 0.03);
+    } catch (e) {}
+  }
+
   window.WildApp.Audio = {
     initAudio,
     preloadSamples,
@@ -4184,6 +4354,8 @@ window.WildApp = window.WildApp || {};
     playBoatAssemble,
     playTurbineRev,
     playLeverActivate,
+    playGrottoLever,
+    playWhirlpoolPush,
     playStoneRumble,
     playGolemAwaken,
     playNibblePlop,
