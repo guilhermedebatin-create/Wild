@@ -6359,7 +6359,7 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (!game.titleScreen && game.rodEquipped && canFishHere() && (game.state === 'IDLE' || game.state === 'CHARGING')) {
+    if (!game.titleScreen && !isOctopusArena() && game.rodEquipped && canFishHere() && (game.state === 'IDLE' || game.state === 'CHARGING')) {
       const reachR = game.equippedRod.maxDist;
       const arcTint = game.aim.outOfRange ? [1.0, 0.35, 0.35] : [0.95, 0.82, 0.42];
       if (isSailingBoat()) {
@@ -6402,8 +6402,19 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(game.aim.x, 0.08, game.aim.z), M.mul(M.rx(-Math.PI / 2), M.sc(ringScale, ringScale, 1))), 0.95, 0, 0, [0, 0], tint);
     }
 
+    if (isOctopusArena() && (game.boss.phase === 'TIRED' || game.boss.phase === 'REELING_TENTACLE')) {
+      const targetTn = game.boss.phase === 'REELING_TENTACLE'
+        ? game.boss.tentacles.find(x => x.id === game.boss.hookedIdx && !x.cut)
+        : getBossTargetTentacle(false);
+      if (targetTn) {
+        const bSc = 1.15 + Math.sin(t * 7.5) * 0.12;
+        const bTint = game.boss.phase === 'REELING_TENTACLE' ? [0.35, 0.98, 1.0] : [1.0, 0.88, 0.22];
+        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(targetTn.x, 0.08, targetTn.z + 0.35), M.mul(M.rx(-Math.PI / 2), M.sc(bSc, bSc, 1))), 0.95, 0, 0, [0, 0], bTint);
+      }
+    }
+
     // Tábuas flutuantes: anéis dourados sutis para fácil localização a partir do píer
-    if (!isSanctuary() && !game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
+    if (!isSanctuary() && !isOctopusArena() && !game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
       game.floatingPlanks.forEach((p, pi) => {
         const pSc = 0.95 + Math.sin(t * 3.4 + pi) * 0.10;
         drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(p.x, 0.062, p.z), M.mul(M.rx(-Math.PI / 2), M.sc(pSc, pSc, 1))), 0.62, 0, 0, [0, 0], [1.0, 0.78, 0.28]);
