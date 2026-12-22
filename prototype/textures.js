@@ -3534,7 +3534,8 @@ window.WildApp = window.WildApp || {};
       flame1: makeFlameTex(true),
       robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,
       sun, moon, cloud, star, shadow, glowOrb,
-      ruinStone, ancientBronze, vaultAbyss, ralineMetal, ralineGrate, ralinePipe
+      ruinStone, ancientBronze, vaultAbyss, ralineMetal, ralineGrate, ralinePipe,
+      getHeroPoseMetrics
     };
   }
 

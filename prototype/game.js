@@ -5857,21 +5857,32 @@ window.WildApp = window.WildApp || {};
         const scLen = 0.72 + sEnergy * 0.44;
         const scFlutter = Math.sin(t * (6.5 + sEnergy * 8.5)) * (0.08 + sEnergy * 0.12);
         const scTilt = -0.14 + sEnergy * 0.19 + scFlutter;
-        let scOffR = 0.14 * heroScaleX;
+        const pm = (tex.getHeroPoseMetrics && viewDir === 'SIDE') ? tex.getHeroPoseMetrics(poseKey) : { lean: 0, bob: 0 };
+        // Exact collar anchor in hero's local quad space (1.38 x 1.62 over 64x64 logical pixels)
+        let scLocX = (7 + (pm.lean || 0)) * (1.38 / 64);
+        let scLocY = (43 - (pm.bob || 0)) * (1.62 / 64);
         let scOffF = 0.045;
         let scDirS = heroScaleX;
         if (viewDir === 'FRONT') {
-          scOffR = 0.18;
+          scLocX = 0.18;
+          scLocY = 1.07;
           scOffF = -0.045;
           scDirS = 1;
         } else if (viewDir === 'BACK') {
-          scOffR = 0.06;
+          scLocX = 0.06;
+          scLocY = 1.07;
           scOffF = 0.076;
           scDirS = 1;
         }
-        const scX = hDrawPos[0] + rgtX * scOffR + fwdX * scOffF;
-        const scY = hDrawPos[1] + 1.07 * qScaleY;
-        const scZ = hDrawPos[2] + rgtZ * scOffR + fwdZ * scOffF;
+        // Apply the exact same scale & roll rotation as heroRotSc around the feet pivot
+        const sxLocal = scLocX * (viewDir === 'SIDE' ? heroScaleX : 1) * qScaleX;
+        const syLocal = scLocY * qScaleY;
+        const cosR = Math.cos(qRoll), sinR = Math.sin(qRoll);
+        const rotR = sxLocal * cosR - syLocal * sinR;
+        const rotY = sxLocal * sinR + syLocal * cosR;
+        const scX = hDrawPos[0] + rgtX * rotR + fwdX * scOffF;
+        const scY = hDrawPos[1] + rotY;
+        const scZ = hDrawPos[2] + rgtZ * rotR + fwdZ * scOffF;
         const scMat = M.mul(
           M.tr(scX, scY, scZ),
           M.mul(M.ry(billA), M.mul(M.rz(qRoll + scTilt * scDirS), M.sc(scDirS * scLen, 0.92 + sEnergy * 0.12, 1)))
