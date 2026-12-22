@@ -18,7 +18,7 @@ window.WildApp = window.WildApp || {};
     BOAT_POS, CARTOGRAPHER_POS, RUIN_CLUE_POS, BELL_CHIME_POS, WATERFALL_POS,
     SHIPYARD_POS, SHIPYARD_YAW, ENTRANCE_POS, WINDMILL_POS, GUILD_POLE_POS,
     HOUSE_LOT, HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS,
-    HOUSE_OLD_WOOD_NEEDED, HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
+    HOUSE_OLD_WOOD_NEEDED, HOUSE_BUILD_COST, OLD_WOOD_SPOTS, TREE_BRANCH_SPOTS, CAMP_UPGRADES,
     PATH_LANTERNS, BOAT_DOCK_SIDE,
     CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE, WOOD_PLANKS_NEEDED,
     BOF_SPAM_SEC, BOF_SWEET_MIN, BOF_SWEET_MAX, BOF_BAR_MAX, BOF_GRACE_SEC, BOF_DECAY_RATE,
@@ -242,6 +242,7 @@ window.WildApp = window.WildApp || {};
     },
     oldWood: 0,
     collectedWoodSpots: [],
+    collectedBranches: [],
     houseLv: 0,
     houseFrameFishId: null,
     inHouse: false,
@@ -387,6 +388,7 @@ window.WildApp = window.WildApp || {};
   }
 
   function advanceTimePhase() {
+    game.collectedBranches = [];
     const idx = TIME_PHASES.indexOf(getTimePhase());
     const next = TIME_PHASES[(idx + 1) % TIME_PHASES.length];
     setTimePhase(next, false);
@@ -719,6 +721,13 @@ window.WildApp = window.WildApp || {};
       const dw = Math.hypot(game.player.x - ws[0], game.player.z - ws[2]);
       if (dw < 2.15) cands.push({ id: `old_wood:${wi}`, score: dw - 0.55 });
     }
+    const collectedBrSet = Array.isArray(game.collectedBranches) ? game.collectedBranches : [];
+    for (let bi = 0; bi < TREE_BRANCH_SPOTS.length; bi++) {
+      if (collectedBrSet.includes(bi)) continue;
+      const bs = TREE_BRANCH_SPOTS[bi];
+      const db = Math.hypot(game.player.x - bs[0], game.player.z - bs[2]);
+      if (db < 2.15) cands.push({ id: `tree_branch:${bi}`, score: db - 0.52 });
+    }
     const canyonRelic = PAST_FRAGMENTS.find(f => f.id === 'frag_turb_l');
     if (canyonRelic && !isFragmentFound(canyonRelic.id) && isFragmentClueUnlocked(canyonRelic)) {
       const dRelC = Math.hypot(game.player.x - canyonRelic.spot.x, game.player.z - canyonRelic.spot.z);
@@ -924,6 +933,9 @@ window.WildApp = window.WildApp || {};
       interactPrompt.classList.remove('hidden');
     } else if (near && near.startsWith('old_wood:')) {
       interactPrompt.innerText = `🪵 [E] Coletar Madeira Velha (${game.oldWood || 0}/${HOUSE_OLD_WOOD_NEEDED})`;
+      interactPrompt.classList.remove('hidden');
+    } else if (near && near.startsWith('tree_branch:')) {
+      interactPrompt.innerText = `🌿 [E] Coletar Galhos Caídos (+1 Madeira • ${game.oldWood || 0}/${HOUSE_OLD_WOOD_NEEDED})`;
       interactPrompt.classList.remove('hidden');
     } else if (near === 'boat') {
       if (!game.woodBoatRepaired) {
@@ -1537,6 +1549,14 @@ window.WildApp = window.WildApp || {};
     game.waterSignT = 0;
     game.bellEvent.phase = 'IDLE';
     game.bellEvent.swayAmp = 0;
+    if (game.waterfallAscent) {
+      game.waterfallAscent.active = false;
+      game.waterfallAscent.t = 0;
+      game.waterfallAscent.triggered = false;
+    }
+    game.boat.physPitch = 0;
+    game.boat.physRoll = 0;
+    game.boat.y = 0.08;
     game.lightSnap = true;
     Audio.setBattleMusic(false);
     if (Audio.setOctopusBossMusic) Audio.setOctopusBossMusic(false);
@@ -1544,9 +1564,9 @@ window.WildApp = window.WildApp || {};
     Audio.updateLineTensionAudio(false, 0, false, false);
 
     if (dest === 'celestial_grotto') {
-      game.boat.x = 9.2; game.boat.y = 0.08; game.boat.z = 7.4;
+      game.boat.x = 8.9; game.boat.y = 0.08; game.boat.z = 7.4;
       game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
-      game.boat.yaw = 0.55;
+      game.boat.yaw = 0.52;
       game.boat.oarPhase = 0; game.boat.lastOarIdx = 0; game.boat.wakeTimer = 0;
       game.boat.moveTarget = null; game.boat.pendingInteract = null;
       game.player.x = game.boat.x; game.player.y = 0.24; game.player.z = game.boat.z;
@@ -1555,8 +1575,8 @@ window.WildApp = window.WildApp || {};
       game.player.moveTarget = null; game.player.pendingInteract = null;
       game.rodEquipped = false;
       game.aim.x = 3.5; game.aim.z = 3.0;
-      camTarget = [2.8, 1.9, 1.2];
-      camYaw = -0.32;
+      camTarget = [3.2, 1.9, 1.8];
+      camYaw = -0.34;
       camPitch = 0.24;
       camDist = 14.0;
       game.camRestoreTimer = 0;
@@ -1697,6 +1717,22 @@ window.WildApp = window.WildApp || {};
     else if (target === 'house_door') enterPlayerHouse();
     else if (target && target.startsWith('old_wood:')) {
       collectOldWoodSpot(parseInt(target.split(':')[1], 10));
+    }
+    else if (target && target.startsWith('tree_branch:')) {
+      const idx = parseInt(target.split(':')[1], 10);
+      if (!Array.isArray(game.collectedBranches)) game.collectedBranches = [];
+      if (!game.collectedBranches.includes(idx)) {
+        game.collectedBranches.push(idx);
+        game.oldWood = Math.max(0, Math.floor(game.oldWood || 0)) + 1;
+        initGameAudio();
+        if (Audio.playPickup) Audio.playPickup();
+        else Audio.playUiBlip(620);
+        const bs = TREE_BRANCH_SPOTS[idx];
+        if (bs) spawnSplashBurst(bs[0], bs[1] + 0.2, bs[2], 8, [0.95, 0.78, 0.36], 1.8, 'drop');
+        showBanner(`🌿 Galho caído coletado! (+1 Madeira Velha • ${game.oldWood}/${HOUSE_OLD_WOOD_NEEDED})`, 2.0);
+        saveProgress();
+        updateHUD();
+      }
     }
     else if (target === 'boat') {
       if (!game.woodBoatRepaired) {
@@ -5260,19 +5296,14 @@ window.WildApp = window.WildApp || {};
 
     const drawActiveBoat = (bMat, lanternTint, oarDip = 0) => {
       const turbo = isTurbineBoatComplete();
-      const hullBase = turbo ? [0.92, 0.96, 1.04] : [1, 1, 1];
+      const hullBase = turbo ? [0.94, 0.96, 1.02] : [1, 1, 1];
       drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * gShadeMul, hullBase[1] * gShadeMul, hullBase[2] * gShadeMul]);
       drawMesh(meshes.boatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
-      if (turbo && meshes.tbStage5TurbL && meshes.tbStage6TurbR) {
-        const tm = M.mul(bMat, M.mul(M.tr(0, -0.32, -0.10), M.sc(0.76, 0.76, 0.76)));
-        drawMesh(meshes.tbStage5TurbL, tex.ralineMetal || tex.stone, tm, 1, 0, 0, [0, 0], [0.85 * gShadeMul, 0.98 * gShadeMul, 1.08 * gShadeMul]);
-        drawMesh(meshes.tbStage5TurbLTrim, tex.ancientBronze, tm, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
-        drawMesh(meshes.tbStage6TurbR, tex.ralineMetal || tex.stone, tm, 1, 0, 0, [0, 0], [0.85 * gShadeMul, 0.98 * gShadeMul, 1.08 * gShadeMul]);
-        drawMesh(meshes.tbStage6TurbRTrim, tex.ancientBronze, tm, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
-        if (meshes.tbStage6LampOrb) {
-          const glowP = 0.95 + 0.25 * Math.sin(t * 7.0);
-          drawMesh(meshes.tbStage6LampOrb, tex.robotCore, tm, 1, 0, 0, [0, 0], [0.35 * glowP, 1.35 * glowP, 1.65 * glowP]);
-        }
+      if (turbo && meshes.turboBoatBody && meshes.turboBoatTrim && meshes.turboBoatGlow) {
+        drawMesh(meshes.turboBoatBody, tex.ralineMetal || tex.stone, bMat, 1, 0, 0, [0, 0], [0.92 * gShadeMul, 1.0 * gShadeMul, 1.05 * gShadeMul]);
+        drawMesh(meshes.turboBoatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
+        const glowP = 0.92 + 0.28 * Math.sin(t * 7.2);
+        drawMesh(meshes.turboBoatGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.32 * glowP, 1.38 * glowP, 1.65 * glowP]);
       } else {
         drawMesh(meshes.boatOars, tex.wood, oarDip ? M.mul(bMat, M.rx(oarDip)) : bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
       }
@@ -5465,11 +5496,18 @@ window.WildApp = window.WildApp || {};
           drawMesh(meshes.passageBuoyGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.38 * gPulse, 1.15 * gPulse, 1.25 * gPulse]);
         });
       }
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-2.0, -2.0);
       drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id);
+      if (!(game.houseLv >= 1 && meshes.houseWalls)) {
+        drawMesh(meshes.houseLotMarkers, tex.wood, id);
+      } else {
+        drawMesh(meshes.houseFloor, tex.wood, id);
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL);
       drawMesh(meshes.campPathTrim, tex.wood, id);
       if (game.houseLv >= 1 && meshes.houseWalls) {
         const isHouseLv2 = game.houseLv >= 2;
-        drawMesh(meshes.houseFloor, tex.wood, id);
         drawMesh(meshes.houseWalls, tex.wood, id, 1, 0, 0, [0, 0], isHouseLv2 ? [0.92, 0.98, 1.05] : [1, 1, 1]);
         drawMesh(meshes.houseRoof, isHouseLv2 ? (tex.ralineMetal || tex.stone) : tex.stone, id);
         drawMesh(meshes.houseDoor, tex.tent, id);
@@ -5504,14 +5542,19 @@ window.WildApp = window.WildApp || {};
             tint: (isHouseLv2 || game.weather.type === 'ETHER_RAIN') ? [0.68, 0.94, 1.0] : [0.84, 0.84, 0.88]
           });
         }
-      } else {
-        drawMesh(meshes.houseLotMarkers, tex.wood, id);
       }
       if (meshes.oldWoodPile) {
         const cWood = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
         OLD_WOOD_SPOTS.forEach((ws, wi) => {
           if (cWood.includes(wi)) return;
           drawMesh(meshes.oldWoodPile, tex.wood, M.mul(M.tr(ws[0], ws[1], ws[2]), M.ry(wi * 0.7)));
+        });
+      }
+      if (meshes.treeBranchPile) {
+        const cBr = Array.isArray(game.collectedBranches) ? game.collectedBranches : [];
+        TREE_BRANCH_SPOTS.forEach((bs, bi) => {
+          if (cBr.includes(bi)) return;
+          drawMesh(meshes.treeBranchPile, tex.wood, M.mul(M.tr(bs[0], bs[1], bs[2]), M.ry(bi * 1.15)));
         });
       }
       drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, id);
@@ -5592,7 +5635,8 @@ window.WildApp = window.WildApp || {};
           return syMat;
         };
         drawMesh(meshes.shipyardBase, tex.wood, syMat);
-        const bpTint = bStage >= 10 ? [0.65, 1.15, 1.20] : [0.55, 0.88, 1.08];
+        if (bStage < 10) {
+        const bpTint = [0.55, 0.88, 1.08];
         drawMesh(meshes.shipyardBlueprint, tex.robotCore, syMat, 1, 0, 0, [0, 0], bpTint);
         if (bStage >= 1) drawMesh(meshes.tbStage1Keel, tex.wood, partMat(1));
         if (bStage >= 2) drawMesh(meshes.tbStage2Hull, tex.wood, partMat(2));
@@ -5640,6 +5684,7 @@ window.WildApp = window.WildApp || {};
           const cPulse = 0.85 + 0.28 * Math.sin(t * (sf.revTimer > 0 ? 18.0 : 5.5));
           const cTint = sf.revTimer > 0 ? [0.65 * cPulse, 1.25 * cPulse, 1.35 * cPulse] : [0.35 * cPulse + 0.25, 1.05 * cPulse, 1.18 * cPulse];
           drawMesh(meshes.tbStage10Core, tex.robotCore, m10, 1, 0, 0, [0, 0], cTint);
+        }
         }
       }
 

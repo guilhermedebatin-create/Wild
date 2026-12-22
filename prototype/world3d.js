@@ -530,35 +530,26 @@ window.WildApp = window.WildApp || {};
     ].forEach(([gx, gz, gs]) => addGrassTuft(gx, 1.31, gz, gs));
     const desertGrass = createMesh(dGrassD.pos, dGrassD.norm, dGrassD.uv, dGrassD.em);
 
-    // 2.2 Camp Paths (main road x=4.12..21.80, z in [-0.85..1.35], y=1.322 anti z-fighting + side branches)
+    // 2.2 Camp Paths (natural packed-dirt trail raised cleanly above ground to eliminate Z-fighting)
     const campPathD = { pos:[], norm:[], uv:[], em:[] };
-    // Main road: Gate -> Pier (x in [4.12, 21.80], w=17.68, cx=12.96, z in [-0.85, 1.35], d=2.20, cz=0.25)
-    pushPlane(campPathD, 12.96, 1.322, 0.25, 17.68, 2.20, 7.0, 14, 2);
+    // Main road: Gate -> Pier (x in [4.12, 21.80], z in [-0.85, 1.35])
+    pushPlane(campPathD, 12.96, 1.365, 0.25, 17.68, 2.20, 7.0, 14, 2);
     // Branch to Ark / Shipyard (x in [8.2, 10.5], z in [-4.8, -0.85])
-    pushPlane(campPathD, 9.35, 1.321, -2.825, 2.30, 3.95, 2.0, 2, 4);
+    pushPlane(campPathD, 9.35, 1.358, -2.825, 2.30, 3.95, 2.0, 2, 4);
     // Branch to Trophy Mural / Windmill (x in [6.2, 8.5], z in [1.35, 5.5])
-    pushPlane(campPathD, 7.35, 1.321, 3.425, 2.30, 4.15, 2.0, 2, 4);
+    pushPlane(campPathD, 7.35, 1.358, 3.425, 2.30, 4.15, 2.0, 2, 4);
     // Branch to Player House Lot (x in [14.5, 16.0], z in [1.35, 3.3])
-    pushPlane(campPathD, 15.25, 1.321, 2.325, 1.50, 1.95, 1.2, 2, 2);
+    pushPlane(campPathD, 15.25, 1.358, 2.325, 1.50, 1.95, 1.2, 2, 2);
     const campPath = createMesh(campPathD.pos, campPathD.norm, campPathD.uv, campPathD.em);
 
-    // Rustic wooden junction signposts & low border edging (campPathTrim)
+    // Rustic wooden junction signposts only (no wooden curbing so trail looks like natural worn dirt)
     const campPathTrimD = { pos:[], norm:[], uv:[], em:[] };
-    // Signpost 1 at Ark/Shipyard junction (8.05, 1.31, -1.15)
     pushBox(campPathTrimD, 8.05, 1.88, -1.15, 0.11, 1.14, 0.11, 0.7);
     pushBox(campPathTrimD, 8.05, 2.28, -1.08, 0.56, 0.18, 0.06, 0.8);
     pushRotatedBox(campPathTrimD, 8.12, 2.04, -1.15, 0.44, 0.14, 0.06, 0, Math.PI * 0.5, 0, 0.8);
-    // Signpost 2 at House/Mural junction (14.28, 1.31, 1.62)
     pushBox(campPathTrimD, 14.28, 1.88, 1.62, 0.11, 1.14, 0.11, 0.7);
     pushBox(campPathTrimD, 14.28, 2.28, 1.55, 0.58, 0.18, 0.06, 0.8);
     pushRotatedBox(campPathTrimD, 14.34, 2.04, 1.62, 0.42, 0.14, 0.06, 0, 0.35, 0, 0.8);
-    // Subtle low timber curbing along main road edges near camp center
-    [
-      [6.2, -0.92, 3.2], [12.4, -0.92, 3.4], [17.4, -0.92, 3.6],
-      [11.8, 1.42, 4.4], [17.9, 1.42, 2.8]
-    ].forEach(([cx, cz, len]) => {
-      pushBox(campPathTrimD, cx, 1.34, cz, len, 0.07, 0.12, 0.75);
-    });
     const campPathTrim = createMesh(campPathTrimD.pos, campPathTrimD.norm, campPathTrimD.uv, campPathTrimD.em);
 
     // 4 low path lanterns along main road: [6.0, -1.25], [9.8, 1.75], [13.8, -1.25], [17.6, 1.75] (orb at y = 2.15)
@@ -576,22 +567,20 @@ window.WildApp = window.WildApp || {};
 
     // Reserved Player House Lot markers: x in [13.20, 18.20], z in [3.20, 8.20] (non-blocking corner stakes & low border stones)
     const houseLotD = { pos:[], norm:[], uv:[], em:[] };
-    // Four corner wooden survey stakes
     [[13.20, 3.20], [18.20, 3.20], [13.20, 8.20], [18.20, 8.20]].forEach(([hx, hz]) => {
       pushBox(houseLotD, hx, 1.56, hz, 0.12, 0.50, 0.12, 0.7);
       pushBox(houseLotD, hx, 1.82, hz, 0.16, 0.06, 0.16, 0.8);
     });
-    // Small aligned perimeter marker stones (leaving front entrance around x=14.5..16.0, z=3.20 wide open)
     [
       [13.65, 3.20], [14.10, 3.20], [16.55, 3.20], [17.15, 3.20], [17.75, 3.20],
       [13.20, 4.10], [13.20, 5.10], [13.20, 6.20], [13.20, 7.25],
       [18.20, 4.10], [18.20, 5.10], [18.20, 6.20], [18.20, 7.25],
       [14.15, 8.20], [15.15, 8.20], [16.20, 8.20], [17.25, 8.20]
     ].forEach(([sx, sz]) => {
-      pushPrism(houseLotD, sx, 1.29, sz, 0.16, 0.14, 0.11, 0.10, 0.11, 5, sx * 0.7, 0.7);
+      pushPrism(houseLotD, sx, 1.32, sz, 0.16, 0.14, 0.11, 0.10, 0.11, 5, sx * 0.7, 0.7);
     });
-    // Subtle flat leveled earth perimeter pad strips
-    pushPlane(houseLotD, 15.70, 1.318, 5.70, 4.65, 4.65, 3.0, 2, 2);
+    // Raised leveled earth pad (anti Z-fighting)
+    pushPlane(houseLotD, 15.70, 1.352, 5.70, 4.65, 4.65, 3.0, 2, 2);
     const houseLotMarkers = createMesh(houseLotD.pos, houseLotD.norm, houseLotD.uv, houseLotD.em);
 
     // Tent at (12.60, 1.31, -6.10) rotated toward campfire/pier (-0.72 rad)
@@ -604,46 +593,43 @@ window.WildApp = window.WildApp || {};
     const fl = tPt(-tW, 0, tL), fr = tPt(tW, 0, tL), ft = tPt(0, tH, tL);
     const bl = tPt(-tW, 0, -tL), br = tPt(tW, 0, -tL), bt = tPt(0, tH, -tL);
     const il = tPt(-tW * 0.78, 0, tL * 0.92), ir = tPt(tW * 0.78, 0, tL * 0.92), it = tPt(0, tH * 0.84, tL * 0.92);
-    // Roof left & right slopes (CULL_FACE is off so each face renders both sides cleanly)
     pushTri(tentD, fl, bl, bt, [0,1],[1,1],[1,0]); pushTri(tentD, fl, bt, ft, [0,1],[1,0],[0,0]);
     pushTri(tentD, fr, bt, br, [0,1],[1,0],[1,1]); pushTri(tentD, fr, ft, bt, [0,1],[0,0],[1,0]);
-    // Rear triangle wall
     pushTri(tentD, bl, br, bt, [0,1],[1,1],[0.5,0]);
-    // Cozy dark interior doorway
     pushTri(tentIntD, il, ir, it, [0,1],[1,1],[0.5,0]);
-    // Tent poles & stakes
     pushBox(tentPoleD, ft[0], 1.31 + tH * 0.5, ft[2], 0.08, tH, 0.08, 0.5);
     pushBox(tentPoleD, bt[0], 1.31 + tH * 0.5, bt[2], 0.08, tH, 0.08, 0.5);
     const tent = createMesh(tentD.pos, tentD.norm, tentD.uv, tentD.em);
     const tentInterior = createMesh(tentIntD.pos, tentIntD.norm, tentIntD.uv, tentIntD.em);
     const tentPoles = createMesh(tentPoleD.pos, tentPoleD.norm, tentPoleD.uv, tentPoleD.em);
 
-    // Campfire at (7.40, 1.31, 0.25)
+    // Campfire repositioned between House (15.70, 5.70) and Windmill (8.90, 7.60) -> (12.10, 1.31, 6.45)
+    const fxC = 12.10, fzC = 6.45;
     const fireStoneD = { pos:[], norm:[], uv:[], em:[] };
     const fireLogsD = { pos:[], norm:[], uv:[], em:[] };
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      pushBox(fireStoneD, 7.40 + Math.cos(a) * 0.54, 1.40, 0.25 + Math.sin(a) * 0.54, 0.26, 0.18, 0.24, 1.0);
+      pushBox(fireStoneD, fxC + Math.cos(a) * 0.54, 1.40, fzC + Math.sin(a) * 0.54, 0.26, 0.18, 0.24, 1.0);
     }
-    pushBox(fireStoneD, 7.40, 1.33, 0.25, 0.85, 0.06, 0.85, 1.0);
-    pushBox(fireLogsD, 7.40, 1.44, 0.25, 0.78, 0.12, 0.14, 0.8);
-    pushBox(fireLogsD, 7.40, 1.46, 0.25, 0.14, 0.12, 0.78, 0.8);
-    pushBox(fireLogsD, 7.40, 1.50, 0.25, 0.54, 0.11, 0.16, 0.8);
+    pushBox(fireStoneD, fxC, 1.35, fzC, 0.85, 0.08, 0.85, 1.0);
+    pushBox(fireLogsD, fxC, 1.44, fzC, 0.78, 0.12, 0.14, 0.8);
+    pushBox(fireLogsD, fxC, 1.46, fzC, 0.14, 0.12, 0.78, 0.8);
+    pushBox(fireLogsD, fxC, 1.50, fzC, 0.54, 0.11, 0.16, 0.8);
     const campfireStone = createMesh(fireStoneD.pos, fireStoneD.norm, fireStoneD.uv, fireStoneD.em);
     const campfireLogs = createMesh(fireLogsD.pos, fireLogsD.norm, fireLogsD.uv, fireLogsD.em);
 
-    // Suspended Cooking Cauldron & Tripod over Campfire (7.40, 1.31, 0.25)
+    // Suspended Cooking Cauldron & Tripod over Campfire (12.10, 1.31, 6.45)
     const tripodD = { pos:[], norm:[], uv:[], em:[] };
-    pushRotatedBox(tripodD, 7.40 - 0.25, 1.88, 0.25 - 0.22, 0.06, 1.25, 0.06, 0.20, 0, -0.22, 0.6);
-    pushRotatedBox(tripodD, 7.40 + 0.25, 1.88, 0.25 - 0.22, 0.06, 1.25, 0.06, 0.20, 0,  0.22, 0.6);
-    pushRotatedBox(tripodD, 7.40,        1.88, 0.25 + 0.28, 0.06, 1.25, 0.06, -0.24, 0, 0.0, 0.6);
-    pushBox(tripodD, 7.40, 2.38, 0.25, 0.16, 0.12, 0.16, 0.8);
-    pushBox(tripodD, 7.40, 2.15, 0.25, 0.04, 0.42, 0.04, 0.8);
+    pushRotatedBox(tripodD, fxC - 0.25, 1.88, fzC - 0.22, 0.06, 1.25, 0.06, 0.20, 0, -0.22, 0.6);
+    pushRotatedBox(tripodD, fxC + 0.25, 1.88, fzC - 0.22, 0.06, 1.25, 0.06, 0.20, 0,  0.22, 0.6);
+    pushRotatedBox(tripodD, fxC,        1.88, fzC + 0.28, 0.06, 1.25, 0.06, -0.24, 0, 0.0, 0.6);
+    pushBox(tripodD, fxC, 2.38, fzC, 0.16, 0.12, 0.16, 0.8);
+    pushBox(tripodD, fxC, 2.15, fzC, 0.04, 0.42, 0.04, 0.8);
     const campfireTripod = createMesh(tripodD.pos, tripodD.norm, tripodD.uv, tripodD.em);
 
     const potD = { pos:[], norm:[], uv:[], em:[] };
-    pushPrism(potD, 7.40, 1.68, 0.25, 0.24, 0.24, 0.28, 0.28, 0.28, 8, 0.2, 0.8);
-    pushPrism(potD, 7.40, 1.96, 0.25, 0.29, 0.29, 0.25, 0.25, 0.06, 8, 0.2, 0.8);
+    pushPrism(potD, fxC, 1.68, fzC, 0.24, 0.24, 0.28, 0.28, 0.28, 8, 0.2, 0.8);
+    pushPrism(potD, fxC, 1.96, fzC, 0.29, 0.29, 0.25, 0.25, 0.06, 8, 0.2, 0.8);
     const campfirePot = createMesh(potD.pos, potD.norm, potD.uv, potD.em);
 
     // Wild ARMs 2 Golem/Automaton Shopkeeper (local space around 0,0,0, +Z forward)
@@ -2059,6 +2045,43 @@ window.WildApp = window.WildApp || {};
     const grottoIsland = createMesh(gIslandD.pos, gIslandD.norm, gIslandD.uv, gIslandD.em);
     const grottoTerminal = createMesh(gTerminalD.pos, gTerminalD.norm, gTerminalD.uv, gTerminalD.em);
 
+    // Natural fallen desert tree branches (respawnable firewood)
+    const branchD = mkMeshAcc();
+    pushRotatedBox(branchD, 0.00, 0.07, 0.00, 0.72, 0.07, 0.08, 0.04, 0.35, 0.05, 0.72);
+    pushRotatedBox(branchD, 0.16, 0.10, 0.14, 0.42, 0.05, 0.06, 0.12, -0.58, 0.10, 0.74);
+    pushRotatedBox(branchD, -0.18, 0.08, -0.10, 0.46, 0.05, 0.05, -0.06, 0.92, -0.08, 0.70);
+    const treeBranchPile = createMesh(branchD.pos, branchD.norm, branchD.uv, branchD.em);
+
+    // Bespoke fitted Turbo Boat upgrades in exact boatHull coordinate space (no floating shipyard lamp!)
+    const tbWaterBodyD = mkMeshAcc();
+    const tbWaterTrimD = mkMeshAcc();
+    const tbWaterGlowD = mkMeshAcc();
+    // Twin riveted side turbines hugged flush to hull sides (x = +/- 0.64)
+    [-0.64, 0.64].forEach((tx) => {
+      pushRotatedBox(tbWaterBodyD, tx, 0.24, 0.18, 0.28, 0.30, 0.96, 0, 0, 0, 0.85);
+      pushBox(tbWaterTrimD, tx, 0.24, -0.32, 0.32, 0.34, 0.10, 0.95);
+      pushBox(tbWaterTrimD, tx, 0.24,  0.66, 0.32, 0.34, 0.10, 0.95);
+      pushBox(tbWaterTrimD, tx, 0.24,  0.18, 0.31, 0.07, 0.10, 0.95);
+      // Mounting struts gripping hull gunwale tightly
+      pushBox(tbWaterTrimD, tx * 0.84, 0.26, -0.05, 0.18, 0.10, 0.10, 0.90);
+      pushBox(tbWaterTrimD, tx * 0.84, 0.26,  0.42, 0.18, 0.10, 0.10, 0.90);
+      // Recessed glowing cyan thruster disc tucked INSIDE rear nozzle (never floating!)
+      pushBox(tbWaterGlowD, tx, 0.24, 0.69, 0.19, 0.19, 0.06, 1.0, 1.0);
+    });
+    // Compact boiler & brass manifold tucked neatly inside the stern
+    pushPrism(tbWaterBodyD, 0, 0.20, 0.48, 0.22, 0.22, 0.19, 0.19, 0.34, 8, 0.2, 0.82);
+    pushBox(tbWaterTrimD, 0, 0.42, 0.48, 0.98, 0.07, 0.08, 0.95);
+    pushBox(tbWaterTrimD, 0, 0.56, 0.48, 0.24, 0.05, 0.24, 0.95);
+    // Hydrodynamic bow ram & angled side stabilizer fins
+    pushRotatedBox(tbWaterTrimD, 0, 0.20, -0.92, 0.18, 0.18, 0.34, 0.22, 0, 0, 0.95);
+    pushRotatedBox(tbWaterBodyD, -0.78, 0.18, -0.18, 0.22, 0.05, 0.42, 0, 0.30, -0.16, 0.85);
+    pushRotatedBox(tbWaterBodyD,  0.78, 0.18, -0.18, 0.22, 0.05, 0.42, 0, -0.30, 0.16, 0.85);
+    // Small glowing core crystal seated cleanly on top of stern boiler
+    pushRotatedBox(tbWaterGlowD, 0, 0.66, 0.48, 0.12, 0.18, 0.12, 0.18, 0.78, 0.18, 1.0, 1.0);
+    const turboBoatBody = createMesh(tbWaterBodyD.pos, tbWaterBodyD.norm, tbWaterBodyD.uv, tbWaterBodyD.em);
+    const turboBoatTrim = createMesh(tbWaterTrimD.pos, tbWaterTrimD.norm, tbWaterTrimD.uv, tbWaterTrimD.em);
+    const turboBoatGlow = createMesh(tbWaterGlowD.pos, tbWaterGlowD.norm, tbWaterGlowD.uv, tbWaterGlowD.em);
+
     // Left-edge pivoted quad for the hero's dynamic flowing crimson scarf tail
     const scarfTail = (() => {
       const w = 0.56, hh = 0.14;
@@ -2073,6 +2096,7 @@ window.WildApp = window.WildApp || {};
     return {
       canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
+      turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
       floatingPlank, passageBuoyWood, passageBuoyGlow,
       oldWoodPile,
       houseFloor, houseWalls, houseRoof, houseDoor, houseWindow, houseChimney,

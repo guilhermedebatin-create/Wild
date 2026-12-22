@@ -159,43 +159,39 @@ window.WildApp = window.WildApp || {};
     const pine = desertCanopy;
 
     const campPathTex = makeTex(128, (g, s) => {
-      // Darker packed earth & rustic sandstone stepping stones (high contrast vs orange sand)
-      g.fillStyle = '#573624'; g.fillRect(0, 0, s, s);
-      // Subtle packed dirt mottling
-      for (let i = 0; i < 220; i++) {
-        const px = (i * 37 + Math.floor(i / 11) * 13) % s;
-        const py = (i * 29 + Math.floor(i / 13) * 17) % s;
-        g.fillStyle = (i % 3 === 0) ? '#462a1b' : ((i % 2 === 0) ? '#69422c' : '#4f301f');
-        g.fillRect(px, py, 4, 3);
+      // Natural worn desert dirt trail (darker packed ochre/umber earth vs bright orange sand)
+      g.fillStyle = '#8b512c'; g.fillRect(0, 0, s, s);
+      // Soft darker compacted center track (foot-worn path)
+      const grad = g.createLinearGradient(0, 0, 0, s);
+      grad.addColorStop(0.00, '#a35d31');
+      grad.addColorStop(0.18, '#7c4625');
+      grad.addColorStop(0.50, '#6a3a1e');
+      grad.addColorStop(0.82, '#7c4625');
+      grad.addColorStop(1.00, '#a35d31');
+      g.fillStyle = grad; g.fillRect(0, 0, s, s);
+      // Organic packed soil mottling & subtle wheel/footprint patches
+      for (let i = 0; i < 420; i++) {
+        const px = (i * 53 + Math.floor(i / 17) * 29) % s;
+        const py = (i * 37 + Math.floor(i / 13) * 19) % s;
+        const w = 3 + (i % 6);
+        const h = 2 + ((i >> 2) % 4);
+        g.fillStyle = (i % 5 === 0) ? '#5a3017' : ((i % 3 === 0) ? '#7a4524' : ((i % 2 === 0) ? '#995b34' : '#65371c'));
+        g.fillRect(px, py, w, h);
       }
-      // Rustic staggered flat sandstone pavers
-      const stones = [
-        [6, 6, 28, 20], [40, 4, 34, 22], [80, 6, 38, 19],
-        [4, 32, 36, 22], [46, 30, 32, 24], [84, 32, 34, 22],
-        [8, 60, 30, 22], [44, 60, 38, 20], [88, 58, 30, 24],
-        [4, 88, 38, 20], [48, 86, 30, 22], [84, 88, 36, 20],
-        [10, 112, 28, 12], [46, 112, 34, 12], [88, 112, 30, 12]
-      ];
-      stones.forEach(([sx, sy, sw, sh], idx) => {
-        // Grout shadow
-        g.fillStyle = '#341e13';
-        g.fillRect(sx - 1, sy + 1, sw + 2, sh + 1);
-        // Stone body
-        const tones = ['#7c543c', '#704b36', '#8a6045', '#684430'];
-        g.fillStyle = tones[idx % tones.length];
-        g.fillRect(sx, sy, sw, sh);
-        // Sunlit top bevel
-        g.fillStyle = '#9c7154';
-        g.fillRect(sx + 1, sy + 1, sw - 3, 3);
-        // Lower worn bevel
-        g.fillStyle = '#5a3a28';
-        g.fillRect(sx + 1, sy + sh - 3, sw - 2, 2);
-        // Occasional sandy dust speck in cracks
-        if (idx % 3 === 0) {
-          g.fillStyle = '#ad7b52';
-          g.fillRect(sx + sw - 4, sy + sh - 4, 2, 2);
-        }
-      });
+      // Subtle scattered desert pebbles & light sand wisps
+      for (let i = 0; i < 65; i++) {
+        const px = (i * 71 + 11) % s;
+        const py = (i * 43 + 7) % s;
+        g.fillStyle = (i % 4 === 0) ? '#c08556' : ((i % 3 === 0) ? '#4a2815' : '#9c6e4b');
+        g.fillRect(px, py, 2 + (i % 2), 2);
+      }
+      // Very faint soft footprint marks meandering along the trail
+      for (let i = 0; i < 10; i++) {
+        const fx = (i * 13 + 5) % s;
+        const fy = 46 + (i % 2 === 0 ? -10 : 12) + ((i * 7) % 9);
+        g.fillStyle = 'rgba(72, 38, 18, 0.38)';
+        g.fillRect(fx, fy, 4, 3);
+      }
     });
 
     const windmillSailTex = makeTex(64, (g, s) => {

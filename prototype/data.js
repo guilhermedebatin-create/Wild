@@ -10,7 +10,7 @@ window.WildApp = window.WildApp || {};
 
   const ROBOT_POS = { x: 10.20, y: 1.31, z: -4.25 };
 
-  const CAMPFIRE_POS = { x: 7.40, y: 1.31, z: 0.25 };
+  const CAMPFIRE_POS = { x: 12.10, y: 1.31, z: 6.45 };
 
   const BUCKET_POS = { x: 2.35, y: 0.76, z: 0.55 };
 
@@ -61,6 +61,16 @@ window.WildApp = window.WildApp || {};
     [6.6, 1.31, -8.4],
     [6.4, 1.31, 8.8],
     [14.2, 1.31, 9.2]
+  ];
+
+  // Galhos caídos sob as árvores do acampamento (renascem ao dormir / mudar de período)
+  const TREE_BRANCH_SPOTS = [
+    [16.3, 1.31, -7.1],
+    [17.5, 1.31, -2.0],
+    [12.7, 1.31, -8.3],
+    [12.9, 1.31, 8.4],
+    [5.8, 1.31, -5.6],
+    [5.8, 1.31, 7.1]
   ];
 
   const CAMP_UPGRADES = [
@@ -778,6 +788,7 @@ window.WildApp = window.WildApp || {};
     HOUSE_OLD_WOOD_NEEDED,
     HOUSE_BUILD_COST,
     OLD_WOOD_SPOTS,
+    TREE_BRANCH_SPOTS,
     CAMP_UPGRADES,
     PATH_LANTERNS,
     BOAT_DOCK_SIDE,
