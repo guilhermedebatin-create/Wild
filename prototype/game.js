@@ -1276,6 +1276,18 @@ window.WildApp = window.WildApp || {};
       const tRelC = raySphere(ray, canyonRelic.spot.x, (canyonRelic.spot.y || 0.54) + 0.55, canyonRelic.spot.z, 0.85);
       if (tRelC !== null) campHits.push({ t: tRelC, res: { hitType: 'relic_canyon', x: canyonRelic.spot.x + 0.45, z: canyonRelic.spot.z + 0.25 } });
     }
+    const cWoodRay = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
+    OLD_WOOD_SPOTS.forEach((ws, wi) => {
+      if (cWoodRay.includes(wi)) return;
+      const tW = raySphere(ray, ws[0], ws[1] + 0.25, ws[2], 0.95);
+      if (tW !== null) campHits.push({ t: tW, res: { hitType: `old_wood:${wi}`, x: ws[0], z: ws[2] } });
+    });
+    const cBrRay = Array.isArray(game.collectedBranches) ? game.collectedBranches : [];
+    TREE_BRANCH_SPOTS.forEach((bs, bi) => {
+      if (cBrRay.includes(bi)) return;
+      const tB = raySphere(ray, bs[0], bs[1] + 0.22, bs[2], 0.95);
+      if (tB !== null) campHits.push({ t: tB, res: { hitType: `tree_branch:${bi}`, x: bs[0], z: bs[2] } });
+    });
     if (campHits.length) {
       campHits.sort((a, b) => a.t - b.t);
       return campHits[0].res;
@@ -2205,6 +2217,30 @@ window.WildApp = window.WildApp || {};
           triggerInteraction('relic_canyon');
         } else if (hit.hitType === 'cartographer' && isCartographerPresent() && Math.hypot(game.player.x - CARTOGRAPHER_POS.x, game.player.z - CARTOGRAPHER_POS.z) < 2.55) {
           triggerInteraction('cartographer');
+        } else if (hit.hitType && hit.hitType.startsWith('old_wood:')) {
+          const wi = parseInt(hit.hitType.split(':')[1], 10);
+          const ws = OLD_WOOD_SPOTS[wi];
+          if (ws && Math.hypot(game.player.x - ws[0], game.player.z - ws[2]) < 2.25) {
+            triggerInteraction(hit.hitType);
+          } else if (ws) {
+            const cl = clampPlayerPos(ws[0], ws[2]);
+            game.player.moveTarget = { x: cl.x, z: cl.z };
+            game.player.pendingInteract = hit.hitType;
+            game.walkRing = { x: cl.x, y: 1.38, z: cl.z, timer: 0.65 };
+            Audio.playUiBlip(540);
+          }
+        } else if (hit.hitType && hit.hitType.startsWith('tree_branch:')) {
+          const bi = parseInt(hit.hitType.split(':')[1], 10);
+          const bs = TREE_BRANCH_SPOTS[bi];
+          if (bs && Math.hypot(game.player.x - bs[0], game.player.z - bs[2]) < 2.25) {
+            triggerInteraction(hit.hitType);
+          } else if (bs) {
+            const cl = clampPlayerPos(bs[0], bs[2]);
+            game.player.moveTarget = { x: cl.x, z: cl.z };
+            game.player.pendingInteract = hit.hitType;
+            game.walkRing = { x: cl.x, y: 1.38, z: cl.z, timer: 0.65 };
+            Audio.playUiBlip(540);
+          }
         } else if (hit.hitType === 'campfire' && Math.hypot(game.player.x - CAMPFIRE_POS.x, game.player.z - CAMPFIRE_POS.z) < 2.6) {
           triggerInteraction('campfire');
         } else if (hit.hitType === 'trophy' && Math.hypot(game.player.x - TROPHY_POS.x, game.player.z - TROPHY_POS.z) < 2.3) {
@@ -3871,6 +3907,35 @@ window.WildApp = window.WildApp || {};
           f.x += (-3.5 - f.x) * 0.9 * dt;
           f.z += (-2.0 - f.z) * 0.9 * dt;
           f.dir = -f.dir;
+        }
+        // Keep every fish strictly inside water and outside all solid obstacles (factory, island, bridge pillars, cave pillars, cliffs)
+        const clFish = clampToRiver(f.x, f.z);
+        if (Math.hypot(clFish.x - f.x, clFish.z - f.z) > 0.02) {
+          f.x = clFish.x; f.z = clFish.z;
+          f.dir = -f.dir;
+        }
+        // Keep free-swimming fish from clipping inside the player's boat hull
+        if (isSailingBoat() && game.targetFish !== f && game.stalkFish !== f) {
+          const bdx = f.x - game.boat.x, bdz = f.z - game.boat.z;
+          const bd = Math.hypot(bdx, bdz);
+          if (bd < 1.65 && bd > 0.001) {
+            const push = (1.65 - bd);
+            f.x += (bdx / bd) * push;
+            f.z += (bdz / bd) * push;
+          }
+        }
+        // Soft fish-to-fish separation so swimming fish never overlap/pass through each other
+        for (let oi = 0; oi < game.fishes.length; oi++) {
+          const o = game.fishes[oi];
+          if (o === f || game.fight.fish === o) continue;
+          const sdx = f.x - o.x, sdz = f.z - o.z;
+          const sd = Math.hypot(sdx, sdz);
+          const minSep = Math.max(0.75, ((f.sp.scale ? f.sp.scale[0] : 1) + (o.sp.scale ? o.sp.scale[0] : 1)) * 0.42);
+          if (sd > 0.001 && sd < minSep) {
+            const sep = (minSep - sd) * 0.35;
+            f.x += (sdx / sd) * sep;
+            f.z += (sdz / sd) * sep;
+          }
         }
       }
       // Subtle species-specific water cues & depth indicators

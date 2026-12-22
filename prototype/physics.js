@@ -234,6 +234,7 @@ window.WildApp = window.WildApp || {};
       BELL_TOWER_POS,
       SANCTUARY_DOCK_POS,
       SANCTUARY_OBSTACLES,
+      GROTTO_OBSTACLES,
       CARTOGRAPHER_POS,
       WATERFALL_POS,
       WALK_RECTS,
@@ -354,11 +355,60 @@ window.WildApp = window.WildApp || {};
       return 'RED';
     }
 
+    function resolveSolidObstacles(x, z, list, pad = 0.42, passes = 2) {
+      let cx = x, cz = z;
+      if (!Array.isArray(list)) return { x: cx, z: cz, hit: false, nx: 0, nz: 0 };
+      let hit = false, nx = 0, nz = 0;
+      for (let pass = 0; pass < passes; pass++) {
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (o.hx) {
+            const ex = o.hx + pad, ez = o.hz + pad;
+            const dx = cx - o.x, dz = cz - o.z;
+            if (Math.abs(dx) < ex && Math.abs(dz) < ez) {
+              const penX = ex - Math.abs(dx), penZ = ez - Math.abs(dz);
+              if (penX < penZ) {
+                const s = dx >= 0 ? 1 : -1;
+                cx = o.x + s * ex;
+                nx = s; nz = 0;
+              } else {
+                const s = dz >= 0 ? 1 : -1;
+                cz = o.z + s * ez;
+                nx = 0; nz = s;
+              }
+              hit = true;
+            }
+          } else {
+            const minR = (o.r || 1.0) + pad;
+            const dx = cx - o.x, dz = cz - o.z;
+            const d = Math.hypot(dx, dz);
+            if (d < minR) {
+              const inv = d > 1e-4 ? (1 / d) : 1;
+              const ux = d > 1e-4 ? dx * inv : 0;
+              const uz = d > 1e-4 ? dz * inv : 1;
+              cx = o.x + ux * minR;
+              cz = o.z + uz * minR;
+              nx = ux; nz = uz;
+              hit = true;
+            }
+          }
+        }
+      }
+      return { x: cx, z: cz, hit, nx, nz };
+    }
+
+    function isGrottoSpotBlocked(x, z, pad = 0.6) {
+      return resolveSolidObstacles(x, z, GROTTO_OBSTACLES, pad, 1).hit;
+    }
+
     function clampToRiver(x, z) {
       if (isCelestialGrotto()) {
         const cb = BIOMES.celestial_grotto.clampBounds;
         let cx = Math.max(cb.minX, Math.min(cb.maxX, x));
         let cz = Math.max(cb.minZ, Math.min(cb.maxZ, z));
+        const resG = resolveSolidObstacles(cx, cz, GROTTO_OBSTACLES, 0.42, 2);
+        cx = Math.max(cb.minX, Math.min(cb.maxX, resG.x));
+        cz = Math.max(cb.minZ, Math.min(cb.maxZ, resG.z));
         const dx = cx - game.boat.x, dz = cz - game.boat.z;
         const d = Math.hypot(dx, dz);
         if (d < 1.35) {
@@ -373,6 +423,11 @@ window.WildApp = window.WildApp || {};
       if (!isSanctuary()) {
         let cx = Math.max(-16.0, Math.min(0.1, x));
         let cz = Math.max(-9.2, Math.min(9.2, z));
+        // Keep lure/fish clear of the Canyon golem cliff corner
+        if (cx < -7.4 && cz < -6.4) {
+          if (Math.abs(cx + 7.4) < Math.abs(cz + 6.4)) cx = -7.4;
+          else cz = -6.4;
+        }
         if (game.canyonBoatMode) {
           const dx = cx - game.boat.x, dz = cz - game.boat.z;
           const d = Math.hypot(dx, dz);
@@ -389,6 +444,9 @@ window.WildApp = window.WildApp || {};
       const cb = BIOMES.sunken_bell.clampBounds;
       let cx = Math.max(cb.minX, Math.min(cb.maxX, x));
       let cz = Math.max(cb.minZ, Math.min(cb.maxZ, z));
+      const resS = resolveSolidObstacles(cx, cz, SANCTUARY_OBSTACLES, 0.42, 2);
+      cx = Math.max(cb.minX, Math.min(cb.maxX, resS.x));
+      cz = Math.max(cb.minZ, Math.min(cb.maxZ, resS.z));
       const dx = cx - game.boat.x, dz = cz - game.boat.z;
       const d = Math.hypot(dx, dz);
       if (d < 1.35) {
@@ -404,9 +462,13 @@ window.WildApp = window.WildApp || {};
     function clampBoatPos(x, z) {
       if (isCelestialGrotto()) {
         const bb = BIOMES.celestial_grotto.boatBounds;
-        const cx = Math.max(bb.minX, Math.min(bb.maxX, x));
-        const cz = Math.max(bb.minZ, Math.min(bb.maxZ, z));
-        return { x: cx, z: cz };
+        const cx0 = Math.max(bb.minX, Math.min(bb.maxX, x));
+        const cz0 = Math.max(bb.minZ, Math.min(bb.maxZ, z));
+        const resG = resolveSolidObstacles(cx0, cz0, GROTTO_OBSTACLES, 0.95, 2);
+        return {
+          x: Math.max(bb.minX, Math.min(bb.maxX, resG.x)),
+          z: Math.max(bb.minZ, Math.min(bb.maxZ, resG.z))
+        };
       }
       if (!isSanctuary()) {
         const bb = BIOMES.canyon.boatBounds;
@@ -706,12 +768,27 @@ window.WildApp = window.WildApp || {};
       lure.y += lure.vy * safeDt;
       lure.vy *= Math.exp(-5.8 * safeDt);
 
-      // Clamp horizontal (respeitando margem do píer fora do barco) e vertical [minY, maxY]
+      // Clamp horizontal (respeitando margem do píer e obstáculos sólidos) com quique/desvio suave
+      const rawLx = lure.x, rawLz = lure.z;
       const clL = clampToRiver(lure.x, lure.z);
-      lure.x = isSailingBoat()
+      const nextLx = isSailingBoat()
         ? clL.x
         : Math.min(-0.05, Math.min(game.player.x - 1.15, clL.x));
-      lure.z = clL.z;
+      const nextLz = clL.z;
+      const corrX = nextLx - rawLx, corrZ = nextLz - rawLz;
+      const corrD = Math.hypot(corrX, corrZ);
+      if (corrD > 0.015) {
+        const nx = corrX / corrD, nz = corrZ / corrD;
+        const vn = lure.vx * nx + lure.vz * nz;
+        if (vn < 0) {
+          lure.vx -= 1.45 * vn * nx;
+          lure.vz -= 1.45 * vn * nz;
+        }
+        lure.vx *= 0.72;
+        lure.vz *= 0.72;
+      }
+      lure.x = nextLx;
+      lure.z = nextLz;
 
       const minY = Number.isFinite(lr.minY) ? lr.minY : -1.25;
       const maxY = Number.isFinite(lr.maxY) ? lr.maxY : 0.02;
@@ -906,6 +983,7 @@ window.WildApp = window.WildApp || {};
       getMicroHabitat,
       getLureAnchor,
       isSanctuarySpotBlocked,
+      isGrottoSpotBlocked,
       isCanyonGolemBlocked,
       castPowerToDist,
       distToCastPower,

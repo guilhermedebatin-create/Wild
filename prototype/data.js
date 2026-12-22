@@ -511,6 +511,16 @@ window.WildApp = window.WildApp || {};
 
   const GROTTO_CHIMNEY_TOPS = [[12.2, 7.95, -9.6], [7.1, 6.95, -9.8]];
 
+  // Colisões sólidas da Gruta Celestial (vão sob a ponte x: -1.6..4.2 permanece 100% livre!)
+  const GROTTO_OBSTACLES = [
+    { x: 9.5, z: -7.5, hx: 4.95, hz: 3.95 }, // Plataforma da Fábrica Abandonada
+    { x: -4.8, z: -7.8, r: 2.15 },           // Ilha Central-NO (Terminal)
+    { x: -2.4, z: -7.8, r: 0.72 },           // Pilar oeste da ponte elevada
+    { x: 5.0,  z: -7.8, r: 0.72 },           // Pilar leste da ponte elevada
+    { x: 8.2,  z: 11.4, r: 1.25 },           // Pilar esquerdo da entrada em caverna
+    { x: 12.8, z: 11.4, r: 1.25 }            // Pilar direito da entrada em caverna
+  ];
+
   const WORLD_ROADMAP = {
     world1: {
       id: 'filgaia_desert',
@@ -839,6 +849,7 @@ window.WildApp = window.WildApp || {};
     GROTTO_ISLAND_POS,
     GROTTO_TERMINAL_POS,
     GROTTO_CHIMNEY_TOPS,
+    GROTTO_OBSTACLES,
     WORLD_ROADMAP,
     PAST_FRAGMENTS,
     FRAGMENT_CLUE_PACKS,
