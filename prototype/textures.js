@@ -1418,6 +1418,56 @@ window.WildApp = window.WildApp || {};
       g.fillRect(6, 15, 20, 2); g.fillRect(15, 6, 2, 20);
     });
 
+    // Raline Observatory (Wild Arms 2) inspired riveted olive-verdigris steel plates
+    const ralineMetal = makeTex(64, (g, s) => {
+      g.fillStyle = '#2d372f'; g.fillRect(0, 0, s, s);
+      const drawPlate = (px, py, pw, ph, base, hi, sh, patina) => {
+        g.fillStyle = sh; g.fillRect(px, py, pw, ph);
+        g.fillStyle = base; g.fillRect(px + 1, py + 1, pw - 2, ph - 2);
+        g.fillStyle = hi; g.fillRect(px + 1, py + 1, pw - 3, 2); g.fillRect(px + 1, py + 1, 2, ph - 3);
+        g.fillStyle = patina; g.fillRect(px + 4, py + ph - 8, 9, 5); g.fillRect(px + pw - 11, py + 3, 7, 4);
+        // Corner rivets
+        g.fillStyle = '#1b221c';
+        [[px + 3, py + 3], [px + pw - 5, py + 3], [px + 3, py + ph - 5], [px + pw - 5, py + ph - 5]].forEach(([rx, ry]) => g.fillRect(rx, ry, 2, 2));
+        g.fillStyle = '#8d9b85';
+        [[px + 3, py + 3], [px + pw - 5, py + 3], [px + 3, py + ph - 5], [px + pw - 5, py + ph - 5]].forEach(([rx, ry]) => g.fillRect(rx, ry, 1, 1));
+      };
+      drawPlate(1, 1, 30, 30, '#4d5d4e', '#6a7a63', '#222b23', '#356b5d');
+      drawPlate(33, 1, 30, 30, '#4a5748', '#68735b', '#202821', '#6b4931');
+      drawPlate(1, 33, 30, 30, '#465448', '#63715e', '#1e2620', '#63432c');
+      drawPlate(33, 33, 30, 30, '#506050', '#6f8068', '#232c24', '#316a60');
+      // Ventilation louver slats on upper-left & lower-right plates
+      g.fillStyle = '#19201a';
+      for (let vy = 10; vy <= 22; vy += 4) g.fillRect(9, vy, 14, 2);
+      for (let vy = 42; vy <= 54; vy += 4) g.fillRect(41, vy, 14, 2);
+    });
+
+    const ralineGrate = makeTex(64, (g, s) => {
+      g.fillStyle = '#252d28'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#5a6658'; g.fillRect(2, 2, s - 4, s - 4);
+      g.fillStyle = '#485449'; g.fillRect(4, 4, s - 8, s - 8);
+      // Grate slots
+      g.fillStyle = '#161b18';
+      for (let x = 8; x < s - 8; x += 6) {
+        g.fillRect(x, 8, 3, 20);
+        g.fillRect(x, 36, 3, 20);
+      }
+      // Center seam + rivets
+      g.fillStyle = '#2a332d'; g.fillRect(0, 30, s, 4);
+      g.fillStyle = '#8b967f';
+      [6, 18, 30, 42, 54].forEach(rx => { g.fillRect(rx, 31, 2, 2); g.fillRect(rx, 3, 2, 2); g.fillRect(rx, 59, 2, 2); });
+    });
+
+    const ralinePipe = makeTex(32, (g, s) => {
+      g.fillStyle = '#26332c'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#3d574b'; g.fillRect(0, 4, s, 24);
+      g.fillStyle = '#5a7868'; g.fillRect(0, 8, s, 8);
+      g.fillStyle = '#738f7c'; g.fillRect(0, 10, s, 3);
+      // Pipe flange & rust band
+      g.fillStyle = '#63422b'; g.fillRect(10, 0, 5, s);
+      g.fillStyle = '#1b241f'; g.fillRect(15, 0, 2, s); g.fillRect(28, 0, 2, s);
+    });
+
     const mossRock = makeTex(64, (g, s) => {
       g.fillStyle = '#4c4a46'; g.fillRect(0, 0, s, s);
       g.fillStyle = '#5e5952'; g.fillRect(2, 2, 26, 22); g.fillRect(34, 30, 26, 26);
@@ -1541,6 +1591,12 @@ window.WildApp = window.WildApp || {};
         sand_trout:           { top:'#7c2d12', mid:'#ea580c', bot:'#fed7aa', fin:'#9a3412', accent:'#22f7e0', eye:'#67e8f9', em:1 },
         dorado:               { top:'#b45309', mid:'#facc15', bot:'#fef9c3', fin:'#dc2626', accent:'#f97316', eye:'#fef08a', em:0 },
         rune_eel:             { top:'#0f172a', mid:'#1e3a5f', bot:'#334155', fin:'#0891b2', accent:'#22f7e0', eye:'#cffafe', em:1 },
+        prisma_caverna:       { top:'#3730a3', mid:'#38bdf8', bot:'#e0f2fe', fin:'#a855f7', accent:'#67e8f9', eye:'#f5d0fe', em:1 },
+        automato_escamado:    { top:'#3f4d43', mid:'#9a7340', bot:'#5a6b5f', fin:'#2d6a62', accent:'#22f7e0', eye:'#fde047', em:1 },
+        rebitado_usina:       { top:'#363f38', mid:'#6e7a6d', bot:'#96a392', fin:'#805336', accent:'#d97706', eye:'#fef08a', em:0 },
+        lascazul:             { top:'#0e7490', mid:'#22d3ee', bot:'#cffafe', fin:'#6366f1', accent:'#a5f3fc', eye:'#ffffff', em:1 },
+        carapaca_valvula:     { top:'#233d33', mid:'#4d6e5d', bot:'#8c9e8b', fin:'#925a34', accent:'#38bdf8', eye:'#facc15', em:1 },
+        leviata_fenda:        { top:'#111827', mid:'#2d3c47', bot:'#4c635f', fin:'#7c532d', accent:'#22f7e0', eye:'#67e8f9', em:1 },
         pirarucu:             { top:'#1e293b', mid:'#64748b', bot:'#cbd5e1', fin:'#b91c1c', accent:'#ef4444', eye:'#fbbf24', em:1 },
         ether_manta:          { top:'#1e3a8a', mid:'#38bdf8', bot:'#e0f2fe', fin:'#0284c7', accent:'#22f7e0', eye:'#fef08a', em:1 },
         bronze_nautilus:      { top:'#78350f', mid:'#b45309', bot:'#e7c89b', fin:'#2d6a62', accent:'#22f7e0', eye:'#cffafe', em:1 },
@@ -2306,7 +2362,9 @@ window.WildApp = window.WildApp || {};
       'dorado', 'rune_eel', 'pirarucu', 'ether_manta',
       'bronze_nautilus', 'abyss_lantern', 'leviathan', 'stone_guardian',
       'riscafio', 'cascudo_campanario', 'lucio_vidralume', 'raia_veu_cinzento',
-      'coroa_de_ambar', 'soberano_sino_afogado'
+      'coroa_de_ambar', 'soberano_sino_afogado',
+      'prisma_caverna', 'automato_escamado',
+      'rebitado_usina', 'lascazul', 'carapaca_valvula', 'leviata_fenda'
     ].forEach(id => { fishAssets[id] = makeFishSpeciesAssets(id); });
 
     const heroCharge1 = makeHeroSprite('CHARGE1');
@@ -3518,7 +3576,7 @@ window.WildApp = window.WildApp || {};
       flame1: makeFlameTex(true),
       robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,
       sun, moon, cloud, star, shadow, glowOrb,
-      ruinStone, ancientBronze, vaultAbyss
+      ruinStone, ancientBronze, vaultAbyss, ralineMetal, ralineGrate, ralinePipe
     };
   }
 

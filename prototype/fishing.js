@@ -789,10 +789,13 @@ window.WildApp = window.WildApp || {};
       }
       if (isCelestialGrotto()) {
         const grottoFocus = {
-          automato_escamado: 3.4, prisma_caverna: 3.2, abyss_lantern: 1.5,
-          rune_eel: 1.5, bronze_nautilus: 1.4, raia_veu_cinzento: 1.35, lucio_vidralume: 1.3
+          rebitado_usina: 3.8, lascazul: 3.8,
+          carapaca_valvula: 3.2, prisma_caverna: 3.1,
+          automato_escamado: 2.8, leviata_fenda: 2.6,
+          abyss_lantern: 0.9, rune_eel: 0.9, bronze_nautilus: 0.85,
+          raia_veu_cinzento: 0.8, lucio_vidralume: 0.75
         };
-        return baseW * (grottoFocus[sp.id] || 0.55) * timeWeatherMult * storyMult;
+        return baseW * (grottoFocus[sp.id] || 0.35) * timeWeatherMult * storyMult;
       }
       if (!isSanctuary()) return baseW * timeWeatherMult * storyMult;
       const sanctuaryFocus = {
@@ -807,7 +810,7 @@ window.WildApp = window.WildApp || {};
       return SPECIES.filter(s => {
         if (isLeg) {
           if (s.type !== 'LENDÁRIO') return false;
-          if (isCelestialGrotto()) return s.id === 'ether_leviathan' || !s.golemOnly;
+          if (isCelestialGrotto()) return s.id === 'leviata_fenda';
           if (isSanctuary()) return s.id === 'soberano_sino_afogado';
           return (!s.golemOnly || game.golemEvent.phase === 'AWAKENED');
         }

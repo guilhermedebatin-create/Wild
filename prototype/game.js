@@ -30,6 +30,7 @@ window.WildApp = window.WildApp || {};
     SANCTUARY_DOCK_POS, SANCTUARY_CAMP_ISLAND, SANCTUARY_CAMPFIRE_POS, SANCTUARY_TIP_BOARD_POS,
     SANCTUARY_DOCK_ISLAND_POS, BELL_TOWER_POS, SANCTUARY_OBSTACLES, BIOMES,
     GROTTO_DOCK_POS, GROTTO_WHIRLPOOL_POS, GROTTO_FACTORY_LEVER_POS, GROTTO_CRYSTAL_SPOTS,
+    GROTTO_ISLAND_POS, GROTTO_TERMINAL_POS, GROTTO_CHIMNEY_TOPS,
     WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, PLANK_SPOTS,
     WALK_RECTS, PLAYER_OBSTACLES, DIR_TO_KEY, TECH_PILLS,
     TECH_STEP_TIMEOUT_HIGH, TECH_STEP_TIMEOUT_NORMAL, TECH_INPUT_COOLDOWN, TECH_SPECIAL_META,
@@ -640,8 +641,10 @@ window.WildApp = window.WildApp || {};
       const candsG = [];
       const dDockG = Math.hypot(game.boat.x - GROTTO_DOCK_POS.x, game.boat.z - GROTTO_DOCK_POS.z);
       const dLevG = Math.hypot(game.boat.x - GROTTO_FACTORY_LEVER_POS.x, game.boat.z - GROTTO_FACTORY_LEVER_POS.z);
+      const dTermG = Math.hypot(game.boat.x - GROTTO_TERMINAL_POS.x, game.boat.z - GROTTO_TERMINAL_POS.z);
       if (dDockG <= 4.6) candsG.push({ id: 'expedition_dock', score: dDockG });
       if (dLevG <= 4.8) candsG.push({ id: 'grotto_lever', score: dLevG - 0.35 });
+      if (dTermG <= 4.6) candsG.push({ id: 'grotto_terminal', score: dTermG - 0.25 });
       const cg = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
       GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
         if (cg.includes(gi)) return;
@@ -904,6 +907,9 @@ window.WildApp = window.WildApp || {};
       interactPrompt.innerText = game.grottoFactoryPowered
         ? '⚙️ [E] Fábrica Ligada (Holofotes Ativos)'
         : '🔌 [E] Puxar Alavanca da Fábrica Abandonada';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'grotto_terminal') {
+      interactPrompt.innerText = '📟 [E] Ler Terminal do Observatório';
       interactPrompt.classList.remove('hidden');
     } else if (near && near.startsWith('grotto_res:')) {
       interactPrompt.innerText = '💎 [E] Coletar Cristal & Ferro Antigo';
@@ -1173,9 +1179,11 @@ window.WildApp = window.WildApp || {};
     if (isCelestialGrotto()) {
       const tDockG = raySphere(ray, GROTTO_DOCK_POS.x, 0.85, GROTTO_DOCK_POS.z, 2.75);
       const tLevG = raySphere(ray, GROTTO_FACTORY_LEVER_POS.x, 0.9, GROTTO_FACTORY_LEVER_POS.z, 2.4);
+      const tTermG = raySphere(ray, GROTTO_TERMINAL_POS.x, GROTTO_TERMINAL_POS.y, GROTTO_TERMINAL_POS.z, 2.2);
       const gHits = [];
       if (tDockG !== null && tDockG < 65) gHits.push({ t: tDockG, res: { hitType: 'expedition_dock', x: GROTTO_DOCK_POS.x, z: GROTTO_DOCK_POS.z } });
       if (tLevG !== null && tLevG < 65) gHits.push({ t: tLevG, res: { hitType: 'grotto_lever', x: GROTTO_FACTORY_LEVER_POS.x, z: GROTTO_FACTORY_LEVER_POS.z + 1.8 } });
+      if (tTermG !== null && tTermG < 65) gHits.push({ t: tTermG, res: { hitType: 'grotto_terminal', x: GROTTO_TERMINAL_POS.x + 1.4, z: GROTTO_TERMINAL_POS.z + 2.2 } });
       const cg = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
       GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
         if (cg.includes(gi)) return;
@@ -1665,6 +1673,7 @@ window.WildApp = window.WildApp || {};
     else if (target === 'sanc_tipboard') openSanctuaryTipBoardModal();
     else if (target === 'trophy') openBestiaryModal();
     else if (target === 'grotto_lever') toggleGrottoFactoryLever();
+    else if (target === 'grotto_terminal') openGrottoTerminalModal();
     else if (target && target.startsWith('grotto_res:')) {
       collectGrottoResource(parseInt(target.split(':')[1], 10));
     }
@@ -1680,6 +1689,20 @@ window.WildApp = window.WildApp || {};
       }
       boardCanyonBoat();
     }
+  }
+
+  function openGrottoTerminalModal() {
+    const statusLine = game.grottoFactoryPowered
+      ? '<span style="color:#5eead4;font-weight:700">STATUS: CALDEIRA ATIVA • TURBINAS EM PRESSÃO MÍNIMA</span>'
+      : '<span style="color:#fbbf24;font-weight:700">STATUS: ENERGIA AUXILIAR • CHAMINÉS EM EXAUSTÃO PASSIVA</span>';
+    const html =
+      `<div style="padding:8px 10px;border:1px solid rgba(94,234,212,0.35);border-radius:8px;margin-bottom:8px;background:rgba(12,24,26,0.72);font-size:12px;color:#cbd5e1;line-height:1.45">` +
+      `${statusLine}<br><br>` +
+      `<b style="color:#e2e8f0">REGISTRO #42 — OBSERVATÓRIO DA FENDA</b><br>` +
+      `Os rebites da estrutura externa ainda seguram a pressão subterrânea. Os cristais de ciano continuam emanando pó para o lago, e a fauna mudou: ` +
+      `peixes com placas metálicas (<b>Rebitado da Usina</b> e <b>Carapaça-Válvula</b>) vivem sob a ponte, enquanto o <b>Lascazul</b> brilha junto às margens.` +
+      `<br><br><i style="color:#7dd3fc">“Algo imenso gira no fundo do redemoinho a oeste... o Leviatã da Fenda responde à vibração da usina.”</i></div>`;
+    showSimpleModal('📟 TERMINAL DO OBSERVATÓRIO', 'ÁREA 2.0 • REGISTRO DE MINERAÇÃO', html, [{ label: 'FECHAR', primary: true, fn: closeModal }]);
   }
 
   function openSanctuaryTipBoardModal() {
@@ -2040,10 +2063,13 @@ window.WildApp = window.WildApp || {};
         if (isCelestialGrotto()) {
           const dDockG = Math.hypot(game.boat.x - GROTTO_DOCK_POS.x, game.boat.z - GROTTO_DOCK_POS.z);
           const dLevG = Math.hypot(game.boat.x - GROTTO_FACTORY_LEVER_POS.x, game.boat.z - GROTTO_FACTORY_LEVER_POS.z);
+          const dTermG = Math.hypot(game.boat.x - GROTTO_TERMINAL_POS.x, game.boat.z - GROTTO_TERMINAL_POS.z);
           if (hit.hitType === 'expedition_dock' && dDockG <= 4.6) {
             triggerInteraction('expedition_dock');
           } else if (hit.hitType === 'grotto_lever' && dLevG <= 4.8) {
             triggerInteraction('grotto_lever');
+          } else if (hit.hitType === 'grotto_terminal' && dTermG <= 4.6) {
+            triggerInteraction('grotto_terminal');
           } else if (hit.hitType && hit.hitType.startsWith('grotto_res:')) {
             const gi = parseInt(hit.hitType.split(':')[1], 10);
             const gs = GROTTO_CRYSTAL_SPOTS[gi];
@@ -2059,7 +2085,7 @@ window.WildApp = window.WildApp || {};
           } else {
             const clB = clampBoatPos(hit.x, hit.z);
             game.boat.moveTarget = { x: clB.x, z: clB.z };
-            game.boat.pendingInteract = (hit.hitType === 'expedition_dock' || hit.hitType === 'grotto_lever') ? hit.hitType : null;
+            game.boat.pendingInteract = (hit.hitType === 'expedition_dock' || hit.hitType === 'grotto_lever' || hit.hitType === 'grotto_terminal') ? hit.hitType : null;
             game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
             Audio.playUiBlip(540);
           }
@@ -3401,6 +3427,40 @@ window.WildApp = window.WildApp || {};
           vx: (Math.random() - 0.5) * 0.45, vy: 1.4 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 0.45,
           life: 0.75 + Math.random() * 0.35, maxLife: 1.1, ember: true,
           tint: Math.random() < 0.5 ? [1.0, 0.55, 0.15] : [1.0, 0.9, 0.35]
+        });
+      }
+    } else if (isCelestialGrotto()) {
+      game.grottoSmokeTimer = (game.grottoSmokeTimer || 0) - dt;
+      if (game.grottoSmokeTimer <= 0) {
+        const powered = Boolean(game.grottoFactoryPowered);
+        game.grottoSmokeTimer = powered ? 0.14 : 0.30;
+        GROTTO_CHIMNEY_TOPS.forEach(([cx, cy, cz]) => {
+          game.particles.push({
+            x: cx + (Math.random() - 0.5) * 0.42,
+            y: cy + 0.08,
+            z: cz + (Math.random() - 0.5) * 0.42,
+            vx: -0.28 + (Math.random() - 0.5) * 0.32,
+            vy: (powered ? 1.55 : 0.95) + Math.random() * 0.45,
+            vz: 0.12 + (Math.random() - 0.5) * 0.24,
+            life: powered ? 1.9 : 2.3,
+            maxLife: powered ? 1.9 : 2.3,
+            mist: true,
+            tint: powered ? [0.76, 0.90, 0.94] : [0.56, 0.62, 0.66]
+          });
+          if (powered && Math.random() < 0.28) {
+            game.particles.push({
+              x: cx + (Math.random() - 0.5) * 0.32,
+              y: cy + 0.14,
+              z: cz + (Math.random() - 0.5) * 0.32,
+              vx: (Math.random() - 0.5) * 0.85,
+              vy: 1.65 + Math.random() * 0.95,
+              vz: (Math.random() - 0.5) * 0.85,
+              life: 0.65 + Math.random() * 0.35,
+              maxLife: 1.0,
+              ember: true,
+              tint: [0.35, 0.98, 0.94]
+            });
+          }
         });
       }
     }
@@ -5120,7 +5180,19 @@ window.WildApp = window.WildApp || {};
       if (meshes.grottoStalactites) drawMesh(meshes.grottoStalactites, tex.mossRock, id, 1, 0, 0, [0, 0], [0.66, 0.74, 0.92]);
       if (meshes.grottoCeilCrystals) drawMesh(meshes.grottoCeilCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [0.85, 1.48, 1.95]);
       drawMesh(meshes.grottoCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [0.92, 1.48, 1.88]);
-      drawMesh(meshes.grottoFactory, tex.ruinStone, id, 1, 0, 0, [0, 0], [0.92, 0.88, 0.86]);
+      drawMesh(meshes.grottoFactory, tex.ralineMetal || tex.ruinStone, id, 1, 0, 0, [0, 0], [0.98, 1.0, 0.96]);
+      if (meshes.grottoPipes) drawMesh(meshes.grottoPipes, tex.ralinePipe || tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.95, 1.02, 0.98]);
+      if (meshes.grottoDoorGlow) {
+        const doorTint = game.grottoFactoryPowered ? [0.48, 1.65, 1.55] : [1.35, 1.02, 0.52];
+        drawMesh(meshes.grottoDoorGlow, tex.lantern, id, 1, 0, 0, [0, 0], doorTint);
+      }
+      if (meshes.grottoBridgeDeck) drawMesh(meshes.grottoBridgeDeck, tex.ralineGrate || tex.ruinStone, id, 1, 0, 0, [0, 0], [0.96, 1.0, 0.96]);
+      if (meshes.grottoBridgeRails) drawMesh(meshes.grottoBridgeRails, tex.ralineMetal || tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.94, 1.02, 0.96]);
+      if (meshes.grottoIsland) drawMesh(meshes.grottoIsland, tex.mossRock, id, 1, 0, 0, [0, 0], [0.68, 0.76, 0.90]);
+      if (meshes.grottoTerminal) {
+        const termTint = game.grottoFactoryPowered ? [0.62, 1.38, 1.32] : [0.92, 1.02, 0.98];
+        drawMesh(meshes.grottoTerminal, tex.ralineMetal || tex.ancientBronze, id, 1, 0, 0, [0, 0], termTint);
+      }
       const levTint = game.grottoFactoryPowered ? [0.45, 1.45, 1.35] : [1.25, 0.82, 0.35];
       drawMesh(meshes.grottoFactoryLever, tex.ancientBronze, id, 1, 0, 0, [0, 0], levTint);
       const spotTint = game.grottoFactoryPowered ? [1.45, 1.42, 0.92] : [0.55, 0.58, 0.68];
@@ -6545,6 +6617,8 @@ window.WildApp = window.WildApp || {};
         const lSc = 1.15 + Math.sin(t * 4.0) * 0.12;
         drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(GROTTO_FACTORY_LEVER_POS.x, 0.072, GROTTO_FACTORY_LEVER_POS.z), M.mul(M.rx(-Math.PI / 2), M.sc(lSc, lSc, 1))), 0.65, 0, 0, [0, 0], [1.0, 0.72, 0.22]);
       }
+      const tmSc = 1.0 + Math.sin(t * 3.1) * 0.08;
+      drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(GROTTO_TERMINAL_POS.x + 1.1, 0.072, GROTTO_TERMINAL_POS.z + 2.1), M.mul(M.rx(-Math.PI / 2), M.sc(tmSc, tmSc, 1))), 0.45, 0, 0, [0, 0], [0.35, 0.96, 0.92]);
       const cgRings = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
       GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
         if (cgRings.includes(gi)) return;

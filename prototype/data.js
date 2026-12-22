@@ -253,10 +253,10 @@ window.WildApp = window.WildApp || {};
       OPEN:     { id: 'OPEN',     name: 'Bacia do Santuário',      short: 'Bacia',         icon: '🌊', rect: { minX: -13.5, maxX: 12.5,  minZ: -7.0,  maxZ: 12.5 }, hint: 'Águas centrais do santuário' }
     },
     celestial_grotto: {
-      SHALLOWS: { id: 'SHALLOWS', name: 'Margem dos Cristais',     short: 'Cristais',      icon: '💎', rect: { minX: 8.5,   maxX: 15.5,  minZ: -6.5,  maxZ: 8.5 },  hint: 'Jazidas luminosas e águas rasas cristalinas' },
-      ROCKY:    { id: 'ROCKY',    name: 'Fábrica Abandonada',      short: 'Fábrica',       icon: '⚙️', rect: { minX: 2.0,   maxX: 12.5,  minZ: -13.5, maxZ: -1.5 }, hint: 'Estruturas submersas — Autômato Escamado' },
-      ABYSS:    { id: 'ABYSS',    name: 'Vórtice do Redemoinho',   short: 'Redemoinho',    icon: '🌀', rect: { minX: -17.5, maxX: -5.5,  minZ: -13.5, maxZ: -2.0 }, hint: 'Correntes abissais rumo à Fase 3' },
-      OPEN:     { id: 'OPEN',     name: 'Lago da Gruta Celestial', short: 'Lago da Gruta', icon: '💠', rect: { minX: -16.5, maxX: 11.5,  minZ: -3.5,  maxZ: 11.5 }, hint: 'Lago cristalino interno — Prisma de Caverna' }
+      SHALLOWS: { id: 'SHALLOWS', name: 'Margem dos Cristais',     short: 'Cristais',      icon: '💎', rect: { minX: 8.5,   maxX: 15.5,  minZ: -6.5,  maxZ: 8.5 },  hint: 'Jazidas luminosas — Lascazul & Prisma' },
+      ROCKY:    { id: 'ROCKY',    name: 'Fábrica Abandonada',      short: 'Fábrica',       icon: '⚙️', rect: { minX: 2.0,   maxX: 12.5,  minZ: -13.5, maxZ: -1.5 }, hint: 'Tubulações e ponte — Rebitado, Válvula & Autômato' },
+      ABYSS:    { id: 'ABYSS',    name: 'Vórtice do Redemoinho',   short: 'Redemoinho',    icon: '🌀', rect: { minX: -17.5, maxX: -5.5,  minZ: -13.5, maxZ: -2.0 }, hint: 'Correntes abissais — Leviatã da Fenda' },
+      OPEN:     { id: 'OPEN',     name: 'Lago da Gruta Celestial', short: 'Lago da Gruta', icon: '💠', rect: { minX: -16.5, maxX: 11.5,  minZ: -3.5,  maxZ: 11.5 }, hint: 'Lago cristalino interno' }
     }
   };
 
@@ -282,8 +282,12 @@ window.WildApp = window.WildApp || {};
     leviathan:             { hab: 'ABYSS',    phase: { DAY: 1.2, DUSK: 1.45 } },
     stone_guardian:        { hab: 'SHALLOWS', phase: { DAWN: 1.25, NIGHT: 1.25 } },
     soberano_sino_afogado: { hab: 'ABYSS',    phase: { DUSK: 1.5, NIGHT: 1.8 }, weather: { RAIN: 1.35, ETHER_RAIN: 2.0 }, cue: 'sovereignWake', peakLabel: '🔔 Sino / 🌇🌙' },
-    prisma_caverna:        { hab: 'ABYSS',    phase: { DAY: 1.2, DUSK: 1.4, NIGHT: 1.5 }, weather: { ETHER_RAIN: 1.8 }, cue: 'prism', peakLabel: '💎 Gruta Celestial' },
-    automato_escamado:     { hab: 'ABYSS',    phase: { DAY: 1.25, DUSK: 1.35, NIGHT: 1.4 }, cue: 'bottomBubbles', peakLabel: '⚙️ Fábrica Submersa' }
+    prisma_caverna:        { hab: 'SHALLOWS', phase: { DAY: 1.2, DUSK: 1.4, NIGHT: 1.5 }, weather: { ETHER_RAIN: 1.8 }, cue: 'prism', peakLabel: '💎 Cristais' },
+    automato_escamado:     { hab: 'ROCKY',    phase: { DAY: 1.25, DUSK: 1.35, NIGHT: 1.4 }, cue: 'bottomBubbles', peakLabel: '⚙️ Fábrica' },
+    rebitado_usina:        { hab: 'ROCKY',    phase: { DAY: 1.2, DUSK: 1.3, NIGHT: 1.2 }, cue: 'bottomBubbles', peakLabel: '🔩 Fábrica' },
+    lascazul:              { hab: 'SHALLOWS', phase: { DAWN: 1.25, DAY: 1.2, DUSK: 1.35, NIGHT: 1.3 }, cue: 'prism', peakLabel: '💠 Margem de Cristal' },
+    carapaca_valvula:      { hab: 'ROCKY',    phase: { DAY: 1.2, DUSK: 1.35, NIGHT: 1.35 }, cue: 'bottomBubbles', peakLabel: '🌉 Sob a Ponte' },
+    leviata_fenda:         { hab: 'ABYSS',    phase: { DAWN: 1.2, DAY: 1.2, DUSK: 1.4, NIGHT: 1.5 }, cue: 'sovereignWake', peakLabel: '🌀 Redemoinho' }
   };
 
   const HABITAT_SPAWN_BIAS = 0.78;
@@ -490,6 +494,12 @@ window.WildApp = window.WildApp || {};
   const GROTTO_FACTORY_LEVER_POS = { x: 6.2, y: 0.55, z: -5.2 };
 
   const GROTTO_CRYSTAL_SPOTS = [[13.5, 0.25, 1.5], [12.0, 0.25, -4.0], [-4.5, 0.25, 10.2]];
+
+  const GROTTO_ISLAND_POS = { x: -4.8, y: 0.72, z: -7.8 };
+
+  const GROTTO_TERMINAL_POS = { x: -5.3, y: 1.25, z: -7.8 };
+
+  const GROTTO_CHIMNEY_TOPS = [[12.2, 7.95, -9.6], [7.1, 6.95, -9.8]];
 
   const WORLD_ROADMAP = {
     world1: {
@@ -704,7 +714,11 @@ window.WildApp = window.WildApp || {};
     { id:'soberano_sino_afogado', name:'Soberano do Sino Afogado', type:'LENDÁRIO', tier:'HARD', val:850, baseCm:240, minCm:180, avgCm:240, maxCm:320, baseKg:92.00, minKg:40.00, maxKg:160.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[0.42,0.82,1.0], big:true, canFightJump:true, biteMin:2.15, biteMax:3.25, scale:[2.05,1.72], y:-1.14, speed:1.16, power:2.28, spawnWeight:0.22, heavyWake:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO', 'TWITCHING'], reqTechLv:4, time:'BOTH', zone:'ruins_abyss', behavior:{ profile:'APEX', approachSpeedMult:0.62, circleRadius:0.96, circleSpeed:1.25, nibbles:[1,3], fakeBites:[2,3], observeDur:[1.85,2.85] }, specialMove:'HEAVY_DIVE', glowTint:[0.30, 0.88, 1.0], lore:'Existem histórias sobre o som grave de suas placas ósseas confundido com sinos vindos do fundo dos lagos.', zoneHint:'Lendário • Abismo • 4 técnicas' },
     // GRUTA CELESTIAL (Mundo 2 — cristalino-mecânicas)
     { id:'prisma_caverna', name:'Prisma de Caverna', type:'RARO', tier:'MEDIUM', val:260, baseCm:45, minCm:32, avgCm:45, maxCm:58, baseKg:2.40, minKg:1.10, maxKg:4.60, texKey:'fishSleek', caughtTexKey:'caughtSleek', tint:[0.48,0.86,1.0], big:false, canFightJump:true, biteMin:1.35, biteMax:2.05, scale:[1.02,0.92], y:-0.78, speed:0.96, power:1.42, spawnWeight:0.52, reqTech:'ONDA_TRIPLA', techOrder:['ONDA_TRIPLA', 'TWITCHING'], reqTechLv:2, time:'BOTH', biomeOnly:'celestial_grotto', behavior:{ profile:'CAUTIOUS', observeDur:[0.95,1.65], nibbles:[1,2], fakeBites:[1,1], spookOnEarly:'BACKOFF' }, glowTint:[0.62, 0.42, 1.0], lore:'Peixe translúcido de escamas facetadas que refrata os cristais ciano-violeta da Gruta Celestial.', zoneHint:'Raro • Gruta Celestial • 2 técnicas' },
-    { id:'automato_escamado', name:'Autômato Escamado', type:'ÚNICO', tier:'HARD', val:460, baseCm:80, minCm:62, avgCm:80, maxCm:98, baseKg:14.20, minKg:7.50, maxKg:24.50, texKey:'fishGiant', caughtTexKey:'caughtGiant', tint:[0.84,0.62,0.34], big:true, canFightJump:false, biteMin:1.75, biteMax:2.65, scale:[1.34,1.18], y:-1.04, speed:0.86, power:1.78, spawnWeight:0.32, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:3, time:'BOTH', biomeOnly:'celestial_grotto', behavior:{ profile:'APEX', approachSpeedMult:0.68, observeDur:[1.35,2.20], nibbles:[1,2], fakeBites:[1,2], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[0.24, 0.96, 0.94], lore:'Relíquia de bronze e placas de ciano deixada pela antiga fábrica submersa da Gruta Celestial.', zoneHint:'Único • Gruta Celestial • 3 técnicas' }
+    { id:'automato_escamado', name:'Autômato Escamado', type:'ÚNICO', tier:'HARD', val:460, baseCm:80, minCm:62, avgCm:80, maxCm:98, baseKg:14.20, minKg:7.50, maxKg:24.50, texKey:'fishGiant', caughtTexKey:'caughtGiant', tint:[0.84,0.62,0.34], big:true, canFightJump:false, biteMin:1.75, biteMax:2.65, scale:[1.34,1.18], y:-1.04, speed:0.86, power:1.78, spawnWeight:0.32, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'TWITCHING', 'ONDA_TRIPLA'], reqTechLv:3, time:'BOTH', biomeOnly:'celestial_grotto', behavior:{ profile:'APEX', approachSpeedMult:0.68, observeDur:[1.35,2.20], nibbles:[1,2], fakeBites:[1,2], spookOnEarly:'FLEE' }, specialMove:'ARMOR_BRACE', glowTint:[0.24, 0.96, 0.94], lore:'Relíquia de bronze e placas de ciano deixada pela antiga fábrica submersa da Gruta Celestial.', zoneHint:'Único • Gruta Celestial • 3 técnicas' },
+    { id:'rebitado_usina', name:'Rebitado da Usina', type:'COMUM', tier:'EASY', val:95, baseCm:28, minCm:19, avgCm:28, maxCm:39, baseKg:0.85, minKg:0.32, maxKg:1.95, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[0.62,0.68,0.58], big:false, canFightJump:false, biteMin:1.05, biteMax:1.70, scale:[0.92,0.88], y:-0.74, speed:0.82, power:1.08, spawnWeight:0.95, reqTech:'TWITCHING', techOrder:['TWITCHING'], reqTechLv:1, time:'BOTH', biomeOnly:'celestial_grotto', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.88, observeDur:[0.65,1.20], nibbles:[1,2], fakeBites:[0,1], spookOnEarly:'BACKOFF' }, lore:'Peixe encouraçado de placas de aço oliva e rebites naturais que vive junto às tubulações do Observatório.', zoneHint:'Comum • Fábrica • 1 técnica' },
+    { id:'lascazul', name:'Lascazul', type:'COMUM', tier:'EASY', val:105, baseCm:24, minCm:16, avgCm:24, maxCm:33, baseKg:0.52, minKg:0.18, maxKg:1.15, texKey:'fishSleek', caughtTexKey:'caughtSleek', tint:[0.24,0.88,1.0], big:false, canFightJump:true, biteMin:0.95, biteMax:1.60, scale:[0.88,0.78], y:-0.62, speed:1.14, power:1.05, spawnWeight:0.98, reqTech:'TWITCHING', techOrder:['TWITCHING'], reqTechLv:1, time:'BOTH', biomeOnly:'celestial_grotto', behavior:{ profile:'CURIOUS', approachSpeedMult:1.15, observeDur:[0.45,0.95], nibbles:[1,3], fakeBites:[0,1], spookOnEarly:'BACKOFF' }, glowTint:[0.22, 0.92, 1.0], lore:'Espécie ágil que absorveu o pó dos cristais minerados, ganhando escamas ciano-azuladas luminescentes.', zoneHint:'Comum • Cristais • 1 técnica' },
+    { id:'carapaca_valvula', name:'Carapaça-Válvula', type:'RARO', tier:'MEDIUM', val:295, baseCm:56, minCm:40, avgCm:56, maxCm:74, baseKg:5.40, minKg:2.30, maxKg:10.80, texKey:'fishChunky', caughtTexKey:'caughtChunky', tint:[0.44,0.68,0.58], big:false, canFightJump:false, biteMin:1.45, biteMax:2.25, scale:[1.18,1.08], y:-0.94, speed:0.78, power:1.54, spawnWeight:0.46, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA'], reqTechLv:2, time:'BOTH', biomeOnly:'celestial_grotto', behavior:{ profile:'CAUTIOUS', approachSpeedMult:0.65, observeDur:[1.15,1.85], nibbles:[2,3], fakeBites:[1,2], spookOnEarly:'BACKOFF' }, specialMove:'ARMOR_BRACE', glowTint:[0.28, 0.88, 0.96], lore:'Patrulha sob a ponte metálica da ilha; suas válvulas dorsais soltam bolhas frias ao sentir perigo.', zoneHint:'Raro • Sob a Ponte • 2 técnicas' },
+    { id:'leviata_fenda', name:'Leviatã da Fenda', type:'LENDÁRIO', tier:'HARD', val:980, baseCm:265, minCm:198, avgCm:265, maxCm:348, baseKg:118.00, minKg:52.00, maxKg:195.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[0.30,0.92,0.96], big:true, canFightJump:true, biteMin:2.15, biteMax:3.30, scale:[2.12,1.76], y:-1.18, speed:1.22, power:2.36, spawnWeight:0.26, heavyWake:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO', 'TWITCHING'], reqTechLv:4, time:'BOTH', biomeOnly:'celestial_grotto', zone:'whirlpool', behavior:{ profile:'APEX', approachSpeedMult:0.60, circleRadius:0.98, circleSpeed:1.22, nibbles:[1,3], fakeBites:[2,3], observeDur:[1.90,2.95] }, specialMove:'HEAVY_DIVE', glowTint:[0.20, 0.98, 0.94], lore:'Colosso ancestral de aço oxidado e veios de ciano que orbita eternamente o redemoinho da Gruta Celestial.', zoneHint:'Lendário • Redemoinho • 4 técnicas' }
   ];
 
   function buildSpecies(tex) {
@@ -811,6 +825,9 @@ window.WildApp = window.WildApp || {};
     GROTTO_WHIRLPOOL_POS,
     GROTTO_FACTORY_LEVER_POS,
     GROTTO_CRYSTAL_SPOTS,
+    GROTTO_ISLAND_POS,
+    GROTTO_TERMINAL_POS,
+    GROTTO_CHIMNEY_TOPS,
     WORLD_ROADMAP,
     PAST_FRAGMENTS,
     FRAGMENT_CLUE_PACKS,

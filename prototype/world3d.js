@@ -1854,52 +1854,105 @@ window.WildApp = window.WildApp || {};
       [17.0, 0.05, -5.8, 1.08, 0.6]
     ].forEach(([cx, cy, cz, sc, rot]) => pushCrystalCluster(gCrystD, cx, cy, cz, sc, rot));
 
-    // 5. Fábrica Abandonada de mineração/processamento de cristais (margem NE: x=9.5, z=-7.5)
-    // Base de pedra ancorada no fundo da caverna até y = 0.55
-    pushBox(gFactoryD, 9.5, -0.625, -7.5, 9.4, 2.35, 7.6, 0.28, 0.0);
-    pushBox(gFactoryD, 9.5, 0.62, -7.5, 8.6, 0.18, 6.8, 0.34, 0.0);
-    // Degrau frontal / cais de serviço voltado para a alavanca e o lago
-    pushBox(gFactoryD, 6.2, -0.65, -5.2, 2.6, 2.30, 2.4, 0.32, 0.0);
+    const gPipesD = mkMeshAcc();
+    const gDoorGlowD = mkMeshAcc();
+    const gBridgeDeckD = mkMeshAcc();
+    const gBridgeRailsD = mkMeshAcc();
+    const gIslandD = mkMeshAcc();
+    const gTerminalD = mkMeshAcc();
 
-    // Pilares industriais de aço/pedra (estrutura aberta)
+    // 5. Fábrica Abandonada estilo Raline Observatory (margem NE: x=9.5, z=-7.5)
+    // Base industrial com chapas rebitadas ancorada até y = -1.8
+    pushBox(gFactoryD, 9.5, -0.625, -7.5, 9.8, 2.35, 7.8, 0.28, 0.0);
+    pushBox(gFactoryD, 9.5, 0.62, -7.5, 9.0, 0.18, 7.0, 0.34, 0.0);
+    // Cais de serviço frontal voltado para a alavanca e o lago
+    pushBox(gFactoryD, 6.2, -0.65, -5.2, 2.8, 2.30, 2.6, 0.32, 0.0);
+
+    // Paredes traseiras e laterais fechadas (chapas rebitadas olive-verdigris estilo Raline)
+    pushBox(gFactoryD, 9.5, 2.85, -10.5, 8.6, 4.4, 0.9, 0.36, 0.0);
+    pushBox(gFactoryD, 13.4, 2.85, -7.9, 0.9, 4.4, 5.8, 0.36, 0.0);
+    pushBox(gFactoryD, 5.8, 2.85, -9.2, 0.85, 4.4, 2.8, 0.36, 0.0);
+
+    // Portal recuado luminoso (luz vazando de dentro da fábrica, estilo entrada do Raline Observatory)
+    pushBox(gDoorGlowD, 9.5, 2.05, -9.98, 2.15, 2.75, 0.14, 1.0, 1.0);
+    // Moldura industrial grossa ao redor do portal
+    pushBox(gFactoryD, 8.28, 2.1, -9.9, 0.38, 3.05, 0.45, 0.45, 0.0);
+    pushBox(gFactoryD, 10.72, 2.1, -9.9, 0.38, 3.05, 0.45, 0.45, 0.0);
+    pushBox(gFactoryD, 9.5, 3.55, -9.9, 2.85, 0.42, 0.48, 0.45, 0.0);
+
+    // Pilares industriais frontais robustos
     [[6.2, -10.0], [9.5, -10.0], [12.8, -10.0], [6.2, -5.8], [12.8, -5.8]].forEach(([px, pz]) => {
-      pushBox(gFactoryD, px, 2.75, pz, 0.58, 4.10, 0.58, 0.42, 0.0);
-      pushBox(gFactoryD, px, 0.92, pz, 0.86, 0.44, 0.86, 0.45, 0.0);
+      pushBox(gFactoryD, px, 2.85, pz, 0.68, 4.30, 0.68, 0.42, 0.0);
+      pushBox(gFactoryD, px, 0.92, pz, 0.96, 0.46, 0.96, 0.45, 0.0);
     });
-    // Vigas superiores e meia-cobertura industrial inclinada
-    pushBox(gFactoryD, 9.5, 4.82, -10.0, 7.4, 0.46, 0.64, 0.42, 0.0);
-    pushBox(gFactoryD, 9.5, 4.82, -5.8, 7.4, 0.42, 0.56, 0.42, 0.0);
-    pushBox(gFactoryD, 6.2, 4.82, -7.9, 0.56, 0.42, 4.6, 0.42, 0.0);
-    pushBox(gFactoryD, 12.8, 4.82, -7.9, 0.56, 0.42, 4.6, 0.42, 0.0);
-    pushRotatedBox(gFactoryD, 9.5, 5.25, -8.3, 7.8, 0.22, 4.8, 0.16, 0, 0, 0.38, 0.0);
+    // Vigas superiores e cobertura industrial inclinada
+    pushBox(gFactoryD, 9.5, 4.92, -10.0, 8.0, 0.52, 0.72, 0.42, 0.0);
+    pushBox(gFactoryD, 9.5, 4.92, -5.8, 8.0, 0.48, 0.64, 0.42, 0.0);
+    pushBox(gFactoryD, 6.2, 4.92, -7.9, 0.62, 0.48, 4.8, 0.42, 0.0);
+    pushBox(gFactoryD, 12.8, 4.92, -7.9, 0.62, 0.48, 4.8, 0.42, 0.0);
+    pushRotatedBox(gFactoryD, 9.5, 5.38, -8.3, 8.4, 0.28, 5.2, 0.14, 0, 0, 0.38, 0.0);
 
-    // Caixas de máquinas e fornalha de processamento
-    pushBox(gFactoryD, 8.6, 1.55, -8.2, 2.4, 1.75, 2.1, 0.48, 0.0);
-    pushBox(gFactoryD, 11.2, 1.45, -7.8, 1.9, 1.55, 2.3, 0.48, 0.0);
-    pushBox(gFactoryD, 9.5, 2.62, -8.4, 1.25, 0.65, 1.25, 0.55, 0.04);
-    // Dutos de ligação entre as máquinas
-    pushBox(gFactoryD, 9.95, 1.95, -8.0, 0.95, 0.36, 0.36, 0.62, 0.0);
-    pushBox(gFactoryD, 7.15, 1.35, -7.2, 1.2, 0.42, 0.42, 0.62, 0.0);
+    // Tubulações grossas paralelas (assinatura visual do Raline Observatory)
+    [4.12, 3.62].forEach(py => {
+      pushBox(gPipesD, 9.5, py, -10.02, 8.6, 0.28, 0.32, 0.55, 0.0);
+      pushBox(gPipesD, 12.92, py, -7.8, 0.30, 0.28, 4.8, 0.55, 0.0);
+    });
+    // Tubos verticais descendo até a plataforma
+    [[5.95, -9.85], [12.92, -6.2], [7.1, -9.85]].forEach(([px, pz]) => {
+      pushPrism(gPipesD, px, 0.72, pz, 0.20, 0.20, 0.20, 0.20, 3.6, 8, 0.0, 0.55, 0.0);
+    });
+    // Duto horizontal levando energia da fábrica até o vão da ponte elevada
+    pushBox(gPipesD, 5.8, 3.02, -7.8, 2.2, 0.28, 0.28, 0.55, 0.0);
 
-    // Engrenagens / cilindros de bronze (caldeira e rodas industriais)
-    pushPrism(gFactoryD, 10.6, 0.72, -6.2, 0.72, 0.72, 0.72, 0.72, 1.65, 8, 0.2, 0.68, 0.05);
-    pushPrism(gFactoryD, 10.6, 2.37, -6.2, 0.54, 0.54, 0.38, 0.38, 0.38, 8, 0.2, 0.72, 0.06);
-    pushPrism(gFactoryD, 8.2, 1.85, -6.4, 0.58, 0.18, 0.58, 0.18, 0.92, 8, 0.0, 0.75, 0.06);
-    pushRotatedBox(gFactoryD, 8.2, 2.28, -6.95, 1.28, 1.28, 0.16, 0, 0, 0.39, 0.72, 0.05);
-    pushRotatedBox(gFactoryD, 8.2, 2.28, -6.95, 1.28, 1.28, 0.16, 0, 0, 1.18, 0.72, 0.05);
+    // Máquinas e caldeira de processamento
+    pushBox(gFactoryD, 11.4, 1.48, -7.6, 2.0, 1.65, 2.2, 0.48, 0.0);
+    pushPrism(gPipesD, 10.6, 0.72, -6.2, 0.68, 0.68, 0.68, 0.68, 1.65, 8, 0.2, 0.62, 0.04);
+    pushPrism(gPipesD, 10.6, 2.37, -6.2, 0.50, 0.50, 0.34, 0.34, 0.36, 8, 0.2, 0.68, 0.05);
 
-    // Chaminé industrial alta no canto NE da fábrica
-    pushPrism(gFactoryD, 12.2, 0.72, -9.6, 0.78, 0.78, 0.58, 0.58, 6.9, 8, 0.2, 0.52, 0.0);
-    pushPrism(gFactoryD, 12.2, 5.2, -9.6, 0.72, 0.72, 0.72, 0.72, 0.28, 8, 0.2, 0.72, 0.04);
-    pushPrism(gFactoryD, 12.2, 7.55, -9.6, 0.68, 0.68, 0.52, 0.52, 0.34, 8, 0.2, 0.65, 0.04);
+    // DUAS chaminés industriais altas (soltam fumaça contínua via game.js)
+    // Chaminé Principal NE: topo em (12.2, 7.95, -9.6)
+    pushPrism(gPipesD, 12.2, 0.72, -9.6, 0.80, 0.80, 0.56, 0.56, 7.05, 8, 0.2, 0.52, 0.0);
+    pushPrism(gFactoryD, 12.2, 5.35, -9.6, 0.74, 0.74, 0.74, 0.74, 0.30, 8, 0.2, 0.72, 0.04);
+    pushPrism(gFactoryD, 12.2, 7.68, -9.6, 0.72, 0.72, 0.54, 0.54, 0.36, 8, 0.2, 0.65, 0.04);
+    // Chaminé Secundária NW: topo em (7.1, 6.95, -9.8)
+    pushPrism(gPipesD, 7.1, 0.72, -9.8, 0.60, 0.60, 0.42, 0.42, 6.05, 8, 0.1, 0.52, 0.0);
+    pushPrism(gFactoryD, 7.1, 4.90, -9.8, 0.58, 0.58, 0.58, 0.58, 0.24, 8, 0.1, 0.72, 0.04);
+    pushPrism(gFactoryD, 7.1, 6.68, -9.8, 0.56, 0.56, 0.42, 0.42, 0.30, 8, 0.1, 0.65, 0.04);
 
-    // Esteira curta voltada para o lago (em direção a -X/+Z)
-    pushRotatedBox(gFactoryD, 6.55, 0.92, -6.75, 3.6, 0.22, 0.96, 0, -0.32, -0.10, 0.58, 0.0);
-    pushRotatedBox(gFactoryD, 6.55, 1.06, -7.18, 3.6, 0.18, 0.12, 0, -0.32, -0.10, 0.68, 0.0);
-    pushRotatedBox(gFactoryD, 6.55, 1.06, -6.32, 3.6, 0.18, 0.12, 0, -0.32, -0.10, 0.68, 0.0);
-    // Suportes da esteira
-    pushBox(gFactoryD, 5.35, 0.35, -6.35, 0.22, 1.15, 0.82, 0.45, 0.0);
-    pushBox(gFactoryD, 7.55, 0.52, -7.10, 0.22, 1.05, 0.82, 0.45, 0.0);
+    // 5b. Pequena Ilha Central-Noroeste (-4.8, z=-7.8) com deck industrial e terminal do observatório
+    pushPrism(gIslandD, -4.8, -1.75, -7.8, 3.05, 2.55, 2.35, 1.95, 2.45, 7, 0.35, 0.30, 0.0);
+    // Deck metálico gradeado no topo da ilha
+    pushBox(gBridgeDeckD, -4.8, 0.72, -7.8, 3.1, 0.22, 2.4, 0.42, 0.0);
+    // Rampa/escada lateral conectando o deck ao pilar oeste da ponte
+    pushBox(gBridgeRailsD, -3.45, 1.95, -7.8, 0.55, 2.6, 0.55, 0.45, 0.0);
+    // Terminal do Observatório (interact: grotto_terminal)
+    pushBox(gTerminalD, -5.3, 1.25, -7.8, 0.92, 1.05, 0.72, 0.48, 0.0);
+    pushBox(gDoorGlowD, -5.3, 1.52, -7.42, 0.66, 0.42, 0.08, 1.0, 1.0);
+    // Cristal bioluminescente ao lado do terminal
+    pushCrystalCluster(gCrystD, -4.1, 0.72, -8.55, 0.92, 1.1);
+
+    // 5c. Ponte Metálica Elevada (da Fábrica x=5.4 até a Ilha x=-2.8, y=3.25 — barco passa por baixo!)
+    const brY = 3.25, brZ = -7.8, brLen = 8.4, brX = 1.3;
+    // Tabuleiro gradeado (tex.ralineGrate)
+    pushBox(gBridgeDeckD, brX, brY, brZ, brLen, 0.26, 2.15, 0.45, 0.0);
+    // Vigas inferiores de sustentação
+    pushBox(gBridgeRailsD, brX, brY - 0.26, brZ - 0.92, brLen, 0.28, 0.24, 0.42, 0.0);
+    pushBox(gBridgeRailsD, brX, brY - 0.26, brZ + 0.92, brLen, 0.28, 0.24, 0.42, 0.0);
+    // Guarda-corpos laterais industriais
+    pushBox(gBridgeRailsD, brX, brY + 0.72, brZ - 0.98, brLen, 0.14, 0.14, 0.48, 0.0);
+    pushBox(gBridgeRailsD, brX, brY + 0.72, brZ + 0.98, brLen, 0.14, 0.14, 0.48, 0.0);
+    [-2.4, -0.5, 1.3, 3.1, 4.9].forEach(px => {
+      pushBox(gBridgeRailsD, px, brY + 0.36, brZ - 0.98, 0.16, 0.72, 0.16, 0.48, 0.0);
+      pushBox(gBridgeRailsD, px, brY + 0.36, brZ + 0.98, 0.16, 0.72, 0.16, 0.48, 0.0);
+    });
+    // Dois pares de pilares metálicos apenas nas extremidades (x=5.0 e x=-2.4), vão livre de 7.4m p/ o barco!
+    [[5.0, brZ - 0.88], [5.0, brZ + 0.88], [-2.4, brZ - 0.88], [-2.4, brZ + 0.88]].forEach(([px, pz]) => {
+      pushBox(gBridgeRailsD, px, 0.78, pz, 0.44, 5.05, 0.44, 0.42, 0.0);
+      pushBox(gBridgeRailsD, px, -1.52, pz, 0.76, 0.48, 0.76, 0.42, 0.0);
+    });
+    // Duto gêmeo correndo sob a lateral da ponte (referência Raline Observatory)
+    pushBox(gPipesD, brX, brY - 0.50, brZ + 0.65, brLen, 0.18, 0.18, 0.55, 0.0);
+    pushBox(gPipesD, brX, brY - 0.50, brZ + 0.38, brLen, 0.18, 0.18, 0.55, 0.0);
 
     // 6. Alavanca industrial da fábrica em (6.2, 0.55, -5.2)
     pushBox(gLeverD, 6.2, 0.68, -5.2, 0.72, 0.26, 0.58, 0.58, 0.0);
@@ -1996,6 +2049,12 @@ window.WildApp = window.WildApp || {};
     const grottoCeiling = createMesh(gCeilD.pos, gCeilD.norm, gCeilD.uv, gCeilD.em);
     const grottoStalactites = createMesh(gStalRockD.pos, gStalRockD.norm, gStalRockD.uv, gStalRockD.em);
     const grottoCeilCrystals = createMesh(gStalCrystD.pos, gStalCrystD.norm, gStalCrystD.uv, gStalCrystD.em);
+    const grottoPipes = createMesh(gPipesD.pos, gPipesD.norm, gPipesD.uv, gPipesD.em);
+    const grottoDoorGlow = createMesh(gDoorGlowD.pos, gDoorGlowD.norm, gDoorGlowD.uv, gDoorGlowD.em);
+    const grottoBridgeDeck = createMesh(gBridgeDeckD.pos, gBridgeDeckD.norm, gBridgeDeckD.uv, gBridgeDeckD.em);
+    const grottoBridgeRails = createMesh(gBridgeRailsD.pos, gBridgeRailsD.norm, gBridgeRailsD.uv, gBridgeRailsD.em);
+    const grottoIsland = createMesh(gIslandD.pos, gIslandD.norm, gIslandD.uv, gIslandD.em);
+    const grottoTerminal = createMesh(gTerminalD.pos, gTerminalD.norm, gTerminalD.uv, gTerminalD.em);
 
     // Left-edge pivoted quad for the hero's dynamic flowing crimson scarf tail
     const scarfTail = (() => {
@@ -2030,6 +2089,7 @@ window.WildApp = window.WildApp || {};
       grottoFloor, grottoWalls, grottoWater, grottoCrystals, grottoFactory,
       grottoFactoryLever, grottoSpotlights, grottoWhirlpoolRing, grottoDock,
       grottoCeiling, grottoStalactites, grottoCeilCrystals,
+      grottoPipes, grottoDoorGlow, grottoBridgeDeck, grottoBridgeRails, grottoIsland, grottoTerminal,
       sancIslandBase, sancIslandGrass, sancIslandDeck, sancIslandBeaconPost, sancIslandBeaconOrb,
       sancIslandTent, sancIslandTentInt, sancIslandTentPoles,
       sancIslandFireStone, sancIslandFireLogs, sancIslandTripod, sancIslandPot, sancIslandBoard,
