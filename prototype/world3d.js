@@ -2130,6 +2130,178 @@ window.WildApp = window.WildApp || {};
       );
     })();
 
+    // === 3D HOUSE INTERIOR DIORAMA (separate cozy PS1 room centered at 0,0,0) ===
+    const hiFloorD = { pos:[], norm:[], uv:[], em:[] };
+    pushPlane(hiFloorD, 0.0, 0.0, 0.0, 7.6, 6.4, 1, 1, 5);
+    const hiFloor = createMesh(hiFloorD.pos, hiFloorD.norm, hiFloorD.uv, hiFloorD.em);
+
+    const hiRugD = { pos:[], norm:[], uv:[], em:[] };
+    pushPlane(hiRugD, 0.0, 0.018, 0.45, 3.0, 2.1, 1, 1, 1);
+    const hiRug = createMesh(hiRugD.pos, hiRugD.norm, hiRugD.uv, hiRugD.em);
+
+    const hiWallsD = { pos:[], norm:[], uv:[], em:[] };
+    // Back wall (z = -3.1), Left wall (x = -3.7), Right wall (x = +3.7)
+    pushBox(hiWallsD, 0.0, 1.80, -3.22, 7.65, 3.60, 0.24, 0.45);
+    pushBox(hiWallsD, -3.82, 1.80, 0.0, 0.24, 3.60, 6.68, 0.45);
+    pushBox(hiWallsD, 3.82, 1.80, 0.0, 0.24, 3.60, 6.68, 0.45);
+    // Subtle outer skirting floor pad so corners look sealed
+    pushBox(hiWallsD, 0.0, -0.18, 0.0, 8.0, 0.32, 6.8, 0.3);
+    const hiWalls = createMesh(hiWallsD.pos, hiWallsD.norm, hiWallsD.uv, hiWallsD.em);
+
+    const hiBeamsD = { pos:[], norm:[], uv:[], em:[] };
+    // Vertical timber corner & mid wall posts
+    [-3.66, -0.25, 3.66].forEach(bx => pushBox(hiBeamsD, bx, 1.80, -3.05, 0.22, 3.62, 0.22, 0.55));
+    pushBox(hiBeamsD, -3.66, 1.80, 0.0, 0.22, 3.62, 0.22, 0.55);
+    pushBox(hiBeamsD, 3.66, 1.80, 0.0, 0.22, 3.62, 0.22, 0.55);
+    pushBox(hiBeamsD, -3.66, 1.80, 3.02, 0.22, 3.62, 0.22, 0.55);
+    pushBox(hiBeamsD, 3.66, 1.80, 3.02, 0.22, 3.62, 0.22, 0.55);
+    // Baseboards & ceiling rafters
+    pushBox(hiBeamsD, 0.0, 0.14, -3.06, 7.42, 0.28, 0.14, 0.5);
+    pushBox(hiBeamsD, -3.66, 0.14, 0.0, 0.14, 0.28, 6.24, 0.5);
+    pushBox(hiBeamsD, 3.66, 0.14, 0.0, 0.14, 0.28, 6.24, 0.5);
+    pushBox(hiBeamsD, 0.0, 3.48, -3.04, 7.64, 0.24, 0.26, 0.55);
+    pushBox(hiBeamsD, -3.64, 3.48, 0.0, 0.26, 0.24, 6.32, 0.55);
+    pushBox(hiBeamsD, 3.64, 3.48, 0.0, 0.26, 0.24, 6.32, 0.55);
+    // Center overhead ceiling beam supporting the Lv.2 crystal lamp
+    pushBox(hiBeamsD, 0.0, 3.46, -0.35, 7.45, 0.22, 0.26, 0.55);
+    const hiBeams = createMesh(hiBeamsD.pos, hiBeamsD.norm, hiBeamsD.uv, hiBeamsD.em);
+
+    // Back-left window looking outside (x = -1.75, y = 2.02, z = -3.06)
+    const hiWinFrameD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiWinFrameD, -1.75, 2.74, -3.04, 1.72, 0.14, 0.22, 0.6);
+    pushBox(hiWinFrameD, -1.75, 1.30, -3.04, 1.80, 0.16, 0.28, 0.6); // sill
+    pushBox(hiWinFrameD, -2.54, 2.02, -3.04, 0.14, 1.50, 0.22, 0.6);
+    pushBox(hiWinFrameD, -0.96, 2.02, -3.04, 0.14, 1.50, 0.22, 0.6);
+    pushBox(hiWinFrameD, -1.75, 2.02, -3.01, 0.08, 1.36, 0.10, 0.6); // vertical mullion
+    pushBox(hiWinFrameD, -1.75, 2.02, -3.01, 1.48, 0.08, 0.10, 0.6); // horizontal mullion
+    const hiWinFrame = createMesh(hiWinFrameD.pos, hiWinFrameD.norm, hiWinFrameD.uv, hiWinFrameD.em);
+
+    const hiWinPaneD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiWinPaneD, -1.75, 2.02, -3.08, 1.48, 1.34, 0.04, 0.5, 1.0);
+    const hiWinPane = createMesh(hiWinPaneD.pos, hiWinPaneD.norm, hiWinPaneD.uv, hiWinPaneD.em);
+
+    // Volumetric slanted sun/moon beam + floor light patch
+    const hiLightShaftD = { pos:[], norm:[], uv:[], em:[] };
+    pushRotatedBox(hiLightShaftD, -1.20, 1.25, -1.55, 1.36, 2.85, 0.08, -0.68, 0.18, -0.22, 0.5, 1.0);
+    const hiLightShaft = createMesh(hiLightShaftD.pos, hiLightShaftD.norm, hiLightShaftD.uv, hiLightShaftD.em);
+
+    const hiFloorLightD = { pos:[], norm:[], uv:[], em:[] };
+    pushPlane(hiFloorLightD, -1.10, 0.028, -0.85, 1.85, 1.65, 1, 1, 1);
+    const hiFloorLight = createMesh(hiFloorLightD.pos, hiFloorLightD.norm, hiFloorLightD.uv, hiFloorLightD.em);
+
+    // Back-right Fish Trophy Frame (x = 1.05, y = 2.06, z = -3.04)
+    const hiFrameWoodD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiFrameWoodD, 1.05, 2.66, -3.02, 1.92, 0.14, 0.16, 0.6);
+    pushBox(hiFrameWoodD, 1.05, 1.46, -3.02, 1.92, 0.14, 0.16, 0.6);
+    pushBox(hiFrameWoodD, 0.16, 2.06, -3.02, 0.14, 1.28, 0.16, 0.6);
+    pushBox(hiFrameWoodD, 1.94, 2.06, -3.02, 0.14, 1.28, 0.16, 0.6);
+    const hiFrameWood = createMesh(hiFrameWoodD.pos, hiFrameWoodD.norm, hiFrameWoodD.uv, hiFrameWoodD.em);
+
+    const hiFrameBackD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiFrameBackD, 1.05, 2.06, -3.07, 1.68, 1.10, 0.06, 0.5);
+    const hiFrameBack = createMesh(hiFrameBackD.pos, hiFrameBackD.norm, hiFrameBackD.uv, hiFrameBackD.em);
+
+    const hiFrameTrimD = { pos:[], norm:[], uv:[], em:[] };
+    // Brass corner plaques on trophy frame
+    [[0.20, 2.62], [1.90, 2.62], [0.20, 1.50], [1.90, 1.50]].forEach(([fx, fy]) => {
+      pushBox(hiFrameTrimD, fx, fy, -2.93, 0.14, 0.14, 0.06, 0.8);
+    });
+    pushBox(hiFrameTrimD, 1.05, 1.38, -2.92, 0.68, 0.12, 0.05, 0.8); // bottom brass nameplate
+    const hiFrameTrim = createMesh(hiFrameTrimD.pos, hiFrameTrimD.norm, hiFrameTrimD.uv, hiFrameTrimD.em);
+
+    // Small shelf under the fish frame
+    const hiShelfD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiShelfD, 1.05, 0.96, -2.86, 1.72, 0.10, 0.42, 0.6);
+    pushBox(hiShelfD, 0.42, 0.82, -2.94, 0.10, 0.24, 0.26, 0.6);
+    pushBox(hiShelfD, 1.68, 0.82, -2.94, 0.10, 0.24, 0.26, 0.6);
+    const hiShelf = createMesh(hiShelfD.pos, hiShelfD.norm, hiShelfD.uv, hiShelfD.em);
+
+    // Straw Bed on the left side (x = -2.35, z = -0.45)
+    const hiBedWoodD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiBedWoodD, -2.35, 0.22, -0.45, 1.78, 0.22, 2.38, 0.6);
+    pushBox(hiBedWoodD, -2.35, 0.62, -1.62, 1.84, 0.82, 0.14, 0.6); // headboard
+    pushBox(hiBedWoodD, -2.35, 0.36, 0.72, 1.80, 0.42, 0.12, 0.6); // footboard
+    [[-3.16, -1.56], [-1.54, -1.56], [-3.16, 0.66], [-1.54, 0.66]].forEach(([lx, lz]) => {
+      pushBox(hiBedWoodD, lx, 0.12, lz, 0.16, 0.24, 0.16, 0.7);
+    });
+    const hiBedWood = createMesh(hiBedWoodD.pos, hiBedWoodD.norm, hiBedWoodD.uv, hiBedWoodD.em);
+
+    const hiBedStrawD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiBedStrawD, -2.35, 0.42, -0.45, 1.62, 0.22, 2.18, 0.8);
+    const hiBedStraw = createMesh(hiBedStrawD.pos, hiBedStrawD.norm, hiBedStrawD.uv, hiBedStrawD.em);
+
+    const hiBedBlanketD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiBedBlanketD, -2.35, 0.49, 0.02, 1.68, 0.16, 1.24, 0.65);
+    const hiBedBlanket = createMesh(hiBedBlanketD.pos, hiBedBlanketD.norm, hiBedBlanketD.uv, hiBedBlanketD.em);
+
+    const hiBedPillowD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiBedPillowD, -2.35, 0.60, -1.16, 0.96, 0.18, 0.46, 0.7);
+    const hiBedPillow = createMesh(hiBedPillowD.pos, hiBedPillowD.norm, hiBedPillowD.uv, hiBedPillowD.em);
+
+    // Small nightstand beside bed (x = -1.05, z = -1.25)
+    const hiSideTableD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiSideTableD, -1.02, 0.36, -1.32, 0.64, 0.72, 0.56, 0.6);
+    pushBox(hiSideTableD, -1.02, 0.74, -1.32, 0.72, 0.08, 0.64, 0.6);
+    const hiSideTable = createMesh(hiSideTableD.pos, hiSideTableD.norm, hiSideTableD.uv, hiSideTableD.em);
+
+    // Wooden Chest on the right side (x = 2.65, z = 0.20)
+    const hiChestWoodD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiChestWoodD, 2.65, 0.36, 0.20, 1.05, 0.72, 1.50, 0.65);
+    pushBox(hiChestWoodD, 2.65, 0.78, 0.20, 1.10, 0.16, 1.54, 0.65);
+    const hiChestWood = createMesh(hiChestWoodD.pos, hiChestWoodD.norm, hiChestWoodD.uv, hiChestWoodD.em);
+
+    const hiChestTrimD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiChestTrimD, 2.65, 0.78, -0.35, 1.14, 0.20, 0.10, 0.8);
+    pushBox(hiChestTrimD, 2.65, 0.78, 0.75, 1.14, 0.20, 0.10, 0.8);
+    pushBox(hiChestTrimD, 2.11, 0.66, 0.20, 0.08, 0.20, 0.22, 0.8); // front brass lock clasp
+    const hiChestTrim = createMesh(hiChestTrimD.pos, hiChestTrimD.norm, hiChestTrimD.uv, hiChestTrimD.em);
+
+    // Antique Heater & Metallic Chimney Pipe in back-right corner (x = 2.68, z = -2.18)
+    const hiHeaterBodyD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiHeaterBodyD, 2.68, 0.08, -2.18, 1.24, 0.16, 1.24, 0.55); // hearth stone base
+    pushPrism(hiHeaterBodyD, 2.68, 0.16, -2.18, 0.48, 0.48, 0.42, 0.42, 0.92, 8, 0.2, 0.6); // stove body
+    pushPrism(hiHeaterBodyD, 2.68, 1.08, -2.18, 0.46, 0.46, 0.24, 0.24, 0.22, 8, 0.2, 0.6); // tapered hood
+    const hiHeaterBody = createMesh(hiHeaterBodyD.pos, hiHeaterBodyD.norm, hiHeaterBodyD.uv, hiHeaterBodyD.em);
+
+    const hiHeaterEmberD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiHeaterEmberD, 2.38, 0.54, -1.86, 0.34, 0.28, 0.10, 0.5, 1.0);
+    const hiHeaterEmber = createMesh(hiHeaterEmberD.pos, hiHeaterEmberD.norm, hiHeaterEmberD.uv, hiHeaterEmberD.em);
+
+    const hiChimneyPipeD = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(hiChimneyPipeD, 2.68, 1.28, -2.18, 0.18, 0.18, 0.18, 0.18, 2.40, 8, 0.15, 0.5);
+    const hiChimneyPipe = createMesh(hiChimneyPipeD.pos, hiChimneyPipeD.norm, hiChimneyPipeD.uv, hiChimneyPipeD.em);
+
+    const hiChimneyCollarD = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(hiChimneyCollarD, 2.68, 2.28, -2.18, 0.22, 0.22, 0.22, 0.22, 0.12, 8, 0.15, 0.6);
+    pushPrism(hiChimneyCollarD, 2.68, 3.44, -2.18, 0.30, 0.30, 0.26, 0.26, 0.20, 8, 0.15, 0.6);
+    const hiChimneyCollar = createMesh(hiChimneyCollarD.pos, hiChimneyCollarD.norm, hiChimneyCollarD.uv, hiChimneyCollarD.em);
+
+    // Front Exit Doorway mat & flanking jambs at south edge (x = 0, z = 2.86)
+    const hiDoorMatD = { pos:[], norm:[], uv:[], em:[] };
+    pushPlane(hiDoorMatD, 0.0, 0.022, 2.72, 1.56, 0.78, 1, 1, 1);
+    const hiDoorMat = createMesh(hiDoorMatD.pos, hiDoorMatD.norm, hiDoorMatD.uv, hiDoorMatD.em);
+
+    const hiDoorFrameD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiDoorFrameD, -0.88, 0.62, 3.04, 0.18, 1.24, 0.24, 0.6);
+    pushBox(hiDoorFrameD, 0.88, 0.62, 3.04, 0.18, 1.24, 0.24, 0.6);
+    const hiDoorFrame = createMesh(hiDoorFrameD.pos, hiDoorFrameD.norm, hiDoorFrameD.uv, hiDoorFrameD.em);
+
+    // Level 2 Crystal Workshop Upgrades (hanging cyan lamp & crystal clusters on shelf/corners)
+    const hiLv2LampD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(hiLv2LampD, 0.0, 3.02, -0.35, 0.06, 0.88, 0.06, 0.5);
+    pushPrism(hiLv2LampD, 0.0, 2.52, -0.35, 0.34, 0.34, 0.16, 0.16, 0.18, 6, 0.3, 0.7);
+    const hiLv2Lamp = createMesh(hiLv2LampD.pos, hiLv2LampD.norm, hiLv2LampD.uv, hiLv2LampD.em);
+
+    const hiLv2LampGlowD = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(hiLv2LampGlowD, 0.0, 2.16, -0.35, 0.18, 0.18, 0.04, 0.04, 0.38, 6, 0.2, 0.6, 1.0);
+    const hiLv2LampGlow = createMesh(hiLv2LampGlowD.pos, hiLv2LampGlowD.norm, hiLv2LampGlowD.uv, hiLv2LampGlowD.em);
+
+    const hiLv2CrystalsD = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(hiLv2CrystalsD, 0.48, 1.00, -2.84, 0.09, 0.09, 0.02, 0.02, 0.36, 5, 0.2, 0.6, 1.0);
+    pushPrism(hiLv2CrystalsD, 1.62, 1.00, -2.84, 0.10, 0.10, 0.02, 0.02, 0.42, 5, -0.4, 0.6, 1.0);
+    pushPrism(hiLv2CrystalsD, -1.02, 0.78, -1.32, 0.09, 0.09, 0.02, 0.02, 0.32, 5, 0.5, 0.6, 1.0);
+    const hiLv2Crystals = createMesh(hiLv2CrystalsD.pos, hiLv2CrystalsD.norm, hiLv2CrystalsD.uv, hiLv2CrystalsD.em);
+
     return {
       canyon, ground, waterfall, upperRiver, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
@@ -2137,6 +2309,12 @@ window.WildApp = window.WildApp || {};
       floatingPlank, passageBuoyWood, passageBuoyGlow,
       oldWoodPile,
       houseFloor, houseWalls, houseRoof, houseDoor, houseWindow, houseChimney,
+      hiFloor, hiRug, hiWalls, hiBeams, hiWinFrame, hiWinPane, hiLightShaft, hiFloorLight,
+      hiFrameWood, hiFrameBack, hiFrameTrim, hiShelf,
+      hiBedWood, hiBedStraw, hiBedBlanket, hiBedPillow, hiSideTable,
+      hiChestWood, hiChestTrim,
+      hiHeaterBody, hiHeaterEmber, hiChimneyPipe, hiChimneyCollar,
+      hiDoorMat, hiDoorFrame, hiLv2Lamp, hiLv2LampGlow, hiLv2Crystals,
       shipyardBase, shipyardBlueprint,
       tbStage1Keel, tbStage2Hull, tbStage3Prow,
       tbStage4HelmWood, tbStage4HelmMetal,

@@ -514,6 +514,20 @@ window.WildApp = window.WildApp || {};
 
   function getCameraPose(t = 0, sx = 0, sy = 0) {
     let ex, ey, ez, tx, ty, tz, fx, fy, fz;
+    if (game.inHouse) {
+      const px = game.player ? game.player.x : 0;
+      const pz = game.player ? game.player.z : 0;
+      tx = px * 0.22;
+      ty = 1.05;
+      tz = -0.55 + pz * 0.14;
+      ex = px * 0.28 + sx;
+      ey = 4.45 + sy;
+      ez = 6.95 + pz * 0.12;
+      const dx = tx - ex, dy = ty - ey, dz = tz - ez;
+      const dl = Math.hypot(dx, dy, dz) || 1;
+      fx = dx / dl; fy = dy / dl; fz = dz / dl;
+      return { ex, ey, ez, tx, ty, tz, fx, fy, fz };
+    }
     if (fpMode) {
       const spdNorm = !game.rodEquipped ? Math.min(1, (game.player.speed || 0) / 3.35) : 0;
       const headBob = Math.sin(game.player.walkPhase * 2) * 0.042 * spdNorm + Math.sin(t * 1.8) * 0.012 * (1 - spdNorm);
@@ -638,7 +652,71 @@ window.WildApp = window.WildApp || {};
   }
 
 
+  // === 3D HOUSE INTERIOR LAYOUT & COLLISIONS ===
+  const HOUSE_INT_BOUNDS = { minX: -3.22, maxX: 3.22, minZ: -2.42, maxZ: 2.66 };
+  const HOUSE_INT_SPOTS = {
+    bed:    { x: -2.35, z: -0.45, standX: -1.10, standZ: -0.25 },
+    chest:  { x:  2.65, z:  0.20, standX:  1.65, standZ:  0.20 },
+    frame:  { x:  1.05, z: -2.75, standX:  1.05, standZ: -2.10 },
+    heater: { x:  2.68, z: -2.18, standX:  1.78, standZ: -1.55 },
+    window: { x: -1.75, z: -2.75, standX: -1.55, standZ: -2.05 },
+    door:   { x:  0.00, z:  2.72, standX:  0.00, standZ:  2.35 }
+  };
+  const HOUSE_INT_RECTS = [
+    { minX: -3.35, maxX: -1.35, minZ: -1.72, maxZ: 0.85 }, // straw bed
+    { minX: -1.45, maxX: -0.60, minZ: -1.72, maxZ: -0.92 }, // nightstand
+    { minX:  2.02, maxX:  3.35, minZ: -0.62, maxZ: 1.02 }, // wooden chest
+    { minX:  1.95, maxX:  3.40, minZ: -2.85, maxZ: -1.48 } // antique heater hearth
+  ];
+  function clampHousePlayerPos(nx, nz) {
+    let x = Math.max(HOUSE_INT_BOUNDS.minX, Math.min(HOUSE_INT_BOUNDS.maxX, nx));
+    let z = Math.max(HOUSE_INT_BOUNDS.minZ, Math.min(HOUSE_INT_BOUNDS.maxZ, nz));
+    const r = 0.28;
+    for (let i = 0; i < HOUSE_INT_RECTS.length; i++) {
+      const b = HOUSE_INT_RECTS[i];
+      if (x > b.minX - r && x < b.maxX + r && z > b.minZ - r && z < b.maxZ + r) {
+        const dl = Math.abs(x - (b.minX - r));
+        const dr = Math.abs((b.maxX + r) - x);
+        const dt = Math.abs(z - (b.minZ - r));
+        const db = Math.abs((b.maxZ + r) - z);
+        const m = Math.min(dl, dr, dt, db);
+        if (m === dl) x = b.minX - r;
+        else if (m === dr) x = b.maxX + r;
+        else if (m === dt) z = b.minZ - r;
+        else z = b.maxZ + r;
+      }
+    }
+    return {
+      x: Math.max(HOUSE_INT_BOUNDS.minX, Math.min(HOUSE_INT_BOUNDS.maxX, x)),
+      z: Math.max(HOUSE_INT_BOUNDS.minZ, Math.min(HOUSE_INT_BOUNDS.maxZ, z))
+    };
+  }
+  function isHousePickerOpen() {
+    const p = document.getElementById('houseFramePicker');
+    return Boolean(p && !p.classList.contains('hidden'));
+  }
+
   function getActiveInteract() {
+    if (game.inHouse) {
+      if (isHousePickerOpen()) return null;
+      const px = game.player.x, pz = game.player.z;
+      const candsH = [];
+      const dBed = Math.hypot(px - HOUSE_INT_SPOTS.bed.x, pz - HOUSE_INT_SPOTS.bed.z);
+      const dChest = Math.hypot(px - HOUSE_INT_SPOTS.chest.x, pz - HOUSE_INT_SPOTS.chest.z);
+      const dFrame = Math.hypot(px - HOUSE_INT_SPOTS.frame.x, pz - HOUSE_INT_SPOTS.frame.z);
+      const dHeater = Math.hypot(px - HOUSE_INT_SPOTS.heater.x, pz - HOUSE_INT_SPOTS.heater.z);
+      const dWin = Math.hypot(px - HOUSE_INT_SPOTS.window.x, pz - HOUSE_INT_SPOTS.window.z);
+      const dDoor = Math.hypot(px - HOUSE_INT_SPOTS.door.x, pz - HOUSE_INT_SPOTS.door.z);
+      if (dBed < 2.05) candsH.push({ id: 'hi_bed', score: dBed - 0.35 });
+      if (dChest < 1.85) candsH.push({ id: 'hi_chest', score: dChest - 0.3 });
+      if (dFrame < 1.95) candsH.push({ id: 'hi_frame', score: dFrame - 0.35 });
+      if (dHeater < 1.85) candsH.push({ id: 'hi_heater', score: dHeater - 0.25 });
+      if (dWin < 1.85) candsH.push({ id: 'hi_window', score: dWin - 0.2 });
+      if (dDoor < 1.55) candsH.push({ id: 'hi_door', score: dDoor - 0.4 });
+      if (!candsH.length) return null;
+      candsH.sort((a, b) => a.score - b.score);
+      return candsH[0].id;
+    }
     if (game.rodEquipped || game.state !== 'IDLE') return null;
     if (isCelestialGrotto()) {
       const candsG = [];
@@ -931,6 +1009,24 @@ window.WildApp = window.WildApp || {};
     } else if (near === 'house_door') {
       interactPrompt.innerText = '🏠 [E] Entrar na Cabana do Pescador';
       interactPrompt.classList.remove('hidden');
+    } else if (near === 'hi_bed') {
+      interactPrompt.innerText = '💤 [E] Cama de Palha — Dormir / Salvar Jogo';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'hi_frame') {
+      interactPrompt.innerText = '🖼️ [E] Quadro de Peixe — Escolher Espécie Exposta';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'hi_chest') {
+      interactPrompt.innerText = '📦 [E] Abrir Baú Rústico';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'hi_heater') {
+      interactPrompt.innerText = (game.houseLv || 0) >= 2 ? '💠 [E] Caldeira de Cristal (Nv.2)' : '🔥 [E] Aquecedor Antigo';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'hi_window') {
+      interactPrompt.innerText = '🪟 [E] Observar Janela (Luz & Clima)';
+      interactPrompt.classList.remove('hidden');
+    } else if (near === 'hi_door') {
+      interactPrompt.innerText = '🚪 [E] Sair da Casa para o Acampamento';
+      interactPrompt.classList.remove('hidden');
     } else if (near && near.startsWith('old_wood:')) {
       interactPrompt.innerText = `🪵 [E] Coletar Madeira Velha (${game.oldWood || 0}/${HOUSE_OLD_WOOD_NEEDED})`;
       interactPrompt.classList.remove('hidden');
@@ -1166,6 +1262,36 @@ window.WildApp = window.WildApp || {};
 
   function raycastExploration(clientX, clientY) {
     const ray = getCamRay(clientX, clientY);
+    if (game.inHouse) {
+      const hHits = [];
+      const tBed = raySphere(ray, HOUSE_INT_SPOTS.bed.x, 0.55, HOUSE_INT_SPOTS.bed.z, 1.32);
+      const tChest = raySphere(ray, HOUSE_INT_SPOTS.chest.x, 0.50, HOUSE_INT_SPOTS.chest.z, 1.05);
+      const tFrame = raySphere(ray, 1.05, 2.06, -2.92, 1.08);
+      const tHeater = raySphere(ray, HOUSE_INT_SPOTS.heater.x, 0.85, HOUSE_INT_SPOTS.heater.z, 0.98);
+      const tWin = raySphere(ray, -1.75, 2.02, -2.95, 1.05);
+      const tDoor = raySphere(ray, HOUSE_INT_SPOTS.door.x, 0.25, HOUSE_INT_SPOTS.door.z, 1.02);
+      if (tBed !== null) hHits.push({ t: tBed, res: { hitType: 'hi_bed', x: HOUSE_INT_SPOTS.bed.standX, z: HOUSE_INT_SPOTS.bed.standZ } });
+      if (tChest !== null) hHits.push({ t: tChest, res: { hitType: 'hi_chest', x: HOUSE_INT_SPOTS.chest.standX, z: HOUSE_INT_SPOTS.chest.standZ } });
+      if (tFrame !== null) hHits.push({ t: tFrame, res: { hitType: 'hi_frame', x: HOUSE_INT_SPOTS.frame.standX, z: HOUSE_INT_SPOTS.frame.standZ } });
+      if (tHeater !== null) hHits.push({ t: tHeater, res: { hitType: 'hi_heater', x: HOUSE_INT_SPOTS.heater.standX, z: HOUSE_INT_SPOTS.heater.standZ } });
+      if (tWin !== null) hHits.push({ t: tWin, res: { hitType: 'hi_window', x: HOUSE_INT_SPOTS.window.standX, z: HOUSE_INT_SPOTS.window.standZ } });
+      if (tDoor !== null) hHits.push({ t: tDoor, res: { hitType: 'hi_door', x: HOUSE_INT_SPOTS.door.standX, z: HOUSE_INT_SPOTS.door.standZ } });
+      if (hHits.length) {
+        hHits.sort((a, b) => a.t - b.t);
+        return hHits[0].res;
+      }
+      if (ray.dy < -0.04) {
+        const tf = (0.0 - ray.ey) / ray.dy;
+        if (tf > 0 && tf < 45) {
+          const hx = ray.ex + tf * ray.dx, hz = ray.ez + tf * ray.dz;
+          if (hx >= -3.65 && hx <= 3.65 && hz >= -3.0 && hz <= 3.05) {
+            const cl = clampHousePlayerPos(hx, hz);
+            return { hitType: 'walk', x: cl.x, z: cl.z };
+          }
+        }
+      }
+      return null;
+    }
     if (isSanctuary()) {
       const tDock = raySphere(ray, SANCTUARY_DOCK_POS.x, 1.0, SANCTUARY_DOCK_POS.z, 2.75);
       const tRet = raySphere(ray, SANCTUARY_RETURN_PASSAGE.x, 0.9, SANCTUARY_RETURN_PASSAGE.z, 2.65);
@@ -1727,6 +1853,26 @@ window.WildApp = window.WildApp || {};
       collectGrottoResource(parseInt(target.split(':')[1], 10));
     }
     else if (target === 'house_door') enterPlayerHouse();
+    else if (target === 'hi_bed') sleepInHouseBed();
+    else if (target === 'hi_frame') openHouseFramePicker();
+    else if (target === 'hi_chest') interactHouseChest();
+    else if (target === 'hi_heater') {
+      const ph = getTimePhase();
+      const wx = (game.weather && game.weather.type) ? game.weather.type : 'CLEAR';
+      const isCold = ph === 'NIGHT' || ph === 'DUSK' || ph === 'DAWN' || wx === 'RAIN' || wx === 'ETHER_RAIN';
+      const isLv2 = (game.houseLv || 0) >= 2;
+      showBanner(isLv2
+        ? '💠 Caldeira de Cristal (Nv.2) — Chaminé reforçada aquecendo a oficina.'
+        : (isCold ? '🔥 Aquecedor aceso — fumaça quente subindo pela chaminé metálica!' : '🪵 Aquecedor em brasa baixa durante o dia claro.'), 2.4);
+      Audio.playUiBlip(560);
+    } else if (target === 'hi_window') {
+      const ph = getTimePhase();
+      const phInfo = TIME_PHASE_INFO[ph] || TIME_PHASE_INFO.DAY;
+      const wxMap = { CLEAR: 'céu limpo', RAIN: 'chuva', ETHER_RAIN: 'Chuva de Éter ✨', WIND: 'vento forte' };
+      const wxLbl = wxMap[(game.weather && game.weather.type) || 'CLEAR'] || 'céu limpo';
+      showBanner(`🪟 Pela janela: ${phInfo.icon} ${phInfo.label} (${wxLbl}).`, 2.4);
+      Audio.playUiBlip(620);
+    } else if (target === 'hi_door') exitPlayerHouse();
     else if (target && target.startsWith('old_wood:')) {
       collectOldWoodSpot(parseInt(target.split(':')[1], 10));
     }
@@ -2004,7 +2150,24 @@ window.WildApp = window.WildApp || {};
     if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
     if (game.inHouse) {
-      if (e.code === 'Escape') { Audio.playUiBlip(540); exitPlayerHouse(); }
+      if (e.code === 'Escape') {
+        if (isHousePickerOpen()) {
+          document.getElementById('houseFramePicker')?.classList.add('hidden');
+          const ho = document.getElementById('houseOverlay');
+          if (ho) { ho.classList.remove('is-picker-only'); ho.classList.add('hidden'); }
+          Audio.playUiBlip(500);
+        } else {
+          Audio.playUiBlip(540);
+          exitPlayerHouse();
+        }
+        return;
+      }
+      if (!isHousePickerOpen() && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')) {
+        const nearH = getActiveInteract();
+        if (nearH) triggerInteraction(nearH);
+        return;
+      }
+      if (isHousePickerOpen()) return;
       return;
     }
     const modalOpen = isModalOpen();
@@ -2128,6 +2291,29 @@ window.WildApp = window.WildApp || {};
     if (game.state === 'SHOWCASE') { if ((game.showcase.elapsed || 0) > 0.55) exitShowcase(); return; }
     if (game.state === 'IDLE') {
       const hit = raycastExploration(e.clientX, e.clientY);
+      if (game.inHouse) {
+        if (isHousePickerOpen()) return;
+        if (!hit) return;
+        if (hit.hitType === 'walk') {
+          game.player.moveTarget = { x: hit.x, z: hit.z };
+          game.player.pendingInteract = null;
+          game.walkRing = { x: hit.x, y: 0.04, z: hit.z, timer: 0.6 };
+          Audio.playUiBlip(540);
+        } else {
+          const sp = HOUSE_INT_SPOTS[hit.hitType.replace('hi_', '')];
+          const dist = sp ? Math.hypot(game.player.x - sp.x, game.player.z - sp.z) : 99;
+          if (dist < 2.2) {
+            triggerInteraction(hit.hitType);
+          } else {
+            const cl = clampHousePlayerPos(hit.x, hit.z);
+            game.player.moveTarget = { x: cl.x, z: cl.z };
+            game.player.pendingInteract = hit.hitType;
+            game.walkRing = { x: cl.x, y: 0.04, z: cl.z, timer: 0.6 };
+            Audio.playUiBlip(540);
+          }
+        }
+        return;
+      }
       if (hit) {
         if (game.rodEquipped) toggleRodMode();
         if (isSanctuary()) {
@@ -2600,7 +2786,11 @@ window.WildApp = window.WildApp || {};
       return;
     }
 
-    const yawRef = fpMode ? fpYaw : camYaw;
+    if (game.inHouse && isHousePickerOpen()) {
+      pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
+      return;
+    }
+    const yawRef = game.inHouse ? 0 : (fpMode ? fpYaw : camYaw);
     const fX = -Math.sin(yawRef), fZ = -Math.cos(yawRef);
     const rX = Math.cos(yawRef), rZ = -Math.sin(yawRef);
     const isSprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
@@ -2651,9 +2841,9 @@ window.WildApp = window.WildApp || {};
     const prevNear = getActiveInteract();
     if (spd > 0.01) {
       const ox = pl.x, oz = pl.z;
-      const cl = clampPlayerPos(pl.x + pl.vx * dt, pl.z + pl.vz * dt);
+      const cl = game.inHouse ? clampHousePlayerPos(pl.x + pl.vx * dt, pl.z + pl.vz * dt) : clampPlayerPos(pl.x + pl.vx * dt, pl.z + pl.vz * dt);
       pl.x = cl.x; pl.z = cl.z;
-      pl.y = getTerrainY(cl.x, cl.z);
+      pl.y = game.inHouse ? 0.0 : getTerrainY(cl.x, cl.z);
       // Effective speed after collisions (so sliding into walls doesn't animate a full sprint).
       const realSpd = Math.hypot(pl.x - ox, pl.z - oz) / Math.max(dt, 1e-4);
       pl.speed = realSpd;
@@ -5209,6 +5399,163 @@ window.WildApp = window.WildApp || {};
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
 
+    if (game.inHouse && meshes.hiFloor) {
+      const houseLv = Math.max(1, Math.floor(game.houseLv || 1));
+      const isLv2 = houseLv >= 2;
+      const phaseH = getTimePhase();
+      const wxH = (game.weather && game.weather.type) ? game.weather.type : 'CLEAR';
+      const isColdH = phaseH === 'NIGHT' || phaseH === 'DUSK' || phaseH === 'DAWN' || wxH === 'RAIN' || wxH === 'ETHER_RAIN';
+      const isNightH = phaseH === 'NIGHT';
+      const isDawnH = phaseH === 'DAWN';
+      const isDuskH = phaseH === 'DUSK';
+      const winColor = wxH === 'ETHER_RAIN'
+        ? [0.42, 0.94, 1.0]
+        : (isNightH ? [0.24, 0.36, 0.68] : (isDawnH ? [1.0, 0.72, 0.44] : (isDuskH ? [0.98, 0.56, 0.34] : [0.76, 0.92, 1.0])));
+      const bgCol = isNightH ? [0.06, 0.08, 0.14] : [0.10, 0.08, 0.07];
+      gl.clearColor(bgCol[0], bgCol[1], bgCol[2], 1);
+      gl.uniform3f(loc.uFogColor, bgCol[0], bgCol[1], bgCol[2]);
+      gl.uniform1f(loc.uFogStart, 14.0);
+      gl.uniform1f(loc.uFogEnd, 34.0);
+      gl.uniform3f(loc.uSunDir, 0.25, 0.85, 0.45);
+      if (isLv2) {
+        gl.uniform3f(loc.uSunColor, 0.62, 0.86, 0.98);
+        gl.uniform3f(loc.uAmbientColor, isNightH ? 0.44 : 0.60, isNightH ? 0.54 : 0.68, isNightH ? 0.68 : 0.76);
+        gl.uniform3f(loc.uLanternPos, 0.0, 2.30, -0.35);
+        gl.uniform3f(loc.uLanternColor, 0.38 * flicker, 0.95 * flicker, 1.0 * flicker);
+      } else {
+        gl.uniform3f(loc.uSunColor, winColor[0] * 0.9, winColor[1] * 0.88, winColor[2] * 0.84);
+        gl.uniform3f(loc.uAmbientColor, isNightH ? 0.34 : 0.56, isNightH ? 0.32 : 0.52, isNightH ? 0.40 : 0.48);
+        gl.uniform3f(loc.uLanternPos, -1.02, 1.05, -1.32);
+        gl.uniform3f(loc.uLanternColor, 1.0 * flicker, 0.78 * flicker, 0.44 * flicker);
+      }
+      const heatPow = (isColdH || isLv2) ? (1.05 * flicker) : (0.42 * flicker);
+      gl.uniform3f(loc.uCampfirePos, 2.38, 0.70, -1.78);
+      if (isLv2) gl.uniform3f(loc.uCampfireColor, 0.25 * heatPow, 0.92 * heatPow, 1.0 * heatPow);
+      else gl.uniform3f(loc.uCampfireColor, 1.0 * heatPow, 0.48 * heatPow, 0.14 * heatPow);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      const cpH = getCameraPose(t, 0, 0);
+      const projH = M.persp(50, canvas.width / canvas.height, 0.15, 80);
+      const viewH = M.look([cpH.ex, cpH.ey, cpH.ez], [cpH.tx, cpH.ty, cpH.tz], [0, 1, 0]);
+      gl.uniformMatrix4fv(loc.uProj, false, projH);
+      gl.uniformMatrix4fv(loc.uView, false, viewH);
+      if (loc.uPlanetCurve) gl.uniform1f(loc.uPlanetCurve, 0.0);
+      if (loc.uCamPos) gl.uniform3f(loc.uCamPos, cpH.ex, cpH.ey, cpH.ez);
+      const idH = M.id();
+
+      // Core room shell & timber beams
+      drawMesh(meshes.hiFloor, tex.wood, idH, 1, 0, 0, [0, 0], [0.95, 0.80, 0.64]);
+      drawMesh(meshes.hiRug, tex.tent, idH, 1, 0, 0, [0, 0], isLv2 ? [0.34, 0.56, 0.72] : [0.64, 0.36, 0.24]);
+      drawMesh(meshes.hiWalls, tex.stone, idH, 1, 0, 0, [0, 0], isLv2 ? [0.76, 0.82, 0.88] : [0.96, 0.82, 0.66]);
+      drawMesh(meshes.hiBeams, tex.wood, idH, 1, 0, 0, [0, 0], [0.74, 0.56, 0.42]);
+
+      // Window & dynamic sky glass
+      drawMesh(meshes.hiWinFrame, tex.wood, idH, 1, 0, 0, [0, 0], [0.70, 0.52, 0.38]);
+      drawMesh(meshes.hiWinPane, tex.robotCore, idH, 1, 0, 0, [0, 0], winColor);
+
+      // Wall Fish Trophy Frame & selected fish sprite
+      drawMesh(meshes.hiFrameWood, tex.wood, idH, 1, 0, 0, [0, 0], [0.76, 0.54, 0.36]);
+      drawMesh(meshes.hiFrameBack, tex.tentDark, idH, 1, 0, 0, [0, 0], isLv2 ? [0.22, 0.38, 0.52] : [0.28, 0.34, 0.28]);
+      drawMesh(meshes.hiFrameTrim, isLv2 ? tex.robotCore : tex.ancientBronze, idH, 1, 0, 0, [0, 0], isLv2 ? [0.45, 0.96, 1.0] : [1.0, 0.86, 0.54]);
+      drawMesh(meshes.hiShelf, tex.wood, idH, 1, 0, 0, [0, 0], [0.80, 0.62, 0.46]);
+      if (game.houseFrameFishId) {
+        const spH = SPECIES.find(s => s.id === game.houseFrameFishId);
+        const faH = spH ? getFishAsset(spH) : null;
+        if (spH && (faH?.caught0 || spH.caughtTex)) {
+          drawMesh(meshes.fishCenter, faH ? faH.caught0 : spH.caughtTex, M.mul(M.tr(1.05, 2.06, -2.92), M.sc(1.18, 1.18, 1.0)), 1, 1);
+        }
+      }
+
+      // Straw Bed & nightstand
+      drawMesh(meshes.hiBedWood, tex.wood, idH);
+      drawMesh(meshes.hiBedStraw, tex.sand, idH, 1, 0, 0, [0, 0], [1.05, 0.92, 0.56]);
+      drawMesh(meshes.hiBedBlanket, tex.tent, idH, 1, 0, 0, [0, 0], isLv2 ? [0.36, 0.72, 0.88] : [0.78, 0.42, 0.34]);
+      drawMesh(meshes.hiBedPillow, tex.tent, idH, 1, 0, 0, [0, 0], [1.0, 0.96, 0.88]);
+      drawMesh(meshes.hiSideTable, tex.wood, idH);
+
+      // Wooden Chest
+      drawMesh(meshes.hiChestWood, tex.wood, idH, 1, 0, 0, [0, 0], [0.86, 0.68, 0.50]);
+      drawMesh(meshes.hiChestTrim, tex.ancientBronze, idH);
+
+      // Antique Heater + Metallic Chimney Pipe rising to ceiling
+      drawMesh(meshes.hiHeaterBody, tex.rust, idH, 1, 0, 0, [0, 0], isLv2 ? [0.58, 0.72, 0.78] : [0.88, 0.78, 0.72]);
+      const embTint = isLv2
+        ? [0.28 * flicker + 0.12, 0.96 * flicker, 1.0 * flicker]
+        : (isColdH ? [1.15 * flicker, 0.52 * flicker, 0.16 * flicker] : [0.68 * flicker, 0.28 * flicker, 0.10]);
+      drawMesh(meshes.hiHeaterEmber, tex.robotCore, idH, 1, 0, 0, [0, 0], embTint);
+      const chimTint = isLv2 ? [0.46, 0.74, 0.72] : [0.68, 0.70, 0.74];
+      drawMesh(meshes.hiChimneyPipe, tex.stone, idH, 1, 0, 0, [0, 0], chimTint);
+      drawMesh(meshes.hiChimneyCollar, isLv2 ? tex.ancientBronze : tex.rust, idH);
+
+      // Exit Door Mat & flanking posts
+      drawMesh(meshes.hiDoorMat, tex.sand, idH, 1, 0, 0, [0, 0], [0.78, 0.58, 0.36]);
+      drawMesh(meshes.hiDoorFrame, tex.wood, idH, 1, 0, 0, [0, 0], [0.72, 0.54, 0.38]);
+
+      // Level 2 Crystal Workshop upgrades
+      if (isLv2) {
+        drawMesh(meshes.hiLv2Lamp, tex.ancientBronze, idH);
+        const lPulse = 0.86 + 0.18 * Math.sin(t * 4.2);
+        drawMesh(meshes.hiLv2LampGlow, tex.robotCore, idH, 1, 0, 0, [0, 0], [0.35 * lPulse, 1.0 * lPulse, 1.05 * lPulse]);
+        drawMesh(meshes.hiLv2Crystals, tex.robotCore, idH, 1, 0, 0, [0, 0], [0.36, 0.95, 1.0]);
+      }
+
+      // Click-to-walk target ring
+      if (game.walkRing.timer > 0) {
+        const p = 1 - game.walkRing.timer / 0.6;
+        const rSc = 0.45 + p * 0.85;
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        drawMesh(meshes.walkRing, tex.foam, M.mul(M.tr(game.walkRing.x, 0.04, game.walkRing.z), M.mul(M.rx(-Math.PI / 2), M.sc(rSc, rSc, 1))), (1 - p) * 0.85, 1, 0, [0, 0], [0.98, 0.88, 0.46]);
+        gl.depthMask(true); gl.disable(gl.BLEND);
+      }
+
+      // Hero sprite (4-directional walk & idle animations inside the 3D house!)
+      {
+        const pl = game.player;
+        const hMoving = Boolean(pl.moving);
+        const wIdx = hMoving ? (Math.floor((pl.walkPhase / Math.PI) * 2) % 4) : 0;
+        const idleIdx = Math.floor(t * 2.4) % 2;
+        const dH = resolveHeroViewDir(pl.dirX || 0, pl.dirZ || -1, cpH.fx, cpH.fz, 1, 0);
+        let hTex = tex.heroFrontIdle0;
+        if (dH.viewDir === 'FRONT') {
+          hTex = hMoving ? ([tex.heroFrontWalk0, tex.heroFrontWalk1, tex.heroFrontWalk2, tex.heroFrontWalk3][wIdx] || tex.heroFrontIdle0) : (idleIdx === 0 ? tex.heroFrontIdle0 : tex.heroFrontIdle1);
+        } else if (dH.viewDir === 'BACK') {
+          hTex = hMoving ? ([tex.heroBackWalk0, tex.heroBackWalk1, tex.heroBackWalk2, tex.heroBackWalk3][wIdx] || tex.heroBackIdle0) : (idleIdx === 0 ? tex.heroBackIdle0 : tex.heroBackIdle1);
+        } else {
+          hTex = hMoving ? ([tex.heroWalk0, tex.heroWalk1, tex.heroWalk2, tex.heroWalk3][wIdx] || tex.heroWalk0) : (idleIdx === 0 ? tex.heroIdle0 : tex.heroIdle1);
+        }
+        const bob = hMoving ? Math.abs(Math.sin(pl.walkPhase)) * 0.08 : Math.sin(t * 2.4) * 0.015;
+        const flipX = dH.viewDir === 'SIDE' ? (dH.screenSign || 1) : 1;
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        drawMesh(meshes.shadowQuad, tex.shadow, M.mul(M.tr(pl.x, 0.025, pl.z), M.mul(M.rx(-Math.PI / 2), M.sc(0.95, 0.55, 1))), 0.42, 0);
+        gl.depthMask(true);
+        const hYaw = Math.atan2(cpH.ex - pl.x, cpH.ez - pl.z);
+        drawMesh(meshes.hero, hTex, M.mul(M.tr(pl.x, bob, pl.z), M.mul(M.ry(hYaw), M.sc(flipX, 1, 1))), 1, 1);
+        gl.disable(gl.BLEND);
+      }
+
+      // Soft additive sun/moon volumetric shaft & floor light patch + heater/lamp glow orbs
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
+      const shaftAlpha = isNightH ? 0.14 : (isDawnH || isDuskH ? 0.24 : 0.22);
+      drawMesh(meshes.hiLightShaft, tex.lightShaft, idH, shaftAlpha, 1, 0, [0, 0], winColor);
+      drawMesh(meshes.hiFloorLight, tex.glowOrb, idH, shaftAlpha * 1.15, 1, 0, [0, 0], winColor);
+      const drawHouseGlow = (gx, gy, gz, sx, sy, alpha, tint) => {
+        const gYaw = Math.atan2(cpH.ex - gx, cpH.ez - gz);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(gx, gy, gz), M.mul(M.ry(gYaw), M.sc(sx, sy, 1))), alpha, 1, 0, [0, 0], tint);
+      };
+      if (isColdH || isLv2) {
+        drawHouseGlow(2.34, 0.62, -1.76, 1.45, 1.45, (isLv2 ? 0.34 : 0.28) * flicker, isLv2 ? [0.25, 0.94, 1.0] : [1.0, 0.52, 0.16]);
+      }
+      if (isLv2) {
+        drawHouseGlow(0.0, 2.34, -0.35, 2.2, 2.2, 0.32 * flicker, [0.34, 0.96, 1.0]);
+      } else {
+        drawHouseGlow(-1.02, 0.96, -1.32, 1.05, 1.05, (isNightH ? 0.38 : 0.20) * flicker, [1.0, 0.78, 0.38]);
+      }
+      gl.depthMask(true); gl.disable(gl.BLEND);
+      requestAnimationFrame(loop);
+      return;
+    }
+
     let sx = 0, sy = 0;
     if (game.shakeTimer > 0) { sx = (Math.random() - 0.5) * game.shakePower; sy = (Math.random() - 0.5) * game.shakePower; }
     else if (game.state === 'FIGHTING' && game.fight.tension > 78) { sx = (Math.random() - 0.5) * 0.04; sy = (Math.random() - 0.5) * 0.04; }
@@ -7042,6 +7389,11 @@ window.WildApp = window.WildApp || {};
   document.getElementById('houseFrameBtn')?.addEventListener('click', () => { openHouseFramePicker(); });
   document.getElementById('btnHousePickerClose')?.addEventListener('click', () => {
     document.getElementById('houseFramePicker')?.classList.add('hidden');
+    const ho = document.getElementById('houseOverlay');
+    if (ho) {
+      ho.classList.remove('is-picker-only');
+      if (game.inHouse) ho.classList.add('hidden');
+    }
   });
 
   loadProgress();

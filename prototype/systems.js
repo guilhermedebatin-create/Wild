@@ -2590,25 +2590,40 @@ window.WildApp = window.WildApp || {};
         return false;
       }
       if (isModalOpen()) closeModal();
+      if (game.player && !game.inHouse) {
+        game.houseReturnPos = {
+          x: game.player.x,
+          y: game.player.y,
+          z: game.player.z,
+          yaw: game.player.yaw || 0
+        };
+      }
       game.inHouse = true;
+      game.mode = 'EXPLORE';
       game.state = 'IDLE';
       game.reeling = false;
       if (game.player) {
+        game.player.x = 0.0;
+        game.player.y = 0.0;
+        game.player.z = 1.95;
+        game.player.yaw = Math.PI;
         game.player.moveTarget = null;
         game.player.pendingInteract = null;
         game.player.vx = 0;
         game.player.vz = 0;
         game.player.speed = 0;
       }
+      // Hide old 2D overlay — the WebGL canvas now renders the 3D house interior!
       const overlay = document.getElementById('houseOverlay');
-      if (overlay) overlay.classList.remove('hidden');
+      if (overlay) overlay.classList.add('hidden');
       const picker = document.getElementById('houseFramePicker');
       if (picker) picker.classList.add('hidden');
-      setHouseFeedback((game.houseLv || 0) >= 2
-        ? 'Bem-vindo à sua Oficina de Cristais (Nv.2)!'
-        : 'Bem-vindo de volta à sua Cabana Inicial!');
+      showBanner((game.houseLv || 0) >= 2
+        ? '💎 Oficina de Cristais (Nv.2) — WASD/clique para andar • E para interagir • Esc/porta para sair'
+        : '🏠 Cabana do Pescador — WASD/clique para andar • E para interagir • Esc/porta para sair', 3.0);
       renderHouseInterior();
       Audio.playUiBlip(620);
+      if (updateHUD) updateHUD();
       return true;
     }
 
@@ -2618,7 +2633,22 @@ window.WildApp = window.WildApp || {};
       if (overlay) overlay.classList.add('hidden');
       const picker = document.getElementById('houseFramePicker');
       if (picker) picker.classList.add('hidden');
+      if (game.player) {
+        const ret = game.houseReturnPos;
+        if (ret) {
+          game.player.x = ret.x;
+          game.player.y = ret.y;
+          game.player.z = ret.z;
+          game.player.yaw = ret.yaw || 0;
+        }
+        game.player.moveTarget = null;
+        game.player.pendingInteract = null;
+        game.player.vx = 0;
+        game.player.vz = 0;
+        game.player.speed = 0;
+      }
       Audio.playUiBlip(500);
+      if (updateHUD) updateHUD();
       return true;
     }
 
@@ -2631,7 +2661,9 @@ window.WildApp = window.WildApp || {};
       const wx = (game.weather && game.weather.type) ? game.weather.type : 'CLEAR';
       const wxMap = { CLEAR: 'céu limpo', RAIN: 'chuva suave', ETHER_RAIN: 'chuva de éter ✨', WIND: 'vento fresco' };
       const wxDesc = wxMap[wx] || 'céu limpo';
-      setHouseFeedback(`💤 Jogo salvo! Você acordou no ${phInfo.icon} ${phInfo.label} (${wxDesc}). ${getPhaseFaunaHint()}`);
+      const msg = `💤 Jogo salvo! Você acordou no ${phInfo.icon} ${phInfo.label} (${wxDesc}). ${getPhaseFaunaHint()}`;
+      setHouseFeedback(msg);
+      showBanner(msg, 3.2);
       if (Audio.playClueChime) Audio.playClueChime();
       else Audio.playUiBlip(680);
       renderHouseInterior();
@@ -2643,6 +2675,12 @@ window.WildApp = window.WildApp || {};
     function openHouseFramePicker() {
       const picker = document.getElementById('houseFramePicker');
       if (!picker) return false;
+      // Temporarily show parent overlay container in pass-through mode only if picker lives inside #houseOverlay
+      const overlay = document.getElementById('houseOverlay');
+      if (overlay && overlay.contains(picker)) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('is-picker-only');
+      }
       const listEl = document.getElementById('houseFramePickerList') || document.getElementById('houseFramePickerGrid') || picker;
       if (listEl !== picker) listEl.innerHTML = '';
       const captured = SPECIES.filter(sp => game.bestiary && game.bestiary[sp.id] && game.bestiary[sp.id].count > 0);
@@ -2676,18 +2714,27 @@ window.WildApp = window.WildApp || {};
       saveProgress();
       const picker = document.getElementById('houseFramePicker');
       if (picker) picker.classList.add('hidden');
+      const overlay = document.getElementById('houseOverlay');
+      if (overlay) {
+        overlay.classList.remove('is-picker-only');
+        if (game.inHouse) overlay.classList.add('hidden');
+      }
       renderHouseInterior();
       if (valid) {
         const sp = SPECIES.find(s => s.id === id);
         const rec = game.bestiary ? game.bestiary[id] : null;
-        setHouseFeedback(`🖼️ ${sp.name}${rec && rec.maxCm ? ` (${rec.maxCm} cm)` : ''} colocado no quadro da parede!`);
+        const msg = `🖼️ ${sp.name}${rec && rec.maxCm ? ` (${rec.maxCm} cm)` : ''} colocado no quadro da parede!`;
+        setHouseFeedback(msg);
+        showBanner(msg, 2.5);
       }
       Audio.playUiBlip(780);
       return true;
     }
 
     function interactHouseChest() {
-      setHouseFeedback('Baú rústico ainda vazio — reservado para expansão futura.');
+      const msg = '📦 Baú rústico ainda vazio — reservado para expansão futura.';
+      setHouseFeedback(msg);
+      showBanner(msg, 2.2);
       Audio.playUiBlip(480);
       return true;
     }

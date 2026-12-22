@@ -3690,6 +3690,23 @@ body.boss-arena-active #aimZoneLine {
   box-shadow: 0 0 16px rgba(56, 189, 248, 0.35), inset 0 0 10px rgba(34, 211, 238, 0.2);
 }
 
+/* 3D House Interior: when picking a trophy fish, float only the picker over the WebGL canvas */
+.house-overlay.is-picker-only {
+  background: rgba(6, 10, 18, 0.42);
+  backdrop-filter: blur(2px);
+}
+.house-overlay.is-picker-only .house-shell > :not(#houseFramePicker) {
+  display: none !important;
+}
+.house-overlay.is-picker-only .house-shell {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 
 
 
