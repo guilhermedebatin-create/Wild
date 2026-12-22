@@ -2517,15 +2517,35 @@ window.WildApp = window.WildApp || {};
         roomEl.classList.add(`wx-${wx}`);
       }
 
+      const houseLv = Math.max(0, Math.floor(game.houseLv || 0));
+      const isLv2 = houseLv >= 2;
+      overlay.classList.toggle('house-lv2', isLv2);
+      const titleEl = document.getElementById('houseTitleText');
+      if (titleEl) titleEl.innerText = isLv2 ? '💎 OFICINA DE CRISTAIS' : '🏠 CABANA DO PESCADOR';
+      const badgeEl = document.getElementById('houseLvBadge');
+      if (badgeEl) badgeEl.innerText = isLv2 ? 'NV.2 • CRISTAIS' : `NV.${Math.max(1, houseLv)}`;
+      const grottoPill = document.getElementById('houseGrottoPill');
+      if (grottoPill) {
+        grottoPill.innerText = `💎 ${Math.max(0, Math.floor(game.grottoCrystals || 0))} • 🔩 ${Math.max(0, Math.floor(game.grottoIron || 0))}`;
+      }
+      const lampEl = document.getElementById('houseCrystalLamp');
+      if (lampEl) lampEl.classList.toggle('hidden', !isLv2);
+
       const isCold = phase === 'NIGHT' || phase === 'DUSK' || phase === 'DAWN' || wx === 'RAIN' || wx === 'ETHER_RAIN';
       const heaterEl = document.getElementById('houseHeaterState') || document.getElementById('houseHeaterStatus');
       if (heaterEl) {
-        heaterEl.innerText = isCold
-          ? '🔥 Aquecedor aceso — fumaça subindo pela chaminé metálica'
-          : '🪵 Aquecedor em brasa baixa (dia claro)';
-        heaterEl.classList.toggle('is-lit', isCold);
+        if (isLv2) {
+          heaterEl.innerText = isCold
+            ? '💠 Caldeira de Cristal ativa — calor suave & chaminé reforçada'
+            : '💠 Núcleo de Cristal em espera (Oficina Nv.2)';
+        } else {
+          heaterEl.innerText = isCold
+            ? '🔥 Aquecedor aceso — fumaça subindo pela chaminé metálica'
+            : '🪵 Aquecedor em brasa baixa (dia claro)';
+        }
+        heaterEl.classList.toggle('is-lit', isCold || isLv2);
       }
-      overlay.classList.toggle('heater-on', isCold);
+      overlay.classList.toggle('heater-on', isCold || isLv2);
 
       const frameEl = document.getElementById('houseFrameFish');
       const frameImg = document.getElementById('houseFrameImg');
@@ -2584,7 +2604,9 @@ window.WildApp = window.WildApp || {};
       if (overlay) overlay.classList.remove('hidden');
       const picker = document.getElementById('houseFramePicker');
       if (picker) picker.classList.add('hidden');
-      setHouseFeedback('Bem-vindo de volta à sua Cabana Inicial!');
+      setHouseFeedback((game.houseLv || 0) >= 2
+        ? 'Bem-vindo à sua Oficina de Cristais (Nv.2)!'
+        : 'Bem-vindo de volta à sua Cabana Inicial!');
       renderHouseInterior();
       Audio.playUiBlip(620);
       return true;

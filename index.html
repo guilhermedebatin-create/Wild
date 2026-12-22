@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Wild Waters — Cânion de Filgaia (Protótipo 3D PS1)</title>
-  <link rel="stylesheet" href="prototype/styles.css?v=20261221e">
+  <link rel="stylesheet" href="prototype/styles.css?v=20261222f">
 </head>
 <body class="no-select">
   <div id="appShell" class="app-shell is-title">
@@ -184,8 +184,9 @@
       <div id="houseOverlay" class="house-overlay hidden">
         <div class="house-shell">
           <div class="house-header">
-            <div class="house-header-title">🏠 CABANA DO PESCADOR <span id="houseLvBadge" class="house-badge">NV.1</span></div>
+            <div class="house-header-title"><span id="houseTitleText">🏠 CABANA DO PESCADOR</span> <span id="houseLvBadge" class="house-badge">NV.1</span></div>
             <div class="house-header-meta">
+              <span id="houseGrottoPill" class="house-meta-pill">💎 0 • 🔩 0</span>
               <span id="houseTimeBadge" class="house-meta-pill">☀️ Dia • Limpo</span>
               <button id="btnHouseExit" class="btn-tool" type="button">🚪 Sair [Esc]</button>
             </div>
@@ -194,6 +195,14 @@
           <div id="houseRoom" class="house-room phase-DAY wx-CLEAR">
             <div class="house-wall">
               <div class="house-roof-beam"></div>
+
+              <!-- Hanging Crystal Lamp (unlocked at House Lv.2 • Oficina de Cristais) -->
+              <div id="houseCrystalLamp" class="house-crystal-lamp hidden" title="Luminária de Cristal da Gruta (Nv.2)">
+                <div class="house-lamp-chain"></div>
+                <div class="house-lamp-cap"></div>
+                <div class="house-lamp-gem"></div>
+                <div class="house-lamp-halo"></div>
+              </div>
 
               <!-- Dynamic Window -->
               <div id="houseWindow" class="house-window" title="Janela da Cabana">
@@ -319,8 +328,8 @@
   <script defer src="prototype/world3d.js?v=20261222b"></script>
   <script defer src="prototype/data.js?v=20261222b"></script>
   <script defer src="prototype/physics.js?v=20261221e"></script>
-  <script defer src="prototype/systems.js?v=20261221e"></script>
+  <script defer src="prototype/systems.js?v=20261222f"></script>
   <script defer src="prototype/fishing.js?v=20261222b"></script>
-  <script defer src="prototype/game.js?v=20261222e"></script>
+  <script defer src="prototype/game.js?v=20261222f"></script>
 </body>
 </html>

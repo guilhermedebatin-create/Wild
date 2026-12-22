@@ -3602,6 +3602,95 @@ body.boss-arena-active #aimZoneLine {
   }
 }
 
+/* ── Oficina de Cristais (Casa Nv.2 — Recursos da Gruta Celestial) ── */
+.house-crystal-lamp {
+  position: absolute;
+  top: 0;
+  left: 34%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 76px;
+  pointer-events: none;
+  z-index: 6;
+}
+.house-lamp-chain {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 36px;
+  background: linear-gradient(180deg, #475569, #94a3b8);
+}
+.house-lamp-cap {
+  position: absolute;
+  top: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 8px;
+  background: linear-gradient(180deg, #64748b, #3d574b);
+  border: 1px solid #1e293b;
+  border-radius: 3px 3px 0 0;
+}
+.house-lamp-gem {
+  position: absolute;
+  top: 41px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 22px;
+  background: linear-gradient(180deg, #cffafe 0%, #22d3ee 55%, #0284c7 100%);
+  clip-path: polygon(50% 0%, 100% 35%, 82% 100%, 18% 100%, 0% 35%);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.85);
+  animation: crystalLampPulse 2.8s ease-in-out infinite;
+}
+.house-lamp-halo {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 190px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.28) 0%, rgba(14, 165, 233, 0.08) 48%, rgba(14, 165, 233, 0) 75%);
+  pointer-events: none;
+}
+@keyframes crystalLampPulse {
+  0%, 100% { filter: brightness(1.0); }
+  50% { filter: brightness(1.28); }
+}
+
+.house-lv2 .house-shell {
+  border-color: rgba(56, 189, 248, 0.72);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 28px rgba(34, 211, 238, 0.18);
+}
+.house-lv2 .house-badge {
+  background: linear-gradient(135deg, #0891b2, #10b981);
+  color: #ecfeff;
+  border-color: rgba(165, 243, 252, 0.65);
+}
+.house-lv2 .house-chimney-pipe {
+  background: linear-gradient(90deg, #273832 0%, #4d6e5d 45%, #273832 100%);
+  border-color: #16221e;
+}
+.house-lv2 .house-chimney-collar {
+  background: linear-gradient(180deg, #d97706, #92400e);
+}
+.house-lv2 .house-heater-body {
+  background: linear-gradient(180deg, #3f554a 0%, #24332d 100%);
+  border-color: #5ea693;
+}
+.house-lv2 .house-heater-ember {
+  background: radial-gradient(circle, #cffafe 0%, #22d3ee 55%, #0284c7 100%);
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.85);
+}
+.house-lv2 .house-frame-mat {
+  border-color: #38bdf8;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.35), inset 0 0 10px rgba(34, 211, 238, 0.2);
+}
+
+
 
 
 

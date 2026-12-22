@@ -5345,15 +5345,25 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id);
       drawMesh(meshes.campPathTrim, tex.wood, id);
       if (game.houseLv >= 1 && meshes.houseWalls) {
+        const isHouseLv2 = game.houseLv >= 2;
         drawMesh(meshes.houseFloor, tex.wood, id);
-        drawMesh(meshes.houseWalls, tex.wood, id);
-        drawMesh(meshes.houseRoof, tex.stone, id);
+        drawMesh(meshes.houseWalls, tex.wood, id, 1, 0, 0, [0, 0], isHouseLv2 ? [0.92, 0.98, 1.05] : [1, 1, 1]);
+        drawMesh(meshes.houseRoof, isHouseLv2 ? (tex.ralineMetal || tex.stone) : tex.stone, id);
         drawMesh(meshes.houseDoor, tex.tent, id);
-        const winTint = phaseNow === 'NIGHT'
-          ? [1.25, 0.96, 0.48]
-          : (game.weather.type === 'ETHER_RAIN' ? [0.65, 0.92, 1.30] : [1.05, 1.0, 0.78]);
+        const winTint = isHouseLv2
+          ? [0.48, 1.18, 1.32]
+          : (phaseNow === 'NIGHT'
+            ? [1.25, 0.96, 0.48]
+            : (game.weather.type === 'ETHER_RAIN' ? [0.65, 0.92, 1.30] : [1.05, 1.0, 0.78]));
         drawMesh(meshes.houseWindow, tex.lantern, id, 1, 0, 0, [0, 0], winTint);
-        drawMesh(meshes.houseChimney, tex.rust, id);
+        drawMesh(meshes.houseChimney, isHouseLv2 ? (tex.ralinePipe || tex.ancientBronze) : tex.rust, id);
+        if (isHouseLv2 && meshes.relicCrystal) {
+          const cPulse = 0.85 + 0.15 * Math.sin(t * 2.6);
+          const cMatL = M.mul(M.tr(HOUSE_DOOR_POS.x - 1.15, HOUSE_DOOR_POS.y + 0.65, HOUSE_DOOR_POS.z - 0.15), M.mul(M.ry(t * 0.9), M.sc(0.62, 0.72, 0.62)));
+          const cMatR = M.mul(M.tr(HOUSE_DOOR_POS.x + 1.15, HOUSE_DOOR_POS.y + 0.65, HOUSE_DOOR_POS.z - 0.15), M.mul(M.ry(-t * 0.9), M.sc(0.62, 0.72, 0.62)));
+          drawMesh(meshes.relicCrystal, tex.robotCore, cMatL, 1, 0, 0, [0, 0], [0.42 * cPulse, 1.25 * cPulse, 1.45 * cPulse]);
+          drawMesh(meshes.relicCrystal, tex.robotCore, cMatR, 1, 0, 0, [0, 0], [0.42 * cPulse, 1.25 * cPulse, 1.45 * cPulse]);
+        }
         game.chimneySmokeTimer -= rawDt;
         if (game.chimneySmokeTimer <= 0) {
           const isCold = phaseNow === 'NIGHT' || game.weather.type === 'RAIN' || game.weather.type === 'ETHER_RAIN';
@@ -5368,7 +5378,7 @@ window.WildApp = window.WildApp || {};
             life: isCold ? 1.55 : 1.10,
             decay: 0.72,
             sz: isCold ? 0.42 : 0.30,
-            tint: game.weather.type === 'ETHER_RAIN' ? [0.72, 0.88, 1.0] : [0.84, 0.84, 0.88]
+            tint: (isHouseLv2 || game.weather.type === 'ETHER_RAIN') ? [0.68, 0.94, 1.0] : [0.84, 0.84, 0.88]
           });
         }
       } else {
