@@ -5248,22 +5248,33 @@ window.WildApp = window.WildApp || {};
       : [0.85 + 0.20 * lc.nightK, 1.05 + 0.30 * lc.nightK, 1.25 + 0.40 * lc.nightK];
     let mountedTrophies = [];
 
+    // Smooth shadow darkening when sailing underneath the elevated industrial bridge (x: -2.4..5.0, z: -7.8)
+    let grottoBridgeShade = 0;
+    if (isCelestialGrotto()) {
+      const bx = game.boat.x, bz = game.boat.z;
+      const sx = Math.max(0, Math.min(1, 1 - Math.max(0, Math.abs(bx - 1.3) - 3.3) / 1.1));
+      const sz = Math.max(0, Math.min(1, 1 - Math.max(0, Math.abs(bz - (-7.8)) - 0.9) / 0.85));
+      grottoBridgeShade = sx * sz;
+    }
+    const gShadeMul = 1.0 - grottoBridgeShade * 0.42;
+
     const drawActiveBoat = (bMat, lanternTint, oarDip = 0) => {
       const turbo = isTurbineBoatComplete();
-      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], turbo ? [0.92, 0.96, 1.04] : [1, 1, 1]);
-      drawMesh(meshes.boatTrim, tex.ancientBronze, bMat);
+      const hullBase = turbo ? [0.92, 0.96, 1.04] : [1, 1, 1];
+      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * gShadeMul, hullBase[1] * gShadeMul, hullBase[2] * gShadeMul]);
+      drawMesh(meshes.boatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
       if (turbo && meshes.tbStage5TurbL && meshes.tbStage6TurbR) {
         const tm = M.mul(bMat, M.mul(M.tr(0, -0.32, -0.10), M.sc(0.76, 0.76, 0.76)));
-        drawMesh(meshes.tbStage5TurbL, tex.ralineMetal || tex.stone, tm, 1, 0, 0, [0, 0], [0.85, 0.98, 1.08]);
-        drawMesh(meshes.tbStage5TurbLTrim, tex.ancientBronze, tm);
-        drawMesh(meshes.tbStage6TurbR, tex.ralineMetal || tex.stone, tm, 1, 0, 0, [0, 0], [0.85, 0.98, 1.08]);
-        drawMesh(meshes.tbStage6TurbRTrim, tex.ancientBronze, tm);
+        drawMesh(meshes.tbStage5TurbL, tex.ralineMetal || tex.stone, tm, 1, 0, 0, [0, 0], [0.85 * gShadeMul, 0.98 * gShadeMul, 1.08 * gShadeMul]);
+        drawMesh(meshes.tbStage5TurbLTrim, tex.ancientBronze, tm, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
+        drawMesh(meshes.tbStage6TurbR, tex.ralineMetal || tex.stone, tm, 1, 0, 0, [0, 0], [0.85 * gShadeMul, 0.98 * gShadeMul, 1.08 * gShadeMul]);
+        drawMesh(meshes.tbStage6TurbRTrim, tex.ancientBronze, tm, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
         if (meshes.tbStage6LampOrb) {
           const glowP = 0.95 + 0.25 * Math.sin(t * 7.0);
           drawMesh(meshes.tbStage6LampOrb, tex.robotCore, tm, 1, 0, 0, [0, 0], [0.35 * glowP, 1.35 * glowP, 1.65 * glowP]);
         }
       } else {
-        drawMesh(meshes.boatOars, tex.wood, oarDip ? M.mul(bMat, M.rx(oarDip)) : bMat);
+        drawMesh(meshes.boatOars, tex.wood, oarDip ? M.mul(bMat, M.rx(oarDip)) : bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
       }
       drawMesh(meshes.boatLantern, tex.lantern, bMat, 1, 0, 0, [0, 0], lanternTint);
     };
@@ -5300,6 +5311,26 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.grottoFactoryLever, tex.ancientBronze, id, 1, 0, 0, [0, 0], levTint);
       const spotTint = game.grottoFactoryPowered ? [1.45, 1.42, 0.92] : [0.55, 0.58, 0.68];
       drawMesh(meshes.grottoSpotlights, tex.lantern, id, 1, 0, 0, [0, 0], spotTint);
+      // Spinning bronze facade gear (spins when factory is powered ON)
+      if (meshes.tbStage7Rotor) {
+        const gearAng = game.grottoFactoryPowered ? t * 2.15 : 0.35;
+        const gearMat = M.mul(M.tr(9.5, 4.18, -5.32), M.mul(M.rz(gearAng), M.sc(2.65, 2.65, 1.8)));
+        const gearTint = game.grottoFactoryPowered ? [1.28, 1.10, 0.72] : [0.58, 0.54, 0.48];
+        drawMesh(meshes.tbStage7Rotor, tex.ancientBronze, gearMat, 1, 0, 0, [0, 0], gearTint);
+      }
+      // Compact corner factory warning/status lights (alpha-blended so they never render as opaque disks)
+      [6.2, 12.8].forEach((lxF, li) => {
+        const pulseF = game.grottoFactoryPowered
+          ? (0.45 + 0.55 * Math.sin(t * 5.2 + li * Math.PI))
+          : 0.25;
+        const colF = game.grottoFactoryPowered
+          ? (li === 0 ? [1.0, 0.62, 0.20] : [0.22, 0.98, 1.0])
+          : [0.85, 0.52, 0.18];
+        const bMat = M.mul(M.tr(lxF, 5.18, -5.35), M.mul(M.ry(Math.atan2(ex - lxF, ez - (-5.35))), M.sc(0.58, 0.58, 1)));
+        drawMesh(meshes.skyQuad, tex.glowOrb, bMat, 0.32 + 0.36 * pulseF, 0, 0, [0, 0], colF);
+        const coreMat = M.mul(M.tr(lxF, 5.18, -5.32), M.mul(M.ry(Math.atan2(ex - lxF, ez - (-5.32))), M.sc(0.22, 0.22, 1)));
+        drawMesh(meshes.skyQuad, tex.star, coreMat, 0.55 + 0.40 * pulseF, 0, 0, [0, 0], colF);
+      });
       drawMesh(meshes.grottoDock, tex.mossRock, id, 1, 0, 0, [0, 0], [0.62, 0.70, 0.90]);
       if (meshes.grottoCaveGlow) {
         const cgPulse = 0.92 + 0.14 * Math.sin(t * 2.4);
@@ -5940,8 +5971,8 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.hero, tex.backRodSide[eqRodId], brBehindMat, 1, 1, 0, [0, 0], backRodTint);
       }
 
-      drawMesh(meshes.heroVolume, heroTex, M.mul(M.tr(hDrawPos[0], hDrawPos[1], hDrawPos[2]), heroRotSc), 1, 1, 0, [0, 0], [0.76, 0.74, 0.80]);
-      drawMesh(meshes.hero, heroTex, M.mul(M.tr(hDrawPos[0] + fwdX * 0.026, hDrawPos[1], hDrawPos[2] + fwdZ * 0.026), heroRotSc), 1, 1);
+      drawMesh(meshes.heroVolume, heroTex, M.mul(M.tr(hDrawPos[0], hDrawPos[1], hDrawPos[2]), heroRotSc), 1, 1, 0, [0, 0], [0.76 * gShadeMul, 0.74 * gShadeMul, 0.80 * gShadeMul]);
+      drawMesh(meshes.hero, heroTex, M.mul(M.tr(hDrawPos[0] + fwdX * 0.026, hDrawPos[1], hDrawPos[2] + fwdZ * 0.026), heroRotSc), 1, 1, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
 
       // Back view: full diagonal rod strapped across coat back (under collar/hat relief!)
       if (showBackRod && viewDir === 'BACK' && tex.backRodBack && tex.backRodBack[eqRodId]) {
@@ -6444,6 +6475,17 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.sunkenWater, tex.water, id, 0.68, 0, 0.08, [t * 0.018, -t * 0.048], [0.36, 0.24, 0.64], 1);
     } else if (isCelestialGrotto()) {
       drawMesh(meshes.grottoWater, tex.water, id, 0.58, 0, 0.06, [t * 0.014, -t * 0.036], [0.28, 0.78, 0.96], 1);
+      // Soft ambient occlusion shadow cast by the elevated bridge onto the water surface
+      drawMesh(meshes.skyQuad, tex.shadow, M.mul(M.tr(1.3, 0.068, -7.8), M.mul(M.rx(-Math.PI / 2), M.sc(8.6, 3.2, 1))), 0.42, 0, 0, [0, 0], [0.12, 0.16, 0.24]);
+      // Subtle prismatic cyan/violet shimmer on the water near crystal banks
+      GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
+        const pr = 0.5 + 0.5 * Math.sin(t * 2.2 + gi * 2.1);
+        const colP = pr > 0.5 ? [0.28, 0.96, 1.0] : [0.68, 0.48, 1.0];
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(gs[0], 0.072, gs[2]), M.mul(M.rx(-Math.PI / 2), M.sc(3.1 + pr * 0.55, 3.1 + pr * 0.55, 1))), 0.20 + pr * 0.10, 0, 0, [0, 0], colP);
+        if (pr > 0.65) {
+          drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(gs[0] + Math.sin(t + gi) * 0.65, 0.075, gs[2] + Math.cos(t * 1.1 + gi) * 0.55), M.mul(M.rx(-Math.PI / 2), M.sc(0.65, 0.65, 1))), (pr - 0.65) * 1.9, 0, 0, [0, 0], [0.75, 1.0, 1.0]);
+        }
+      });
       if (meshes.grottoWhirlpoolRing) {
         drawMesh(meshes.grottoWhirlpoolRing, tex.foam, M.mul(M.tr(GROTTO_WHIRLPOOL_POS.x, 0.08, GROTTO_WHIRLPOOL_POS.z), M.ry(-t * 1.45)), 0.72, 0, 0, [0, 0], [0.42, 0.96, 1.0]);
       }
