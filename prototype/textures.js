@@ -362,48 +362,6 @@ window.WildApp = window.WildApp || {};
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
         const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
 
-        // Stylized Anime / JRPG Action Speed Lines per combat & technique pose (never on SHOWCASE)
-        if (isStrike || isCastSwing) {
-          px(2, 13, 10, 2, isStrike ? '#fef08a' : '#bae6fd');
-          px(1, 20, 8, 2, '#ffffff');
-          px(4, 28, 9, 2, '#38bdf8');
-        } else if (isFightLeanL) {
-          px(46, 13, 14, 2, '#fef08a');
-          px(49, 21, 12, 2, '#ffffff');
-          px(45, 31, 14, 2, '#fbbf24');
-          px(51, 39, 10, 2, '#38bdf8');
-        } else if (isFightLeanR) {
-          px(2, 14, 14, 2, '#bae6fd');
-          px(1, 22, 12, 2, '#ffffff');
-          px(3, 32, 14, 2, '#38bdf8');
-          px(2, 41, 10, 2, '#fef08a');
-        } else if (isFightBrace) {
-          px(2, 18, 11, 2, '#f97316');
-          px(49, 18, 11, 2, '#f97316');
-          px(4, 30, 9, 2, '#fef08a');
-          px(51, 30, 9, 2, '#fef08a');
-        } else if (isFightJumpCrit) {
-          px(8, 3, 2, 14, '#fef08a');
-          px(14, 1, 2, 12, '#ffffff');
-          px(46, 4, 2, 13, '#fbbf24');
-          px(52, 8, 2, 11, '#38bdf8');
-        } else if (isChargeMax) {
-          px(50, 9, 10, 2, '#fbbf24');
-          px(52, 16, 9, 2, '#ffffff');
-          px(49, 24, 10, 2, '#f97316');
-        } else if (isTechUp) {
-          px(10, 5, 2, 10, '#22d3ee');
-          px(15, 2, 2, 9, '#ffffff');
-        } else if (isTechDown) {
-          px(8, 26, 2, 11, '#38bdf8');
-          px(13, 29, 2, 9, '#ffffff');
-        } else if (isTwitchL) {
-          px(4, 18, 8, 2, '#bae6fd');
-          px(6, 25, 6, 2, '#ffffff');
-        } else if (isTwitchR) {
-          px(47, 22, 8, 2, '#bae6fd');
-          px(49, 29, 6, 2, '#ffffff');
-        }
         // Startled sweat drop on fish escape / line snap reaction
         if (isReactMiss) {
           px(15 + lean, 9 + bob, 3, 5, '#0284c7');
