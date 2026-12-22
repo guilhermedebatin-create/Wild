@@ -259,6 +259,7 @@ window.WildApp = window.WildApp || {};
     grottoIron: 0,
     collectedGrottoSpots: [],
     whirlpoolWarnCd: 0,
+    waterfallAscent: { active: false, t: 0, dur: 1.85, startX: 0, startZ: 0, startYaw: 0, triggered: false },
     hitstopTimer: 0,
     savedCam: null,
     camRestoreTimer: 0
@@ -686,6 +687,10 @@ window.WildApp = window.WildApp || {};
       const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
       if (dPierDock <= 2.55) candsB.push({ id: 'canyon_dock', score: dPierDock - 0.3 });
       if (dSouthPass <= 3.8) candsB.push({ id: 'canyon_south_passage', score: dSouthPass - 0.4 });
+      if (isTurbineBoatComplete()) {
+        const dWf = Math.hypot(game.boat.x - WATERFALL_POS.x, game.boat.z - (WATERFALL_POS.z + 2.0));
+        if (dWf <= 4.4) candsB.push({ id: 'waterfall_ascent', score: dWf - 0.65 });
+      }
       if (!candsB.length) return null;
       candsB.sort((a, b) => a.score - b.score);
       return candsB[0].id;
@@ -933,11 +938,18 @@ window.WildApp = window.WildApp || {};
     } else if (near === 'canyon_south_passage') {
       interactPrompt.innerText = '⛵ [E] Passagem Sul → Área 1.1 (Sino Afogado)';
       interactPrompt.classList.remove('hidden');
+    } else if (near === 'waterfall_ascent') {
+      interactPrompt.innerText = game.octopusBossDefeated
+        ? '🚀 [E] Subir Cachoeira (Barco Turbo) → Gruta Celestial (2.0)'
+        : '🚀 [E] Subir Cachoeira (Barco Turbo) → Enfrentar o Guardião';
+      interactPrompt.classList.remove('hidden');
     } else if (near === 'sanctuary_return_passage') {
       interactPrompt.innerText = '⛵ [E] Passagem de Retorno → Área 1.0 (Cânion)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'expedition_dock') {
-      interactPrompt.innerText = '⛵ [E] Ancoradouro (Mapa / Voltar à Área 1.0)';
+      interactPrompt.innerText = isCelestialGrotto()
+        ? '🌊 [E] Passagem da Caverna (Descer p/ Área 1.0)'
+        : '⛵ [E] Ancoradouro (Mapa / Voltar à Área 1.0)';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'bell_chime') {
       interactPrompt.innerText = '🔔 [E] Tocar Sino Afogado (Invocar Soberano)';
@@ -1213,6 +1225,10 @@ window.WildApp = window.WildApp || {};
       const boatHits = [];
       if (tDockC !== null && tDockC < 65) boatHits.push({ t: tDockC, res: { hitType: 'canyon_dock', x: -0.35, z: BOAT_POS.z } });
       if (tSouthP !== null && tSouthP < 65) boatHits.push({ t: tSouthP, res: { hitType: 'canyon_south_passage', x: CANYON_SOUTH_PASSAGE.x, z: CANYON_SOUTH_PASSAGE.z } });
+      if (isTurbineBoatComplete()) {
+        const tWf = raySphere(ray, WATERFALL_POS.x, 1.1, WATERFALL_POS.z + 1.85, 3.2);
+        if (tWf !== null && tWf < 65) boatHits.push({ t: tWf, res: { hitType: 'waterfall_ascent', x: WATERFALL_POS.x, z: WATERFALL_POS.z + 2.2 } });
+      }
       if (boatHits.length) {
         boatHits.sort((a, b) => a.t - b.t);
         return boatHits[0].res;
@@ -1528,9 +1544,9 @@ window.WildApp = window.WildApp || {};
     Audio.updateLineTensionAudio(false, 0, false, false);
 
     if (dest === 'celestial_grotto') {
-      game.boat.x = 7.4; game.boat.y = 0.08; game.boat.z = 9.4;
+      game.boat.x = 9.2; game.boat.y = 0.08; game.boat.z = 7.4;
       game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
-      game.boat.yaw = 0.65;
+      game.boat.yaw = 0.55;
       game.boat.oarPhase = 0; game.boat.lastOarIdx = 0; game.boat.wakeTimer = 0;
       game.boat.moveTarget = null; game.boat.pendingInteract = null;
       game.player.x = game.boat.x; game.player.y = 0.24; game.player.z = game.boat.z;
@@ -1538,11 +1554,11 @@ window.WildApp = window.WildApp || {};
       game.player.vx = 0; game.player.vz = 0; game.player.speed = 0; game.player.moving = false;
       game.player.moveTarget = null; game.player.pendingInteract = null;
       game.rodEquipped = false;
-      game.aim.x = 2.0; game.aim.z = 5.5;
-      camTarget = [3.5, 2.0, 2.2];
-      camYaw = 0.34;
-      camPitch = 0.16;
-      camDist = 14.5;
+      game.aim.x = 3.5; game.aim.z = 3.0;
+      camTarget = [2.8, 1.9, 1.2];
+      camYaw = -0.32;
+      camPitch = 0.24;
+      camDist = 14.0;
       game.camRestoreTimer = 0;
       if (fpMode) { fpYaw = game.boat.yaw; fpPitch = -0.22; }
       spawnFishes(false);
@@ -1550,7 +1566,7 @@ window.WildApp = window.WildApp || {};
       updateAimReqPower();
       updateHUD();
       saveProgress();
-      showBanner('💎 Mundo 2 • Gruta Celestial! Explore a fábrica abandonada, colete Cristais/Ferro e cuidado com o Redemoinho!', 3.6);
+      showBanner('💎 Gruta Celestial • Você subiu a cachoeira até a caverna subterrânea! Explore a fábrica e cuidado com o Redemoinho.', 3.8);
       return;
     }
 
@@ -1649,6 +1665,7 @@ window.WildApp = window.WildApp || {};
     if (target === 'expedition_dock') openExpeditionMap();
     else if (target === 'canyon_dock') disembarkCanyonBoat();
     else if (target === 'canyon_south_passage') travelToBiome('sunken_bell', false);
+    else if (target === 'waterfall_ascent') startWaterfallAscent();
     else if (target === 'sanctuary_return_passage') travelToBiome('canyon', false);
     else if (target === 'robot') {
       if (!game.arkIntroDone) openArkIntroModal();
@@ -1689,6 +1706,38 @@ window.WildApp = window.WildApp || {};
       }
       boardCanyonBoat();
     }
+  }
+
+  function startWaterfallAscent() {
+    if (!isTurbineBoatComplete()) {
+      Audio.playErrorBeep();
+      showBanner(`💎 Monte o Barco com Turbo (${getInstalledBoatStage()}/10) para subir a cachoeira!`, 2.4);
+      return false;
+    }
+    if (!isCanyon() || !game.canyonBoatMode || game.biomeTravel.active || (game.waterfallAscent && game.waterfallAscent.active)) return false;
+    game.state = 'IDLE';
+    game.reeling = false;
+    game.rodEquipped = false;
+    game.boat.moveTarget = null;
+    game.boat.pendingInteract = null;
+    game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
+    game.waterfallAscent = {
+      active: true,
+      t: 0,
+      dur: 1.9,
+      startX: game.boat.x,
+      startZ: game.boat.z,
+      startYaw: game.boat.yaw,
+      triggered: false
+    };
+    initGameAudio();
+    if (Audio.playSplash) Audio.playSplash(true, 0);
+    if (Audio.playUiBlip) Audio.playUiBlip(680);
+    showBanner(game.octopusBossDefeated
+      ? '🚀 Turbinas no máximo! Subindo a cachoeira rumo à Gruta Celestial!'
+      : '🚀 Turbinas no máximo! Algo gigante guarda o topo da cachoeira...', 2.6);
+    updateHUD();
+    return true;
   }
 
   function openGrottoTerminalModal() {
@@ -2094,14 +2143,17 @@ window.WildApp = window.WildApp || {};
         if (isCanyon() && game.canyonBoatMode) {
           const dPierDock = Math.hypot(game.boat.x - BOAT_POS.x, game.boat.z - BOAT_POS.z);
           const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
+          const dWfBase = Math.hypot(game.boat.x - WATERFALL_POS.x, game.boat.z - (WATERFALL_POS.z + 2.0));
           if (hit.hitType === 'canyon_dock' && dPierDock <= 2.55) {
             triggerInteraction('canyon_dock');
           } else if (hit.hitType === 'canyon_south_passage' && dSouthPass <= 3.8) {
             triggerInteraction('canyon_south_passage');
+          } else if (hit.hitType === 'waterfall_ascent' && isTurbineBoatComplete() && dWfBase <= 4.4) {
+            triggerInteraction('waterfall_ascent');
           } else {
             const clB = clampBoatPos(hit.x, hit.z);
             game.boat.moveTarget = { x: clB.x, z: clB.z };
-            game.boat.pendingInteract = (hit.hitType === 'canyon_dock' || hit.hitType === 'canyon_south_passage') ? hit.hitType : null;
+            game.boat.pendingInteract = (hit.hitType === 'canyon_dock' || hit.hitType === 'canyon_south_passage' || hit.hitType === 'waterfall_ascent') ? hit.hitType : null;
             game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
             Audio.playUiBlip(540);
           }
@@ -2385,7 +2437,8 @@ window.WildApp = window.WildApp || {};
       const yawRef = fpMode ? fpYaw : camYaw;
       const fX = -Math.sin(yawRef), fZ = -Math.cos(yawRef);
       const rX = Math.cos(yawRef), rZ = -Math.sin(yawRef);
-      const MAX_BOAT_SPD = 5.4;
+      const turboOn = isTurbineBoatComplete();
+      const MAX_BOAT_SPD = turboOn ? 6.75 : 5.4;
       let wantX = 0, wantZ = 0, wantMag = 0;
 
       const inMag = Math.hypot(inX, inZ);
@@ -2429,13 +2482,14 @@ window.WildApp = window.WildApp || {};
           const sRightX = Math.cos(boat.yaw), sRightZ = -Math.sin(boat.yaw);
           const sternX = boat.x - sFwdX * 0.92;
           const sternZ = boat.z - sFwdZ * 0.92;
-          game.extraRings.push({ x: sternX + sRightX * 0.36, z: sternZ + sRightZ * 0.36, life: 0.65, decay: 1.05, scale: 0.58 + spdNorm * 0.32, tint: [0.80, 0.97, 1.0] });
-          game.extraRings.push({ x: sternX - sRightX * 0.36, z: sternZ - sRightZ * 0.36, life: 0.65, decay: 1.05, scale: 0.58 + spdNorm * 0.32, tint: [0.80, 0.97, 1.0] });
+          const wakeCol = turboOn ? [0.28, 0.96, 1.0] : [0.80, 0.97, 1.0];
+          game.extraRings.push({ x: sternX + sRightX * 0.36, z: sternZ + sRightZ * 0.36, life: 0.65, decay: 1.05, scale: (turboOn ? 0.72 : 0.58) + spdNorm * 0.32, tint: wakeCol });
+          game.extraRings.push({ x: sternX - sRightX * 0.36, z: sternZ - sRightZ * 0.36, life: 0.65, decay: 1.05, scale: (turboOn ? 0.72 : 0.58) + spdNorm * 0.32, tint: wakeCol });
           if (spd > 1.25) {
             const bowX = boat.x + sFwdX * 0.88;
             const bowZ = boat.z + sFwdZ * 0.88;
-            spawnSplashBurst(bowX + sRightX * 0.28, 0.08, bowZ + sRightZ * 0.28, 2, [0.90, 0.99, 1.0], 1.45, 'drop');
-            spawnSplashBurst(bowX - sRightX * 0.28, 0.08, bowZ - sRightZ * 0.28, 2, [0.90, 0.99, 1.0], 1.45, 'drop');
+            spawnSplashBurst(bowX + sRightX * 0.28, 0.08, bowZ + sRightZ * 0.28, turboOn ? 3 : 2, turboOn ? [0.42, 0.98, 1.0] : [0.90, 0.99, 1.0], turboOn ? 1.85 : 1.45, 'drop');
+            spawnSplashBurst(bowX - sRightX * 0.28, 0.08, bowZ - sRightZ * 0.28, turboOn ? 3 : 2, turboOn ? [0.42, 0.98, 1.0] : [0.90, 0.99, 1.0], turboOn ? 1.85 : 1.45, 'drop');
           }
         }
       }
@@ -4682,6 +4736,37 @@ window.WildApp = window.WildApp || {};
     }
     updateBellEvent(dt);
 
+    if (game.waterfallAscent && game.waterfallAscent.active) {
+      const wa = game.waterfallAscent;
+      wa.t += rawDt;
+      const u = Math.max(0, Math.min(1, wa.t / wa.dur));
+      const ease = u * u * (3 - 2 * u);
+      const approach = Math.min(1, u / 0.38);
+      const climb = Math.max(0, (u - 0.28) / 0.72);
+      const climbEase = climb * climb;
+      game.boat.x = wa.startX + (WATERFALL_POS.x - wa.startX) * approach;
+      game.boat.z = wa.startZ + ((WATERFALL_POS.z + 0.35) - wa.startZ) * approach;
+      game.boat.y = 0.08 + climbEase * 6.4;
+      game.boat.yaw = wa.startYaw * (1 - approach);
+      game.boat.physPitch = -0.15 - Math.sin(climb * Math.PI * 0.65) * 0.68;
+      game.player.x = game.boat.x;
+      game.player.y = game.boat.y + 0.16;
+      game.player.z = game.boat.z;
+      // Camera tracks smoothly up the cascade behind the climbing boat
+      camTarget = [game.boat.x, Math.max(1.2, game.boat.y + 1.0), game.boat.z - 0.6];
+      camDist = Math.max(8.5, camDist * (1 - rawDt * 1.4) + 9.2 * rawDt * 1.4);
+      // Heavy cyan jet & foam plume behind turbines
+      spawnSplashBurst(game.boat.x - 0.65, game.boat.y + 0.15, game.boat.z + 0.95, 2, [0.32, 0.98, 1.0], 2.4, 'drop');
+      spawnSplashBurst(game.boat.x + 0.65, game.boat.y + 0.15, game.boat.z + 0.95, 2, [0.92, 0.99, 1.0], 2.6, 'drop');
+      if (!wa.triggered && wa.t >= wa.dur * 0.78) {
+        wa.triggered = true;
+        travelToBiome('celestial_grotto', false);
+      }
+      if (wa.t >= wa.dur) {
+        wa.active = false;
+        game.boat.physPitch = 0;
+      }
+    }
     if (game.biomeTravel.active) {
       game.biomeTravel.t += rawDt;
       if (game.biomeTravel.phase === 'OUT' && game.biomeTravel.t >= 0.34) {
@@ -5163,6 +5248,25 @@ window.WildApp = window.WildApp || {};
       : [0.85 + 0.20 * lc.nightK, 1.05 + 0.30 * lc.nightK, 1.25 + 0.40 * lc.nightK];
     let mountedTrophies = [];
 
+    const drawActiveBoat = (bMat, lanternTint, oarDip = 0) => {
+      const turbo = isTurbineBoatComplete();
+      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], turbo ? [0.92, 0.96, 1.04] : [1, 1, 1]);
+      drawMesh(meshes.boatTrim, tex.ancientBronze, bMat);
+      if (turbo && meshes.tbStage5TurbL && meshes.tbStage6TurbR) {
+        const tm = M.mul(bMat, M.mul(M.tr(0, -0.32, -0.10), M.sc(0.76, 0.76, 0.76)));
+        drawMesh(meshes.tbStage5TurbL, tex.ralineMetal || tex.stone, tm, 1, 0, 0, [0, 0], [0.85, 0.98, 1.08]);
+        drawMesh(meshes.tbStage5TurbLTrim, tex.ancientBronze, tm);
+        drawMesh(meshes.tbStage6TurbR, tex.ralineMetal || tex.stone, tm, 1, 0, 0, [0, 0], [0.85, 0.98, 1.08]);
+        drawMesh(meshes.tbStage6TurbRTrim, tex.ancientBronze, tm);
+        if (meshes.tbStage6LampOrb) {
+          const glowP = 0.95 + 0.25 * Math.sin(t * 7.0);
+          drawMesh(meshes.tbStage6LampOrb, tex.robotCore, tm, 1, 0, 0, [0, 0], [0.35 * glowP, 1.35 * glowP, 1.65 * glowP]);
+        }
+      } else {
+        drawMesh(meshes.boatOars, tex.wood, oarDip ? M.mul(bMat, M.rx(oarDip)) : bMat);
+      }
+      drawMesh(meshes.boatLantern, tex.lantern, bMat, 1, 0, 0, [0, 0], lanternTint);
+    };
     if (isOctopusArena()) {
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 54.0);
       drawMesh(meshes.sunkenFloor, tex.ground, id, 1, 0, 0, [0, 0], [0.45, 0.36, 0.62]);
@@ -5170,10 +5274,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.sunkenRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [0.65, 0.55, 0.85]);
       drawMesh(meshes.sunkenCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [1.1, 0.72, 1.5]);
       const bossBoatMat = M.mul(M.tr(game.boss.boatX, 0.14 + boatBob, game.boss.boatZ), M.mul(M.ry(0), M.rz(boatRoll)));
-      drawMesh(meshes.boatHull, tex.wood, bossBoatMat);
-      drawMesh(meshes.boatTrim, tex.ancientBronze, bossBoatMat);
-      drawMesh(meshes.boatOars, tex.wood, bossBoatMat);
-      drawMesh(meshes.boatLantern, tex.lantern, bossBoatMat, 1, 0, 0, [0, 0], [1.15, 0.92, 0.52]);
+      drawActiveBoat(bossBoatMat, [1.15, 0.92, 0.52]);
     } else if (isCelestialGrotto()) {
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 62.0);
       drawMesh(meshes.grottoFloor, tex.ground, id, 1, 0, 0, [0, 0], [0.48, 0.56, 0.76]);
@@ -5199,7 +5300,11 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.grottoFactoryLever, tex.ancientBronze, id, 1, 0, 0, [0, 0], levTint);
       const spotTint = game.grottoFactoryPowered ? [1.45, 1.42, 0.92] : [0.55, 0.58, 0.68];
       drawMesh(meshes.grottoSpotlights, tex.lantern, id, 1, 0, 0, [0, 0], spotTint);
-      drawMesh(meshes.grottoDock, tex.wood, id);
+      drawMesh(meshes.grottoDock, tex.mossRock, id, 1, 0, 0, [0, 0], [0.62, 0.70, 0.90]);
+      if (meshes.grottoCaveGlow) {
+        const cgPulse = 0.92 + 0.14 * Math.sin(t * 2.4);
+        drawMesh(meshes.grottoCaveGlow, tex.robotCore, id, 1, 0, 0, [0, 0], [0.55 * cgPulse, 1.32 * cgPulse, 1.55 * cgPulse]);
+      }
       const cgSpots = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
       GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
         if (cgSpots.includes(gi)) return;
@@ -5207,10 +5312,7 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.relicCrystal, tex.robotCore, rMatG, 1, 0, 0, [0, 0], [0.75, 1.38, 1.55]);
       });
       const gBoatMat = M.mul(M.tr(game.boat.x, game.boat.y + boatBob, game.boat.z), M.mul(M.ry(game.boat.yaw), M.rz(boatRoll)));
-      drawMesh(meshes.boatHull, tex.wood, gBoatMat);
-      drawMesh(meshes.boatTrim, tex.ancientBronze, gBoatMat);
-      drawMesh(meshes.boatOars, tex.wood, gBoatMat);
-      drawMesh(meshes.boatLantern, tex.lantern, gBoatMat, 1, 0, 0, [0, 0], [1.10, 0.96, 0.65]);
+      drawActiveBoat(gBoatMat, [1.10, 0.96, 0.65]);
     } else if (isSanctuary()) {
       gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 36.0 : 52.0);
       drawMesh(meshes.sunkenFloor, tex.ground, id);
@@ -5249,12 +5351,8 @@ window.WildApp = window.WildApp || {};
       const sailPitch = boatPitch + (game.boat.physPitch || 0) - Math.min(0.032, game.boat.speed * 0.006);
       const liveBoatY = game.boat.y + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob);
       const liveBoatMat = M.mul(M.tr(game.boat.x, liveBoatY, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitch), M.rz(sailRoll))));
-      drawMesh(meshes.boatHull, tex.wood, liveBoatMat);
-      drawMesh(meshes.boatTrim, tex.ancientBronze, liveBoatMat);
       const oarDip = game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.14 : 0;
-      const liveOarMat = M.mul(liveBoatMat, M.rx(oarDip));
-      drawMesh(meshes.boatOars, tex.wood, liveOarMat);
-      drawMesh(meshes.boatLantern, tex.lantern, liveBoatMat, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.82 + 0.14 * lc.nightK, 0.74 - 0.12 * lc.nightK]);
+      drawActiveBoat(liveBoatMat, [0.85 + 0.35 * lc.nightK, 0.82 + 0.14 * lc.nightK, 0.74 - 0.12 * lc.nightK], oarDip);
 
       // Boias da Passagem de Retorno -> Area 1.0
       [[9.8, 13.8], [13.0, 13.8]].forEach(([bx, bz], bi) => {
@@ -5310,20 +5408,14 @@ window.WildApp = window.WildApp || {};
         const sailPitchC = boatPitch + (game.boat.physPitch || 0) - Math.min(0.032, game.boat.speed * 0.006);
         const liveBoatYC = game.boat.y + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob);
         const liveBoatMatC = M.mul(M.tr(game.boat.x, liveBoatYC, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitchC), M.rz(sailRollC))));
-        drawMesh(meshes.boatHull, tex.wood, liveBoatMatC);
-        drawMesh(meshes.boatTrim, tex.ancientBronze, liveBoatMatC);
         const oarDipC = game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.14 : 0;
-        drawMesh(meshes.boatOars, tex.wood, M.mul(liveBoatMatC, M.rx(oarDipC)));
-        drawMesh(meshes.boatLantern, tex.lantern, liveBoatMatC, 1, 0, 0, [0, 0], [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK]);
+        drawActiveBoat(liveBoatMatC, [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK], oarDipC);
       } else if (!game.woodBoatRepaired) {
         const brokenMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y - 0.05 + boatBob * 0.6, BOAT_POS.z), M.mul(M.ry(0.14), M.mul(M.rx(boatPitch + 0.06), M.rz(0.14 + boatRoll))));
         drawMesh(meshes.boatBrokenHull, tex.wood, brokenMat, 1, 0, 0, [0, 0], [0.76, 0.72, 0.68]);
       } else {
         const boatMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y + boatBob, BOAT_POS.z), M.mul(M.ry(0.06), M.mul(M.rx(boatPitch), M.rz(boatRoll))));
-        drawMesh(meshes.boatHull, tex.wood, boatMat);
-        drawMesh(meshes.boatTrim, tex.ancientBronze, boatMat);
-        drawMesh(meshes.boatOars, tex.wood, boatMat);
-        drawMesh(meshes.boatLantern, tex.lantern, boatMat, 1, 0, 0, [0, 0], [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK]);
+        drawActiveBoat(boatMat, [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK]);
       }
       if (!game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
         game.floatingPlanks.forEach((p, pi) => {
@@ -6629,6 +6721,12 @@ window.WildApp = window.WildApp || {};
       const pSc = 1.95 + Math.sin(t * 2.8) * 0.14;
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(CANYON_SOUTH_PASSAGE.x, 0.064, CANYON_SOUTH_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.55), M.sc(pSc, pSc, 1)))), 0.52, 0, 0, [0, 0], [0.28, 0.96, 1.0]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, CANYON_SOUTH_PASSAGE.x, 0.42, CANYON_SOUTH_PASSAGE.z, 2.4, 1.6, 0.24 + 0.08 * Math.sin(t * 3.5), [0.35, 0.95, 1.0]);
+      if (isTurbineBoatComplete()) {
+        const wfSc = 2.35 + Math.sin(t * 3.6) * 0.18;
+        const wfTint = game.octopusBossDefeated ? [0.25, 0.98, 1.0] : [1.0, 0.86, 0.28];
+        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(WATERFALL_POS.x, 0.068, WATERFALL_POS.z + 1.9), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 0.85), M.sc(wfSc, wfSc, 1)))), 0.72, 0, 0, [0, 0], wfTint);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, WATERFALL_POS.x, 0.65, WATERFALL_POS.z + 1.8, 3.2, 2.0, 0.34 + 0.10 * Math.sin(t * 4.2), wfTint);
+      }
     } else if (isSanctuary()) {
       const rSc = 2.05 + Math.sin(t * 2.8) * 0.14;
       drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(SANCTUARY_RETURN_PASSAGE.x, 0.064, SANCTUARY_RETURN_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 0.55), M.sc(rSc, rSc, 1)))), 0.56, 0, 0, [0, 0], [1.0, 0.82, 0.32]);

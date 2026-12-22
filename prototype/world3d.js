@@ -246,10 +246,10 @@ window.WildApp = window.WildApp || {};
     const ground = createMesh(groundD.pos, groundD.norm, groundD.uv, groundD.em);
 
     const wfD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(wfD, -2.2, 2.0, -9.45, 2.4, 4.3, 0.45, 0.6, 0.45);
-    pushBox(wfD, -2.2, 4.18, -9.95, 2.4, 0.2, 1.0, 0.6, 0.45);
+    pushBox(wfD, -2.2, 3.45, -9.45, 5.2, 7.2, 0.55, 0.65, 0.5);
+    pushBox(wfD, -2.2, 7.05, -10.15, 5.2, 0.28, 1.35, 0.65, 0.5);
     const waterfall = createMesh(wfD.pos, wfD.norm, wfD.uv, wfD.em);
-    const foam = pushCenteredQuad(3.4, 2.6);
+    const foam = pushCenteredQuad(6.4, 3.8);
 
     const runeD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(runeD, -11.4, 0.7, -7.2, 1.1, 4.0, 1.1, 0.6, 1.0);
@@ -2019,23 +2019,25 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    // 9. Deck de atracamento de madeira/metal em (10.5, 0.24, 9.8) com poste de lanterna
-    pushBox(gDockD, 10.5, 0.24, 9.8, 4.8, 0.22, 2.5, 0.55, 0.0);
-    // Passarela de ligação para a borda sudeste
-    pushBox(gDockD, 14.3, 0.24, 9.8, 3.0, 0.20, 1.9, 0.55, 0.0);
-    // Vigas/cantoneiras metálicas laterais
-    pushBox(gDockD, 10.5, 0.24, 8.52, 4.9, 0.26, 0.14, 0.72, 0.0);
-    pushBox(gDockD, 10.5, 0.24, 11.08, 4.9, 0.26, 0.14, 0.72, 0.0);
-    // Estacas ancoradas no fundo da água
-    [[8.3, 8.75], [8.3, 10.85], [10.5, 8.75], [10.5, 10.85], [12.7, 8.75], [12.7, 10.85], [15.4, 9.0], [15.4, 10.6]].forEach(([px, pz]) => {
-      pushBox(gDockD, px, -0.72, pz, 0.26, 2.02, 0.26, 0.5, 0.0);
-    });
-    // Cabeços de amarração e poste de lanterna no lado voltado para o lago
-    pushBox(gDockD, 8.42, 0.56, 8.78, 0.26, 0.48, 0.26, 0.65, 0.0);
-    pushBox(gDockD, 8.42, 0.56, 10.82, 0.26, 0.48, 0.26, 0.65, 0.0);
-    pushBox(gDockD, 9.15, 1.25, 8.78, 0.16, 1.95, 0.16, 0.60, 0.0);
-    pushBox(gDockD, 8.88, 2.16, 8.78, 0.68, 0.12, 0.14, 0.65, 0.0);
-    pushBox(gDockD, 8.64, 1.94, 8.78, 0.26, 0.30, 0.26, 1.0, 1.0);
+    // 9. Passagem / Túnel de Caverna de chegada e retorno em (10.5, 0.24, 9.8) (substitui o píer)
+    const gCaveGlowD = mkMeshAcc();
+    // Pilares laterais de rocha da boca da caverna
+    pushBox(gDockD, 8.2, 2.25, 11.4, 2.4, 5.0, 2.6, 0.48, 0.0);
+    pushBox(gDockD, 12.8, 2.25, 11.4, 2.4, 5.0, 2.6, 0.48, 0.0);
+    // Arco superior de rocha fechando o túnel
+    pushBox(gDockD, 10.5, 4.25, 11.4, 7.0, 1.8, 2.9, 0.44, 0.0);
+    pushRotatedBox(gDockD, 8.95, 3.35, 11.4, 1.6, 1.3, 2.5, 0, 0, -0.58, 0.46, 0.0);
+    pushRotatedBox(gDockD, 12.05, 3.35, 11.4, 1.6, 1.3, 2.5, 0, 0, 0.58, 0.46, 0.0);
+    // Paredes profundas do túnel indo para o sul (passagem aquática)
+    pushBox(gDockD, 7.8, 2.25, 13.9, 1.5, 5.0, 3.4, 0.38, 0.0);
+    pushBox(gDockD, 13.2, 2.25, 13.9, 1.5, 5.0, 3.4, 0.38, 0.0);
+    pushBox(gDockD, 10.5, 4.35, 13.9, 6.8, 1.5, 3.4, 0.36, 0.0);
+    // Brilho cristalino / véu de água iluminado na entrada da passagem
+    pushBox(gCaveGlowD, 10.5, 1.75, 12.6, 3.4, 3.5, 0.22, 1.0, 1.0);
+    // Pequenos cristais ciano marcando a entrada da caverna
+    pushPrism(gCaveGlowD, 8.85, 0.55, 10.05, 0.36, 0.10, 0.0, 1.35, 0.0, 5, 0.2, 1.0);
+    pushPrism(gCaveGlowD, 12.15, 0.62, 10.05, 0.38, 0.10, 0.0, 1.55, 0.0, 5, -0.3, 1.0);
+    pushPrism(gCaveGlowD, 10.5, 3.15, 10.12, 0.28, 0.06, 0.0, -0.95, 0.0, 5, 0.4, 1.0);
 
     const grottoFloor = createMesh(gFloorD.pos, gFloorD.norm, gFloorD.uv, gFloorD.em);
     const grottoWalls = createMesh(gWallsD.pos, gWallsD.norm, gWallsD.uv, gWallsD.em);
@@ -2046,6 +2048,7 @@ window.WildApp = window.WildApp || {};
     const grottoSpotlights = createMesh(gSpotD.pos, gSpotD.norm, gSpotD.uv, gSpotD.em);
     const grottoWhirlpoolRing = createMesh(gWhirlD.pos, gWhirlD.norm, gWhirlD.uv, gWhirlD.em);
     const grottoDock = createMesh(gDockD.pos, gDockD.norm, gDockD.uv, gDockD.em);
+    const grottoCaveGlow = createMesh(gCaveGlowD.pos, gCaveGlowD.norm, gCaveGlowD.uv, gCaveGlowD.em);
     const grottoCeiling = createMesh(gCeilD.pos, gCeilD.norm, gCeilD.uv, gCeilD.em);
     const grottoStalactites = createMesh(gStalRockD.pos, gStalRockD.norm, gStalRockD.uv, gStalRockD.em);
     const grottoCeilCrystals = createMesh(gStalCrystD.pos, gStalCrystD.norm, gStalCrystD.uv, gStalCrystD.em);
@@ -2087,7 +2090,7 @@ window.WildApp = window.WildApp || {};
       sunkenBellChime, sunkenBellChimeOrb,
       sunkenRunes, sunkenCrystals, sunkenDockWood, sunkenDockLantern,
       grottoFloor, grottoWalls, grottoWater, grottoCrystals, grottoFactory,
-      grottoFactoryLever, grottoSpotlights, grottoWhirlpoolRing, grottoDock,
+      grottoFactoryLever, grottoSpotlights, grottoWhirlpoolRing, grottoDock, grottoCaveGlow,
       grottoCeiling, grottoStalactites, grottoCeilCrystals,
       grottoPipes, grottoDoorGlow, grottoBridgeDeck, grottoBridgeRails, grottoIsland, grottoTerminal,
       sancIslandBase, sancIslandGrass, sancIslandDeck, sancIslandBeaconPost, sancIslandBeaconOrb,
