@@ -3327,6 +3327,78 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playGrottoCelesta(freq, dur = 1.4, vol = 0.018, pan = 0) {
+    if (!audioOn || !audioCtx || !freq) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'music');
+      const o1 = audioCtx.createOscillator();
+      const o2 = audioCtx.createOscillator();
+      const g1 = audioCtx.createGain();
+      const g2 = audioCtx.createGain();
+      o1.type = 'sine'; o1.frequency.setValueAtTime(freq, now);
+      o2.type = 'triangle'; o2.frequency.setValueAtTime(freq * 2.0, now);
+      g1.gain.setValueAtTime(0.0001, now);
+      g1.gain.linearRampToValueAtTime(vol, now + 0.015);
+      g1.gain.exponentialRampToValueAtTime(0.0004, now + dur);
+      g2.gain.setValueAtTime(0.0001, now);
+      g2.gain.linearRampToValueAtTime(vol * 0.22, now + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0003, now + dur * 0.55);
+      o1.connect(g1); g1.connect(out);
+      o2.connect(g2); g2.connect(out);
+      o1.start(now); o2.start(now);
+      o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05);
+    } catch (e) {}
+  }
+
+  function playGrottoLead(freq, dur = 1.15, vol = 0.022, pan = 0.05) {
+    if (!audioOn || !audioCtx || !freq) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'music');
+      // Primary airy flute-glass tone + faint cavern echo repeat
+      [0, 0.26].forEach((delay, idx) => {
+        const osc = audioCtx.createOscillator();
+        const vib = audioCtx.createOscillator();
+        const vibG = audioCtx.createGain();
+        const lp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + delay);
+        vib.type = 'sine';
+        vib.frequency.setValueAtTime(4.8, now + delay);
+        vibG.gain.setValueAtTime(freq * 0.0045, now + delay);
+        vib.connect(vibG); vibG.connect(osc.frequency);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(idx === 0 ? 1350 : 920, now + delay);
+        const amp = idx === 0 ? vol : vol * 0.34;
+        g.gain.setValueAtTime(0.0001, now + delay);
+        g.gain.linearRampToValueAtTime(amp, now + delay + 0.09);
+        g.gain.exponentialRampToValueAtTime(0.0004, now + delay + dur);
+        osc.connect(lp); lp.connect(g); g.connect(out);
+        osc.start(now + delay); vib.start(now + delay);
+        osc.stop(now + delay + dur + 0.06); vib.stop(now + delay + dur + 0.06);
+      });
+    } catch (e) {}
+  }
+
+  function playGrottoTick(freq = 1318.5, vol = 0.009, pan = -0.35) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.96, now + 0.14);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0003, now + 0.22);
+      osc.connect(g); g.connect(createPanOut(pan, 'music'));
+      osc.start(now); osc.stop(now + 0.25);
+    } catch (e) {}
+  }
+
   function startGuitarLoop(phaseOrNightGetter, biomeGetter) {
     const dayChords = [
       { bass: 73.42, arp: [146.83, 220.00, 293.66, 329.63] },
@@ -3366,6 +3438,28 @@ window.WildApp = window.WildApp || {};
       30: 554.37
     };
 
+    // Celestial Grotto Theme — "Ecos do Observatório Cristalino" (F#m9 -> Dmaj7 -> Em9 -> C#m7)
+    const grottoChords = [
+      { bass: 92.50, pad: [185.00, 220.00, 277.18, 329.63], arp: [369.99, 440.00, 554.37, 659.25] },
+      { bass: 73.42, pad: [146.83, 185.00, 220.00, 277.18], arp: [293.66, 369.99, 440.00, 554.37] },
+      { bass: 82.41, pad: [164.81, 196.00, 246.94, 293.66], arp: [329.63, 392.00, 493.88, 587.33] },
+      { bass: 69.30, pad: [138.59, 164.81, 207.65, 246.94], arp: [277.18, 329.63, 415.30, 493.88] }
+    ];
+    const grottoArpPat = [0, 2, 3, 1, 2, 3, 0, 2];
+    const grottoMelody = {
+      0: [739.99, 1.35],   // F#5
+      4: [659.25, 0.95],   // E5
+      6: [554.37, 1.10],   // C#5
+      8: [587.33, 1.40],   // D5
+      12: [659.25, 0.90],  // E5
+      14: [739.99, 1.05],  // F#5
+      16: [783.99, 1.35],  // G5
+      20: [659.25, 1.00],  // E5
+      22: [587.33, 0.95],  // D5
+      24: [554.37, 1.50],  // C#5
+      28: [493.88, 1.25]   // B4
+    };
+
     let step = 0;
     setInterval(() => {
       if (!audioOn || !audioCtx || audioCtx.state !== 'running' || battleMusicOn || titleMusicOn || octopusBossMusicOn) return;
@@ -3376,6 +3470,30 @@ window.WildApp = window.WildApp || {};
       const sub = step % 8;
       const stepInPhrase = step % 32;
       const phraseNum = Math.floor(step / 32);
+
+      if (biome === 'celestial_grotto') {
+        const ch = grottoChords[bar];
+        if (sub === 0) {
+          playNightPad(ch.pad, 2.75, 0.015);
+          playWarmBass(ch.bass, 1.95, 0.025);
+          playGrottoTick(1479.98, 0.008, -0.32);
+        } else if (sub === 4) {
+          playWarmBass(ch.bass * 1.5, 1.20, 0.016);
+          playGrottoTick(1108.73, 0.006, 0.32);
+        }
+        const aNote = ch.arp[grottoArpPat[sub]];
+        const aPan = (sub % 2 === 0) ? -0.34 : 0.34;
+        playGrottoCelesta(aNote, sub === 0 ? 1.75 : 1.25, sub === 0 ? 0.019 : 0.013, aPan);
+        if (phraseNum % 2 === 0 && grottoMelody[stepInPhrase]) {
+          const [mf, mDur] = grottoMelody[stepInPhrase];
+          playGrottoLead(mf, mDur, 0.022, 0.08);
+        }
+        if (phraseNum % 2 === 1 && (stepInPhrase === 8 || stepInPhrase === 24)) {
+          playStarBell(ch.arp[3] * 1.5, 2.2, 0.011, stepInPhrase === 8 ? 0.42 : -0.42);
+        }
+        step++;
+        return;
+      }
 
       if (phase === 'NIGHT') {
         const ch = nightChords[bar];
