@@ -1723,6 +1723,9 @@ window.WildApp = window.WildApp || {};
     const gSpotD = mkMeshAcc();
     const gWhirlD = mkMeshAcc();
     const gDockD = mkMeshAcc();
+    const gCeilD = mkMeshAcc();
+    const gStalRockD = mkMeshAcc();
+    const gStalCrystD = mkMeshAcc();
 
     // 1. Piso mineral submerso (x: -24..20, z: -20..18, y: -1.65)
     pushPlane(gFloorD, -2.0, -1.65, -1.0, 44.0, 38.0, 12, 16, 14);
@@ -1735,47 +1738,79 @@ window.WildApp = window.WildApp || {};
     // 2. Plano de água cristalina (x: -22..18, z: -18..16, y: 0.0)
     pushPlane(gWaterD, -2.0, 0.0, -1.0, 40.0, 34.0, 14, 22, 18);
 
-    // 3. Paredes rochosas perimetrais e arcos superiores parciais (centro aberto para a câmera)
+    // 3. Paredes rochosas perimetrais fechadas até a abóbada da caverna
     const grottoWallSegs = [
-      // Norte (altas, fundo da caverna)
-      [-21.5, -19.8, 8.8, 7.6, 4.4], [-13.2, -20.2, 9.4, 8.6, 4.2], [-4.2, -20.4, 10.2, 8.2, 4.4],
-      [4.8, -20.2, 9.8, 8.8, 4.2], [13.5, -19.8, 9.6, 8.4, 4.4], [19.6, -18.8, 6.0, 7.8, 5.6],
+      // Norte (altas, fechando o fundo da caverna até o teto)
+      [-21.5, -19.8, 9.6, 13.8, 4.8], [-13.2, -20.2, 10.2, 14.4, 4.6], [-4.2, -20.4, 10.8, 14.0, 4.8],
+      [4.8, -20.2, 10.6, 14.5, 4.6], [13.5, -19.8, 10.4, 14.0, 4.8], [19.8, -18.8, 6.8, 13.6, 6.0],
       // Oeste
-      [-23.8, -13.5, 4.4, 7.4, 10.2], [-24.2, -3.5, 4.8, 8.0, 10.8], [-23.8, 6.5, 4.6, 6.8, 10.4],
-      [-22.8, 14.8, 5.6, 5.6, 7.6],
+      [-23.8, -13.5, 4.8, 13.6, 10.8], [-24.2, -3.5, 5.2, 14.0, 11.2], [-23.8, 6.5, 5.0, 13.2, 10.8],
+      [-22.8, 14.8, 6.0, 12.6, 8.2],
       // Leste
-      [19.8, -11.5, 4.6, 7.8, 10.2], [20.2, -1.5, 4.8, 7.2, 10.4], [19.8, 8.5, 4.6, 5.8, 10.2],
-      [19.0, 15.6, 5.6, 4.8, 7.2],
-      // Sul (mais baixas para não bloquear câmera aérea / 3ª pessoa)
-      [-15.2, 17.8, 11.4, 3.8, 4.0], [-4.2, 18.2, 12.2, 3.4, 3.8], [7.0, 18.0, 11.8, 3.6, 4.0],
-      [15.4, 17.5, 8.0, 4.0, 4.2]
+      [19.8, -11.5, 5.0, 13.8, 10.8], [20.2, -1.5, 5.2, 13.4, 11.0], [19.8, 8.5, 5.0, 12.8, 10.8],
+      [19.0, 15.6, 6.0, 12.4, 7.8],
+      // Sul (fechando atrás da câmera para nunca expor céu aberto)
+      [-15.2, 18.2, 12.2, 12.0, 4.4], [-4.2, 18.6, 12.8, 11.8, 4.2], [7.0, 18.4, 12.4, 12.0, 4.4],
+      [15.4, 18.0, 9.0, 12.2, 4.6]
     ];
     grottoWallSegs.forEach(([cx, cz, sx, h, sz]) => {
       const fullH = h + 1.8;
       pushBox(gWallsD, cx, -1.8 + fullH * 0.5, cz, sx, fullH, sz, 0.24, 0.0);
-      pushBox(gWallsD, cx + 0.3, -1.8 + fullH + 0.55, cz - 0.2, sx * 0.72, 1.1, sz * 0.72, 0.28, 0.0);
     });
 
-    // Contrafortes prismáticos nas bordas para silhueta natural de gruta
+    // Abóbada / Teto rochoso da caverna (alto o bastante p/ nunca bloquear câmera em 3ª pessoa)
+    pushBox(gCeilD, -2.0, 13.6, -1.0, 50.0, 2.2, 44.0, 0.14, 0.0);
+    // Camadas de abóbada escalonada nas bordas criando silhueta orgânica de cúpula
     [
-      [-21.2, -15.6, 2.4, 2.1, 6.2], [-18.5, -17.6, 2.6, 2.0, 6.8], [-8.8, -17.9, 2.8, 2.1, 7.0],
-      [1.2, -17.9, 2.5, 2.0, 6.6], [15.8, -16.8, 2.6, 2.2, 6.8], [-21.4, -7.2, 2.2, 2.4, 5.8],
-      [-21.6, 2.2, 2.1, 2.5, 5.6], [17.4, -1.8, 2.1, 2.2, 5.4], [17.4, 5.2, 2.0, 2.1, 4.6]
+      [-18.0, 11.4, -14.0, 16.0, 2.6, 14.0], [13.5, 11.6, -14.2, 15.5, 2.5, 14.0],
+      [-2.0, 12.0, -16.5, 26.0, 2.4, 10.0], [-20.5, 11.2, 1.5, 10.5, 2.6, 22.0],
+      [17.0, 11.3, 1.5, 10.5, 2.4, 22.0], [-2.0, 11.4, 15.8, 36.0, 2.2, 9.0]
+    ].forEach(([cx, cy, cz, sx, sy, sz]) => pushBox(gCeilD, cx, cy, cz, sx, sy, sz, 0.18, 0.0));
+
+    // Contrafortes prismáticos nas bordas subindo até a abóbada
+    [
+      [-21.2, -15.6, 2.6, 2.2, 13.2], [-18.5, -17.6, 2.8, 2.1, 13.6], [-8.8, -17.9, 3.0, 2.2, 13.8],
+      [1.2, -17.9, 2.7, 2.1, 13.4], [15.8, -16.8, 2.8, 2.3, 13.6], [-21.4, -7.2, 2.4, 2.5, 12.8],
+      [-21.6, 2.2, 2.3, 2.6, 12.6], [17.4, -1.8, 2.3, 2.4, 12.4], [17.4, 5.2, 2.2, 2.3, 11.8]
     ].forEach(([bx, bz, rx, rz, h], i) => {
-      pushPrism(gWallsD, bx, -1.75, bz, rx, rz, rx * 0.58, rz * 0.58, h, 6, i * 0.42, 0.26, 0.0);
+      pushPrism(gWallsD, bx, -1.75, bz, rx, rz, rx * 0.56, rz * 0.56, h, 6, i * 0.42, 0.26, 0.0);
     });
 
-    // Arcos rochosos superiores parciais (somente periferia, deixando o centro do lago livre)
+    // Estalactites rochosas penduradas do teto da caverna
+    const stalRockSpots = [
+      [-16.5, 12.4, -14.0, 1.15, 3.4], [-11.8, 12.6, -15.5, 0.95, 2.9], [-6.5, 12.8, -16.2, 1.25, 3.8],
+      [-1.0, 12.8, -15.8, 1.05, 3.2], [4.5, 12.7, -15.6, 1.20, 3.6], [10.2, 12.5, -14.8, 1.05, 3.1],
+      [15.0, 12.4, -13.2, 1.15, 3.5], [-18.2, 12.2, -8.5, 1.10, 3.3], [-19.0, 12.2, -1.5, 1.00, 3.0],
+      [-18.0, 12.1, 5.5, 1.12, 3.4], [16.2, 12.2, -6.5, 0.98, 2.8], [16.5, 12.1, 1.8, 1.10, 3.2],
+      [15.8, 12.0, 8.2, 0.92, 2.7], [-12.5, 12.6, -9.2, 0.82, 2.4], [-5.2, 12.8, -10.4, 0.90, 2.6],
+      [2.2, 12.8, -9.8, 0.85, 2.5], [8.8, 12.6, -8.6, 0.78, 2.2], [-8.8, 12.7, -2.5, 0.74, 2.1],
+      [-1.5, 12.8, -4.2, 0.80, 2.3], [6.0, 12.7, -1.2, 0.76, 2.1], [-12.0, 12.5, 5.8, 0.82, 2.4],
+      [-4.2, 12.6, 6.4, 0.72, 2.0], [3.5, 12.5, 7.2, 0.76, 2.2], [10.8, 12.4, 6.2, 0.80, 2.3]
+    ];
+    stalRockSpots.forEach(([sx, topY, sz, r, len], i) => {
+      pushPrism(gStalRockD, sx, topY - len, sz, 0.08 * r, 0.08 * r, r * 0.62, r * 0.56, len, 6, i * 0.73, 0.34, 0.0);
+    });
+
+    // Estalactites de cristal bioluminescente (teto da Gruta Celestial)
+    const stalCrystSpots = [
+      [-14.2, 12.4, -12.2, 0.72, 2.6], [-8.5, 12.6, -13.0, 0.66, 2.4], [-2.5, 12.7, -12.6, 0.78, 2.8],
+      [3.8, 12.7, -12.4, 0.68, 2.5], [11.5, 12.4, -11.8, 0.74, 2.6], [-15.8, 12.2, -5.2, 0.64, 2.2],
+      [-10.4, 12.5, -6.4, 0.70, 2.6], [0.8, 12.7, -6.2, 0.66, 2.3], [13.2, 12.2, -3.5, 0.62, 2.2],
+      [-14.8, 12.2, 3.0, 0.60, 2.1], [-6.8, 12.6, 2.4, 0.58, 2.0], [7.2, 12.5, 3.4, 0.62, 2.1]
+    ];
+    stalCrystSpots.forEach(([sx, topY, sz, r, len], i) => {
+      pushPrism(gStalCrystD, sx, topY - len, sz, 0.05 * r, 0.05 * r, r * 0.48, r * 0.44, len, 6, i * 0.91, 0.68, 1.0);
+    });
+
+    // Arcos rochosos superiores (costelas de pedra sustentando o teto da caverna)
     const archRibs = [
-      // Costelas no canto NW e lado Norte
-      [-19.6, 5.8, -15.8, 5.6, 2.4, 2.2, 0.0, 0.65, -0.58],
-      [-14.2, 7.0, -17.4, 6.4, 2.1, 2.0, 0.45, 0.22, -0.18],
-      [-5.6, 7.4, -17.9, 7.2, 2.0, 2.0, 0.52, 0.0, 0.0],
-      [4.2, 7.5, -17.7, 6.8, 2.0, 2.0, 0.50, -0.18, 0.14],
-      // Costelas no canto NE e flanco Oeste
-      [15.6, 6.6, -15.4, 5.8, 2.2, 2.1, 0.25, -0.62, 0.52],
-      [-21.0, 6.0, -5.8, 5.6, 2.2, 2.4, 0.0, 0.0, -0.56],
-      [-20.8, 5.4, 4.6, 5.2, 2.1, 2.3, 0.0, 0.0, -0.54]
+      [-19.6, 8.8, -15.8, 8.2, 2.6, 2.4, 0.0, 0.65, -0.58],
+      [-14.2, 10.2, -17.4, 8.6, 2.3, 2.2, 0.45, 0.22, -0.18],
+      [-5.6, 10.6, -17.9, 9.2, 2.2, 2.2, 0.52, 0.0, 0.0],
+      [4.2, 10.6, -17.7, 8.8, 2.2, 2.2, 0.50, -0.18, 0.14],
+      [15.6, 9.6, -15.4, 8.0, 2.4, 2.3, 0.25, -0.62, 0.52],
+      [-21.0, 9.0, -5.8, 7.8, 2.4, 2.6, 0.0, 0.0, -0.56],
+      [-20.8, 8.6, 4.6, 7.2, 2.3, 2.5, 0.0, 0.0, -0.54]
     ];
     archRibs.forEach(([x, y, z, len, w, h, rx, ry, rz]) => {
       pushRotatedBox(gWallsD, x, y, z, len, h, w, rx, ry, rz, 0.25, 0.0);
@@ -1958,6 +1993,9 @@ window.WildApp = window.WildApp || {};
     const grottoSpotlights = createMesh(gSpotD.pos, gSpotD.norm, gSpotD.uv, gSpotD.em);
     const grottoWhirlpoolRing = createMesh(gWhirlD.pos, gWhirlD.norm, gWhirlD.uv, gWhirlD.em);
     const grottoDock = createMesh(gDockD.pos, gDockD.norm, gDockD.uv, gDockD.em);
+    const grottoCeiling = createMesh(gCeilD.pos, gCeilD.norm, gCeilD.uv, gCeilD.em);
+    const grottoStalactites = createMesh(gStalRockD.pos, gStalRockD.norm, gStalRockD.uv, gStalRockD.em);
+    const grottoCeilCrystals = createMesh(gStalCrystD.pos, gStalCrystD.norm, gStalCrystD.uv, gStalCrystD.em);
 
     // Left-edge pivoted quad for the hero's dynamic flowing crimson scarf tail
     const scarfTail = (() => {
@@ -1991,6 +2029,7 @@ window.WildApp = window.WildApp || {};
       sunkenRunes, sunkenCrystals, sunkenDockWood, sunkenDockLantern,
       grottoFloor, grottoWalls, grottoWater, grottoCrystals, grottoFactory,
       grottoFactoryLever, grottoSpotlights, grottoWhirlpoolRing, grottoDock,
+      grottoCeiling, grottoStalactites, grottoCeilCrystals,
       sancIslandBase, sancIslandGrass, sancIslandDeck, sancIslandBeaconPost, sancIslandBeaconOrb,
       sancIslandTent, sancIslandTentInt, sancIslandTentPoles,
       sancIslandFireStone, sancIslandFireLogs, sancIslandTripod, sancIslandPot, sancIslandBoard,
