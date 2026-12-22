@@ -705,7 +705,7 @@ window.WildApp = window.WildApp || {};
     const dBoat = Math.hypot(game.player.x - BOAT_POS.x, game.player.z - BOAT_POS.z);
     const cands = [];
     if (dRobot < 2.9) cands.push({ id: 'robot', score: dRobot - 0.3 });
-    if (dShipyard < 2.75) cands.push({ id: 'shipyard', score: dShipyard - 0.25 });
+    if (!isTurbineBoatComplete() && dShipyard < 2.75) cands.push({ id: 'shipyard', score: dShipyard - 0.25 });
     if (dCarto < 2.5) cands.push({ id: 'cartographer', score: dCarto - 0.25 });
     if (dFire < 2.6) cands.push({ id: 'campfire', score: dFire });
     if (dTrophy < 2.25) cands.push({ id: 'trophy', score: dTrophy - 0.15 });
@@ -1259,7 +1259,7 @@ window.WildApp = window.WildApp || {};
       return null;
     }
     const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95);
-    const tShipyard = raySphere(ray, SHIPYARD_POS.x, SHIPYARD_POS.y + 0.72, SHIPYARD_POS.z, 1.38);
+    const tShipyard = !isTurbineBoatComplete() ? raySphere(ray, SHIPYARD_POS.x, SHIPYARD_POS.y + 0.72, SHIPYARD_POS.z, 1.38) : null;
     const tCarto = isCartographerPresent() ? raySphere(ray, CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.85, CARTOGRAPHER_POS.z, 0.85) : null;
     const tFire = raySphere(ray, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.35, CAMPFIRE_POS.z, 0.85);
     const tTrophy = raySphere(ray, TROPHY_POS.x, TROPHY_POS.y + 0.85, TROPHY_POS.z, 0.90);
@@ -2211,7 +2211,7 @@ window.WildApp = window.WildApp || {};
         const dRelC = (canyonRel && !isFragmentFound(canyonRel.id) && isFragmentClueUnlocked(canyonRel)) ? Math.hypot(game.player.x - canyonRel.spot.x, game.player.z - canyonRel.spot.z) : 999;
         if (hit.hitType === 'robot' && Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) < 2.9) {
           triggerInteraction('robot');
-        } else if (hit.hitType === 'shipyard' && Math.hypot(game.player.x - SHIPYARD_POS.x, game.player.z - SHIPYARD_POS.z) < 2.75) {
+        } else if (!isTurbineBoatComplete() && hit.hitType === 'shipyard' && Math.hypot(game.player.x - SHIPYARD_POS.x, game.player.z - SHIPYARD_POS.z) < 2.75) {
           triggerInteraction('shipyard');
         } else if (hit.hitType === 'relic_canyon' && dRelC < 2.35) {
           triggerInteraction('relic_canyon');
@@ -5699,9 +5699,9 @@ window.WildApp = window.WildApp || {};
           }
           return syMat;
         };
-        drawMesh(meshes.shipyardBase, tex.wood, syMat);
         if (bStage < 10) {
-        const bpTint = [0.55, 0.88, 1.08];
+          drawMesh(meshes.shipyardBase, tex.wood, syMat);
+          const bpTint = [0.55, 0.88, 1.08];
         drawMesh(meshes.shipyardBlueprint, tex.robotCore, syMat, 1, 0, 0, [0, 0], bpTint);
         if (bStage >= 1) drawMesh(meshes.tbStage1Keel, tex.wood, partMat(1));
         if (bStage >= 2) drawMesh(meshes.tbStage2Hull, tex.wood, partMat(2));
@@ -5792,6 +5792,9 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.ancientGolemRunes, tex.robotCore, gMat, 1, 0, 0, [0, 0], [0.22 * rg + 0.15, 0.98 * rg + 0.15, 0.95 * rg + 0.15]);
       }
       drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4]);
+      if (meshes.upperRiver) {
+        drawMesh(meshes.upperRiver, tex.water, id, 0.92, 0, 0.04, [0, -t * 0.55], lc.waterTint);
+      }
 
       // Campfire billboarded animated flame
       const fireYaw = Math.atan2(ex - CAMPFIRE_POS.x, ez - CAMPFIRE_POS.z);
@@ -6671,10 +6674,11 @@ window.WildApp = window.WildApp || {};
         drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, runePulse * (0.75 + 0.65 * lc.nightK), [0.18, 0.96, 0.92]);
       });
       drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, 0.24 + 0.24 * lc.nightK, [1.0, 0.56, 0.18]);
-      // Shipyard glowing beacons (Stage 6 work lamp, Stage 9 bow headlamp, Stage 10 Aether Core & turbines)
+      // Shipyard glowing beacons (Stage 6 work lamp, Stage 9 bow headlamp — hidden once Turbo Boat is launched)
       {
         const bStGlow = getInstalledBoatStage();
-        const syC = Math.cos(SHIPYARD_YAW), syS = Math.sin(SHIPYARD_YAW);
+        if (bStGlow < 10) {
+          const syC = Math.cos(SHIPYARD_YAW), syS = Math.sin(SHIPYARD_YAW);
         const syWorld = (lx, ly, lz) => [
           SHIPYARD_POS.x + lx * syC + lz * syS,
           SHIPYARD_POS.y + ly,
@@ -6696,6 +6700,7 @@ window.WildApp = window.WildApp || {};
             const [tx, ty, tz] = syWorld(lx, 0.64, 0.98);
             drawSkyBill(meshes.skyQuad, tex.glowOrb, tx, ty, tz, 1.35 * revK, 1.35 * revK, 0.34 * revK, [0.42, 0.94, 1.0]);
           });
+        }
         }
       }
       getActiveExploreRelics().forEach(rel => {

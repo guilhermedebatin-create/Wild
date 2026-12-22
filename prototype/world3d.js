@@ -229,6 +229,27 @@ window.WildApp = window.WildApp || {};
     ].forEach(([bx, bz, br, bh]) => {
       pushPrism(canyonD, bx, -0.45, bz, br, br * 0.85, br * 0.52, br * 0.46, bh, 5, bx * 0.4, 0.45);
     });
+    // Raised Waterfall Gorge Cliffs & backing wall so the 5.2x7.2 cascade sits solidly inside a real canyon notch
+    pushBox(canyonD, -7.8, 3.25, -13.2, 6.2, 7.5, 6.4, 0.3, 0, true);
+    pushBox(canyonD, -5.9, 3.9, -11.6, 2.5, 7.4, 3.8, 0.3, 0, true);
+    pushBox(canyonD, 3.4, 3.25, -13.2, 6.2, 7.5, 6.4, 0.3, 0, true);
+    pushBox(canyonD, 1.55, 3.9, -11.6, 2.5, 7.4, 3.8, 0.3, 0, true);
+    // Solid bedrock wall directly behind the falling water sheet (top y = 6.90 under lip y = 7.05)
+    pushBox(canyonD, -2.2, 3.1, -13.2, 5.6, 7.6, 7.2, 0.3, 0, true);
+    pushBox(canyonD, -2.2, 6.72, -9.85, 5.4, 0.36, 1.1, 0.35);
+    // Far upper river valley banks framing the incoming river farther back (z: -16.4..-25.0)
+    pushBox(canyonD, -7.6, 4.1, -20.5, 5.8, 8.2, 8.6, 0.3, 0, true);
+    pushBox(canyonD, 3.2, 4.1, -20.5, 5.8, 8.2, 8.6, 0.3, 0, true);
+    pushBox(canyonD, -2.2, 3.1, -20.6, 5.6, 7.6, 8.4, 0.3, 0, true);
+    pushBox(canyonD, -2.2, 6.6, -24.8, 12.6, 4.8, 2.6, 0.3);
+    // Sculpted cliff buttresses hugging both edges of the waterfall sheet
+    pushPrism(canyonD, -5.3, -1.0, -9.85, 1.5, 1.4, 1.0, 0.9, 8.2, 6, 0.28, 0.32);
+    pushPrism(canyonD, -6.5, -0.8, -10.4, 1.8, 1.6, 1.15, 1.05, 8.5, 5, -0.22, 0.32);
+    pushPrism(canyonD, 0.95, -1.0, -9.85, 1.5, 1.4, 1.0, 0.9, 8.3, 6, -0.32, 0.32);
+    pushPrism(canyonD, 2.25, -0.8, -10.5, 1.9, 1.6, 1.2, 1.0, 8.6, 5, 0.2, 0.32);
+    // Upper river gorge rim outcrops
+    pushPrism(canyonD, -5.8, 6.8, -15.6, 1.8, 1.6, 1.1, 1.0, 2.4, 5, 0.35, 0.35);
+    pushPrism(canyonD, 1.6, 6.8, -16.2, 1.9, 1.7, 1.2, 1.1, 2.6, 6, -0.28, 0.35);
     const canyon = createMesh(canyonD.pos, canyonD.norm, canyonD.uv, canyonD.em);
 
     const groundD = { pos:[], norm:[], uv:[], em:[] };
@@ -243,12 +264,21 @@ window.WildApp = window.WildApp || {};
     pushPlane(groundD, 12.2, 3.85, 14.6, 19.6, 6.0, 6, 8, 3);
     pushPlane(groundD, -11.4, 3.41, -12.6, 14.8, 5.2, 4, 6, 2);
     pushPlane(groundD, 7.6, 4.21, -13.8, 26.0, 4.8, 6, 10, 2);
+    // Raised upper plateau shelves flanking the upper waterfall river
+    pushPlane(groundD, -7.8, 7.01, -13.2, 6.2, 6.4, 4, 3, 3);
+    pushPlane(groundD, 3.4, 7.01, -13.2, 6.2, 6.4, 4, 3, 3);
+    pushPlane(groundD, -7.6, 8.21, -20.5, 5.8, 8.6, 4, 3, 4);
+    pushPlane(groundD, 3.2, 8.21, -20.5, 5.8, 8.6, 4, 3, 4);
     const ground = createMesh(groundD.pos, groundD.norm, groundD.uv, groundD.em);
 
     const wfD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(wfD, -2.2, 3.45, -9.45, 5.2, 7.2, 0.55, 0.65, 0.5);
     pushBox(wfD, -2.2, 7.05, -10.15, 5.2, 0.28, 1.35, 0.65, 0.5);
     const waterfall = createMesh(wfD.pos, wfD.norm, wfD.uv, wfD.em);
+    // Upper river channel feeding directly into the waterfall lip (flows +Z toward the canyon)
+    const urD = { pos:[], norm:[], uv:[], em:[] };
+    pushPlane(urD, -2.2, 7.11, -17.0, 5.1, 14.2, 2, 2, 5);
+    const upperRiver = createMesh(urD.pos, urD.norm, urD.uv, urD.em);
     const foam = pushCenteredQuad(6.4, 3.8);
 
     const runeD = { pos:[], norm:[], uv:[], em:[] };
@@ -835,7 +865,14 @@ window.WildApp = window.WildApp || {};
     [
       [-3.85, -1.2, -9.55, 1.05, 2.6], [-0.55, -1.2, -9.45, 1.10, 2.8], [-4.85, -1.0, -9.15, 0.95, 2.1],
       [-3.45, -0.55, -8.95, 0.62, 0.95], [-1.05, -0.55, -8.85, 0.65, 1.05],
-      [-6.35, -0.7, -7.85, 0.85, 1.35], [-2.10, -0.7, -7.65, 0.72, 1.10]
+      [-6.35, -0.7, -7.85, 0.85, 1.35], [-2.10, -0.7, -7.65, 0.72, 1.10],
+      // Flanking lower pool boulders & mid-ledge wet stones (keeps center boat lane clear)
+      [-5.45, -0.65, -8.45, 1.05, 1.65], [0.85, -0.65, -8.55, 1.08, 1.72],
+      [-5.25, 1.85, -9.75, 1.05, 2.15], [0.88, 1.95, -9.75, 1.08, 2.20],
+      // Upper river lip & gorge rim mossy boulders
+      [-5.05, 6.75, -10.1, 0.92, 1.25], [-5.55, 6.85, -11.4, 1.15, 1.45],
+      [0.65, 6.75, -10.1, 0.95, 1.30], [1.18, 6.85, -11.5, 1.12, 1.40],
+      [-4.95, 6.88, -13.2, 0.85, 1.05], [0.55, 6.88, -13.6, 0.88, 1.10]
     ].forEach(([rx, ry, rz, rad, h]) => {
       pushPrism(mossD, rx, ry, rz, rad, rad * 0.9, rad * 0.52, rad * 0.48, h, 5, rx * 0.8, 0.55);
     });
@@ -2094,7 +2131,7 @@ window.WildApp = window.WildApp || {};
     })();
 
     return {
-      canyon, ground, waterfall, foam, runes, pier, bucket, rust, lantern,
+      canyon, ground, waterfall, upperRiver, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
       floatingPlank, passageBuoyWood, passageBuoyGlow,
