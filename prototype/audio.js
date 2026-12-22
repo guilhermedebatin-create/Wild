@@ -144,6 +144,8 @@ window.WildApp = window.WildApp || {};
   let cricketOneShotTimer = 3.8;
   let boatCreakTimer = 4.5;
   let windmillCreakTimer = 3.8;
+  let grottoDripTimer = 2.4;
+  let factorySteamTimer = 3.2;
 
   const spatialSnapshot = {
     biome: 'canyon',
@@ -166,6 +168,10 @@ window.WildApp = window.WildApp || {};
     whirlpoolDist: 99,
     whirlpoolPan: 0,
     whirlpoolVol: 0,
+    factoryDist: 99,
+    factoryPan: 0,
+    factoryVol: 0,
+    factoryPowered: false,
     waterLapVol: 0,
     ruinsDripVol: 0,
     birdsVol: 0,
@@ -267,6 +273,13 @@ window.WildApp = window.WildApp || {};
         d[i] = lastOut * wave * 1.2;
       } else if (kind === 'birds_dawn' || kind === 'crickets_night' || kind === 'ruins_drip') {
         d[i] = white * 0.025;
+      } else if (kind === 'grotto_hum') {
+        const hum = Math.sin(ph * 18) * 0.34 + Math.sin(ph * 36) * 0.16 + Math.sin(ph * 54) * 0.08;
+        const throb = 0.78 + 0.22 * Math.sin(ph * 3);
+        d[i] = Math.max(-1, Math.min(1, (hum * throb) + lastOut * 0.45));
+      } else if (kind === 'whirlpool') {
+        const swirl = 0.62 + 0.38 * Math.sin(ph * 2);
+        d[i] = Math.max(-1, Math.min(1, lastOut * 1.45 * swirl + Math.sin(ph * 11) * 0.14));
       } else {
         d[i] = lastOut * 1.35;
       }
@@ -340,6 +353,8 @@ window.WildApp = window.WildApp || {};
     createLoopChannel('crickets_night', { filterType: 'bandpass', freq: 2300, q: 0.65 });
     createLoopChannel('rain', { filterType: 'lowpass', freq: 1050, q: 0.55 });
     createLoopChannel('wind', { filterType: 'lowpass', freq: 400, q: 0.55 });
+    createLoopChannel('grotto_hum', { filterType: 'lowpass', freq: 210, q: 1.1 });
+    createLoopChannel('whirlpool', { filterType: 'lowpass', freq: 185, q: 1.3 });
     setWeatherAudio(currentWeather);
   }
 
@@ -1115,6 +1130,60 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playCavernDrip(pan = 0, volScale = 1) {
+    if (!audioOn || !audioCtx || audioCtx.state !== 'running') return;
+    try {
+      const now = audioCtx.currentTime;
+      const baseFreq = 980 + Math.random() * 620;
+      const out = createPanOut(pan, 'ambience');
+      // Primary drop + two subtle cavern echo taps
+      [0, 0.24, 0.52].forEach((delay, idx) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        const f0 = baseFreq * (idx === 0 ? 1.0 : 0.992);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f0, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 0.48, now + delay + 0.085);
+        const amp = (idx === 0 ? 0.060 : (idx === 1 ? 0.024 : 0.011)) * volScale;
+        g.gain.setValueAtTime(0.0001, now + delay);
+        g.gain.linearRampToValueAtTime(amp, now + delay + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.14 + idx * 0.04);
+        osc.connect(g); g.connect(out);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.22);
+      });
+    } catch (e) {}
+  }
+
+  function playFactorySteamHiss(pan = 0, att = 0.5, powered = false) {
+    if (!audioOn || !audioCtx || audioCtx.state !== 'running') return;
+    try {
+      const now = audioCtx.currentTime;
+      const dur = powered ? (0.48 + Math.random() * 0.34) : (0.28 + Math.random() * 0.22);
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        const u = i / d.length;
+        const env = Math.sin(u * Math.PI);
+        d[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(powered ? 1450 : 980, now);
+      bp.frequency.exponentialRampToValueAtTime(powered ? 680 : 520, now + dur);
+      bp.Q.value = 1.6;
+      const g = audioCtx.createGain();
+      const peak = (powered ? 0.055 : 0.022) * att;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(bp); bp.connect(g); g.connect(createPanOut(pan, 'ambience'));
+      src.start(now);
+    } catch (e) {}
+  }
+
   function updateSpatialAmbience(state = {}) {
     const dt = Math.max(0.0, Math.min(0.15, state.dt || 0.016));
     const biome = state.biome || 'canyon';
@@ -1277,17 +1346,34 @@ window.WildApp = window.WildApp || {};
     spatialSnapshot.windmillPan = wmPan;
     spatialSnapshot.windmillVol = wmVol;
 
-    // 7. Inaccessible Whirlpool spatial attenuation (radius 12.5m, curve 1.7)
-    let wpDist = 99, wpPan = 0, wpVol = 0;
-    if (state.whirlpoolPos) {
-      const sp = calcSpatial(state.whirlpoolPos.x, state.whirlpoolPos.z, lx, lz, rx, rz, 12.5, 1.7);
+    // 7. Inaccessible Whirlpool spatial attenuation (radius 14m, curve 1.55)
+    let wpDist = 99, wpPan = 0, wpVol = 0, wpFreq = 185;
+    if (isGrotto && state.whirlpoolPos) {
+      const sp = calcSpatial(state.whirlpoolPos.x, state.whirlpoolPos.z, lx, lz, rx, rz, 14.0, 1.55);
       wpDist = sp.dist;
       wpPan = sp.pan;
-      wpVol = sp.att * 0.22 * duck;
+      wpVol = (0.012 + sp.att * 0.16) * duck;
+      wpFreq = 145 + sp.att * 135;
     }
     spatialSnapshot.whirlpoolDist = wpDist;
     spatialSnapshot.whirlpoolPan = wpPan;
     spatialSnapshot.whirlpoolVol = wpVol;
+
+    // 8. Abandoned Raline Factory hum (louder & warmer when powered ON)
+    const facPowered = Boolean(state.grottoFactoryPowered);
+    let facDist = 99, facPan = 0, facVol = 0, facAtt = 0, facFreq = 185;
+    if (isGrotto && state.factoryPos) {
+      const sp = calcSpatial(state.factoryPos.x, state.factoryPos.z, lx, lz, rx, rz, 16.5, 1.45);
+      facDist = sp.dist;
+      facPan = sp.pan;
+      facAtt = sp.att;
+      facVol = (facPowered ? (0.028 + sp.att * 0.11) : (0.006 + sp.att * 0.032)) * duck;
+      facFreq = facPowered ? (250 + sp.att * 120) : (160 + sp.att * 55);
+    }
+    spatialSnapshot.factoryDist = facDist;
+    spatialSnapshot.factoryPan = facPan;
+    spatialSnapshot.factoryVol = facVol;
+    spatialSnapshot.factoryPowered = facPowered;
 
     // Push target levels & one-shot ambient schedulers when AudioContext is active
     setAmbChannelTarget('waterfall', wfVol, wfPan, wfFreq, 0.24);
@@ -1298,8 +1384,26 @@ window.WildApp = window.WildApp || {};
     setAmbChannelTarget('crickets_night', cricketsVol, -0.15, 2300, 0.35);
     setAmbChannelTarget('rain', rainVol, 0, rainFreq, 0.42);
     setAmbChannelTarget('wind', windVol, 0.05, windFreq, 0.40);
+    setAmbChannelTarget('grotto_hum', facVol, facPan, facFreq, 0.28);
+    setAmbChannelTarget('whirlpool', wpVol, wpPan, wpFreq, 0.25);
 
     if (!audioOn || !audioCtx || audioCtx.state !== 'running') return;
+
+    // Celestial Grotto echoing cavern drips & factory chimney steam puffs
+    if (isGrotto && !state.isTitle && !state.isFighting) {
+      grottoDripTimer -= dt;
+      if (grottoDripTimer <= 0) {
+        grottoDripTimer = 2.6 + Math.random() * 3.2;
+        playCavernDrip((Math.random() - 0.5) * 1.35, duck);
+      }
+      if (facAtt > 0.05 || facPowered) {
+        factorySteamTimer -= dt;
+        if (factorySteamTimer <= 0) {
+          factorySteamTimer = facPowered ? (2.0 + Math.random() * 2.2) : (4.5 + Math.random() * 3.6);
+          playFactorySteamHiss(facPan, Math.max(0.25, facAtt) * duck, facPowered);
+        }
+      }
+    }
 
     // Sharp close-range fire crackle sparks over the fireplace bed
     if (fireVol > 0.015 && !state.isTitle && !state.isFighting) {
