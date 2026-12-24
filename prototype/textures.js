@@ -504,109 +504,88 @@ window.WildApp = window.WildApp || {};
     });
 
     const campPathTex = makeTexRect(512, 256, (g, w, h) => {
-      // Warm sandstone earth mortar base across entire canvas (prevents dark alpha fringes under LINEAR)
-      g.fillStyle = '#a8693f'; g.fillRect(0, 0, w, h);
+      // Natural compacted canyon earth matching surrounding ground (zero painted stones)
+      g.fillStyle = '#9f613b'; g.fillRect(0, 0, w, h);
       const rnd = wcRng(1019);
-      for (let i = 0; i < 16; i++) {
-        wcWash(g, rnd() * w, 28 + rnd() * (h - 56), 44 + rnd() * 36, 22 + rnd() * 18, i % 2 === 0 ? '#975a34' : '#b9784c', 0.34, '#754123', w);
+      const dirtCols = ['#8e5330', '#ad6e44', '#965934', '#b87a4e'];
+      for (let i = 0; i < 28; i++) {
+        wcWash(g, rnd() * w, 16 + rnd() * (h - 32), 42 + rnd() * 44, 18 + rnd() * 18, dirtCols[i % dirtCols.length], 0.24, null, w);
       }
 
-      // Offscreen alpha mask so irregular outer stones & mortar edges blend organically over ground
+      // Subtle worn usage ruts / tracks (two faint longitudinal bands + soft center wear)
+      for (const ox of [-w, 0, w]) {
+        g.save();
+        // Soft compacted lighter center
+        const cg = g.createLinearGradient(0, 48, 0, 208);
+        cg.addColorStop(0, 'rgba(142, 83, 48, 0.0)');
+        cg.addColorStop(0.25, 'rgba(182, 122, 78, 0.16)');
+        cg.addColorStop(0.5, 'rgba(190, 130, 84, 0.20)');
+        cg.addColorStop(0.75, 'rgba(182, 122, 78, 0.16)');
+        cg.addColorStop(1, 'rgba(142, 83, 48, 0.0)');
+        g.fillStyle = cg;
+        g.fillRect(ox, 48, w, 160);
+
+        // Two subtle worn ruts along the trail
+        [92, 164].forEach((rutY, ri) => {
+          g.strokeStyle = 'rgba(112, 62, 34, 0.24)';
+          g.lineWidth = 10;
+          g.lineCap = 'round';
+          g.beginPath();
+          for (let x = 0; x <= w; x += 24) {
+            const u = (x / w) * Math.PI * 2;
+            const yy = rutY + Math.sin(u * 2 + ri * 1.4) * 3.5 + Math.cos(u * 5) * 1.5;
+            if (x === 0) g.moveTo(ox + x, yy);
+            else g.lineTo(ox + x, yy);
+          }
+          g.stroke();
+
+          g.strokeStyle = 'rgba(196, 138, 92, 0.18)';
+          g.lineWidth = 4;
+          g.beginPath();
+          for (let x = 0; x <= w; x += 24) {
+            const u = (x / w) * Math.PI * 2;
+            const yy = rutY - 5 + Math.sin(u * 2 + ri * 1.4) * 3.0;
+            if (x === 0) g.moveTo(ox + x, yy);
+            else g.lineTo(ox + x, yy);
+          }
+          g.stroke();
+        });
+        g.restore();
+      }
+
+      // Fine natural dust flecks (no stone outlines)
+      for (let i = 0; i < 90; i++) {
+        const fx = rnd() * w;
+        const fy = 26 + rnd() * (h - 52);
+        const fr = 1.2 + rnd() * 2.4;
+        g.fillStyle = i % 3 === 0 ? 'rgba(210, 152, 102, 0.22)' : 'rgba(104, 56, 30, 0.18)';
+        g.beginPath();
+        g.arc(fx, fy, fr, 0, Math.PI * 2);
+        g.fill();
+      }
+      wcPaperGrain(g, w, 1029, 0.045);
+
+      // Organic wavy alpha mask so path borders never look straight
       const maskC = document.createElement('canvas');
       maskC.width = w; maskC.height = h;
       const mg = maskC.getContext('2d');
       mg.fillStyle = '#000000'; mg.fillRect(0, 0, w, h);
       mg.fillStyle = '#ffffff';
       mg.beginPath();
-      for (let x = 0; x <= w; x += 16) {
+      for (let x = 0; x <= w; x += 12) {
         const u = (x / w) * Math.PI * 2;
-        const topY = 34 + Math.sin(u * 2) * 8 + Math.cos(u * 5) * 5;
+        const topY = 30 + Math.sin(u * 2) * 11 + Math.cos(u * 5 + 0.7) * 6;
         if (x === 0) mg.moveTo(x, topY);
         else mg.lineTo(x, topY);
       }
-      for (let x = w; x >= 0; x -= 16) {
+      for (let x = w; x >= 0; x -= 12) {
         const u = (x / w) * Math.PI * 2;
-        const botY = 222 + Math.cos(u * 2 + 1.1) * 8 + Math.sin(u * 4) * 5;
+        const botY = 226 + Math.cos(u * 2 + 1.3) * 11 + Math.sin(u * 4 + 0.4) * 6;
         mg.lineTo(x, botY);
       }
       mg.closePath();
       mg.fill();
 
-      const stoneCols = ['#cfa176', '#c49368', '#b8855c', '#ca9a6f', '#b27e56'];
-      const drawFlagstone = (cx, cy, rx, ry, seed, colIdx) => {
-        const sr = wcRng(seed);
-        const verts = [];
-        const nV = 7;
-        for (let vi = 0; vi < nV; vi++) {
-          const a = (vi / nV) * Math.PI * 2 + (sr() - 0.5) * 0.28;
-          const rScale = 0.80 + sr() * 0.34;
-          verts.push([Math.cos(a) * rx * rScale, Math.sin(a) * ry * rScale]);
-        }
-        const col = stoneCols[colIdx % stoneCols.length];
-        for (const ox of [-w, 0, w]) {
-          // Fill stone in main canvas
-          g.save();
-          g.translate(cx + ox, cy);
-          g.beginPath();
-          verts.forEach(([vx, vy], i) => (i === 0 ? g.moveTo(vx, vy) : g.lineTo(vx, vy)));
-          g.closePath();
-          g.fillStyle = col;
-          g.fill();
-          g.clip();
-          wcWash(g, -rx * 0.22, -ry * 0.24, rx * 0.72, ry * 0.65, '#e2ba91', 0.40, col);
-          wcWash(g, rx * 0.24, ry * 0.28, rx * 0.65, ry * 0.55, '#9d6b44', 0.30, '#724628');
-          g.restore();
-
-          // Sepia ink stone outline
-          g.save();
-          g.translate(cx + ox, cy);
-          g.beginPath();
-          verts.forEach(([vx, vy], i) => (i === 0 ? g.moveTo(vx, vy) : g.lineTo(vx, vy)));
-          g.closePath();
-          g.strokeStyle = 'rgba(78, 46, 30, 0.62)';
-          g.lineWidth = 2.2;
-          g.lineJoin = 'round';
-          g.stroke();
-          g.restore();
-
-          // Include stone polygon cleanly in opaque alpha mask
-          mg.save();
-          mg.translate(cx + ox, cy);
-          mg.beginPath();
-          verts.forEach(([vx, vy], i) => (i === 0 ? mg.moveTo(vx, vy) : mg.lineTo(vx, vy)));
-          mg.closePath();
-          mg.fillStyle = '#ffffff';
-          mg.fill();
-          mg.strokeStyle = '#ffffff';
-          mg.lineWidth = 3.0;
-          mg.stroke();
-          mg.restore();
-        }
-      };
-
-      // 4 staggered rows of hand-painted rustic Filgaia flagstones across road width
-      const rowCenters = [48, 98, 154, 206];
-      rowCenters.forEach((ryBase, rIdx) => {
-        const count = (rIdx === 0 || rIdx === 3) ? 6 : 5;
-        const stepX = w / count;
-        for (let ci = 0; ci < count; ci++) {
-          const sx = ((ci + (rIdx % 2) * 0.48) * stepX + (rnd() - 0.5) * 14 + w) % w;
-          const sy = ryBase + (rnd() - 0.5) * 10;
-          const rx = (stepX * 0.40) + rnd() * 6;
-          const ry = 18 + rnd() * 6;
-          drawFlagstone(sx, sy, rx, ry, 2100 + rIdx * 50 + ci, rIdx * 3 + ci);
-        }
-      });
-
-      // Small irregular stepping stones jutting along north & south path edges
-      for (let ei = 0; ei < 8; ei++) {
-        const sx = (ei / 8) * w + rnd() * 38;
-        const top = ei % 2 === 0;
-        drawFlagstone(sx % w, top ? 26 + rnd() * 8 : 224 - rnd() * 8, 18 + rnd() * 10, 11 + rnd() * 5, 2400 + ei, ei);
-      }
-      wcPaperGrain(g, w, 1029, 0.04);
-
-      // Apply organic alpha mask while keeping warm sandstone RGB on transparent pixels
       const mainImg = g.getImageData(0, 0, w, h);
       const maskImg = mg.getImageData(0, 0, w, h).data;
       const md = mainImg.data;

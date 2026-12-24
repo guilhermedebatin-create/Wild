@@ -578,6 +578,58 @@ window.WildApp = window.WildApp || {};
     return game.ambientFloaters[b];
   }
 
+  function getTrailPebbles() {
+    if (!game.trailPebbles && meshes && Array.isArray(meshes.trailPebbleSpecs)) {
+      game.trailPebbles = meshes.trailPebbleSpecs.map(s => ({
+        x: s.x, y: s.y, z: s.z, rx: s.rx, ry: s.ry, rz: s.rz, rot: s.rot, tint: s.tint,
+        tiltX: 0, tiltZ: 0, velX: 0, velZ: 0, hopY: 0, cd: 0
+      }));
+    }
+    return game.trailPebbles || [];
+  }
+
+  function updateTrailPebbles(dt) {
+    if (!isCanyon() || game.inHouse) return;
+    const pebbles = getTrailPebbles();
+    const px = game.player.x, pz = game.player.z;
+    const onFoot = !isSailingBoat() && game.player.y >= 1.15;
+    const pMoving = onFoot && (game.player.moving || (game.player.speed || 0) > 0.25);
+    for (let i = 0; i < pebbles.length; i++) {
+      const p = pebbles[i];
+      if (p.cd > 0) p.cd = Math.max(0, p.cd - dt);
+      if (pMoving && p.cd <= 0) {
+        const dx = p.x - px, dz = p.z - pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.56) {
+          const inv = dist > 0.02 ? 1 / dist : 1;
+          const nx = dist > 0.02 ? dx * inv : 1;
+          const nz = dist > 0.02 ? dz * inv : 0;
+          p.velX += (nz * 11.5 + (Math.random() - 0.5) * 4.0);
+          p.velZ += (-nx * 11.5 + (Math.random() - 0.5) * 4.0);
+          p.hopY = 0.026;
+          p.cd = 0.34;
+          if (game.particles && game.particles.length < 220) {
+            game.particles.push({
+              x: p.x, y: p.y + 0.05, z: p.z,
+              vx: nx * 0.45 + (Math.random() - 0.5) * 0.4,
+              vy: 0.45 + Math.random() * 0.35,
+              vz: nz * 0.45 + (Math.random() - 0.5) * 0.4,
+              life: 0.26, maxLife: 0.26, drop: false,
+              tint: [0.85, 0.68, 0.50]
+            });
+          }
+        }
+      }
+      // Spring-damper back to original flat resting pose (never leaves original position)
+      const kSpring = 64.0, damp = 9.5;
+      p.velX += (-kSpring * p.tiltX - damp * p.velX) * dt;
+      p.velZ += (-kSpring * p.tiltZ - damp * p.velZ) * dt;
+      p.tiltX = Math.max(-0.55, Math.min(0.55, p.tiltX + p.velX * dt));
+      p.tiltZ = Math.max(-0.55, Math.min(0.55, p.tiltZ + p.velZ * dt));
+      if (p.hopY > 0) p.hopY = Math.max(0, p.hopY - 0.16 * dt);
+    }
+  }
+
   function updateAmbientFloaters(dt, t) {
     if (isOctopusArena()) return;
     const sailing = isSailingBoat();
@@ -3051,7 +3103,10 @@ window.WildApp = window.WildApp || {};
       for (let k = 0; k < 6; k++) ems.push(emVal);
     }
 
-    const lx = game.lure.x, ly = game.lure.y, lz = game.lure.z;
+    const useMouth = game.state === 'FIGHTING' && game.fightMouthPos;
+    const lx = useMouth ? game.fightMouthPos.x : game.lure.x;
+    const ly = useMouth ? game.fightMouthPos.y : game.lure.y;
+    const lz = useMouth ? game.fightMouthPos.z : game.lure.z;
     const lineSegs = 6;
     const lineCur = (game.state === 'FISHING' || game.state === 'FAKE_BITE') ? sampleWaterCurrent(game.biome, lx, lz, tNow) : null;
     const cat = computeLineCatenary([tx, ty, tz], [lx, ly, lz], {
@@ -4518,6 +4573,7 @@ window.WildApp = window.WildApp || {};
     game.particles = game.particles.filter(p => p.life > 0 && (p.bubble ? p.y <= 0.08 : p.y > -0.1));
     stepWaterImpulses(dt);
     updateAmbientFloaters(dt, t);
+    updateTrailPebbles(dt);
     updateWaterStructures(dt, t);
     game.birds.forEach(b => b.angle += b.speed * dt);
     if (isCanyon() && game.campBirds) {
@@ -5508,9 +5564,10 @@ window.WildApp = window.WildApp || {};
           Audio.playReelTick(Math.max(0, 1 - game.fight.dist / 25), 'aligned');
           game.fight.wakeTimer -= fdt;
           if (game.fight.wakeTimer <= 0) {
-            game.fight.wakeTimer = 0.11;
-            game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.48, tint: [0.85, 0.98, 1.0] });
-            spawnSplashBurst(game.lure.x, 0.05, game.lure.z, 2, [0.9, 0.98, 1.0], 1.5, 'drop');
+            game.fight.wakeTimer = 0.072;
+            game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.56, tint: [0.88, 0.99, 1.0] });
+            spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 5, [0.92, 0.99, 1.0], 2.2, 'drop');
+            pushWaterImpulse(game.lure.x, game.lure.z, 0.62, 1.4);
           }
           const rTarget = getRoundTargetDist();
           if (prevDist > 0.45 && game.fight.round < (game.fight.totalRounds || 1) && game.fight.dist <= rTarget) {
@@ -6032,15 +6089,17 @@ window.WildApp = window.WildApp || {};
       } else if (game.state === 'FIGHTING') {
         const isLegFight = !!(game.fight.fish && game.fight.fish.sp.type === 'LENDÁRIO');
         const sep = Math.hypot(game.player.x - game.lure.x, game.player.z - game.lure.z);
-        const dtX = game.player.x * 0.53 + game.lure.x * 0.47;
-        const dtZ = game.player.z * 0.53 + game.lure.z * 0.47;
-        const zoomDrama = Math.max(0, (game.fight.tension - 55) / 45) * 0.26 + (game.fight.isJumping ? 0.18 : 0);
+        const wLure = sep > 8.0 ? 0.50 : 0.47;
+        const wHero = 1.0 - wLure;
+        const dtX = game.player.x * wHero + game.lure.x * wLure;
+        const dtZ = game.player.z * wHero + game.lure.z * wLure;
+        const zoomDrama = Math.max(0, (game.fight.tension - 55) / 45) * 0.22 + (game.fight.isJumping ? 0.14 : 0);
         const baseDist = isLegFight
-          ? Math.max(3.4, Math.min(6.4, 2.95 + sep * 0.58))
-          : Math.max(3.6, Math.min(6.6, 3.05 + sep * 0.60));
-        const desiredDist = Math.max(3.2, baseDist - zoomDrama);
+          ? Math.max(3.8, Math.min(19.0, 2.75 + sep * 0.88))
+          : Math.max(3.8, Math.min(18.5, 2.85 + sep * 0.86));
+        const desiredDist = Math.max(3.6, baseDist - zoomDrama * Math.max(0.25, 1.0 - Math.max(0, sep - 8) * 0.06));
         const targetY = game.player.y + (isLegFight ? 0.24 : 0.30);
-        const targetPitch = isLegFight ? 0.42 : 0.46;
+        const targetPitch = (isLegFight ? 0.42 : 0.45) + Math.min(0.11, Math.max(0, sep - 8) * 0.007);
         const camK = isLegFight ? Math.min(1, k * 1.25) : Math.min(1, k * 1.15);
         camTarget[0] += (dtX - camTarget[0]) * camK;
         camTarget[1] += (targetY - camTarget[1]) * camK;
@@ -6104,7 +6163,9 @@ window.WildApp = window.WildApp || {};
 
     let desiredFov = 50.0;
     if (game.state === 'FIGHTING') {
-      desiredFov = (game.fight.isJumping || game.fight.tension > 70) ? 40.5 : 43.0;
+      const sepFov = Math.hypot(game.player.x - game.lure.x, game.player.z - game.lure.z);
+      const baseFov = 43.0 + Math.min(11.0, Math.max(0, sepFov - 7.5) * 0.65);
+      desiredFov = (game.fight.isJumping || game.fight.tension > 70) ? Math.max(40.5, baseFov - 2.0) : baseFov;
     } else if (game.state === 'SHOWCASE') {
       const sTier = game.showcase.poseTier || 'SMALL';
       desiredFov = sTier === 'GIANT' ? 44.5 : (sTier === 'MEDIUM' ? 43.0 : 42.0);
@@ -6906,6 +6967,17 @@ window.WildApp = window.WildApp || {};
       gl.disable(gl.POLYGON_OFFSET_FILL);
       if (meshes.campMounds) drawMesh(meshes.campMounds, tex.sand, id, 1, 0, 0, [0, 0], [1.08, 0.96, 0.88]);
       if (meshes.campTrailStones) drawMesh(meshes.campTrailStones, tex.stone, id, 1, 0, 0, [0, 0], [1.04, 0.92, 0.82]);
+      if (meshes.smallPebble) {
+        const pebbles = getTrailPebbles();
+        for (let pi = 0; pi < pebbles.length; pi++) {
+          const p = pebbles[pi];
+          const pMat = M.mul(
+            M.tr(p.x, p.y + (p.hopY || 0), p.z),
+            M.mul(M.ry(p.rot), M.mul(M.rx(p.tiltX || 0), M.mul(M.rz(p.tiltZ || 0), M.sc(p.rx, p.ry, p.rz))))
+          );
+          drawMesh(meshes.smallPebble, tex.stone, pMat, 1, 0, 0, [0, 0], p.tint);
+        }
+      }
       drawMesh(meshes.campPathTrim, tex.wood, id);
       if (game.houseLv >= 1 && meshes.houseWalls) {
         const isHouseLv2 = game.houseLv >= 2;
@@ -7295,20 +7367,33 @@ window.WildApp = window.WildApp || {};
         qRoll = -(0.12 + tNorm * 0.08);
         game.player.fightPose = 'PULL';
       } else {
-        if (tNorm > 0.45) {
-          const p0 = (Math.floor(t * 8) % 2 === 0);
-          heroTex = p0 ? tex.heroPull0 : tex.heroPull1;
-          poseKey = p0 ? 'PULL0' : 'PULL1';
-        } else if (game.reeling) {
-          heroTex = reelTexArr[reelFrameIdx];
-          poseKey = reelKeyArr[reelFrameIdx];
+        const isActiveReel = game.reeling && game.fight.fishDir === 0;
+        const reelCad = isActiveReel ? Math.max(0, Math.sin(t * 11.5)) : 0;
+        if (isActiveReel) {
+          const pIdx = Math.floor(t * 9.5) % 2;
+          heroTex = pIdx === 0 ? tex.heroPull0 : tex.heroPull1;
+          poseKey = pIdx === 0 ? 'PULL0' : 'PULL1';
+          handOffset = -0.34 - reelCad * 0.08;
+          handHeight = 0.94 + reelCad * 0.16;
+          qRoll = -(0.16 + reelCad * 0.14 + tNorm * 0.08) + bLean * 0.12;
+          qScaleY = 0.92 - reelCad * 0.05;
+          qScaleX = 1.07 + reelCad * 0.05;
         } else {
-          heroTex = tex.heroPull0;
-          poseKey = 'PULL0';
+          if (tNorm > 0.45) {
+            const p0 = (Math.floor(t * 8) % 2 === 0);
+            heroTex = p0 ? tex.heroPull0 : tex.heroPull1;
+            poseKey = p0 ? 'PULL0' : 'PULL1';
+          } else if (game.reeling) {
+            heroTex = reelTexArr[reelFrameIdx];
+            poseKey = reelKeyArr[reelFrameIdx];
+          } else {
+            heroTex = tex.heroPull0;
+            poseKey = 'PULL0';
+          }
+          handOffset = -0.28; handHeight = 0.90;
+          qRoll = -(0.06 + tNorm * 0.12) + bLean * 0.12;
+          qScaleY = 0.95 - tNorm * 0.04; qScaleX = 1.05 + tNorm * 0.04;
         }
-        handOffset = -0.28; handHeight = 0.90;
-        qRoll = -(0.06 + tNorm * 0.12) + bLean * 0.12;
-        qScaleY = 0.95 - tNorm * 0.04; qScaleX = 1.05 + tNorm * 0.04;
         game.player.fightPose = 'PULL';
       }
       // Intense anime tremor starting at 50% tension
@@ -7604,6 +7689,15 @@ window.WildApp = window.WildApp || {};
       }
     }
 
+    if (game.state !== 'FIGHTING') game.fightMouthPos = null;
+    const setFightMouthFromMat = (mat) => {
+      game.fightMouthPos = {
+        x: mat[0] * 0.42 + mat[4] * (-0.01) + mat[12],
+        y: mat[1] * 0.42 + mat[5] * (-0.01) + mat[13],
+        z: mat[2] * 0.42 + mat[6] * (-0.01) + mat[14]
+      };
+    };
+
     game.fishes.forEach(f => {
       if (isOctopusArena()) return;
       const fa = getFishAsset(f.sp);
@@ -7613,6 +7707,7 @@ window.WildApp = window.WildApp || {};
         const fYaw = Math.atan2(ex - f.x, ez - f.z) + (f.dir >= 0 ? 0.25 : Math.PI - 0.25);
         const pitch = Math.cos((f.jumpT || 0) * Math.PI) * 0.55;
         const jMat3 = M.mul(M.tr(f.x, f.y, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(pitch), M.sc(sx, sy, sx))));
+        if (isFightingFish) setFightMouthFromMat(jMat3);
         if (!drawFish3D(f.sp, jMat3, { t, flexAmp: 0.09, flexPhase: t * 18, jawOpen: 0.35, thrashK: 0.85 })) {
           const cTex = fa ? (Math.floor(t * 10) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
           const jMat = M.mul(M.tr(f.x, f.y, f.z), M.mul(M.ry(Math.atan2(ex - f.x, ez - f.z)), M.mul(M.rz(pitch), M.sc(sx * (f.dir >= 0 ? 1 : -1), sy, 1))));
@@ -7625,6 +7720,7 @@ window.WildApp = window.WildApp || {};
           const fYaw = Math.atan2(ex - f.x, ez - f.z) + (f.dir >= 0 ? 0.35 : Math.PI - 0.35);
           const divePitch = -0.45 + Math.sin(t * 14) * 0.12;
           const dMat3 = M.mul(M.tr(f.x, diveY, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(divePitch), M.sc(sx * 0.92, sy * 0.92, sx * 0.92))));
+          setFightMouthFromMat(dMat3);
           if (!drawFish3D(f.sp, dMat3, { alpha: 0.90, tint: [0.60, 0.86, 1.0], t, flexAmp: 0.10, flexPhase: t * 16, thrashK: 0.9 })) {
             const cTex = fa ? (Math.floor(t * 12) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
             const dMat = M.mul(M.tr(f.x, diveY, f.z), M.mul(M.ry(Math.atan2(ex - f.x, ez - f.z)), M.mul(M.rz(divePitch), M.sc(sx * (f.dir >= 0 ? 1 : -1) * 0.82, sy * 0.82, 1))));
@@ -7633,16 +7729,23 @@ window.WildApp = window.WildApp || {};
         } else {
           const jx = game.fight.runicShock ? Math.sin(t * 48) * 0.05 : 0;
           const jz = game.fight.runicShock ? Math.cos(t * 53) * 0.05 : 0;
-          const fYaw = Math.atan2(ex - (f.x + jx), ez - (f.z + jz)) + (f.dir >= 0 ? 0.42 : Math.PI - 0.42);
-          const thrashFreq = pullDir !== 0 ? 22 : (game.reeling ? 18 : 13);
-          const bankAngle = pullDir !== 0 ? (-pullDir * 0.24) : (game.reeling ? 0.18 : 0);
-          const thrashRoll = bankAngle + Math.sin(t * thrashFreq) * (pullDir !== 0 ? 0.22 : 0.14);
-          const fy = Math.max(-0.22, game.lure.y - 0.04);
+          const isReelingIn = pullDir === 0 && game.reeling;
+          const fYaw = isReelingIn
+            ? Math.atan2(-(hPos[2] - (f.z + jz)), hPos[0] - (f.x + jx)) + Math.sin(t * 15) * 0.14
+            : Math.atan2(ex - (f.x + jx), ez - (f.z + jz)) + (f.dir >= 0 ? 0.42 : Math.PI - 0.42);
+          const thrashFreq = pullDir !== 0 ? 22 : (isReelingIn ? 20 : 13);
+          const bankAngle = pullDir !== 0 ? (-pullDir * 0.24) : (isReelingIn ? 0.22 : 0);
+          const thrashRoll = bankAngle + Math.sin(t * thrashFreq) * (pullDir !== 0 ? 0.22 : (isReelingIn ? 0.18 : 0.14));
+          const surfPitch = isReelingIn ? (0.22 + Math.sin(t * 14) * 0.06) : 0;
+          const fy = isReelingIn
+            ? -0.02 + Math.abs(Math.sin(t * 14)) * 0.06
+            : Math.max(-0.22, game.lure.y - 0.04);
           const fightTint = game.fight.runicShock
             ? [0.65, 1.35, 1.50]
             : (game.fight.armorBrace ? [1.35, 1.15, 0.55] : [1, 1, 1]);
-          const jMat3 = M.mul(M.tr(f.x + jx, fy, f.z + jz), M.mul(M.ry(fYaw), M.mul(M.rx(thrashRoll), M.sc(sx * 0.96, sy * 0.96, sx * 0.96))));
-          if (!drawFish3D(f.sp, jMat3, { tint: fightTint, t, flexAmp: 0.12, flexPhase: t * thrashFreq, thrashK: 1.0 })) {
+          const jMat3 = M.mul(M.tr(f.x + jx, fy, f.z + jz), M.mul(M.ry(fYaw), M.mul(M.rz(surfPitch), M.mul(M.rx(thrashRoll), M.sc(sx * 0.96, sy * 0.96, sx * 0.96)))));
+          setFightMouthFromMat(jMat3);
+          if (!drawFish3D(f.sp, jMat3, { tint: fightTint, t, flexAmp: isReelingIn ? 0.14 : 0.12, flexPhase: t * thrashFreq, thrashK: 1.0 })) {
             const cTex = fa ? (Math.floor(t * (pullDir !== 0 ? 14 : 10)) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
             const jMat = M.mul(M.tr(f.x + jx, fy, f.z + jz), M.mul(M.ry(Math.atan2(ex - (f.x + jx), ez - (f.z + jz))), M.mul(M.rz(thrashRoll), M.sc(sx * (f.dir >= 0 ? 1 : -1) * 0.88, sy * 0.88, 1))));
             drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? fightTint : f.sp.tint);
@@ -7889,11 +7992,15 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    if (game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE' && !(game.state === 'FIGHTING' && game.fight.isJumping)) {
+    if (game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE') {
       const lrId = game.equippedLure.id || 'popper';
       const lureAsset = tex.lures && tex.lures[lrId];
       const lureSprite = lureAsset ? lureAsset.sprite : tex.bobberStripe;
-      const lYaw = Math.atan2(ex - game.lure.x, ez - game.lure.z);
+      const fm = (game.state === 'FIGHTING' && game.fightMouthPos) ? game.fightMouthPos : null;
+      const lxDraw = fm ? fm.x : game.lure.x;
+      const lyDraw = fm ? fm.y : Math.max(0.05, game.lure.y);
+      const lzDraw = fm ? fm.z : game.lure.z;
+      const lYaw = Math.atan2(ex - lxDraw, ez - lzDraw);
       const lRoll = Math.sin(t * 4.2) * 0.08 + (game.state === 'CASTING' ? Math.sin(t * 16) * 0.22 : 0) + (game.lure.bobberWobble || 0) * Math.sin(t * 26) * 0.42;
       const perfBoost = game.perfectCast ? [1.15, 1.15, 1.15] : [1, 1, 1];
       if (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE') {
@@ -7911,7 +8018,7 @@ window.WildApp = window.WildApp || {};
         const lureDepthTint = topwater ? perfBoost : [0.82 * perfBoost[0], 0.92 * perfBoost[1], 1.0 * perfBoost[2]];
         drawMesh(meshes.lureQuad, lureSprite, M.mul(M.tr(game.lure.x, lureDrawY, game.lure.z), M.mul(M.ry(lYaw), M.mul(M.rz(-lRoll * 0.8), M.sc(lureSc, lureSc, 1)))), 1, 1, 0, [0, 0], lureDepthTint);
       } else {
-        drawMesh(meshes.lureQuad, lureSprite, M.mul(M.tr(game.lure.x, Math.max(0.05, game.lure.y), game.lure.z), M.mul(M.ry(lYaw), M.mul(M.rz(lRoll), M.sc(0.96, 0.96, 1)))), 1, 1, 0, [0, 0], perfBoost);
+        drawMesh(meshes.lureQuad, lureSprite, M.mul(M.tr(lxDraw, lyDraw, lzDraw), M.mul(M.ry(lYaw), M.mul(M.rz(lRoll), M.sc(0.84, 0.84, 1)))), 1, 1, 0, [0, 0], perfBoost);
       }
     }
     if (game.state === 'BITE' || (game.state === 'FISHING' && game.strikeAlertTimer > 0)) {

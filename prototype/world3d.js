@@ -800,16 +800,50 @@ window.WildApp = window.WildApp || {};
     const desertGrass = createMesh(dGrassD.pos, dGrassD.norm, dGrassD.uv, dGrassD.em, dGrassD.wind);
     const campFlowers = createMesh(campFlowersD.pos, campFlowersD.norm, campFlowersD.uv, campFlowersD.em, campFlowersD.wind);
 
-    // 2.2 Camp Paths (hand-painted sandstone flagstones with organic alpha borders blending into dry earth)
+    // 2.2 Camp Paths (organic varying-width worn dirt trails with wavy borders)
     const campPathD = { pos:[], norm:[], uv:[], em:[] };
-    // Main road: Gate -> Pier (x in [4.12, 21.80], z in [-0.85, 1.35])
-    pushPlane(campPathD, 12.96, 1.365, 0.25, 17.68, 2.30, 4.4, 14, 2, 1.0, false);
-    // Branch to Ark / Shipyard (x in [8.2, 10.5], z in [-4.8, -0.50])
-    pushPlane(campPathD, 9.35, 1.358, -2.65, 2.30, 4.30, 1.0, 2, 4, 1.15, true);
-    // Branch to Trophy Mural / Windmill (x in [6.2, 8.5], z in [1.00, 5.5])
-    pushPlane(campPathD, 7.35, 1.358, 3.25, 2.30, 4.50, 1.0, 2, 4, 1.20, true);
-    // Branch to Player House Lot (x in [14.5, 16.0], z in [1.00, 3.3])
-    pushPlane(campPathD, 15.25, 1.358, 2.15, 1.70, 2.30, 1.0, 2, 2, 0.65, true);
+    const pushOrganicTrail = (x0, z0, x1, z1, baseW, y, segs, seed, uvPerMeter) => {
+      const dx = x1 - x0, dz = z1 - z0;
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      const ptsL = [], ptsR = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const cx = x0 + dx * t;
+        const cz = z0 + dz * t;
+        const wMod = 1.0 + 0.19 * Math.sin(t * Math.PI * 3.0 + seed) + 0.09 * Math.cos(t * Math.PI * 7.0 + seed * 1.7);
+        const shift = 0.22 * Math.sin(t * Math.PI * 2.5 + seed * 0.8);
+        const halfW = baseW * 0.5 * wMod;
+        const edgeL = 0.08 * Math.sin(t * Math.PI * 6.0 + seed * 2.1);
+        const edgeR = 0.08 * Math.cos(t * Math.PI * 5.0 + seed * 1.3);
+        ptsL.push([cx + nx * (shift - halfW + edgeL), cz + nz * (shift - halfW + edgeL)]);
+        ptsR.push([cx + nx * (shift + halfW + edgeR), cz + nz * (shift + halfW + edgeR)]);
+      }
+      for (let i = 0; i < segs; i++) {
+        const u0 = (i / segs) * len * uvPerMeter;
+        const u1 = ((i + 1) / segs) * len * uvPerMeter;
+        const [ax, az] = ptsL[i], [bx, bz] = ptsL[i + 1];
+        const [cx, cz] = ptsR[i + 1], [dxp, dzp] = ptsR[i];
+        const vs = [
+          [ax, y, az, u0, 0], [bx, y, bz, u1, 0], [cx, y, cz, u1, 1],
+          [ax, y, az, u0, 0], [cx, y, cz, u1, 1], [dxp, y, dzp, u0, 1]
+        ];
+        for (const [vx, vy, vz, vu, vv] of vs) {
+          campPathD.pos.push(vx, vy, vz);
+          campPathD.norm.push(0, 1, 0);
+          campPathD.uv.push(vu, vv);
+          campPathD.em.push(0);
+        }
+      }
+    };
+    // Main road: Gate -> Pier (varying width & organic borders)
+    pushOrganicTrail(4.12, 0.25, 21.80, 0.25, 2.35, 1.365, 18, 0.7, 0.26);
+    // Branch to Ark / Shipyard
+    pushOrganicTrail(9.35, -0.50, 9.35, -4.85, 2.15, 1.358, 7, 2.1, 0.28);
+    // Branch to Trophy Mural / Windmill
+    pushOrganicTrail(7.35, 1.00, 7.35, 5.55, 2.15, 1.358, 7, 3.4, 0.28);
+    // Branch to Player House Lot
+    pushOrganicTrail(15.25, 1.00, 15.25, 3.35, 1.75, 1.358, 5, 4.8, 0.28);
     const campPath = createMesh(campPathD.pos, campPathD.norm, campPathD.uv, campPathD.em);
 
     // Rustic wooden junction signposts only (no wooden curbing so trail looks like natural worn dirt)
@@ -822,28 +856,42 @@ window.WildApp = window.WildApp || {};
     pushRotatedBox(campPathTrimD, 14.34, 2.04, 1.62, 0.42, 0.14, 0.06, 0, 0.35, 0, 0.8);
     const campPathTrim = createMesh(campPathTrimD.pos, campPathTrimD.norm, campPathTrimD.uv, campPathTrimD.em);
 
-    // 2.2b Trail-border pebbles/slabs, zone soil patches (campfire ash, workshop, pier approach) & low perimeter sandstone mounds
+    // 2.2b Static tree/fence base stones + reusable 3D reactive trail pebble mesh
     const trailStonesD = { pos:[], norm:[], uv:[], em:[] };
     const addFlatStone = (x, y, z, rx, rz, h = 0.09, rot = 0) => {
       pushPrism(trailStonesD, x, y - 0.02, z, rx, rz, rx * 0.74, rz * 0.74, h, 6, rot, 0.75);
     };
     [
-      [4.85, -0.98, 0.24, 0.16, 0.08, 0.3], [5.45, 1.46, 0.28, 0.18, 0.09, -0.4],
-      [7.15, -0.96, 0.22, 0.15, 0.07, 0.8], [7.80, 1.45, 0.26, 0.17, 0.08, 0.2],
-      [10.72, -1.04, 0.26, 0.18, 0.09, -0.2], [11.65, 1.44, 0.22, 0.16, 0.08, 0.6],
-      [12.75, -0.96, 0.24, 0.16, 0.08, 0.1], [13.55, 1.48, 0.25, 0.17, 0.09, -0.5],
-      [15.90, -0.98, 0.28, 0.18, 0.09, 0.4], [16.85, 1.45, 0.24, 0.16, 0.08, -0.3],
-      [18.60, -0.98, 0.26, 0.18, 0.09, 0.7], [18.90, 1.48, 0.28, 0.18, 0.09, 0.1],
-      // Branch edges (Ark, Windmill, House)
-      [8.02, -2.15, 0.20, 0.16, 0.08, 0.5], [10.68, -2.35, 0.22, 0.17, 0.08, -0.4],
-      [8.04, -3.75, 0.22, 0.16, 0.08, 0.2], [6.04, 2.55, 0.22, 0.18, 0.09, -0.3],
-      [8.66, 2.75, 0.24, 0.16, 0.08, 0.6], [6.06, 4.45, 0.24, 0.17, 0.08, 0.1],
-      [14.32, 2.25, 0.18, 0.14, 0.07, 0.4], [16.16, 2.45, 0.20, 0.15, 0.08, -0.2],
-      // Tree & fence base stones
       [5.42, -6.05, 0.34, 0.26, 0.12, 0.5], [5.48, 7.42, 0.32, 0.24, 0.11, -0.6],
       [16.52, -7.55, 0.38, 0.28, 0.13, 0.3], [12.15, 8.92, 0.34, 0.25, 0.12, 0.8]
     ].forEach(([sx, sz, rx, rz, h, rot]) => addFlatStone(sx, 1.31, sz, rx, rz, h, rot));
     const campTrailStones = createMesh(trailStonesD.pos, trailStonesD.norm, trailStonesD.uv, trailStonesD.em);
+
+    const smallPebbleD = { pos:[], norm:[], uv:[], em:[] };
+    pushPrism(smallPebbleD, 0, 0, 0, 1.0, 0.82, 0.68, 0.56, 0.72, 6, 0.2, 0.85);
+    const smallPebble = createMesh(smallPebbleD.pos, smallPebbleD.norm, smallPebbleD.uv, smallPebbleD.em);
+
+    const trailPebbleSpecs = [
+      // Main road borders & sparse path pebbles
+      [4.75, -0.86, 0.15, 0.12, 0.09, 0.3], [5.25, 1.24, 0.18, 0.13, 0.10, -0.4],
+      [6.10, -0.42, 0.11, 0.09, 0.07, 1.1], [6.85, 0.96, 0.13, 0.10, 0.08, 0.5],
+      [7.30, -0.92, 0.16, 0.12, 0.09, 0.8], [7.95, 1.38, 0.19, 0.14, 0.10, 0.2],
+      [9.40, 0.78, 0.12, 0.10, 0.07, -0.7], [10.65, -0.96, 0.17, 0.13, 0.09, -0.2],
+      [11.45, 1.28, 0.15, 0.12, 0.08, 0.6], [12.30, -0.35, 0.11, 0.09, 0.07, 1.4],
+      [12.85, -0.92, 0.16, 0.12, 0.09, 0.1], [13.65, 1.36, 0.17, 0.13, 0.10, -0.5],
+      [14.90, 0.55, 0.12, 0.09, 0.07, 0.9], [15.95, -0.94, 0.18, 0.13, 0.09, 0.4],
+      [16.85, 1.32, 0.16, 0.12, 0.09, -0.3], [17.75, -0.55, 0.11, 0.09, 0.07, 0.6],
+      [18.55, -0.90, 0.17, 0.13, 0.09, 0.7], [19.05, 1.36, 0.18, 0.14, 0.10, 0.1],
+      // Branch pebbles (Ark, Windmill, House)
+      [8.32, -1.95, 0.15, 0.12, 0.08, 0.5], [10.35, -2.45, 0.16, 0.12, 0.09, -0.4],
+      [8.55, -3.65, 0.15, 0.11, 0.08, 0.2], [9.85, -4.15, 0.13, 0.10, 0.08, 1.2],
+      [6.35, 2.35, 0.15, 0.12, 0.09, -0.3], [8.35, 2.85, 0.16, 0.12, 0.08, 0.6],
+      [6.45, 4.35, 0.15, 0.12, 0.08, 0.1], [7.95, 4.85, 0.12, 0.10, 0.07, -0.8],
+      [14.48, 2.15, 0.13, 0.10, 0.08, 0.4], [16.02, 2.55, 0.14, 0.11, 0.08, -0.2]
+    ].map(([x, z, rx, rz, h, rot], idx) => ({
+      x, y: 1.33, z, rx, ry: h, rz, rot,
+      tint: idx % 3 === 0 ? [1.02, 0.88, 0.76] : (idx % 3 === 1 ? [0.92, 0.78, 0.66] : [1.08, 0.94, 0.82])
+    }));
 
     const soilPatchesD = { pos:[], norm:[], uv:[], em:[] };
     const addSoilDisc = (cx, y, cz, rx, rz, sides = 8, uvS = 2.0) => {
@@ -2819,6 +2867,8 @@ window.WildApp = window.WildApp || {};
       tentFlag: pushQuad(0.68, 0.36, 1.0),
       dynLine: createMesh(new Array(180).fill(0), new Array(180).fill(1), new Array(120).fill(0), new Array(60).fill(0)),
       campTrailStones,
+      smallPebble,
+      trailPebbleSpecs,
       campSoilPatches,
       campMounds,
       campPropsWood,
