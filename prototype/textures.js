@@ -27,8 +27,8 @@ window.WildApp = window.WildApp || {};
       const filt = smooth ? gl.LINEAR : gl.NEAREST;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, (repeat === true || repeat === 'u') ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat === true ? gl.REPEAT : gl.CLAMP_TO_EDGE);
       if (smooth) paintedTexList.push(t);
       return withUrl ? { tex: t, url: c.toDataURL() } : t;
     }
@@ -274,24 +274,69 @@ window.WildApp = window.WildApp || {};
     });
 
     const ground = makePaintedTex(256, (g, s) => {
-      g.fillStyle = '#cc7642'; g.fillRect(0, 0, s, s);
+      // Sun-washed Filgaia ochre canyon earth with subtle asymmetric Voronoi dry-soil fissures
+      g.fillStyle = '#cc814c'; g.fillRect(0, 0, s, s);
       const rnd = wcRng(409);
-      const blotches = ['#b05931', '#df8d56', '#9d4c2c', '#e6a068', '#8c5a32'];
-      for (let i = 0; i < 36; i++) {
-        wcWash(g, rnd() * s, rnd() * s, 26 + rnd() * 34, 16 + rnd() * 20, blotches[i % blotches.length], 0.24, '#7c3d24', s, (rnd() - 0.5) * 0.4);
+      const washes = ['#d88e58', '#bd7340', '#cf854e', '#df9b66', '#b66b3a'];
+      for (let i = 0; i < 14; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 58 + rnd() * 48, 34 + rnd() * 30, washes[i % washes.length], 0.20, '#a66034', s, (rnd() - 0.5) * 0.6);
       }
-      for (let i = 0; i < 22; i++) {
-        const y = rnd() * s;
-        const x = rnd() * s;
-        const len = 34 + rnd() * 44;
-        wcStroke(g, x, y, x + len * 0.5, y + (rnd() - 0.5) * 8, x + len, y + 2, 2.6, i % 2 === 0 ? '#eab07c' : '#8d4325', 0.22, s);
+      for (let i = 0; i < 10; i++) {
+        const x = rnd() * s, y = rnd() * s, len = 48 + rnd() * 54;
+        wcStroke(g, x, y, x + len * 0.5, y + (rnd() - 0.5) * 7, x + len, y + 1, 2.4, i % 2 === 0 ? '#e3a572' : '#a35d33', 0.16, s);
       }
-      for (let i = 0; i < 42; i++) {
-        const px = rnd() * s, py = rnd() * s;
-        const col = i % 4 === 0 ? '#68743e' : (i % 3 === 0 ? '#e3a56e' : '#7a3c24');
-        wcWash(g, px, py, 3 + rnd() * 4, 2 + rnd() * 3, col, 0.42, '#4a261c', s);
+
+      // Seamless jittered grid Voronoi dry-earth cracks (asymmetric cell sizes, ~30% sepia opacity)
+      const cols = 5, rows = 5;
+      const pts = [];
+      for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+          const jx = (gx + 0.18 + rnd() * 0.64) * (s / cols);
+          const jy = (gy + 0.18 + rnd() * 0.64) * (s / rows);
+          pts.push([jx, jy, 0.78 + rnd() * 0.44]);
+        }
       }
-      wcPaperGrain(g, s, 421, 0.065);
+      const img = g.getImageData(0, 0, s, s);
+      const px = img.data;
+      const twoPi = Math.PI * 2;
+      for (let y = 0; y < s; y++) {
+        for (let x = 0; x < s; x++) {
+          let d1 = 1e9, d2 = 1e9;
+          for (let k = 0; k < pts.length; k++) {
+            let dx = Math.abs(x - pts[k][0]);
+            let dy = Math.abs(y - pts[k][1]);
+            if (dx > s * 0.5) dx = s - dx;
+            if (dy > s * 0.5) dy = s - dy;
+            const d = Math.hypot(dx, dy) * pts[k][2];
+            if (d < d1) { d2 = d1; d1 = d; }
+            else if (d < d2) { d2 = d; }
+          }
+          const wob = Math.sin((x / s) * twoPi * 3 + (y / s) * twoPi * 2) * 0.95 + Math.cos((x / s) * twoPi * 5 - (y / s) * twoPi * 4) * 0.65;
+          const gap = (d2 - d1) + wob;
+          const idx = (y * s + x) * 4;
+          if (gap < 1.85) {
+            // Subtle warm sepia dry-soil fissure (~30% max opacity)
+            const t = Math.max(0, 1.0 - gap / 1.85) * 0.30;
+            px[idx]     = Math.round(px[idx]     * (1 - t) + 78 * t);
+            px[idx + 1] = Math.round(px[idx + 1] * (1 - t) + 42 * t);
+            px[idx + 2] = Math.round(px[idx + 2] * (1 - t) + 28 * t);
+          } else if (gap < 3.6) {
+            // Soft sunlit baked crust rim beside cracks
+            const h = (1.0 - (gap - 1.85) / 1.75) * 0.11;
+            px[idx]     = Math.min(255, Math.round(px[idx]     * (1 + h)));
+            px[idx + 1] = Math.min(255, Math.round(px[idx + 1] * (1 + h * 0.9)));
+            px[idx + 2] = Math.min(255, Math.round(px[idx + 2] * (1 + h * 0.7)));
+          }
+        }
+      }
+      g.putImageData(img, 0, 0);
+
+      // Few sparse dry desert scrub flecks & sunlit grains
+      for (let i = 0; i < 8; i++) {
+        const fx = rnd() * s, fy = rnd() * s;
+        wcStroke(g, fx, fy, fx + 3, fy - 4, fx + 6, fy - 2, 1.3, '#6d7841', 0.34, s);
+      }
+      wcPaperGrain(g, s, 421, 0.045);
     });
 
     const runes = makePaintedTex(128, (g, s) => {
@@ -314,36 +359,71 @@ window.WildApp = window.WildApp || {};
     });
 
     const wood = makePaintedTex(256, (g, s) => {
-      g.fillStyle = '#7b4d2c'; g.fillRect(0, 0, s, s);
+      // Sun-bleached honey-ochre & light frontier chestnut planks
+      g.fillStyle = '#c48f5a'; g.fillRect(0, 0, s, s);
       const rnd = wcRng(523);
-      const plankColors = ['#8c5934', '#794b2b', '#98633b', '#6f4326'];
-      const plankH = 32;
-      for (let idx = 0, y = 0; y < s; y += plankH, idx++) {
-        const base = plankColors[idx % plankColors.length];
-        g.fillStyle = base; g.fillRect(0, y, s, plankH);
-        for (let k = 0; k < 5; k++) {
+      const plankColors = ['#cc9862', '#be8854', '#d5a36d', '#b8824e'];
+      const plankH = 42.666; // 6 crisp wider planks per tile
+      for (let idx = 0; idx < 6; idx++) {
+        const y = Math.round(idx * plankH);
+        const h = Math.round((idx + 1) * plankH) - y;
+        g.fillStyle = plankColors[idx % plankColors.length];
+        g.fillRect(0, y, s, h);
+        for (let k = 0; k < 4; k++) {
           const wx = rnd() * s;
-          const wy = y + 6 + rnd() * (plankH - 12);
-          wcWash(g, wx, wy, 36 + rnd() * 36, 5 + rnd() * 5, k % 2 === 0 ? '#a87044' : '#5b341b', 0.25, '#462614', s);
+          const wy = y + 8 + rnd() * (h - 16);
+          wcWash(g, wx, wy, 42 + rnd() * 34, 6 + rnd() * 5, k % 2 === 0 ? '#dfb17a' : '#a87444', 0.24, '#8d5d33', s);
         }
-        for (let k = 0; k < 6; k++) {
+        for (let k = 0; k < 5; k++) {
           const gx = rnd() * s;
-          const gy = y + 5 + rnd() * (plankH - 10);
-          wcStroke(g, gx, gy, gx + 28, gy + (rnd() - 0.5) * 5, gx + 58, gy, 1.4, '#4e2b16', 0.24, s);
+          const gy = y + 7 + rnd() * (h - 14);
+          wcStroke(g, gx, gy, gx + 32, gy + (rnd() - 0.5) * 4, gx + 68, gy, 1.3, '#8f5e35', 0.22, s);
         }
-        wcStroke(g, 0, y + 3, s * 0.5, y + 3.5, s, y + 3, 2.0, '#c68d5a', 0.24, s);
-        wcInkLine(g, 0, y, s, y, '#381e14', 2.2, 0.72, 600 + idx, s);
+        wcStroke(g, 0, y + 3, s * 0.5, y + 3.5, s, y + 3, 2.0, '#ecc48e', 0.28, s);
+        wcInkLine(g, 0, y, s, y, '#694124', 1.6, 0.45, 600 + idx, s);
         const knotX = (idx * 57 + 44) % s;
-        wcWash(g, knotX, y + plankH * 0.52, 9, 5, '#4a2713', 0.45, '#2f180b', s);
-        const seamX = (idx * 79 + 34) % s;
-        wcInkLine(g, seamX, y + 1, seamX, y + plankH - 1, '#381e14', 1.9, 0.68, 700 + idx, s);
-        g.fillStyle = '#331c15';
-        [y + 7, y + plankH - 8].forEach(ny => {
-          g.beginPath(); g.arc((seamX + 10) % s, ny, 2.1, 0, Math.PI * 2); g.fill();
+        wcWash(g, knotX, y + h * 0.52, 8, 4.5, '#8a5832', 0.36, '#5c381e', s);
+        const seamX = (idx * 89 + 36) % s;
+        wcInkLine(g, seamX, y + 1, seamX, y + h - 1, '#694124', 1.5, 0.42, 700 + idx, s);
+        g.fillStyle = 'rgba(72, 42, 22, 0.62)';
+        [y + 8, y + h - 9].forEach(ny => {
+          g.beginPath(); g.arc((seamX + 9) % s, ny, 1.8, 0, Math.PI * 2); g.fill();
         });
       }
-      wcPaperGrain(g, s, 541, 0.055);
+      wcPaperGrain(g, s, 541, 0.045);
     });
+
+    const plank = makeTexRect(256, 128, (g, w, h) => {
+      // Dedicated single sun-bleached honey-ochre plank (1 full board per 0..1 V span)
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0.00, '#e8bf8a');
+      gr.addColorStop(0.16, '#d6a26c');
+      gr.addColorStop(0.78, '#c28c56');
+      gr.addColorStop(1.00, '#9c6a3d');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      const rnd = wcRng(577);
+      for (let k = 0; k < 7; k++) {
+        wcWash(g, rnd() * w, 24 + rnd() * (h - 48), 46 + rnd() * 42, 12 + rnd() * 12, k % 2 === 0 ? '#eab984' : '#ab7645', 0.24, '#8b5c34', w);
+      }
+      for (let k = 0; k < 10; k++) {
+        const gy = 16 + rnd() * (h - 32);
+        const gx = rnd() * w;
+        wcStroke(g, gx, gy, gx + 48, gy + (rnd() - 0.5) * 6, gx + 96, gy, 1.6, '#875731', 0.22, w);
+      }
+      // Subtle oval wood knot
+      wcWash(g, w * 0.62, h * 0.48, 18, 9, '#8b5932', 0.34, '#5e381d');
+      // Soft sunlit top bevel & warm sepia perimeter border
+      wcStroke(g, 0, 6, w * 0.5, 6, w, 6, 3.0, '#f4d3a4', 0.36);
+      wcInkLine(g, 0, 2, w, 2, '#694022', 2.0, 0.48, 581);
+      wcInkLine(g, 0, h - 2, w, h - 2, '#5a351c', 2.4, 0.55, 582);
+      wcInkLine(g, 2, 0, 2, h, '#694022', 2.0, 0.44, 583);
+      wcInkLine(g, w - 2, 0, w - 2, h, '#694022', 2.0, 0.44, 584);
+      // Pair of small iron nails near each board end
+      [[18, 30], [18, h - 30], [w - 18, 30], [w - 18, h - 30]].forEach(([nx, ny]) => {
+        wcWash(g, nx, ny, 4.5, 4.5, '#593b2a', 0.72, '#342016');
+      });
+      wcPaperGrain(g, w, 589, 0.04);
+    }, false, false, true);
 
     const water = makePaintedTex(256, (g, s) => {
       g.fillStyle = '#1fa39c'; g.fillRect(0, 0, s, s);
@@ -413,21 +493,128 @@ window.WildApp = window.WildApp || {};
     });
     const pine = desertCanopy;
 
-    const campPathTex = makePaintedTex(256, (g, s) => {
-      g.fillStyle = '#8b532f'; g.fillRect(0, 0, s, s);
-      const rnd = wcRng(1009);
-      const soils = ['#6d3d20', '#9f6138', '#7c4828', '#b47448'];
-      for (let i = 0; i < 36; i++) {
-        wcWash(g, rnd() * s, rnd() * s, 26 + rnd() * 28, 18 + rnd() * 22, soils[i % soils.length], 0.28, '#532d18', s, rnd() * Math.PI);
+    const campDirtTex = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#9c5d36'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1007);
+      const soils = ['#7f4828', '#b06f44', '#8e522e', '#c07f50'];
+      for (let i = 0; i < 18; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 38 + rnd() * 34, 24 + rnd() * 24, soils[i % soils.length], 0.28, '#63351d', s, rnd() * Math.PI);
       }
-      for (let i = 0; i < 40; i++) {
-        const px = rnd() * s, py = rnd() * s;
-        const rx = 6 + rnd() * 8, ry = 4 + rnd() * 6;
-        const col = i % 3 === 0 ? '#c48d60' : (i % 2 === 0 ? '#a8744e' : '#6c4228');
-        wcWash(g, px, py, rx, ry, col, 0.48, '#3f2419', s, rnd() * 2);
-      }
-      wcPaperGrain(g, s, 1013, 0.06);
+      wcPaperGrain(g, s, 1008, 0.05);
     });
+
+    const campPathTex = makeTexRect(512, 256, (g, w, h) => {
+      // Warm sandstone earth mortar base across entire canvas (prevents dark alpha fringes under LINEAR)
+      g.fillStyle = '#a8693f'; g.fillRect(0, 0, w, h);
+      const rnd = wcRng(1019);
+      for (let i = 0; i < 16; i++) {
+        wcWash(g, rnd() * w, 28 + rnd() * (h - 56), 44 + rnd() * 36, 22 + rnd() * 18, i % 2 === 0 ? '#975a34' : '#b9784c', 0.34, '#754123', w);
+      }
+
+      // Offscreen alpha mask so irregular outer stones & mortar edges blend organically over ground
+      const maskC = document.createElement('canvas');
+      maskC.width = w; maskC.height = h;
+      const mg = maskC.getContext('2d');
+      mg.fillStyle = '#000000'; mg.fillRect(0, 0, w, h);
+      mg.fillStyle = '#ffffff';
+      mg.beginPath();
+      for (let x = 0; x <= w; x += 16) {
+        const u = (x / w) * Math.PI * 2;
+        const topY = 34 + Math.sin(u * 2) * 8 + Math.cos(u * 5) * 5;
+        if (x === 0) mg.moveTo(x, topY);
+        else mg.lineTo(x, topY);
+      }
+      for (let x = w; x >= 0; x -= 16) {
+        const u = (x / w) * Math.PI * 2;
+        const botY = 222 + Math.cos(u * 2 + 1.1) * 8 + Math.sin(u * 4) * 5;
+        mg.lineTo(x, botY);
+      }
+      mg.closePath();
+      mg.fill();
+
+      const stoneCols = ['#cfa176', '#c49368', '#b8855c', '#ca9a6f', '#b27e56'];
+      const drawFlagstone = (cx, cy, rx, ry, seed, colIdx) => {
+        const sr = wcRng(seed);
+        const verts = [];
+        const nV = 7;
+        for (let vi = 0; vi < nV; vi++) {
+          const a = (vi / nV) * Math.PI * 2 + (sr() - 0.5) * 0.28;
+          const rScale = 0.80 + sr() * 0.34;
+          verts.push([Math.cos(a) * rx * rScale, Math.sin(a) * ry * rScale]);
+        }
+        const col = stoneCols[colIdx % stoneCols.length];
+        for (const ox of [-w, 0, w]) {
+          // Fill stone in main canvas
+          g.save();
+          g.translate(cx + ox, cy);
+          g.beginPath();
+          verts.forEach(([vx, vy], i) => (i === 0 ? g.moveTo(vx, vy) : g.lineTo(vx, vy)));
+          g.closePath();
+          g.fillStyle = col;
+          g.fill();
+          g.clip();
+          wcWash(g, -rx * 0.22, -ry * 0.24, rx * 0.72, ry * 0.65, '#e2ba91', 0.40, col);
+          wcWash(g, rx * 0.24, ry * 0.28, rx * 0.65, ry * 0.55, '#9d6b44', 0.30, '#724628');
+          g.restore();
+
+          // Sepia ink stone outline
+          g.save();
+          g.translate(cx + ox, cy);
+          g.beginPath();
+          verts.forEach(([vx, vy], i) => (i === 0 ? g.moveTo(vx, vy) : g.lineTo(vx, vy)));
+          g.closePath();
+          g.strokeStyle = 'rgba(78, 46, 30, 0.62)';
+          g.lineWidth = 2.2;
+          g.lineJoin = 'round';
+          g.stroke();
+          g.restore();
+
+          // Include stone polygon cleanly in opaque alpha mask
+          mg.save();
+          mg.translate(cx + ox, cy);
+          mg.beginPath();
+          verts.forEach(([vx, vy], i) => (i === 0 ? mg.moveTo(vx, vy) : mg.lineTo(vx, vy)));
+          mg.closePath();
+          mg.fillStyle = '#ffffff';
+          mg.fill();
+          mg.strokeStyle = '#ffffff';
+          mg.lineWidth = 3.0;
+          mg.stroke();
+          mg.restore();
+        }
+      };
+
+      // 4 staggered rows of hand-painted rustic Filgaia flagstones across road width
+      const rowCenters = [48, 98, 154, 206];
+      rowCenters.forEach((ryBase, rIdx) => {
+        const count = (rIdx === 0 || rIdx === 3) ? 6 : 5;
+        const stepX = w / count;
+        for (let ci = 0; ci < count; ci++) {
+          const sx = ((ci + (rIdx % 2) * 0.48) * stepX + (rnd() - 0.5) * 14 + w) % w;
+          const sy = ryBase + (rnd() - 0.5) * 10;
+          const rx = (stepX * 0.40) + rnd() * 6;
+          const ry = 18 + rnd() * 6;
+          drawFlagstone(sx, sy, rx, ry, 2100 + rIdx * 50 + ci, rIdx * 3 + ci);
+        }
+      });
+
+      // Small irregular stepping stones jutting along north & south path edges
+      for (let ei = 0; ei < 8; ei++) {
+        const sx = (ei / 8) * w + rnd() * 38;
+        const top = ei % 2 === 0;
+        drawFlagstone(sx % w, top ? 26 + rnd() * 8 : 224 - rnd() * 8, 18 + rnd() * 10, 11 + rnd() * 5, 2400 + ei, ei);
+      }
+      wcPaperGrain(g, w, 1029, 0.04);
+
+      // Apply organic alpha mask while keeping warm sandstone RGB on transparent pixels
+      const mainImg = g.getImageData(0, 0, w, h);
+      const maskImg = mg.getImageData(0, 0, w, h).data;
+      const md = mainImg.data;
+      for (let i = 0; i < md.length; i += 4) {
+        md[i + 3] = maskImg[i] >= 128 ? 255 : 0;
+      }
+      g.putImageData(mainImg, 0, 0);
+    }, 'u', false, true);
 
     const windmillSailTex = makePaintedTex(256, (g, s) => {
       g.fillStyle = '#e8d9b8'; g.fillRect(0, 0, s, s);
@@ -3822,7 +4009,7 @@ window.WildApp = window.WildApp || {};
     }, false, false);
 
     return {
-      sand, ground, campPathTex, runes, wood, water, waterfall, foam, cactus, pine, desertCanopy, windmillSailTex, rust, bucket, lantern,
+      sand, ground, campPathTex, campDirtTex, runes, wood, plank, water, waterfall, foam, cactus, pine, desertCanopy, windmillSailTex, rust, bucket, lantern,
       fishAtlas, setFilterMode,
       mossRock, skyDay, skyNight, skyDawn, skyDusk, distantHaze, lightShaft, rope,
       techTwitch, techDouble, techDrop, techStopGo,

@@ -95,16 +95,21 @@ window.WildApp = window.WildApp || {};
       });
     }
 
-    function pushPlane(a, cx, cy, cz, sx, sz, uvS = 2, segX = 1, segZ = 1) {
+    function pushPlane(a, cx, cy, cz, sx, sz, uvS = 2, segX = 1, segZ = 1, uvSZ = null, swapUV = false) {
       const x0 = cx - sx / 2, z0 = cz - sz / 2;
       const dx = sx / segX, dz = sz / segZ;
+      const vz = uvSZ == null ? uvS : uvSZ;
       for (let ix = 0; ix < segX; ix++) {
         for (let iz = 0; iz < segZ; iz++) {
           const px0 = x0 + ix * dx, px1 = px0 + dx;
           const pz0 = z0 + iz * dz, pz1 = pz0 + dz;
-          const u0 = (ix / segX) * uvS, u1 = ((ix + 1) / segX) * uvS;
-          const v0 = (iz / segZ) * uvS, v1 = ((iz + 1) / segZ) * uvS;
-          const pts = [[px0, pz1, u0, v1], [px1, pz1, u1, v1], [px1, pz0, u1, v0], [px0, pz0, u0, v0]];
+          const tx0 = ix / segX, tx1 = (ix + 1) / segX;
+          const tz0 = iz / segZ, tz1 = (iz + 1) / segZ;
+          const uvBL = swapUV ? [tz1 * vz, tx0 * uvS] : [tx0 * uvS, tz1 * vz];
+          const uvBR = swapUV ? [tz1 * vz, tx1 * uvS] : [tx1 * uvS, tz1 * vz];
+          const uvTR = swapUV ? [tz0 * vz, tx1 * uvS] : [tx1 * uvS, tz0 * vz];
+          const uvTL = swapUV ? [tz0 * vz, tx0 * uvS] : [tx0 * uvS, tz0 * vz];
+          const pts = [[px0, pz1, uvBL[0], uvBL[1]], [px1, pz1, uvBR[0], uvBR[1]], [px1, pz0, uvTR[0], uvTR[1]], [px0, pz0, uvTL[0], uvTL[1]]];
           [0,1,2,0,2,3].forEach(i => {
             a.pos.push(pts[i][0], cy, pts[i][1]);
             a.norm.push(0, 1, 0);
@@ -212,6 +217,38 @@ window.WildApp = window.WildApp || {};
       });
     }
 
+    function pushSinglePlankBox(a, cx, cy, cz, sx, sy, sz, rx = 0, ry = 0, rz = 0, em = 0) {
+      const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+      const cx0 = Math.cos(rx), sx0 = Math.sin(rx);
+      const cy0 = Math.cos(ry), sy0 = Math.sin(ry);
+      const cz0 = Math.cos(rz), sz0 = Math.sin(rz);
+      const rotPt = (lx, ly, lz) => {
+        let x1 = lx * cz0 - ly * sz0, y1 = lx * sz0 + ly * cz0, z1 = lz;
+        let y2 = y1 * cx0 - z1 * sx0, z2 = y1 * sx0 + z1 * cx0;
+        let x3 = x1 * cy0 + z2 * sy0, z3 = -x1 * sy0 + z2 * cy0;
+        return [cx + x3, cy + y2, cz + z3];
+      };
+      const faces = [
+        { v: [[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]], u: [sx, sy] },
+        { v: [[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]], u: [sx, sy] },
+        { v: [[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz]], u: [sx, sz] },
+        { v: [[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]], u: [sx, sz] },
+        { v: [[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz]], u: [sz, sy] },
+        { v: [[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz]], u: [sz, sy] }
+      ];
+      faces.forEach(f => {
+        const p = f.v.map(pt => rotPt(pt[0], pt[1], pt[2]));
+        if (f.u[1] > f.u[0] * 1.15) {
+          // Rotate UV 90deg so plank grain always runs along the longest face dimension
+          pushTri(a, p[0], p[1], p[2], [0, 1], [0, 0], [1, 0], em);
+          pushTri(a, p[0], p[2], p[3], [0, 1], [1, 0], [1, 1], em);
+        } else {
+          pushTri(a, p[0], p[1], p[2], [0, 1], [1, 1], [1, 0], em);
+          pushTri(a, p[0], p[2], p[3], [0, 1], [1, 0], [0, 0], em);
+        }
+      });
+    }
+
     const canyonD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(canyonD, 0.0, -1.9, 0.0, 96, 0.5, 92, 0.22);
     pushBox(canyonD, -11.4, 1.505, -12.6, 14.8, 3.81, 5.2, 0.3, 0, true);
@@ -298,21 +335,21 @@ window.WildApp = window.WildApp || {};
 
     const groundD = { pos:[], norm:[], uv:[], em:[] };
     // 3x Camp plateau top surface (x in [4.12, 19.60], z in [-10.80, 10.80], y = 1.31)
-    pushPlane(groundD, 11.86, 1.31, 0.0, 15.48, 21.60, 10, 12, 14);
+    pushPlane(groundD, 11.86, 1.31, 0.0, 15.48, 21.60, 6.4, 12, 14, 9.0);
     // Frontier trail ground corridor past East Gate (x in [19.55, 25.05])
-    pushPlane(groundD, 22.30, 1.31, 0.25, 5.50, 7.20, 4, 4, 4);
+    pushPlane(groundD, 22.30, 1.31, 0.25, 5.50, 7.20, 2.3, 4, 4, 3.0);
     // Receded cliff top shelves
-    pushPlane(groundD, 23.6, 4.22, -7.8, 6.2, 11.8, 4, 3, 5);
-    pushPlane(groundD, 23.6, 4.15, 8.2, 6.2, 11.8, 4, 3, 5);
-    pushPlane(groundD, -11.6, 3.55, 14.2, 13.2, 6.2, 4, 6, 3);
-    pushPlane(groundD, 12.2, 3.85, 14.6, 19.6, 6.0, 6, 8, 3);
-    pushPlane(groundD, -11.4, 3.41, -12.6, 14.8, 5.2, 4, 6, 2);
-    pushPlane(groundD, 7.6, 4.21, -13.8, 26.0, 4.8, 6, 10, 2);
+    pushPlane(groundD, 23.6, 4.22, -7.8, 6.2, 11.8, 2.6, 3, 5, 4.9);
+    pushPlane(groundD, 23.6, 4.15, 8.2, 6.2, 11.8, 2.6, 3, 5, 4.9);
+    pushPlane(groundD, -11.6, 3.55, 14.2, 13.2, 6.2, 5.5, 6, 3, 2.6);
+    pushPlane(groundD, 12.2, 3.85, 14.6, 19.6, 6.0, 8.2, 8, 3, 2.5);
+    pushPlane(groundD, -11.4, 3.41, -12.6, 14.8, 5.2, 6.2, 6, 2, 2.2);
+    pushPlane(groundD, 7.6, 4.21, -13.8, 26.0, 4.8, 10.8, 10, 2, 2.0);
     // Raised upper plateau shelves flanking the upper waterfall river
-    pushPlane(groundD, -7.8, 7.01, -13.2, 6.2, 6.4, 4, 3, 3);
-    pushPlane(groundD, 3.4, 7.01, -13.2, 6.2, 6.4, 4, 3, 3);
-    pushPlane(groundD, -7.6, 8.21, -20.5, 5.8, 8.6, 4, 3, 4);
-    pushPlane(groundD, 3.2, 8.21, -20.5, 5.8, 8.6, 4, 3, 4);
+    pushPlane(groundD, -7.8, 7.01, -13.2, 6.2, 6.4, 2.6, 3, 3, 2.7);
+    pushPlane(groundD, 3.4, 7.01, -13.2, 6.2, 6.4, 2.6, 3, 3, 2.7);
+    pushPlane(groundD, -7.6, 8.21, -20.5, 5.8, 8.6, 2.4, 3, 4, 3.6);
+    pushPlane(groundD, 3.2, 8.21, -20.5, 5.8, 8.6, 2.4, 3, 4, 3.6);
     const groundAo = (() => {
       const n = groundD.pos.length / 3;
       const out = new Array(n);
@@ -350,16 +387,17 @@ window.WildApp = window.WildApp || {};
 
     // T-Shaped Frontier Pier (wide waterfront deck x in [0.40..2.05], z in [-2.55..2.55] + gangway & stairs)
     const pierD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(pierD, 1.225, 0.45, 0.0, 1.65, 0.18, 5.10, 0.5);
-    pushBox(pierD, 2.48, 0.45, 0.0, 0.96, 0.18, 2.2, 0.5);
-    // Weathered irregular plank overlays across the T-head & gangway
+    const pierPlanksD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(pierD, 1.225, 0.45, 0.0, 1.65, 0.18, 5.10, 0.45);
+    pushBox(pierD, 2.48, 0.45, 0.0, 0.96, 0.18, 2.2, 0.45);
+    // Dedicated single-plank overlays across the T-head & gangway (1 piece = 1 sun-bleached board)
     for (let pz = -2.35; pz <= 2.35; pz += 0.39) {
       const jitX = Math.sin(pz * 8.0) * 0.03;
-      pushRotatedBox(pierD, 1.22 + jitX, 0.545, pz, 1.56 + Math.cos(pz * 6.0) * 0.05, 0.03, 0.29, 0, Math.sin(pz * 11) * 0.02, 0, 0.65);
+      pushSinglePlankBox(pierPlanksD, 1.22 + jitX, 0.548, pz, 1.56 + Math.cos(pz * 6.0) * 0.05, 0.032, 0.29, 0, Math.sin(pz * 11) * 0.02, 0);
     }
     for (let px = 2.08; px <= 2.80; px += 0.36) {
       const jitZ = Math.sin(px * 9.0) * 0.04;
-      pushRotatedBox(pierD, px, 0.545, jitZ, 0.28, 0.03, 2.06, 0, Math.sin(px * 13) * 0.025, 0, 0.65);
+      pushSinglePlankBox(pierPlanksD, px, 0.548, jitZ, 0.28, 0.032, 2.06, 0, Math.sin(px * 13) * 0.025, 0);
     }
     [[0.65, -2.35], [0.65, 2.35], [0.65, -0.85], [0.65, 0.85], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85]].forEach(([bx, bz]) => {
       pushBox(pierD, bx, -0.44, bz, 0.24, 2.22, 0.24, 0.5);
@@ -367,7 +405,8 @@ window.WildApp = window.WildApp || {};
     [
       [3.07, 0.58, 0.22], [3.30, 0.74, 0.22], [3.53, 0.89, 0.22], [3.76, 1.05, 0.22], [3.98, 1.19, 0.22]
     ].forEach(([sx, sy, sh]) => {
-      pushBox(pierD, sx, sy, 0.0, 0.24, sh, 1.9, 0.5);
+      pushBox(pierD, sx, sy - 0.01, 0.0, 0.24, sh, 1.9, 0.5);
+      pushSinglePlankBox(pierPlanksD, sx, sy + sh * 0.5 + 0.015, 0.0, 0.26, 0.032, 1.94);
     });
     pushBox(pierD, 3.55, -0.25, -0.88, 0.22, 2.2, 0.22, 0.5);
     pushBox(pierD, 3.55, -0.25, 0.88, 0.22, 2.2, 0.22, 0.5);
@@ -375,12 +414,15 @@ window.WildApp = window.WildApp || {};
       pushBox(pierD, 2.96, 0.82, rz, 0.10, 0.76, 0.10, 0.5);
       pushBox(pierD, 3.53, 1.15, rz, 0.10, 0.76, 0.10, 0.5);
       pushBox(pierD, 4.08, 1.48, rz, 0.10, 0.76, 0.10, 0.5);
-      pushBox(pierD, 3.24, 1.38, rz, 0.62, 0.10, 0.10, 0.5);
-      pushBox(pierD, 3.80, 1.68, rz, 0.62, 0.10, 0.10, 0.5);
+      pushSinglePlankBox(pierPlanksD, 3.24, 1.38, rz, 0.62, 0.10, 0.10);
+      pushSinglePlankBox(pierPlanksD, 3.80, 1.68, rz, 0.62, 0.10, 0.10);
     });
     // North & South Lookouts (Mirantes z=-4.50 & z=4.10) connecting camp plateau to new waterfront fishing spots
     [-4.50, 4.10].forEach(mz => {
-      pushBox(pierD, 2.05, 0.45, mz, 1.80, 0.18, 1.25, 0.5);
+      pushBox(pierD, 2.05, 0.45, mz, 1.80, 0.18, 1.25, 0.45);
+      for (let lx = 1.28; lx <= 2.82; lx += 0.38) {
+        pushSinglePlankBox(pierPlanksD, lx, 0.548, mz, 0.29, 0.032, 1.20);
+      }
       pushBox(pierD, 1.28, -0.44, mz - 0.50, 0.20, 2.20, 0.20, 0.5);
       pushBox(pierD, 1.28, -0.44, mz + 0.50, 0.20, 2.20, 0.20, 0.5);
       pushBox(pierD, 2.82, -0.44, mz - 0.50, 0.20, 2.20, 0.20, 0.5);
@@ -388,26 +430,27 @@ window.WildApp = window.WildApp || {};
       [
         [3.07, 0.58, 0.22], [3.30, 0.74, 0.22], [3.53, 0.89, 0.22], [3.76, 1.05, 0.22], [3.98, 1.19, 0.22]
       ].forEach(([sx, sy, sh]) => {
-        pushBox(pierD, sx, sy, mz, 0.24, sh, 1.20, 0.5);
+        pushBox(pierD, sx, sy - 0.01, mz, 0.24, sh, 1.20, 0.5);
+        pushSinglePlankBox(pierPlanksD, sx, sy + sh * 0.5 + 0.015, mz, 0.26, 0.032, 1.24);
       });
       pushBox(pierD, 3.00, 0.88, mz - 0.58, 0.09, 0.72, 0.09, 0.5);
       pushBox(pierD, 3.00, 0.88, mz + 0.58, 0.09, 0.72, 0.09, 0.5);
     });
     // Coastal boardwalks connecting T-pier to North & South lookouts + South boat mooring deck
-    pushBox(pierD, 1.60, 0.45, -3.225, 0.96, 0.16, 1.48, 0.5);
-    pushBox(pierD, 1.60, 0.45, 3.05, 0.96, 0.16, 1.25, 0.5);
-    pushBox(pierD, 1.50, 0.45, 5.25, 1.15, 0.16, 1.20, 0.5);
-    pushBox(pierD, 0.88, 0.28, 5.35, 0.36, 0.14, 0.86, 0.5);
+    pushBox(pierD, 1.60, 0.45, -3.225, 0.96, 0.16, 1.48, 0.45);
+    pushBox(pierD, 1.60, 0.45, 3.05, 0.96, 0.16, 1.25, 0.45);
+    pushBox(pierD, 1.50, 0.45, 5.25, 1.15, 0.16, 1.20, 0.45);
+    pushBox(pierD, 0.88, 0.28, 5.35, 0.36, 0.14, 0.86, 0.45);
     [[1.20, -3.22], [2.00, -3.22], [1.20, 3.05], [2.00, 3.05], [1.02, 5.72], [1.98, 5.72]].forEach(([bx, bz]) => {
       pushBox(pierD, bx, -0.44, bz, 0.20, 2.20, 0.20, 0.5);
     });
     pushBox(pierD, 1.02, 0.78, 5.72, 0.22, 0.32, 0.22, 0.6);
     for (let bz = -3.80; bz <= -2.65; bz += 0.38) {
-      pushRotatedBox(pierD, 1.60, 0.54, bz, 0.90, 0.025, 0.28, 0, Math.sin(bz * 9) * 0.02, 0, 0.65);
+      pushSinglePlankBox(pierPlanksD, 1.60, 0.542, bz, 0.90, 0.028, 0.28, 0, Math.sin(bz * 9) * 0.02, 0);
     }
     for (let bz = 2.65; bz <= 5.65; bz += 0.38) {
       if (bz > 3.50 && bz < 4.65) continue;
-      pushRotatedBox(pierD, 1.56, 0.54, bz, 0.96, 0.025, 0.28, 0, Math.sin(bz * 8) * 0.02, 0, 0.65);
+      pushSinglePlankBox(pierPlanksD, 1.56, 0.542, bz, 0.96, 0.028, 0.28, 0, Math.sin(bz * 8) * 0.02, 0);
     }
     // East Camp Frontier Gate & Wooden Fences at x = 19.85, y = 1.31 (pass z in [-1.0..1.5], fence z in [-10.2..10.2])
     pushBox(pierD, 19.85, 2.51, -1.00, 0.26, 2.40, 0.26, 0.5);
@@ -416,8 +459,8 @@ window.WildApp = window.WildApp || {};
     pushBox(pierD, 19.85, 1.38, 1.50, 0.36, 0.14, 0.36, 0.72);
     pushBox(pierD, 19.85, 3.74, -1.00, 0.34, 0.08, 0.34, 0.75);
     pushBox(pierD, 19.85, 3.74, 1.50, 0.34, 0.08, 0.34, 0.75);
-    pushBox(pierD, 19.85, 3.64, 0.25, 0.28, 0.26, 3.20, 0.5);
-    pushBox(pierD, 19.85, 3.24, 0.25, 0.12, 0.34, 1.36, 0.7);
+    pushSinglePlankBox(pierPlanksD, 19.85, 3.64, 0.25, 0.28, 0.26, 3.20);
+    pushSinglePlankBox(pierPlanksD, 19.85, 3.24, 0.25, 0.12, 0.34, 1.36);
     pushRotatedBox(pierD, 19.85, 3.22, -0.66, 0.14, 0.65, 0.14, 0.65, 0, 0, 0.6);
     pushRotatedBox(pierD, 19.85, 3.22, 1.16, 0.14, 0.65, 0.14, -0.65, 0, 0, 0.6);
     // Lateral camp border fence posts (varied height/lean + caps + braces) & double rails from z = -10.2 to z = 10.2
@@ -444,9 +487,10 @@ window.WildApp = window.WildApp || {};
     // Frontier notice board ("Mural de Avisos") beside the east gate
     pushBox(pierD, 19.42, 1.88, -2.44, 0.11, 1.18, 0.11, 0.65);
     pushBox(pierD, 19.42, 1.88, -1.68, 0.11, 1.18, 0.11, 0.65);
-    pushBox(pierD, 19.40, 2.12, -2.06, 0.07, 0.62, 0.92, 0.78);
-    pushBox(pierD, 19.37, 2.48, -2.06, 0.24, 0.08, 1.06, 0.72);
+    pushSinglePlankBox(pierPlanksD, 19.40, 2.12, -2.06, 0.07, 0.62, 0.92);
+    pushSinglePlankBox(pierPlanksD, 19.37, 2.48, -2.06, 0.24, 0.08, 1.06);
     const pier = createMesh(pierD.pos, pierD.norm, pierD.uv, pierD.em, null, buildBaseAo(pierD, 1.31, 0.44, 0.60));
+    const pierPlanks = createMesh(pierPlanksD.pos, pierPlanksD.norm, pierPlanksD.uv, pierPlanksD.em, null, buildBaseAo(pierPlanksD, 1.31, 0.44, 0.60));
 
     // Braided ropes around T-pier bollards, South mooring bollard, Frontier Gate lashings & shoreline stones
     const pierRopeD = { pos:[], norm:[], uv:[], em:[] };
@@ -756,16 +800,16 @@ window.WildApp = window.WildApp || {};
     const desertGrass = createMesh(dGrassD.pos, dGrassD.norm, dGrassD.uv, dGrassD.em, dGrassD.wind);
     const campFlowers = createMesh(campFlowersD.pos, campFlowersD.norm, campFlowersD.uv, campFlowersD.em, campFlowersD.wind);
 
-    // 2.2 Camp Paths (natural packed-dirt trail raised cleanly above ground to eliminate Z-fighting)
+    // 2.2 Camp Paths (hand-painted sandstone flagstones with organic alpha borders blending into dry earth)
     const campPathD = { pos:[], norm:[], uv:[], em:[] };
     // Main road: Gate -> Pier (x in [4.12, 21.80], z in [-0.85, 1.35])
-    pushPlane(campPathD, 12.96, 1.365, 0.25, 17.68, 2.20, 7.0, 14, 2);
-    // Branch to Ark / Shipyard (x in [8.2, 10.5], z in [-4.8, -0.85])
-    pushPlane(campPathD, 9.35, 1.358, -2.825, 2.30, 3.95, 2.0, 2, 4);
-    // Branch to Trophy Mural / Windmill (x in [6.2, 8.5], z in [1.35, 5.5])
-    pushPlane(campPathD, 7.35, 1.358, 3.425, 2.30, 4.15, 2.0, 2, 4);
-    // Branch to Player House Lot (x in [14.5, 16.0], z in [1.35, 3.3])
-    pushPlane(campPathD, 15.25, 1.358, 2.325, 1.50, 1.95, 1.2, 2, 2);
+    pushPlane(campPathD, 12.96, 1.365, 0.25, 17.68, 2.30, 4.4, 14, 2, 1.0, false);
+    // Branch to Ark / Shipyard (x in [8.2, 10.5], z in [-4.8, -0.50])
+    pushPlane(campPathD, 9.35, 1.358, -2.65, 2.30, 4.30, 1.0, 2, 4, 1.15, true);
+    // Branch to Trophy Mural / Windmill (x in [6.2, 8.5], z in [1.00, 5.5])
+    pushPlane(campPathD, 7.35, 1.358, 3.25, 2.30, 4.50, 1.0, 2, 4, 1.20, true);
+    // Branch to Player House Lot (x in [14.5, 16.0], z in [1.00, 3.3])
+    pushPlane(campPathD, 15.25, 1.358, 2.15, 1.70, 2.30, 1.0, 2, 2, 0.65, true);
     const campPath = createMesh(campPathD.pos, campPathD.norm, campPathD.uv, campPathD.em);
 
     // Rustic wooden junction signposts only (no wooden curbing so trail looks like natural worn dirt)
@@ -2740,7 +2784,7 @@ window.WildApp = window.WildApp || {};
       leverBase, leverArm, leverOrb,
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
       skyDome, horizonMesas, horizonMonuments, mossRocks, abyssRuins,
-      pierRope, pierRocks, shoreFoam, lightShaft,
+      pierRope, pierPlanks, pierRocks, shoreFoam, lightShaft,
       trophyPosts, trophyBoard, trophyTrim,
       campBarrel, campBarrelTrim, campBarrel2,
       arkBoiler, arkBoilerGlow,

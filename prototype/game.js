@@ -6421,6 +6421,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.runes, tex.runes, id);
       drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint);
       drawMesh(meshes.pier, tex.wood, id);
+      if (meshes.pierPlanks) drawMesh(meshes.pierPlanks, tex.plank || tex.wood, id);
       drawMesh(meshes.pierRope, tex.rope, id);
       drawMesh(meshes.pierRocks, tex.stone, id);
       drawMesh(meshes.bucket, tex.bucket, id);
@@ -6459,8 +6460,8 @@ window.WildApp = window.WildApp || {};
       }
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(-2.0, -2.0);
-      drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id);
-      if (meshes.campSoilPatches) drawMesh(meshes.campSoilPatches, tex.campPathTex || tex.ground, id, 1, 0, 0, [0, 0], [0.76, 0.68, 0.62]);
+      drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id, 1, 1);
+      if (meshes.campSoilPatches) drawMesh(meshes.campSoilPatches, tex.campDirtTex || tex.ground, id, 1, 0, 0, [0, 0], [0.86, 0.80, 0.74]);
       if (!(game.houseLv >= 1 && meshes.houseWalls)) {
         drawMesh(meshes.houseLotMarkers, tex.wood, id);
       } else {
