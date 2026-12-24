@@ -586,6 +586,125 @@ window.WildApp = window.WildApp || {};
     return game.ambientFloaters[b];
   }
 
+  const HIDDEN_FISH_ROUTES = {
+    canyon: {
+      ruins_abyss: [[-14.6, -2.5], [-12.2, 0.4], [-14.2, 3.8], [-15.2, 0.8]],
+      golem_pool:  [[-5.8, -8.2], [-9.4, -7.8], [-10.4, -5.6], [-6.8, -6.2]],
+      south_cove:  [[-4.8, 6.2], [-7.6, 7.6], [-10.2, 6.8], [-6.4, 5.2]]
+    },
+    sunken_bell: {
+      colonnade:   [[-19.8, -11.5], [-16.5, -6.0], [-19.4, 1.5], [-15.8, 4.8]],
+      arch_under:  [[2.2, -13.8], [6.8, -14.8], [9.5, -11.2], [4.5, -9.4]],
+      bell_trench: [[-12.8, -12.5], [-6.2, -12.2], [-5.8, -5.2], [-12.6, -5.4]]
+    },
+    celestial_grotto: {
+      reactor_edge: [[3.5, -11.8], [9.8, -11.5], [10.6, -4.5], [4.2, -4.2]],
+      whirl_rim:    [[-15.2, -11.5], [-8.2, -11.8], [-7.4, -4.5], [-14.8, -4.2]],
+      crystal_nook: [[9.8, -4.8], [14.2, 0.8], [13.4, 6.8], [9.6, 4.2]]
+    }
+  };
+
+  function wrapAngleRad(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  function assignHiddenRouteForFish(f, biome) {
+    const b = biome === 'sunken_bell' ? 'sunken_bell' : (biome === 'celestial_grotto' ? 'celestial_grotto' : 'canyon');
+    const map = HIDDEN_FISH_ROUTES[b];
+    if (!map) return null;
+    const keys = Object.keys(map);
+    if (f.sp && f.sp.zone && map[f.sp.zone]) return map[f.sp.zone];
+    if (b === 'canyon') {
+      if (f.habitat === 'ABYSS') return map.ruins_abyss;
+      if (f.habitat === 'SHALLOWS') return map.golem_pool;
+      return map.south_cove;
+    }
+    if (b === 'sunken_bell') {
+      if (f.habitat === 'ROCKY') return map.colonnade;
+      if (f.habitat === 'SHALLOWS') return map.arch_under;
+      return map.bell_trench;
+    }
+    if (f.habitat === 'ROCKY') return map.reactor_edge;
+    if (f.habitat === 'ABYSS') return map.whirl_rim;
+    return map.crystal_nook || map[keys[0]];
+  }
+
+  function stepFishOrganicRoute(f, dt, t, zone, biome) {
+    if (f.heading === undefined) f.heading = (f.dir >= 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.7;
+    if (f.turnVel === undefined) f.turnVel = 0;
+    if (f.arcTimer === undefined) f.arcTimer = 1.8 + Math.random() * 2.5;
+    if (f.arcBias === undefined) f.arcBias = (Math.random() < 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.45);
+    if (f.forageCd === undefined) f.forageCd = 3.5 + Math.random() * 5.0;
+    if (f.forageTimer === undefined) f.forageTimer = 0;
+
+    const isSecretTier = Boolean(
+      f.isLegendary ||
+      (f.sp && (f.sp.type === 'LENDÁRIO' || f.sp.type === 'ÉPICO' || f.sp.type === 'RARO'))
+    );
+    if (isSecretTier && (!f.hiddenRoute || f.routeBiome !== biome)) {
+      f.hiddenRoute = assignHiddenRouteForFish(f, biome);
+      f.routeBiome = biome;
+      f.routeIdx = Math.floor(Math.random() * (f.hiddenRoute ? f.hiddenRoute.length : 1));
+    }
+
+    // Brief foraging pauses (slow down, nibble/turn gently in place)
+    if (f.forageTimer > 0) {
+      f.forageTimer = Math.max(0, f.forageTimer - dt);
+    } else {
+      f.forageCd -= dt;
+      if (f.forageCd <= 0) {
+        f.forageTimer = 0.75 + Math.random() * 0.85;
+        f.forageCd = 4.5 + Math.random() * 5.5;
+        f.arcBias = (Math.random() < 0.5 ? 1 : -1) * (0.40 + Math.random() * 0.55);
+      }
+    }
+
+    let desiredTurn = 0;
+    if (f.hiddenRoute && f.hiddenRoute.length > 0) {
+      const wp = f.hiddenRoute[f.routeIdx % f.hiddenRoute.length];
+      const dx = wp[0] - f.x;
+      const dz = wp[1] - f.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 1.35) {
+        f.routeIdx = (f.routeIdx + 1) % f.hiddenRoute.length;
+      }
+      const targetAng = Math.atan2(dz, dx) + Math.sin(t * 0.95 + f.phase) * 0.34;
+      const diff = wrapAngleRad(targetAng - f.heading);
+      desiredTurn = Math.max(-1.65, Math.min(1.65, diff * 1.9));
+    } else {
+      f.arcTimer -= dt;
+      if (f.arcTimer <= 0) {
+        f.arcTimer = 2.0 + Math.random() * 2.8;
+        f.arcBias = (Math.random() < 0.5 ? 1 : -1) * (0.32 + Math.random() * 0.62);
+      }
+      const weave = Math.sin(t * 0.85 + f.phase) * 0.48 + Math.cos(t * 0.42 + f.phase * 1.7) * 0.28;
+      desiredTurn = f.arcBias * 0.75 + weave;
+
+      // Softly steer back inside zone bounds before hitting edges
+      const margin = 1.15;
+      const cx = (zone.minX + zone.maxX) * 0.5;
+      const cz = (zone.minZ + zone.maxZ) * 0.5;
+      if (f.x < zone.minX + margin || f.x > zone.maxX - margin || f.z < zone.minZ + margin || f.z > zone.maxZ - margin) {
+        const toCenter = Math.atan2(cz - f.z, cx - f.x);
+        const diff = wrapAngleRad(toCenter - f.heading);
+        desiredTurn = Math.max(-2.1, Math.min(2.1, diff * 2.4));
+      }
+    }
+
+    const turnRate = f.forageTimer > 0 ? desiredTurn * 0.45 : desiredTurn;
+    f.turnVel += (turnRate - f.turnVel) * Math.min(1, dt * 3.8);
+    f.heading = wrapAngleRad(f.heading + f.turnVel * dt);
+
+    const baseSpd = (f.sp && f.sp.speed ? f.sp.speed : 1.0) * 0.34;
+    const spdMult = f.forageTimer > 0 ? 0.16 : (0.85 + 0.22 * Math.sin(t * 0.7 + f.phase));
+    const spd = baseSpd * spdMult;
+    f.x += Math.cos(f.heading) * spd * dt;
+    f.z += Math.sin(f.heading) * spd * dt;
+    f.dir = Math.cos(f.heading) >= 0 ? 1 : -1;
+  }
+
   function collectAmbientFloater(fl) {
     if (!fl || fl.collected) return false;
     fl.collected = true;
@@ -1892,20 +2011,23 @@ window.WildApp = window.WildApp || {};
       addHit(0.0, 2.2, -16.5, '★', 'Reator Raline', 'relic');
     }
 
-    // 2. Rare / Legendary Fish in pool
-    if (Array.isArray(game.fishPool)) {
+    // 2. Rare / Epic / Legendary Fish on hidden routes
+    if (Array.isArray(game.fishes)) {
       let bestRare = null;
-      for (const f of game.fishPool) {
-        if (!f || f.caught) continue;
-        const rar = f.species && f.species.rarity;
-        if (rar === 'legendary' || rar === 'epic' || rar === 'rare') {
+      for (const f of game.fishes) {
+        if (!f || !f.sp) continue;
+        const tp = f.sp.type || '';
+        const isLeg = Boolean(f.isLegendary || tp === 'LENDÁRIO');
+        const isRare = isLeg || tp === 'ÉPICO' || tp === 'RARO';
+        if (isRare) {
           const d = Math.hypot(f.x - ox, f.z - oz);
-          if (d <= 28.0 && (!bestRare || d < bestRare.d)) bestRare = { f, d, rar };
+          if (d <= 28.0 && (!bestRare || (isLeg && !bestRare.isLeg) || (isLeg === bestRare.isLeg && d < bestRare.d))) {
+            bestRare = { f, d, isLeg };
+          }
         }
       }
       if (bestRare) {
-        const isLeg = bestRare.rar === 'legendary';
-        addHit(bestRare.f.x, 0.75, bestRare.f.z, isLeg ? '★' : '!', isLeg ? 'Guardião / Lendário' : 'Cardume Raro', isLeg ? 'legend' : 'info');
+        addHit(bestRare.f.x, 0.75, bestRare.f.z, bestRare.isLeg ? '★' : '!', bestRare.isLeg ? 'Guardião / Lendário' : 'Raro (Esconderijo)', bestRare.isLeg ? 'legend' : 'info');
       }
     }
 
@@ -4940,8 +5062,7 @@ window.WildApp = window.WildApp || {};
         const zone = f.isLegendary
           ? (cfg.legendZones[f.sp.zone] || Object.values(cfg.legendZones)[0])
           : (f.roamZone || cfg.normalZone);
-        f.x += f.dir * f.sp.speed * 0.30 * dt;
-        f.z += Math.sin(t * 0.48 + f.phase) * 0.14 * dt;
+        stepFishOrganicRoute(f, dt, t, zone, game.biome);
         let sepX = 0, sepZ = 0;
         for (let oi = 0; oi < game.fishes.length; oi++) {
           const of = game.fishes[oi];
@@ -4956,25 +5077,28 @@ window.WildApp = window.WildApp || {};
         }
         f.x += sepX * 0.65 * dt;
         f.z += sepZ * 0.85 * dt;
-        if (f.x > zone.maxX) { f.x = zone.maxX; f.dir = -1; }
-        if (f.x < zone.minX) { f.x = zone.minX; f.dir = 1; }
-        if (f.z > zone.maxZ) f.z = zone.maxZ;
-        if (f.z < zone.minZ) f.z = zone.minZ;
-        if (isCanyon() && !f.isLegendary && isCanyonGolemBlocked(f.x, f.z, 0.1)) {
+        if (!f.hiddenRoute) {
+          if (f.x > zone.maxX) { f.x = zone.maxX; f.heading = wrapAngleRad(Math.PI - (f.heading || 0)); }
+          if (f.x < zone.minX) { f.x = zone.minX; f.heading = wrapAngleRad(Math.PI - (f.heading || 0)); }
+          if (f.z > zone.maxZ) { f.z = zone.maxZ; f.heading = wrapAngleRad(-(f.heading || 0)); }
+          if (f.z < zone.minZ) { f.z = zone.minZ; f.heading = wrapAngleRad(-(f.heading || 0)); }
+        }
+        if (isCanyon() && !f.isLegendary && !f.hiddenRoute && isCanyonGolemBlocked(f.x, f.z, 0.1)) {
           f.z = Math.max(f.z, LEGEND_ZONES.golem_pool.maxZ + 0.2);
-          f.dir = -f.dir;
+          f.heading = wrapAngleRad(-(f.heading || 0));
         }
         if (isSanctuary() && isSanctuarySpotBlocked(f.x, f.z, 0.35)) {
           f.x += (-3.5 - f.x) * 0.9 * dt;
           f.z += (-2.0 - f.z) * 0.9 * dt;
-          f.dir = -f.dir;
+          f.heading = wrapAngleRad((f.heading || 0) + Math.PI * 0.65);
         }
         // Keep every fish strictly inside water and outside all solid obstacles (factory, island, bridge pillars, cave pillars, cliffs)
         const clFish = clampToRiver(f.x, f.z);
         if (Math.hypot(clFish.x - f.x, clFish.z - f.z) > 0.02) {
           f.x = clFish.x; f.z = clFish.z;
-          f.dir = -f.dir;
+          f.heading = wrapAngleRad((f.heading || 0) + Math.PI * 0.72);
         }
+        f.dir = Math.cos(f.heading || 0) >= 0 ? 1 : -1;
         // Soft fish-to-fish separation so swimming fish never overlap/pass through each other
         for (let oi = 0; oi < game.fishes.length; oi++) {
           const o = game.fishes[oi];
@@ -7831,9 +7955,11 @@ window.WildApp = window.WildApp || {};
         const baseAlpha = 0.98 - depthNorm * 0.18;
         const alphaF = f.isLegendary ? baseAlpha * (f.fadeAlpha ?? 1) : baseAlpha;
         const scSwim = 1.24 - depthNorm * 0.08;
-        const swimYaw = (f.dir > 0 ? 0 : Math.PI) + Math.sin(f.phase * 0.5) * 0.12;
+        const baseYaw = f.heading !== undefined ? -f.heading : (f.dir > 0 ? 0 : Math.PI);
+        const swimYaw = baseYaw + Math.sin(f.phase * 1.05) * 0.12 + (f.turnVel || 0) * 0.10;
+        const turnFlex = Math.min(0.055, Math.abs(f.turnVel || 0) * 0.042);
         const fm3 = M.mul(M.tr(f.x, f.y, f.z + wob), M.mul(M.ry(swimYaw), M.sc(sx * scSwim, sy * scSwim, sx * scSwim)));
-        if (!drawFish3D(f.sp, fm3, { alpha: alphaF, tint: subTint, t, flexAmp: 0.065, flexPhase: f.phase * 1.4, arch: 0.01 })) {
+        if (!drawFish3D(f.sp, fm3, { alpha: alphaF, tint: subTint, t, flexAmp: 0.065 + turnFlex, flexPhase: f.phase * 1.4, arch: 0.01 })) {
           const sTex = fa ? (Math.floor(f.phase * 1.6) % 2 === 0 ? fa.swim0 : fa.swim1) : f.sp.tex;
           const fm = M.mul(M.tr(f.x, f.y, f.z + wob), M.mul(M.ry(f.dir > 0 ? 0 : Math.PI), M.mul(M.rx(-Math.PI / 2), M.sc(sx * scSwim, sy * scSwim, 1))));
           drawMesh(meshes.fishQuad, sTex, fm, alphaF, 1, 0, [0, 0], subTint);
