@@ -529,8 +529,8 @@ window.WildApp = window.WildApp || {};
       vec3 lit = mix(baseLit, abyssCol, wcDepth * 0.52);
 
       float chopScale = 1.0 + windAg * 0.58 + pulseAg * 0.42;
-      float wNx = (sin(vWorldPos.x * 2.5 + uTime * 2.2) * 0.11 + cos(vWorldPos.z * 4.1 - vWorldPos.x * 1.9 + uTime * 2.9) * 0.055) * chopScale;
-      float wNz = (cos(vWorldPos.z * 2.3 - uTime * 1.85) * 0.11 + sin(vWorldPos.x * 3.8 + vWorldPos.z * 2.2 - uTime * 2.5) * 0.055) * chopScale;
+      float wNx = (sin(vWorldPos.x * 2.5 + uTime * 0.72) * 0.085 + cos(vWorldPos.z * 4.1 - vWorldPos.x * 1.9 + uTime * 0.95) * 0.045) * chopScale;
+      float wNz = (cos(vWorldPos.z * 2.3 - uTime * 0.62) * 0.085 + sin(vWorldPos.x * 3.8 + vWorldPos.z * 2.2 - uTime * 0.82) * 0.045) * chopScale;
 
       if (uWaterMode > 2.5) {
         vec2 dw = vWorldPos.xz - vec2(-10.5, -7.2);
@@ -626,16 +626,16 @@ window.WildApp = window.WildApp || {};
       vec3 skyRefl = mix(uFogColor * 0.96, uSkyBounceColor * 1.18, clamp(R.y * 1.45, 0.0, 1.0));
       lit = mix(lit, skyRefl, fresnel * (0.28 + 0.44 * realK));
 
-      float caustic = sin(vWorldPos.x * 4.2 + wNx * 2.2 + uTime * 2.2) * cos(vWorldPos.z * 4.0 + wNz * 2.2 - uTime * 1.9);
-      float wcCaustic = mix(max(caustic, 0.0), smoothstep(0.32, 0.52, caustic) * 0.85, wcK);
-      lit += uSunColor * wcCaustic * (1.0 - wcDepth) * 0.12 * realK;
+      float caustic = sin(vWorldPos.x * 4.2 + wNx * 2.2 + uTime * 0.28) * cos(vWorldPos.z * 4.0 + wNz * 2.2 - uTime * 0.24);
+      float wcCaustic = mix(max(caustic, 0.0), smoothstep(0.22, 0.72, caustic) * 0.65, wcK);
+      lit += uSunColor * wcCaustic * (1.0 - wcDepth) * 0.006 * realK;
 
       vec3 H = normalize(sunD + V);
       float ndh = max(dot(wn, H), 0.0);
       float spec = pow(ndh, 32.0);
-      float broadSun = pow(max(dot(R, sunD), 0.0), 9.0) * 0.24 * realK;
-      float wcSpec = mix(spec, smoothstep(0.28, 0.42, spec) * 0.85, wcK * 0.75);
-      lit += uSunColor * (wcSpec * 0.92 + broadSun);
+      float broadSun = pow(max(dot(R, sunD), 0.0), 9.0) * 0.08 * realK;
+      float wcSpec = mix(spec, smoothstep(0.26, 0.68, spec) * 0.55, wcK * 0.65);
+      lit += uSunColor * (wcSpec * 0.16 + broadSun);
 
       vec3 dL = uLanternPos - vWorldPos;
       float lDist = length(dL);
