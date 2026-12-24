@@ -31,6 +31,9 @@ window.WildApp = window.WildApp || {};
     uniform vec4 uPlayerPush;
     uniform vec4 uTreeImpulse;
     uniform vec4 uFishAnim;
+    uniform sampler2D uWaterFieldTex;
+    uniform vec4 uWaterFieldBounds;
+    uniform float uUseVertexWater;
 
     varying vec2 vUv;
     varying vec3 vNormal;
@@ -49,6 +52,14 @@ window.WildApp = window.WildApp || {};
       }
       if (uWaveAmp > 0.0) {
         pos.y += sin(pos.x * 1.4 + uTime * 2.5) * cos(pos.z * 1.3 + uTime * 2.0) * uWaveAmp;
+        if (uUseVertexWater > 0.5) {
+          vec4 wTmp = uModel * vec4(pos, 1.0);
+          vec2 wfUv = (wTmp.xz - uWaterFieldBounds.xy) * uWaterFieldBounds.zw;
+          if (wfUv.x > 0.01 && wfUv.x < 0.99 && wfUv.y > 0.01 && wfUv.y < 0.99) {
+            float wfH = (texture2D(uWaterFieldTex, wfUv).r - 0.5) * 0.72;
+            pos.y += wfH;
+          }
+        }
       }
       vec4 worldPos = uModel * vec4(pos, 1.0);
       vec3 normW = (uModel * vec4(aNormal, 0.0)).xyz;
@@ -364,6 +375,8 @@ window.WildApp = window.WildApp || {};
     uniform vec4 uWaterWake;
     uniform vec4 uWaterWakeMeta;
     uniform vec4 uLeylinePos;
+    uniform sampler2D uWaterFieldTex;
+    uniform vec4 uWaterFieldBounds;
 
     float bayer4x4(vec2 p) {
       float x = floor(mod(p.x, 4.0));
@@ -596,6 +609,14 @@ window.WildApp = window.WildApp || {};
         }
       }
 
+      vec2 wfUv = (vWorldPos.xz - uWaterFieldBounds.xy) * uWaterFieldBounds.zw;
+      if (wfUv.x > 0.01 && wfUv.x < 0.99 && wfUv.y > 0.01 && wfUv.y < 0.99) {
+        vec4 wf = texture2D(uWaterFieldTex, wfUv);
+        wNx += (wf.g - 0.5) * 2.25;
+        wNz += (wf.b - 0.5) * 2.25;
+        dynFoam = max(dynFoam, wf.a * 0.88);
+      }
+
       vec3 wn = normalize(vec3(wNx, 1.0, wNz));
       float NdotV = max(dot(wn, V), 0.03);
       float omnv = 1.0 - NdotV;
@@ -718,7 +739,8 @@ window.WildApp = window.WildApp || {};
         'uWindParams','uWindGust','uPlayerPush','uTreeImpulse','uFishAnim',
         'uTex','uSunDir','uSunColor','uAmbientColor','uSkyBounceColor','uGroundBounceColor','uRealismLevel',
         'uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor',
-        'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor'
+        'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor',
+        'uWaterFieldTex','uWaterFieldBounds','uUseVertexWater'
       ].concat(extraUniNames).forEach(k => l[k] = gl.getUniformLocation(p, k));
       l.uExtraLightPos = gl.getUniformLocation(p, 'uExtraLightPos[0]');
       l.uExtraLightColor = gl.getUniformLocation(p, 'uExtraLightColor[0]');
@@ -728,9 +750,10 @@ window.WildApp = window.WildApp || {};
     const main = buildProg(FS_SOURCE);
     const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos']);
     water.l.uWaterImpulses = gl.getUniformLocation(water.p, 'uWaterImpulses[0]');
+    const hasVertexTex = (gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) || 0) > 0;
 
     gl.useProgram(main.p);
-    return { gl, loc: main.l, mainProg: main.p, waterProg: water.p, waterLoc: water.l };
+    return { gl, loc: main.l, mainProg: main.p, waterProg: water.p, waterLoc: water.l, hasVertexTex };
   }
 
   const Math3D = {

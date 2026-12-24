@@ -798,13 +798,14 @@ window.WildApp = window.WildApp || {};
           lure.vy += profile.reelLift * safeDt;
         }
       } else {
+        const wfLureH = strikeActive ? 0 : sampleWaterField(lure.x, lure.z).h * 0.75;
         if (profile.targetY !== null) {
           const bob = Math.sin(safeT * (profile.bobFreq + ag.windK * 1.4) + lure.x * 0.7) * profile.bobAmp * waveAmpMult;
-          const desiredY = profile.targetY + bob;
+          const desiredY = profile.targetY + bob + wfLureH;
           lure.vy += ((desiredY - lure.y) * profile.buoyancy - profile.sinkRate) * safeDt;
         } else {
           const bob = Math.sin(safeT * profile.bobFreq) * profile.bobAmp * 1.2 * Math.min(1.6, waveAmpMult);
-          lure.vy += (-profile.sinkRate + bob) * safeDt;
+          lure.vy += (-profile.sinkRate + bob + wfLureH * 0.5) * safeDt;
         }
       }
 
@@ -1122,21 +1123,29 @@ window.WildApp = window.WildApp || {};
       // Atitude física: proa sobe na aceleração/cruzeiro, casco inclina nas curvas (yawRate * speed)
       const speedRatio = clamp(spd / vMax, 0, 1.25);
       const accelLong = safeDt > 1e-4 ? (spd - prevSpeed) / safeDt : 0;
+      const wfBow = sampleWaterField(boat.x + fwdX * 1.15, boat.z + fwdZ * 1.15);
+      const wfStern = sampleWaterField(boat.x - fwdX * 1.05, boat.z - fwdZ * 1.05);
+      const wfPort = sampleWaterField(boat.x - (-fwdZ) * 0.58, boat.z - fwdX * 0.58);
+      const wfStbd = sampleWaterField(boat.x + (-fwdZ) * 0.58, boat.z + fwdX * 0.58);
+      const wfAvgH = (wfBow.h + wfStern.h + wfPort.h + wfStbd.h) * 0.25;
+      const wfWavePitch = clamp((wfBow.h - wfStern.h) * 0.42, -0.14, 0.14);
+      const wfWaveRoll = clamp((wfStbd.h - wfPort.h) * 0.55, -0.18, 0.18);
+
       const targetPitch = clamp(
-        0.048 * speedRatio + clamp(accelLong * 0.018, -0.045, 0.065) + Math.sin(safeT * 1.85 + boat.x * 0.2) * 0.012,
-        -0.08,
-        0.12
+        0.048 * speedRatio + clamp(accelLong * 0.018, -0.045, 0.065) + Math.sin(safeT * 1.85 + boat.x * 0.2) * 0.012 + wfWavePitch,
+        -0.16,
+        0.18
       );
       const targetRoll = clamp(
-        yawRate * spd * 0.028 + Math.cos(safeT * 1.65 + boat.z * 0.22) * (0.014 + current.strength * 0.008),
-        -0.16,
-        0.16
+        yawRate * spd * 0.028 + Math.cos(safeT * 1.65 + boat.z * 0.22) * (0.014 + current.strength * 0.008) + wfWaveRoll,
+        -0.20,
+        0.20
       );
 
       const attAlpha = 1 - Math.exp(-6.5 * safeDt);
       boat.physPitch += (targetPitch - boat.physPitch) * attAlpha;
       boat.physRoll += (targetRoll - boat.physRoll) * attAlpha;
-      boat.physBob = waveBob + Math.sin(safeT * 5.2 + spd * 0.6) * 0.010 * speedRatio;
+      boat.physBob = waveBob + wfAvgH * 0.85 + Math.sin(safeT * 5.2 + spd * 0.6) * 0.010 * speedRatio;
       boat.speed = spd;
 
       return {
@@ -1147,6 +1156,229 @@ window.WildApp = window.WildApp || {};
         bob: boat.physBob,
         yawRate
       };
+    }
+
+    // ─── Simulação Real de Equação de Ondas 2D (Heightfield 64x64) ───
+    const WF_N = 64;
+    const WF_MIN = -24.0;
+    const WF_SIZE = 48.0;
+    const WF_CELL = WF_SIZE / WF_N;
+    const waterField = {
+      n: WF_N,
+      min: WF_MIN,
+      size: WF_SIZE,
+      invSize: 1.0 / WF_SIZE,
+      biome: null,
+      h: new Float32Array(WF_N * WF_N),
+      v: new Float32Array(WF_N * WF_N),
+      foam: new Float32Array(WF_N * WF_N),
+      solid: new Uint8Array(WF_N * WF_N),
+      texBytes: new Uint8Array(WF_N * WF_N * 4)
+    };
+
+    function rebuildWaterFieldObstacles(biome) {
+      waterField.biome = biome;
+      waterField.h.fill(0);
+      waterField.v.fill(0);
+      waterField.foam.fill(0);
+      waterField.solid.fill(0);
+      const structs = getWaterStructures(biome);
+      for (let iz = 0; iz < WF_N; iz++) {
+        const wz = WF_MIN + (iz + 0.5) * WF_CELL;
+        for (let ix = 0; ix < WF_N; ix++) {
+          const wx = WF_MIN + (ix + 0.5) * WF_CELL;
+          for (let si = 0; si < structs.length; si++) {
+            const s = structs[si];
+            if (Math.hypot(wx - s.x, wz - s.z) < (s.r || 0.5) + 0.25) {
+              waterField.solid[iz * WF_N + ix] = 1;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    function injectWaterFieldImpulse(wx, wz, strength = 0.6, radius = 1.6) {
+      const rCells = Math.max(1, Math.ceil(radius / WF_CELL));
+      const cx = (wx - WF_MIN) / WF_CELL - 0.5;
+      const cz = (wz - WF_MIN) / WF_CELL - 0.5;
+      const ix0 = Math.max(1, Math.floor(cx - rCells));
+      const ix1 = Math.min(WF_N - 2, Math.ceil(cx + rCells));
+      const iz0 = Math.max(1, Math.floor(cz - rCells));
+      const iz1 = Math.min(WF_N - 2, Math.ceil(cz + rCells));
+      const invR2 = 1.0 / Math.max(0.25, radius * radius);
+      const str = clamp(safeNum(strength, 0.5), -2.5, 2.5);
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const dz = (WF_MIN + (iz + 0.5) * WF_CELL) - wz;
+        for (let ix = ix0; ix <= ix1; ix++) {
+          const idx = iz * WF_N + ix;
+          if (waterField.solid[idx]) continue;
+          const dx = (WF_MIN + (ix + 0.5) * WF_CELL) - wx;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < radius * radius) {
+            const w = Math.exp(-d2 * invR2 * 2.2);
+            waterField.v[idx] = clamp(waterField.v[idx] - str * w * 1.45, -2.6, 2.6);
+            waterField.foam[idx] = Math.min(1.0, waterField.foam[idx] + Math.abs(str) * w * 0.42);
+          }
+        }
+      }
+    }
+
+    function applyBoatToWaterField(boat, dt, t, sailing) {
+      if (!boat) return;
+      const bx = safeNum(boat.x, 0);
+      const bz = safeNum(boat.z, 0);
+      const yaw = safeNum(boat.yaw, 0);
+      const spd = sailing ? safeNum(boat.speed, 0) : 0;
+      const fwdX = -Math.sin(yaw);
+      const fwdZ = -Math.cos(yaw);
+      const rgtX = Math.cos(yaw);
+      const rgtZ = -Math.sin(yaw);
+
+      const hullPress = -0.18 - Math.min(0.28, spd * 0.06);
+      const bowX = bx + fwdX * 1.05, bowZ = bz + fwdZ * 1.05;
+      const sternX = bx - fwdX * 0.95, sternZ = bz - fwdZ * 0.95;
+
+      const addHullBlob = (px, pz, rad, velDelta, foamAdd = 0) => {
+        const cx = (px - WF_MIN) / WF_CELL - 0.5;
+        const cz = (pz - WF_MIN) / WF_CELL - 0.5;
+        const rC = Math.ceil(rad / WF_CELL);
+        const ix0 = Math.max(1, Math.floor(cx - rC));
+        const ix1 = Math.min(WF_N - 2, Math.ceil(cx + rC));
+        const iz0 = Math.max(1, Math.floor(cz - rC));
+        const iz1 = Math.min(WF_N - 2, Math.ceil(cz + rC));
+        const invR2 = 1.0 / Math.max(0.2, rad * rad);
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const dz = (WF_MIN + (iz + 0.5) * WF_CELL) - pz;
+          for (let ix = ix0; ix <= ix1; ix++) {
+            const idx = iz * WF_N + ix;
+            if (waterField.solid[idx]) continue;
+            const dx = (WF_MIN + (ix + 0.5) * WF_CELL) - px;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < rad * rad) {
+              const w = Math.exp(-d2 * invR2 * 2.4);
+              waterField.v[idx] = clamp(waterField.v[idx] + velDelta * w * dt * 10.0, -2.5, 2.5);
+              if (foamAdd > 0) waterField.foam[idx] = Math.min(1.0, waterField.foam[idx] + foamAdd * w * dt * 4.5);
+            }
+          }
+        }
+      };
+
+      addHullBlob(bx, bz, 1.05, hullPress + Math.sin(t * 2.2) * 0.04, 0.02);
+
+      if (spd > 0.12) {
+        const spK = clamp(spd / 4.6, 0.05, 1.35);
+        addHullBlob(bowX, bowZ, 0.95, 1.45 * spK, 0.42 * spK);
+        addHullBlob(sternX, sternZ, 0.92, -1.15 * spK, 0.55 * spK);
+        addHullBlob(bx + rgtX * 0.85 - fwdX * 0.35, bz + rgtZ * 0.85 - fwdZ * 0.35, 0.82, 0.65 * spK, 0.25 * spK);
+        addHullBlob(bx - rgtX * 0.85 - fwdX * 0.35, bz - rgtZ * 0.85 - fwdZ * 0.35, 0.82, 0.65 * spK, 0.25 * spK);
+      }
+
+      const roll = safeNum(boat.physRoll, 0);
+      if (Math.abs(roll) > 0.015) {
+        addHullBlob(bx + rgtX * 0.55, bz + rgtZ * 0.55, 0.75, -roll * 1.4, 0.08);
+        addHullBlob(bx - rgtX * 0.55, bz - rgtZ * 0.55, 0.75, roll * 1.4, 0.08);
+      }
+    }
+
+    function stepWaterHeightfield(dt, t, biome, boat, sailing) {
+      const b = biome || (game && game.biome) || 'canyon';
+      if (waterField.biome !== b) rebuildWaterFieldObstacles(b);
+      const safeDt = clampDt(dt);
+      const safeT = safeNum(t, 0);
+
+      applyBoatToWaterField(boat, safeDt, safeT, sailing);
+
+      if (b === 'canyon') {
+        const pulse = Math.sin(safeT * 9.5) * 0.55 + Math.cos(safeT * 6.2) * 0.35;
+        injectWaterFieldImpulse(wfOrigin.x, wfOrigin.z + 0.45, 0.32 * pulse * safeDt * 18.0, 1.85);
+      } else if (b === 'celestial_grotto' && GROTTO_WHIRLPOOL_POS) {
+        const ang = safeT * 2.4;
+        injectWaterFieldImpulse(
+          GROTTO_WHIRLPOOL_POS.x + Math.cos(ang) * 1.1,
+          GROTTO_WHIRLPOOL_POS.z + Math.sin(ang) * 1.1,
+          0.26 * safeDt * 16.0,
+          1.6
+        );
+      }
+
+      const h = waterField.h;
+      const v = waterField.v;
+      const foam = waterField.foam;
+      const solid = waterField.solid;
+      const subDt = Math.min(0.018, safeDt * 0.5);
+      const c2 = 16.0;
+      const baseDamp = Math.pow(0.80, subDt);
+
+      for (let step = 0; step < 2; step++) {
+        for (let iz = 1; iz < WF_N - 1; iz++) {
+          const row = iz * WF_N;
+          const edgeZ = (iz <= 2 || iz >= WF_N - 3);
+          for (let ix = 1; ix < WF_N - 1; ix++) {
+            const i = row + ix;
+            if (solid[i]) {
+              h[i] = 0; v[i] = 0;
+              continue;
+            }
+            const hc = h[i];
+            const hL = solid[i - 1] ? hc : h[i - 1];
+            const hR = solid[i + 1] ? hc : h[i + 1];
+            const hU = solid[i - WF_N] ? hc : h[i - WF_N];
+            const hD = solid[i + WF_N] ? hc : h[i + WF_N];
+            const lap = (hL + hR + hU + hD) - 4.0 * hc;
+            const dmp = (edgeZ || ix <= 2 || ix >= WF_N - 3) ? baseDamp * 0.90 : baseDamp;
+            v[i] = clamp((v[i] + c2 * lap * subDt) * dmp, -2.8, 2.8);
+          }
+        }
+        for (let iz = 1; iz < WF_N - 1; iz++) {
+          const row = iz * WF_N;
+          for (let ix = 1; ix < WF_N - 1; ix++) {
+            const i = row + ix;
+            if (!solid[i]) h[i] = clamp(h[i] + v[i] * subDt, -0.34, 0.34);
+          }
+        }
+      }
+
+      const bytes = waterField.texBytes;
+      const foamDecay = Math.exp(-1.65 * safeDt);
+      for (let iz = 0; iz < WF_N; iz++) {
+        const row = iz * WF_N;
+        const izU = Math.max(0, iz - 1);
+        const izD = Math.min(WF_N - 1, iz + 1);
+        for (let ix = 0; ix < WF_N; ix++) {
+          const i = row + ix;
+          const ixL = Math.max(0, ix - 1);
+          const ixR = Math.min(WF_N - 1, ix + 1);
+          const dhdx = (h[row + ixR] - h[row + ixL]) / (2.0 * WF_CELL);
+          const dhdz = (h[izD * WF_N + ix] - h[izU * WF_N + ix]) / (2.0 * WF_CELL);
+          const slopeMag = Math.hypot(dhdx, dhdz);
+          foam[i] = clamp(foam[i] * foamDecay + Math.max(0, slopeMag - 0.14) * 0.35, 0, 1);
+
+          const o = i * 4;
+          bytes[o] = clamp(Math.round(((h[i] / 0.36) * 0.5 + 0.5) * 255), 0, 255);
+          bytes[o + 1] = clamp(Math.round((clamp(dhdx * 0.85, -1, 1) * 0.5 + 0.5) * 255), 0, 255);
+          bytes[o + 2] = clamp(Math.round((clamp(dhdz * 0.85, -1, 1) * 0.5 + 0.5) * 255), 0, 255);
+          bytes[o + 3] = clamp(Math.round(foam[i] * 255), 0, 255);
+        }
+      }
+      return waterField;
+    }
+
+    function sampleWaterField(wx, wz) {
+      const gx = clamp((safeNum(wx, 0) - WF_MIN) / WF_CELL - 0.5, 0, WF_N - 1.001);
+      const gz = clamp((safeNum(wz, 0) - WF_MIN) / WF_CELL - 0.5, 0, WF_N - 1.001);
+      const x0 = Math.floor(gx), z0 = Math.floor(gz);
+      const x1 = Math.min(WF_N - 1, x0 + 1), z1 = Math.min(WF_N - 1, z0 + 1);
+      const fx = gx - x0, fz = gz - z0;
+      const h = waterField.h;
+      const i00 = z0 * WF_N + x0, i10 = z0 * WF_N + x1;
+      const i01 = z1 * WF_N + x0, i11 = z1 * WF_N + x1;
+      const h0 = h[i00] * (1 - fx) + h[i10] * fx;
+      const h1 = h[i01] * (1 - fx) + h[i11] * fx;
+      const hc = h0 * (1 - fz) + h1 * fz;
+      const nx = (h[i10] - h[i00]) / WF_CELL;
+      const nz = (h[i01] - h[i00]) / WF_CELL;
+      return { h: hc, nx, nz };
     }
 
     return {
@@ -1178,7 +1410,11 @@ window.WildApp = window.WildApp || {};
       stepLurePhysics,
       stepFishWaterPhysics,
       stepFloatingBodyPhysics,
-      stepBoatHydrodynamics
+      stepBoatHydrodynamics,
+      waterField,
+      injectWaterFieldImpulse,
+      stepWaterHeightfield,
+      sampleWaterField
     };
   }
 

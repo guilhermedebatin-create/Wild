@@ -1126,7 +1126,7 @@ window.WildApp = window.WildApp || {};
     const robotScarf = createMesh(roboScarfD.pos, roboScarfD.norm, roboScarfD.uv, roboScarfD.em);
 
     const waterD = { pos:[], norm:[], uv:[], em:[] };
-    const segs = 28, wS = 58, st = wS / segs;
+    const segs = 56, wS = 58, st = wS / segs;
     for (let ix = 0; ix < segs; ix++) for (let iz = 0; iz < segs; iz++) {
       const x0 = -6.0 - wS / 2 + ix * st, x1 = x0 + st, z0 = -wS / 2 + iz * st, z1 = z0 + st;
       const pts = [[x0,0,z1,ix*0.6,(iz+1)*0.6],[x1,0,z1,(ix+1)*0.6,(iz+1)*0.6],[x1,0,z0,(ix+1)*0.6,iz*0.6],[x0,0,z0,ix*0.6,iz*0.6]];
@@ -1538,7 +1538,7 @@ window.WildApp = window.WildApp || {};
     pushBox(sFloorD, -9.5, -1.62, -8.5, 8.6, 0.26, 8.6, 0.35, 0.0);
     pushBox(sFloorD, -17.5, -1.58, -2.5, 4.2, 0.34, 23.0, 0.32, 0.0);
     pushBox(sFloorD, 5.5, -1.60, -11.5, 11.0, 0.30, 4.8, 0.35, 0.0);
-    pushPlane(sWaterD, -3.5, 0.0, -2.0, 54.0, 50.0, 16, 28, 28);
+    pushPlane(sWaterD, -3.5, 0.0, -2.0, 54.0, 50.0, 16, 48, 48);
 
     // 2. Penhascos antigos com musgo cercando todo o horizonte da bacia
     const cliffSegs = [
@@ -2250,7 +2250,7 @@ window.WildApp = window.WildApp || {};
     pushBox(gFloorD, 11.0, -1.52, 9.8, 7.2, 0.26, 5.6, 0.34, 0.0);
 
     // 2. Plano de água cristalina (x: -22..18, z: -18..16, y: 0.0)
-    pushPlane(gWaterD, -2.0, 0.0, -1.0, 40.0, 34.0, 14, 22, 18);
+    pushPlane(gWaterD, -2.0, 0.0, -1.0, 40.0, 34.0, 14, 48, 40);
 
     // 3. Paredes rochosas perimetrais fechadas até a abóbada da caverna
     const grottoWallSegs = [

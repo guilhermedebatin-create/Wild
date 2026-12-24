@@ -5,10 +5,17 @@ window.WildApp = window.WildApp || {};
   const gfx = window.WildApp.Gfx.initWebGL(canvas);
   if (!gfx) return;
 
-  const { gl, loc, mainProg, waterProg, waterLoc } = gfx;
+  const { gl, loc, mainProg, waterProg, waterLoc, hasVertexTex } = gfx;
   const M = window.WildApp.Gfx.Math3D;
   const Audio = window.WildApp.Audio;
   const tex = window.WildApp.Textures.createTextures(gl);
+  const waterFieldTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, waterFieldTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 64, 64, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   const meshes = window.WildApp.World.createWorld(gl);
 
   // Catálogos e constantes do especialista wild-systems (prototype/data.js)
@@ -366,7 +373,7 @@ window.WildApp = window.WildApp || {};
   moduleCtx.Fishing = Fishing;
 
   const {
-    getTerrainY, getWaterRegion, getMicroHabitat, getLureAnchor, isSanctuarySpotBlocked, isCanyonGolemBlocked, castPowerToDist, distToCastPower, getCastTol, updateAimReqPower, getCastZone, clampToRiver, clampBoatPos, walkRegionOf, projectToWalkable, isWalkable, clampPlayerPos, getSteerTarget, sampleWaterCurrent, LURE_PHYSICS_PROFILES, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics, getWaterStructures, sampleWaterAgitation, stepFishWaterPhysics, stepFloatingBodyPhysics
+    getTerrainY, getWaterRegion, getMicroHabitat, getLureAnchor, isSanctuarySpotBlocked, isCanyonGolemBlocked, castPowerToDist, distToCastPower, getCastTol, updateAimReqPower, getCastZone, clampToRiver, clampBoatPos, walkRegionOf, projectToWalkable, isWalkable, clampPlayerPos, getSteerTarget, sampleWaterCurrent, LURE_PHYSICS_PROFILES, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics, getWaterStructures, sampleWaterAgitation, stepFishWaterPhysics, stepFloatingBodyPhysics, waterField, injectWaterFieldImpulse, stepWaterHeightfield, sampleWaterField
   } = Physics;
   const {
     getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
@@ -499,6 +506,7 @@ window.WildApp = window.WildApp || {};
 
   function pushWaterImpulse(x, z, strength = 0.75, speed = 1.15) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    injectWaterFieldImpulse(x, z, strength * 0.85, 1.45);
     if (!Array.isArray(game.waterImpulses)) game.waterImpulses = [];
     // Merge very close recent impulses so rapid bursts don't evict older waves unnecessarily
     for (let i = 0; i < game.waterImpulses.length; i++) {
@@ -4572,6 +4580,7 @@ window.WildApp = window.WildApp || {};
     });
     game.particles = game.particles.filter(p => p.life > 0 && (p.bubble ? p.y <= 0.08 : p.y > -0.1));
     stepWaterImpulses(dt);
+    stepWaterHeightfield(dt, t, game.biome, game.boat, isSailingBoat());
     updateAmbientFloaters(dt, t);
     updateTrailPebbles(dt);
     updateWaterStructures(dt, t);
@@ -8145,6 +8154,15 @@ window.WildApp = window.WildApp || {};
         }
         gl.uniform4f(wl.uLeylinePos, lx, lz, lStr, lAct);
       }
+      if (wl.uWaterFieldTex && waterFieldTex && waterField && waterField.texBytes) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, waterFieldTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, waterField.n, waterField.n, gl.RGBA, gl.UNSIGNED_BYTE, waterField.texBytes);
+        gl.uniform1i(wl.uWaterFieldTex, 1);
+        if (wl.uWaterFieldBounds) gl.uniform4f(wl.uWaterFieldBounds, waterField.min, waterField.min, waterField.invSize, waterField.invSize);
+        if (wl.uUseVertexWater) gl.uniform1f(wl.uUseVertexWater, hasVertexTex ? 1.0 : 0.0);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       if (wl.uWaterImpulses) {
         const impBuf = game._waterImpBuf || (game._waterImpBuf = new Float32Array(32));
         impBuf.fill(0);
@@ -8625,6 +8643,7 @@ window.WildApp = window.WildApp || {};
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose, resolveHeroViewDir,
     LURE_PHYSICS_PROFILES, sampleWaterCurrent, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics,
     getWaterStructures, sampleWaterAgitation, stepFishWaterPhysics, stepFloatingBodyPhysics, getAmbientFloaters, pushWaterImpulse,
+    waterField, sampleWaterField, injectWaterFieldImpulse,
     triggerSearchPulse, triggerAreaTitleCard,
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
