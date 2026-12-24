@@ -308,6 +308,12 @@ button {
     radial-gradient(circle at center, transparent 68%, rgba(0, 0, 0, 0.18) 100%);
 }
 
+.crt-overlay.crt-watercolor {
+  background:
+    radial-gradient(circle at center, transparent 64%, rgba(36, 24, 42, 0.16) 92%, rgba(22, 14, 28, 0.30) 100%),
+    repeating-linear-gradient(12deg, rgba(255, 244, 224, 0.015) 0px, rgba(255, 244, 224, 0.015) 2px, transparent 3px, transparent 7px);
+}
+
 .crt-overlay.crt-classic {
   background:
     repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.16) 3px),

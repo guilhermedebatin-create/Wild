@@ -2,12 +2,20 @@ window.WildApp = window.WildApp || {};
 
 (function () {
   const VS_SOURCE = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
     precision mediump float;
+    #endif
 
     attribute vec3 aPos;
     attribute vec3 aNormal;
     attribute vec2 aUv;
     attribute float aEmissive;
+    attribute float aWind;
+    attribute float aAo;
+    attribute vec3 aColor;
+    attribute float aFishFlex;
 
     uniform mat4 uModel;
     uniform mat4 uView;
@@ -18,20 +26,65 @@ window.WildApp = window.WildApp || {};
     uniform vec2 uUvOffset;
     uniform float uPlanetCurve;
     uniform vec2 uCurveCenter;
+    uniform vec3 uWindParams;
+    uniform float uWindGust;
+    uniform vec4 uPlayerPush;
+    uniform vec4 uTreeImpulse;
+    uniform vec4 uFishAnim;
 
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vWorldPos;
     varying float vDist;
     varying float vEmissive;
+    varying float vAo;
+    varying vec3 vColor;
 
     void main() {
       vec3 pos = aPos;
+      if (aFishFlex > 0.001 && abs(uFishAnim.x) > 0.0001) {
+        float wPhase = uFishAnim.z - aFishFlex * 3.6;
+        pos.z += sin(wPhase) * uFishAnim.x * aFishFlex;
+        pos.y += cos(wPhase * 0.5) * uFishAnim.w * aFishFlex;
+      }
       if (uWaveAmp > 0.0) {
         pos.y += sin(pos.x * 1.4 + uTime * 2.5) * cos(pos.z * 1.3 + uTime * 2.0) * uWaveAmp;
       }
       vec4 worldPos = uModel * vec4(pos, 1.0);
       vec3 normW = (uModel * vec4(aNormal, 0.0)).xyz;
+      if (aWind > 0.001) {
+        if (uWindParams.x > 0.001) {
+          float wStr = uWindParams.x;
+          vec2 wDir = uWindParams.yz;
+          float ph = worldPos.x * 0.52 + worldPos.z * 0.44;
+          float gustWave = sin(uTime * 1.35 + ph) * 0.45 + 0.55 + uWindGust * 0.85;
+          float bend = (0.04 + 0.075 * wStr) * gustWave * aWind;
+          float leafK = smoothstep(0.24, 0.92, aWind);
+          float flutter = sin(uTime * (4.6 + wStr * 1.4) + worldPos.x * 2.3 + worldPos.z * 2.9) * (0.014 + 0.022 * wStr) * leafK;
+          vec2 perp = vec2(-wDir.y, wDir.x);
+          worldPos.xz += wDir * bend + perp * flutter;
+          worldPos.y -= min(0.18, abs(bend) * 0.16 * aWind);
+        }
+        if (uPlayerPush.w > 0.01 && worldPos.y < uPlayerPush.y + 1.25) {
+          vec2 dP = worldPos.xz - uPlayerPush.xz;
+          float distP = length(dP);
+          if (distP < 1.35) {
+            float pushK = smoothstep(1.35, 0.08, distP) * uPlayerPush.w * min(aWind, 1.0);
+            vec2 pushDir = distP > 0.02 ? (dP / distP) : vec2(1.0, 0.0);
+            worldPos.xz += pushDir * pushK * 0.36;
+            worldPos.y -= pushK * 0.09;
+          }
+        }
+        if (uTreeImpulse.w > 0.005) {
+          float distT = length(worldPos.xz - uTreeImpulse.xz);
+          if (distT < 4.2) {
+            float impK = smoothstep(4.2, 0.4, distT) * uTreeImpulse.w * aWind;
+            float impVib = sin(uTime * 26.0 + worldPos.x * 3.1 + worldPos.z * 2.7);
+            float impVibZ = cos(uTime * 23.0 + worldPos.z * 2.9);
+            worldPos.xz += vec2(impVib, impVibZ) * impK * 0.15;
+          }
+        }
+      }
       if (uPlanetCurve > 0.0001) {
         vec2 dC = worldPos.xz - uCurveCenter;
         float r2 = dot(dC, dC);
@@ -64,22 +117,33 @@ window.WildApp = window.WildApp || {};
       vWorldPos = worldPos.xyz;
       vDist = length(viewPos.xyz);
       vEmissive = aEmissive;
+      vAo = aAo;
+      vColor = aColor;
     }
   `;
 
   const FS_SOURCE = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
     precision mediump float;
+    #endif
 
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vWorldPos;
     varying float vDist;
     varying float vEmissive;
+    varying float vAo;
+    varying vec3 vColor;
 
     uniform sampler2D uTex;
     uniform vec3 uSunDir;
     uniform vec3 uSunColor;
     uniform vec3 uAmbientColor;
+    uniform vec3 uSkyBounceColor;
+    uniform vec3 uGroundBounceColor;
+    uniform float uRealismLevel;
     uniform vec3 uFogColor;
     uniform float uFogStart;
     uniform float uFogEnd;
@@ -87,6 +151,8 @@ window.WildApp = window.WildApp || {};
     uniform vec3 uLanternColor;
     uniform vec3 uCampfirePos;
     uniform vec3 uCampfireColor;
+    uniform vec3 uExtraLightPos[6];
+    uniform vec4 uExtraLightColor[6];
     uniform float uAlpha;
     uniform float uAlphaTest;
     uniform float uDither;
@@ -94,6 +160,7 @@ window.WildApp = window.WildApp || {};
     uniform vec3 uTintColor;
     uniform vec3 uCamPos;
     uniform float uWaterMode;
+    uniform float uWatercolor;
 
     float bayer4x4(vec2 p) {
       float x = floor(mod(p.x, 4.0));
@@ -117,61 +184,209 @@ window.WildApp = window.WildApp || {};
       return 5.0/16.0;
     }
 
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float wcNoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i);
+      float b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0));
+      float d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+
+    vec3 calcPointLight(vec3 n, vec3 pos, vec3 lPos, vec3 lCol, float radius, float boost) {
+      if (radius <= 0.01) return vec3(0.0);
+      vec3 toL = lPos - pos;
+      float d = length(toL);
+      float u = clamp(1.0 - d / radius, 0.0, 1.0);
+      if (u <= 0.001) return vec3(0.0);
+      float att = (u * u) / (1.0 + 0.08 * d * d);
+      float ndl = clamp((dot(n, toL / max(d, 0.001)) + 0.25) / 1.25, 0.0, 1.0);
+      return lCol * att * mix(0.18, 1.0, ndl) * boost;
+    }
+
     void main() {
       vec4 texColor = texture2D(uTex, vUv);
       if (uAlphaTest > 0.5 && texColor.a < 0.4) discard;
-      texColor.rgb *= uTintColor;
+      texColor.rgb *= uTintColor * vColor;
 
       vec3 n = normalize(vNormal);
-      float ndotl = max(dot(n, normalize(uSunDir)), 0.0);
+      vec3 sunD = normalize(uSunDir);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float realK = clamp(uRealismLevel, 0.0, 1.0);
+      float wcK = clamp(uWatercolor, 0.0, 1.0);
 
-      vec3 toLight = uLanternPos - vWorldPos;
-      float distL = length(toLight);
-      float atten = clamp(1.0 - distL / 7.5, 0.0, 1.0);
-      float ldot = max(dot(n, normalize(toLight)), 0.15);
-      vec3 lantern = uLanternColor * (atten * atten) * ldot * 1.6;
+      float brushN = wcK > 0.01 ? wcNoise(vWorldPos.xz * 2.1 + vWorldPos.xy * 1.15) : 0.5;
+      float paperG = wcK > 0.01 ? (wcNoise(gl_FragCoord.xy * 0.26) * 0.65 + wcNoise(gl_FragCoord.xy * 0.68) * 0.35) : 0.5;
 
-      vec3 toFire = uCampfirePos - vWorldPos;
-      float distF = length(toFire);
-      float attenF = clamp(1.0 - distF / 9.0, 0.0, 1.0);
-      float fdot = max(dot(n, normalize(toFire)), 0.18);
-      vec3 fireLight = uCampfireColor * (attenF * attenF) * fdot * 1.9;
+      float rawNdotL = dot(n, sunD);
+      float ndotl = max(rawNdotL, 0.0);
+      float wrapNdotL = clamp((rawNdotL + 0.34) / 1.34, 0.0, 1.0);
+      float sunTerm = mix(ndotl, wrapNdotL, 0.20 * realK);
 
-      vec3 lit = texColor.rgb * (uAmbientColor + uSunColor * ndotl + lantern + fireLight);
+      // Wild Arms 3 stepped watercolor wash lighting + pigment edge pooling
+      float celFactor = clamp(rawNdotL * 0.5 + 0.5 + (brushN - 0.5) * 0.14, 0.0, 1.0);
+      float aoFactor = mix(1.0, clamp(vAo, 0.45, 1.0), 0.55 + 0.45 * realK);
+      celFactor = clamp(celFactor * mix(0.76, 1.06, aoFactor), 0.0, 1.0);
+      float celMid = smoothstep(0.35, 0.47, celFactor);
+      float celHi = smoothstep(0.64, 0.77, celFactor);
+      float wcSun = mix(0.06, 0.52, celMid) + 0.52 * celHi;
+      sunTerm = mix(sunTerm, wcSun, wcK * 0.84);
+
+      float hemiK = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+      vec3 hemiColor = mix(uGroundBounceColor, uSkyBounceColor, hemiK);
+      vec3 ambientLight = mix(uAmbientColor, hemiColor, 0.16 + 0.42 * realK);
+
+      vec3 lantern = calcPointLight(n, vWorldPos, uLanternPos, uLanternColor, 8.2, 1.65);
+      vec3 fireLight = calcPointLight(n, vWorldPos, uCampfirePos, uCampfireColor, 9.8, 1.95);
+      vec3 extraLight = vec3(0.0);
+      for (int i = 0; i < 6; i++) {
+        extraLight += calcPointLight(n, vWorldPos, uExtraLightPos[i], uExtraLightColor[i].rgb, uExtraLightColor[i].a, 1.35);
+      }
+
+      vec3 pointSum = lantern + fireLight + extraLight;
+      vec3 lit = texColor.rgb * ((ambientLight + uSunColor * sunTerm * mix(0.76, 1.0, aoFactor)) * aoFactor + pointSum);
+
+      if (wcK > 0.01 && vEmissive < 0.5 && uWaterMode < 0.5) {
+        // Cool indigo/violet watercolor shadows & warm sunlit pigment balance
+        float shadowBand = clamp((1.0 - celMid) * (1.0 - clamp(length(pointSum) * 0.65, 0.0, 0.85)), 0.0, 1.0);
+        float poolLine = exp(-pow((celFactor - 0.41) * 11.0, 2.0)) * (1.0 - clamp(length(pointSum) * 0.6, 0.0, 0.8));
+        vec3 wcTint = mix(vec3(1.03, 1.00, 0.94), vec3(0.72, 0.70, 0.96), shadowBand * 0.62);
+        lit *= mix(vec3(1.0), wcTint, wcK);
+        lit *= 1.0 - wcK * poolLine * 0.15;
+
+        // Subtle Wild Arms 3 pencil/ink hatching in shadow zones
+        float hatchStrength = shadowBand * (uAlphaTest > 0.5 ? 0.30 : 0.82) * wcK;
+        if (hatchStrength > 0.08) {
+          float h1 = smoothstep(0.70, 0.94, abs(sin(((gl_FragCoord.x + gl_FragCoord.y) * 0.33 + (brushN - 0.5) * 1.1) * 3.14159)));
+          float h2 = smoothstep(0.76, 0.96, abs(sin(((gl_FragCoord.x - gl_FragCoord.y) * 0.33 + (paperG - 0.5) * 1.0) * 3.14159)));
+          float deepMask = smoothstep(0.38, 0.85, shadowBand);
+          float hatchAmt = (h1 * 0.14 + h2 * deepMask * 0.11) * hatchStrength * (0.72 + 0.55 * paperG);
+          lit = mix(lit, lit * vec3(0.28, 0.22, 0.40), clamp(hatchAmt, 0.0, 0.28));
+        }
+
+        // Cold-pressed paper tooth & pigment wash variation
+        float paperMod = 1.0 + (paperG - 0.5) * 0.08 * wcK + (brushN - 0.5) * 0.06 * wcK;
+        lit *= paperMod;
+      }
 
       if (vEmissive > 0.5) {
         float pulse = 0.85 + 0.15 * sin(uTime * 3.0);
         lit = mix(lit, texColor.rgb * 1.3 * pulse, 0.85);
+      } else if (uWaterMode < 0.5 && uAlpha > 0.98) {
+        float fresRim = pow(1.0 - max(dot(n, V), 0.0), 3.4);
+        float slopeMask = smoothstep(0.98, 0.32, abs(n.y)) * 0.72 + 0.28;
+        vec3 rimTone = mix(uSkyBounceColor, uSunColor, 0.55 * ndotl);
+        lit += texColor.rgb * rimTone * fresRim * slopeMask * (0.24 * realK * (1.0 - 0.55 * wcK));
+        // Sepia ink silhouette contour on 3D geometry (excluded on flat ground & alpha-tested sprite quads)
+        if (wcK > 0.01 && uAlphaTest < 0.5 && abs(n.y) < 0.92) {
+          float inkGrazing = smoothstep(0.66, 0.88, 1.0 - max(dot(n, V), 0.0));
+          float inkVar = 0.72 + 0.28 * brushN;
+          lit = mix(lit, lit * vec3(0.28, 0.18, 0.22), inkGrazing * inkVar * 0.62 * wcK);
+        }
       }
 
       if (uWaterMode > 0.5) {
-        float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-7.1, -3.4)) / 3.8, 0.0, 1.0);
-        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-9.6, -7.8)) / 3.2, 0.0, 1.0);
-        float dWest = clamp((-vWorldPos.x - 1.2) / 7.0, 0.0, 1.0);
-        float depthF = clamp(max(dWest * 0.65, max(dAbyss, dGolem)), 0.0, 1.0);
-        vec3 abyssCol = vec3(0.04, 0.16, 0.22) * (uAmbientColor + uSunColor * 0.45);
-        lit = mix(lit, abyssCol, depthF * 0.52);
-
-        vec3 wn = normalize(vec3(sin(vWorldPos.x * 2.6 + uTime * 2.3) * 0.14, 1.0, cos(vWorldPos.z * 2.4 - uTime * 1.9) * 0.14));
-        vec3 V = normalize(uCamPos - vWorldPos);
-        vec3 H = normalize(normalize(uSunDir) + V);
-        float spec = pow(max(dot(wn, H), 0.0), 26.0);
-        lit += uSunColor * spec * 0.85;
-
-        lit += uLanternColor * (atten * atten) * (0.45 + 0.35 * sin(vWorldPos.z * 5.0 + uTime * 3.5));
-        lit += uCampfireColor * (attenF * attenF) * (0.35 + 0.25 * cos(vWorldPos.x * 4.5 - uTime * 3.0));
-
-        float eastFoam = smoothstep(0.65, 0.02, abs(vWorldPos.x - 0.35)) * step(-8.5, vWorldPos.z) * step(vWorldPos.z, 6.8);
-        float westFoam = smoothstep(-8.8, -9.8, vWorldPos.x);
-        float wfFoam = smoothstep(2.5, 0.6, length(vWorldPos.xz - vec2(-2.2, -9.1)));
+        float depthF = 0.2;
+        float foamAmt = 0.0;
         float foamWave = 0.55 + 0.45 * sin(vWorldPos.z * 3.2 + vWorldPos.x * 2.4 - uTime * 2.6);
-        float foamAmt = clamp(max(wfFoam, max(eastFoam, westFoam)) * foamWave, 0.0, 1.0);
-        vec3 foamLight = vec3(0.76, 0.96, 0.98) * (uAmbientColor + uSunColor * 0.65);
-        lit = mix(lit, foamLight, foamAmt * 0.55);
+
+        if (uWaterMode < 1.5) {
+          float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-7.1, -3.4)) / 3.8, 0.0, 1.0);
+          float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-9.6, -7.8)) / 3.2, 0.0, 1.0);
+          float dWest = clamp((-vWorldPos.x - 1.2) / 7.0, 0.0, 1.0);
+          depthF = clamp(max(dWest * 0.65, max(dAbyss, dGolem)), 0.0, 1.0);
+          float eastFoam = smoothstep(0.65, 0.02, abs(vWorldPos.x - 0.35)) * step(-8.5, vWorldPos.z) * step(vWorldPos.z, 6.8);
+          float westFoam = smoothstep(-8.8, -9.8, vWorldPos.x);
+          float wfFoam = smoothstep(2.5, 0.6, length(vWorldPos.xz - vec2(-2.2, -9.1)));
+          foamAmt = clamp(max(wfFoam, max(eastFoam, westFoam)) * foamWave, 0.0, 1.0);
+        } else if (uWaterMode < 2.5) {
+          float dBell = clamp(1.0 - length(vWorldPos.xz - vec2(-9.5, -8.5)) / 5.4, 0.0, 1.0);
+          float dCol = clamp(1.0 - length(vWorldPos.xz - vec2(-17.5, -4.0)) / 5.5, 0.0, 1.0);
+          depthF = clamp(max(dBell, dCol * 0.85), 0.0, 1.0);
+          float islFoam = smoothstep(0.85, 0.08, abs(length(vWorldPos.xz - vec2(6.2, 0.2)) - 3.35));
+          float bellFoam = smoothstep(1.9, 0.4, length(vWorldPos.xz - vec2(-9.5, -8.5)));
+          foamAmt = clamp(max(islFoam * 0.8, bellFoam * 0.65) * foamWave, 0.0, 1.0);
+        } else {
+          float dWhirl = clamp(1.0 - length(vWorldPos.xz - vec2(-11.2, -7.4)) / 6.2, 0.0, 1.0);
+          depthF = clamp(dWhirl * 0.9, 0.0, 1.0);
+          float whirlFoam = smoothstep(3.4, 0.9, length(vWorldPos.xz - vec2(-11.2, -7.4)));
+          float bankFoam = smoothstep(0.75, 0.05, abs(vWorldPos.x - 13.8)) * step(-6.0, vWorldPos.z) * step(vWorldPos.z, 8.0);
+          foamAmt = clamp(max(whirlFoam * 0.72, bankFoam * 0.7) * foamWave, 0.0, 1.0);
+        }
+
+        vec3 abyssCol = (uWaterMode > 2.5 ? vec3(0.03, 0.14, 0.26) : vec3(0.04, 0.16, 0.22)) * (uAmbientColor + uSunColor * 0.45);
+        float wcDepth = mix(depthF, smoothstep(0.15, 0.85, floor(depthF * 4.0 + 0.5) / 4.0), wcK * 0.55);
+        lit = mix(lit, abyssCol, wcDepth * 0.52);
+
+        float wNx = sin(vWorldPos.x * 2.5 + uTime * 2.2) * 0.11 + cos(vWorldPos.z * 4.1 - vWorldPos.x * 1.9 + uTime * 2.9) * 0.055;
+        float wNz = cos(vWorldPos.z * 2.3 - uTime * 1.85) * 0.11 + sin(vWorldPos.x * 3.8 + vWorldPos.z * 2.2 - uTime * 2.5) * 0.055;
+        vec3 wn = normalize(vec3(wNx, 1.0, wNz));
+
+        float NdotV = max(dot(wn, V), 0.03);
+        float fresnel = clamp(0.05 + 0.76 * pow(1.0 - NdotV, 3.6), 0.0, 0.85);
+        vec3 R = reflect(-V, wn);
+        vec3 skyRefl = mix(uFogColor * 0.96, uSkyBounceColor * 1.18, clamp(R.y * 1.45, 0.0, 1.0));
+        lit = mix(lit, skyRefl, fresnel * (0.28 + 0.44 * realK));
+
+        float caustic = sin(vWorldPos.x * 4.2 + uTime * 2.2) * cos(vWorldPos.z * 4.0 - uTime * 1.9);
+        float wcCaustic = mix(max(caustic, 0.0), smoothstep(0.32, 0.52, caustic) * 0.85, wcK);
+        lit += uSunColor * wcCaustic * (1.0 - wcDepth) * 0.12 * realK;
+
+        vec3 H = normalize(sunD + V);
+        float spec = pow(max(dot(wn, H), 0.0), 32.0);
+        float broadSun = pow(max(dot(R, sunD), 0.0), 9.0) * 0.24 * realK;
+        float wcSpec = mix(spec, smoothstep(0.28, 0.42, spec) * 0.85, wcK * 0.75);
+        lit += uSunColor * (wcSpec * 0.92 + broadSun);
+
+        vec3 dL = uLanternPos - vWorldPos;
+        float lDist = length(dL);
+        float lAtt = clamp(1.0 - lDist / 8.2, 0.0, 1.0);
+        float lSpec = pow(max(dot(wn, normalize(normalize(dL) + V)), 0.0), 18.0);
+        lit += uLanternColor * (lAtt * lAtt) * (0.42 + 0.32 * sin(vWorldPos.z * 5.0 + uTime * 3.5) + lSpec * 0.85 * realK);
+
+        vec3 dF = uCampfirePos - vWorldPos;
+        float fDist = length(dF);
+        float fAtt = clamp(1.0 - fDist / 9.8, 0.0, 1.0);
+        float fSpec = pow(max(dot(wn, normalize(normalize(dF) + V)), 0.0), 16.0);
+        lit += uCampfireColor * (fAtt * fAtt) * (0.34 + 0.24 * cos(vWorldPos.x * 4.5 - uTime * 3.0) + fSpec * 0.8 * realK);
+
+        for (int i = 0; i < 6; i++) {
+          float rad = uExtraLightColor[i].a;
+          if (rad > 0.01) {
+            vec3 dE = uExtraLightPos[i] - vWorldPos;
+            float eDist = length(dE);
+            float eAtt = clamp(1.0 - eDist / rad, 0.0, 1.0);
+            if (eAtt > 0.001) {
+              float eSpec = pow(max(dot(wn, normalize(normalize(dE) + V)), 0.0), 16.0);
+              lit += uExtraLightColor[i].rgb * (eAtt * eAtt) * (0.26 + eSpec * 0.92 * realK);
+            }
+          }
+        }
+
+        float wcFoam = mix(foamAmt, smoothstep(0.26, 0.45, foamAmt + (brushN - 0.5) * 0.12), wcK * 0.78);
+        vec3 foamLight = vec3(0.84, 0.97, 0.99) * (uAmbientColor + uSunColor * 0.65 + uSkyBounceColor * 0.22);
+        lit = mix(lit, foamLight, wcFoam * 0.58);
+        if (wcK > 0.01) {
+          lit *= 1.0 + (paperG - 0.5) * 0.045 * wcK;
+        }
       }
 
-      float fogFactor = clamp((vDist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
-      vec3 col = mix(lit, uFogColor, fogFactor);
+      float hFog = clamp(1.06 - max(vWorldPos.y, 0.0) * 0.032, 0.78, 1.06);
+      float fogFactor = clamp(((vDist - uFogStart) / max(uFogEnd - uFogStart, 0.01)) * hFog, 0.0, 1.0);
+      float sunScatter = pow(max(dot(-V, sunD), 0.0), 4.0) * fogFactor * 0.20 * realK;
+      vec3 fogOut = uFogColor + uSunColor * sunScatter;
+      vec3 col = mix(lit, fogOut, fogFactor);
+
+      vec3 over = max(col - vec3(0.86), vec3(0.0));
+      col = col - over * (0.34 / (vec3(1.0) + over));
 
       if (uDither > 0.2) {
         float d = (bayer4x4(gl_FragCoord.xy) - 0.5) / 24.0;
@@ -202,11 +417,20 @@ window.WildApp = window.WildApp || {};
     gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS_SOURCE));
     gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS_SOURCE));
     gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
 
     const loc = {};
-    ['aPos','aNormal','aUv','aEmissive'].forEach(k => loc[k] = gl.getAttribLocation(prog, k));
-    ['uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uPlanetCurve','uCurveCenter','uTex','uSunDir','uSunColor','uAmbientColor','uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor','uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode'].forEach(k => loc[k] = gl.getUniformLocation(prog, k));
+    ['aPos','aNormal','aUv','aEmissive','aWind','aAo','aColor','aFishFlex'].forEach(k => loc[k] = gl.getAttribLocation(prog, k));
+    [
+      'uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uPlanetCurve','uCurveCenter',
+      'uWindParams','uWindGust','uPlayerPush','uTreeImpulse','uFishAnim',
+      'uTex','uSunDir','uSunColor','uAmbientColor','uSkyBounceColor','uGroundBounceColor','uRealismLevel',
+      'uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor',
+      'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor'
+    ].forEach(k => loc[k] = gl.getUniformLocation(prog, k));
+    loc.uExtraLightPos = gl.getUniformLocation(prog, 'uExtraLightPos[0]');
+    loc.uExtraLightColor = gl.getUniformLocation(prog, 'uExtraLightColor[0]');
 
     return { gl, loc };
   }

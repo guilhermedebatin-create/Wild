@@ -2,122 +2,377 @@ window.WildApp = window.WildApp || {};
 
 (function () {
   function createTextures(gl) {
-    function makeTexRect(w, h, fn, repeat = false, withUrl = false) {
+    const paintedTexList = [];
+    let currentSmoothFilter = true;
+
+    function setFilterMode(smooth) {
+      currentSmoothFilter = Boolean(smooth);
+      const filt = currentSmoothFilter ? gl.LINEAR : gl.NEAREST;
+      for (let i = 0; i < paintedTexList.length; i++) {
+        gl.bindTexture(gl.TEXTURE_2D, paintedTexList[i]);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+      }
+    }
+
+    function makeTexRect(w, h, fn, repeat = false, withUrl = false, smooth = false) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = smooth;
+      fn(g, w, h);
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      const filt = smooth ? gl.LINEAR : gl.NEAREST;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      if (smooth) paintedTexList.push(t);
+      return withUrl ? { tex: t, url: c.toDataURL() } : t;
+    }
+
+    function makeTex(size, fn, repeat = true) {
+      return makeTexRect(size, size, (g, w) => fn(g, w), repeat, false, false);
+    }
+
+    function makePaintedTex(size, fn, repeat = true) {
+      return makeTexRect(size, size, (g, w) => fn(g, w), repeat, false, true);
+    }
+
+    function makeTexWithUrl(size, fn, repeat = false) {
+      return makeTexRect(size, size, (g, w) => fn(g, w), repeat, true, false);
+    }
+
+    function watercolorizeSpriteCanvas(src, scale = 2) {
+      const w = src.width, h = src.height;
+      const gSrc = src.getContext('2d');
+      const d = gSrc.getImageData(0, 0, w, h).data;
+      const dw = w * scale, dh = h * scale;
+      const dst = document.createElement('canvas');
+      dst.width = dw; dst.height = dh;
+      const gDst = dst.getContext('2d');
+      const outImg = gDst.createImageData(dw, dh);
+      const out = outImg.data;
+
+      const clsGrid = new Uint8Array(w * h);
+      for (let i = 0, p = 0; i < w * h; i++, p += 4) {
+        const a = d[p + 3];
+        if (a < 120) clsGrid[i] = 0;
+        else if (d[p] < 48 && d[p + 1] < 38 && d[p + 2] < 44) clsGrid[i] = 1;
+        else clsGrid[i] = 2;
+      }
+      const getCls = (x, y) => (x < 0 || x >= w || y < 0 || y >= h) ? 0 : clsGrid[y * w + x];
+
+      // Pre-bevel 2x2 logical stairsteps on 128px+ sprite sheets while preserving 1x1 eye/sparkle pixels
+      const srcIdx = new Int32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          srcIdx[y * w + x] = y * w + x;
+        }
+      }
+      if (w >= 128) {
+        for (let sy = 2; sy < h - 2; sy += 2) {
+          for (let sx = 2; sx < w - 2; sx += 2) {
+            const c0 = getCls(sx, sy);
+            // Only bevel if the 2x2 cell is uniform in class
+            if (getCls(sx + 1, sy) !== c0 || getCls(sx, sy + 1) !== c0 || getCls(sx + 1, sy + 1) !== c0) continue;
+            const cU = getCls(sx, sy - 2), cD = getCls(sx, sy + 2);
+            const cL = getCls(sx - 2, sy), cR = getCls(sx + 2, sy);
+            if (cU === cL && cU !== cR && cL !== cD) srcIdx[sy * w + sx] = (sy - 2) * w + sx;
+            if (cU === cR && cU !== cL && cR !== cD) srcIdx[sy * w + (sx + 1)] = (sy - 2) * w + (sx + 1);
+            if (cD === cL && cD !== cR && cL !== cU) srcIdx[(sy + 1) * w + sx] = (sy + 2) * w + sx;
+            if (cD === cR && cD !== cL && cR !== cU) srcIdx[(sy + 1) * w + (sx + 1)] = (sy + 2) * w + (sx + 1);
+          }
+        }
+      }
+
+      for (let sy = 0; sy < h; sy++) {
+        for (let sx = 0; sx < w; sx++) {
+          const baseMapped = srcIdx[sy * w + sx];
+          const mx = baseMapped % w, my = (baseMapped / w) | 0;
+          const cU = getCls(mx, my - 1);
+          const cD = getCls(mx, my + 1);
+          const cL = getCls(mx - 1, my);
+          const cR = getCls(mx + 1, my);
+          for (let qy = 0; qy < scale; qy++) {
+            for (let qx = 0; qx < scale; qx++) {
+              let px = mx, py = my;
+              if (scale === 2) {
+                if (qx === 0 && qy === 0 && cU === cL && cU !== cR && cL !== cD) { py = my - 1; }
+                else if (qx === 1 && qy === 0 && cU === cR && cU !== cL && cR !== cD) { py = my - 1; }
+                else if (qx === 0 && qy === 1 && cD === cL && cD !== cR && cL !== cU) { py = my + 1; }
+                else if (qx === 1 && qy === 1 && cD === cR && cD !== cL && cR !== cU) { py = my + 1; }
+              }
+              const dx = sx * scale + qx;
+              const dy = sy * scale + qy;
+              const oi = (dy * dw + dx) * 4;
+              const cPick = getCls(px, py);
+              if (cPick === 0) {
+                out[oi] = 0; out[oi + 1] = 0; out[oi + 2] = 0; out[oi + 3] = 0;
+              } else if (cPick === 1) {
+                const wave = Math.sin(dx * 0.42 + dy * 0.36) * 6;
+                out[oi] = Math.max(0, Math.min(255, 62 + wave));
+                out[oi + 1] = Math.max(0, Math.min(255, 36 + wave * 0.65));
+                out[oi + 2] = Math.max(0, Math.min(255, 44 + wave * 0.8));
+                out[oi + 3] = 255;
+              } else {
+                const si = (py * w + px) * 4;
+                const r0 = d[si], g0 = d[si + 1], b0 = d[si + 2];
+                let sr = r0 * 3, sg = g0 * 3, sb = b0 * 3, sw = 3;
+                let nearInk = false;
+                const nbs = [[px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]];
+                for (let k = 0; k < 4; k++) {
+                  const nx = nbs[k][0], ny = nbs[k][1];
+                  const nc = getCls(nx, ny);
+                  if (nc === 1) nearInk = true;
+                  else if (nc === 2) {
+                    const ni = (ny * w + nx) * 4;
+                    const diff = Math.abs(d[ni] - r0) + Math.abs(d[ni + 1] - g0) + Math.abs(d[ni + 2] - b0);
+                    if (diff < 115) {
+                      sr += d[ni]; sg += d[ni + 1]; sb += d[ni + 2]; sw += 1;
+                    }
+                  }
+                }
+                let rr = sr / sw, gg = sg / sw, bb = sb / sw;
+                if (nearInk) { rr *= 0.93; gg *= 0.92; bb *= 0.95; }
+                const washY = (0.5 - dy / dh) * 10;
+                const tooth = (((dx * 17 + dy * 31) % 7) - 3) * 1.4;
+                out[oi] = Math.max(0, Math.min(255, rr + washY + tooth));
+                out[oi + 1] = Math.max(0, Math.min(255, gg + washY * 0.55 + tooth));
+                out[oi + 2] = Math.max(0, Math.min(255, bb - washY * 0.45 + tooth));
+                out[oi + 3] = 255;
+              }
+            }
+          }
+        }
+      }
+      gDst.putImageData(outImg, 0, 0);
+      return dst;
+    }
+
+    function makePaintedSprite(w, h, fn, repeat = false, scale = 2) {
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
       fn(g, w, h);
+      const wcCanvas = watercolorizeSpriteCanvas(c, scale);
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, wcCanvas);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      return withUrl ? { tex: t, url: c.toDataURL() } : t;
+      return t;
     }
 
-    function makeTex(size, fn, repeat = true) {
-      return makeTexRect(size, size, (g, w) => fn(g, w), repeat, false);
+    // Deterministic seeded PRNG & Wild Arms 3 Watercolor Canvas Primitives
+    function wcRng(seed) {
+      let s = (seed >>> 0) || 1;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
     }
 
-    function makeTexWithUrl(size, fn, repeat = false) {
-      return makeTexRect(size, size, (g, w) => fn(g, w), repeat, true);
+    function hexToRgba(hex, a) {
+      if (!hex || hex[0] !== '#') return hex;
+      const n = parseInt(hex.slice(1), 16);
+      const r = (n >> 16) & 255, gg = (n >> 8) & 255, b = n & 255;
+      return `rgba(${r},${gg},${b},${a})`;
     }
 
-    const sand = makeTex(128, (g, s) => {
-      const bands = ['#7d3924','#9b4a2e','#b35e3a','#87422a','#5e2b1c','#a65836'];
-      for (let y = 0; y < s; y++) {
-        g.fillStyle = bands[Math.floor(y / 6) % bands.length];
-        g.fillRect(0, y, s, 1);
-        if (y % 12 === 0) {
-          g.fillStyle = 'rgba(42, 18, 12, 0.36)';
-          g.fillRect(0, y, s, 1);
-        } else if (y % 12 === 2) {
-          g.fillStyle = 'rgba(235, 168, 118, 0.14)';
-          g.fillRect(0, y, s, 1);
-        }
-        for (let x = 0; x < s; x += 2) {
-          if ((x * 7 + y * 13) % 11 === 0) { g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, y, 2, 1); }
-          if (x % 16 === 6 && (y % 9 < 5)) { g.fillStyle = 'rgba(28,12,8,0.28)'; g.fillRect(x, y, 1, 1); }
-          if ((x * 11 + y * 5) % 23 === 0) { g.fillStyle = 'rgba(240,180,128,0.16)'; g.fillRect(x, y, 1, 1); }
-        }
-      }
-    });
-
-    const ground = makeTex(128, (g, s) => {
-      g.fillStyle = '#c46c3b'; g.fillRect(0, 0, s, s);
-      for (let i = 0; i < 520; i++) {
-        const px = (i * 29 + Math.floor(i / 17) * 7) % s;
-        const py = (i * 43 + Math.floor(i / 13) * 11) % s;
-        if (i % 7 === 0) {
-          g.fillStyle = '#5c6b3c';
-          g.fillRect(px, py, 2, 3);
-        } else if (i % 5 === 0) {
-          g.fillStyle = '#d98852';
-          g.fillRect(px, py, 3, 2);
-        } else if (i % 3 === 0) {
-          g.fillStyle = '#9c4e28';
-          g.fillRect(px, py, 3, 2);
-        } else {
-          g.fillStyle = '#b45c30';
-          g.fillRect(px, py, 2, 1);
+    // Soft elliptical watercolor wash with characteristic outer pigment pooling ring
+    function wcWash(g, cx, cy, rx, ry, colHex, alpha = 0.28, edgeDarkHex = null, wrap = 0, rot = 0) {
+      const offsets = wrap > 0 ? [-wrap, 0, wrap] : [0];
+      for (const ox of offsets) {
+        for (const oy of offsets) {
+          g.save();
+          g.translate(cx + ox, cy + oy);
+          if (rot) g.rotate(rot);
+          g.scale(1, ry / Math.max(1, rx));
+          const gr = g.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+          gr.addColorStop(0.0, hexToRgba(colHex, alpha));
+          gr.addColorStop(0.72, hexToRgba(colHex, alpha * 0.88));
+          gr.addColorStop(0.90, hexToRgba(edgeDarkHex || colHex, Math.min(0.95, alpha * 1.18)));
+          gr.addColorStop(1.0, hexToRgba(edgeDarkHex || colHex, 0.0));
+          g.fillStyle = gr;
+          g.beginPath();
+          g.arc(0, 0, rx, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
         }
       }
-    });
+    }
 
-    const runes = makeTex(64, (g, s) => {
-      g.fillStyle = '#4e5b66'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#38434d'; for (let y = 0; y < s; y += 16) g.fillRect(0, y, s, 2);
-      g.fillStyle = '#22f7e0';
-      g.fillRect(26, 10, 12, 3); g.fillRect(30, 13, 4, 18);
-      g.fillRect(22, 24, 20, 3); g.fillRect(26, 36, 12, 12);
-    });
-
-    const wood = makeTex(128, (g, s) => {
-      g.fillStyle = '#623d24'; g.fillRect(0, 0, s, s);
-      for (let y = 0; y < s; y += 16) {
-        g.fillStyle = '#3b2110'; g.fillRect(0, y, s, 2);
-        g.fillStyle = '#7c4e2e'; g.fillRect(0, y + 2, s, 3);
-        g.fillStyle = '#6b4328'; g.fillRect(0, y + 5, s, 9);
-        g.fillStyle = '#52301b'; g.fillRect(0, y + 14, s, 2);
-        g.fillStyle = '#54331d';
-        g.fillRect((y * 5) % s, y + 6, 22, 2);
-        g.fillRect((y * 9 + 40) % s, y + 10, 18, 2);
-        const knotX = (y * 13 + 22) % (s - 10);
-        g.fillStyle = '#3b2110'; g.fillRect(knotX, y + 7, 5, 4);
-        g.fillStyle = '#8b5a36'; g.fillRect(knotX + 1, y + 8, 2, 2);
-        // Plank nails & staggered cross seam
-        const seamX = (y * 7 + 32) % (s - 4);
-        g.fillStyle = '#2d180b'; g.fillRect(seamX, y + 2, 2, 12);
-        g.fillStyle = '#261409';
-        g.fillRect((seamX + 6) % (s - 4), y + 4, 2, 2);
-        g.fillRect((seamX + 6) % (s - 4), y + 11, 2, 2);
+    // Hand-painted tapered brushstroke with subtle dry-edge pooling
+    function wcStroke(g, x0, y0, cx, cy, x1, y1, width, colHex, alpha = 0.35, wrap = 0) {
+      const offsets = wrap > 0 ? [-wrap, 0, wrap] : [0];
+      g.save();
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      for (const ox of offsets) {
+        for (const oy of offsets) {
+          g.strokeStyle = hexToRgba(colHex, alpha);
+          g.lineWidth = width;
+          g.beginPath();
+          g.moveTo(x0 + ox, y0 + oy);
+          g.quadraticCurveTo(cx + ox, cy + oy, x1 + ox, y1 + oy);
+          g.stroke();
+        }
       }
-    });
+      g.restore();
+    }
 
-    const water = makeTex(128, (g, s) => {
-      g.fillStyle = '#189c94'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#148881';
-      for (let i = 0; i < 40; i++) g.fillRect((i * 23) % s, (i * 19) % s, 14, 3);
-      g.fillStyle = '#2dc4b8';
-      for (let i = 0; i < 72; i++) g.fillRect((i * 19) % s, (i * 11) % s, 12, 2);
-      g.fillStyle = '#8bf0e6';
-      for (let i = 0; i < 32; i++) g.fillRect((i * 27) % s, (i * 23) % s, 6, 1);
-    });
+    // Fine hand-inked sepia/plum line with organic jitter
+    function wcInkLine(g, x0, y0, x1, y1, colHex = '#3c2520', width = 1.6, alpha = 0.52, seed = 17, wrap = 0) {
+      const rnd = wcRng(seed);
+      const mx = (x0 + x1) * 0.5 + (rnd() - 0.5) * 3.5;
+      const my = (y0 + y1) * 0.5 + (rnd() - 0.5) * 3.5;
+      wcStroke(g, x0, y0, mx, my, x1, y1, width, colHex, alpha, wrap);
+    }
 
-    const waterfall = makeTex(128, (g, s) => {
-      g.fillStyle = '#2bb8b8'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#4ad2cf';
-      for (let x = 0; x < s; x += 6) g.fillRect(x, (x * 5) % 18, 4, 44);
-      g.fillStyle = '#72ece8';
-      for (let x = 1; x < s; x += 8) g.fillRect(x, (x * 7) % 28, 3, 38);
-      g.fillStyle = '#e6fffe';
-      for (let x = 2; x < s; x += 11) {
-        g.fillRect(x, (x * 13) % 44, 2, 24);
-        g.fillRect((x + 5) % s, (x * 19 + 40) % 64, 1, 16);
+    // Subtle cold-pressed paper tooth & pigment granulation overlay
+    function wcPaperGrain(g, s, seed = 101, strength = 0.065) {
+      const rnd = wcRng(seed);
+      for (let i = 0; i < Math.floor(s * 3.2); i++) {
+        const x = rnd() * s;
+        const y = rnd() * s;
+        const r = 1.5 + rnd() * 5.0;
+        g.fillStyle = rnd() > 0.5 ? `rgba(255,244,226,${strength})` : `rgba(48,30,44,${strength * 0.9})`;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
       }
+    }
+
+    const sand = makePaintedTex(256, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, 0, s);
+      gr.addColorStop(0.00, '#96492d');
+      gr.addColorStop(0.24, '#b5633d');
+      gr.addColorStop(0.50, '#8e452b');
+      gr.addColorStop(0.78, '#aa5937');
+      gr.addColorStop(1.00, '#96492d');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(301);
+      const strataCols = ['#743424', '#c9794c', '#9e4c32', '#5b2920', '#d68a58'];
+      for (let i = 0; i < 28; i++) {
+        const y = (i / 28) * s;
+        const x = rnd() * s;
+        wcWash(g, x, y, 54 + rnd() * 48, 8 + rnd() * 7, strataCols[i % strataCols.length], 0.28, '#4a211c', s, (rnd() - 0.5) * 0.06);
+      }
+      for (let y = 24; y < s; y += 32) {
+        const w1 = y + (rnd() - 0.5) * 4;
+        wcInkLine(g, 0, w1, s * 0.52, w1 + (rnd() - 0.5) * 3, '#46211d', 1.8, 0.42, 400 + y, s);
+        wcInkLine(g, s * 0.5, w1 + (rnd() - 0.5) * 3, s, w1, '#46211d', 1.6, 0.38, 500 + y, s);
+        wcStroke(g, 0, w1 + 3, s * 0.5, w1 + 4, s, w1 + 3, 2.2, '#e6a574', 0.16, s);
+      }
+      wcPaperGrain(g, s, 313, 0.06);
+    });
+
+    const ground = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#cc7642'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(409);
+      const blotches = ['#b05931', '#df8d56', '#9d4c2c', '#e6a068', '#8c5a32'];
+      for (let i = 0; i < 36; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 26 + rnd() * 34, 16 + rnd() * 20, blotches[i % blotches.length], 0.24, '#7c3d24', s, (rnd() - 0.5) * 0.4);
+      }
+      for (let i = 0; i < 22; i++) {
+        const y = rnd() * s;
+        const x = rnd() * s;
+        const len = 34 + rnd() * 44;
+        wcStroke(g, x, y, x + len * 0.5, y + (rnd() - 0.5) * 8, x + len, y + 2, 2.6, i % 2 === 0 ? '#eab07c' : '#8d4325', 0.22, s);
+      }
+      for (let i = 0; i < 42; i++) {
+        const px = rnd() * s, py = rnd() * s;
+        const col = i % 4 === 0 ? '#68743e' : (i % 3 === 0 ? '#e3a56e' : '#7a3c24');
+        wcWash(g, px, py, 3 + rnd() * 4, 2 + rnd() * 3, col, 0.42, '#4a261c', s);
+      }
+      wcPaperGrain(g, s, 421, 0.065);
+    });
+
+    const runes = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#53616e'; g.fillRect(0, 0, s, s);
+      wcWash(g, s * 0.3, s * 0.35, 34, 26, '#697987', 0.35, '#343e49', s);
+      wcWash(g, s * 0.72, s * 0.72, 30, 24, '#414d59', 0.35, '#2b343e', s);
+      for (let y = 32; y < s; y += 32) wcInkLine(g, 0, y, s, y, '#29303b', 2.0, 0.58, 900 + y, s);
+      g.save();
+      g.strokeStyle = '#22f7e0'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.shadowColor = '#22f7e0'; g.shadowBlur = 8;
+      g.beginPath();
+      g.moveTo(s * 0.40, s * 0.18); g.lineTo(s * 0.60, s * 0.18);
+      g.moveTo(s * 0.50, s * 0.18); g.lineTo(s * 0.50, s * 0.50);
+      g.moveTo(s * 0.34, s * 0.40); g.lineTo(s * 0.66, s * 0.40);
+      g.stroke();
+      g.fillStyle = '#7bfef0';
+      g.beginPath(); g.arc(s * 0.50, s * 0.68, 12, 0, Math.PI * 2); g.fill();
+      g.restore();
+      wcPaperGrain(g, s, 444, 0.05);
+    });
+
+    const wood = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#7b4d2c'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(523);
+      const plankColors = ['#8c5934', '#794b2b', '#98633b', '#6f4326'];
+      const plankH = 32;
+      for (let idx = 0, y = 0; y < s; y += plankH, idx++) {
+        const base = plankColors[idx % plankColors.length];
+        g.fillStyle = base; g.fillRect(0, y, s, plankH);
+        for (let k = 0; k < 5; k++) {
+          const wx = rnd() * s;
+          const wy = y + 6 + rnd() * (plankH - 12);
+          wcWash(g, wx, wy, 36 + rnd() * 36, 5 + rnd() * 5, k % 2 === 0 ? '#a87044' : '#5b341b', 0.25, '#462614', s);
+        }
+        for (let k = 0; k < 6; k++) {
+          const gx = rnd() * s;
+          const gy = y + 5 + rnd() * (plankH - 10);
+          wcStroke(g, gx, gy, gx + 28, gy + (rnd() - 0.5) * 5, gx + 58, gy, 1.4, '#4e2b16', 0.24, s);
+        }
+        wcStroke(g, 0, y + 3, s * 0.5, y + 3.5, s, y + 3, 2.0, '#c68d5a', 0.24, s);
+        wcInkLine(g, 0, y, s, y, '#381e14', 2.2, 0.72, 600 + idx, s);
+        const knotX = (idx * 57 + 44) % s;
+        wcWash(g, knotX, y + plankH * 0.52, 9, 5, '#4a2713', 0.45, '#2f180b', s);
+        const seamX = (idx * 79 + 34) % s;
+        wcInkLine(g, seamX, y + 1, seamX, y + plankH - 1, '#381e14', 1.9, 0.68, 700 + idx, s);
+        g.fillStyle = '#331c15';
+        [y + 7, y + plankH - 8].forEach(ny => {
+          g.beginPath(); g.arc((seamX + 10) % s, ny, 2.1, 0, Math.PI * 2); g.fill();
+        });
+      }
+      wcPaperGrain(g, s, 541, 0.055);
+    });
+
+    const water = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#1fa39c'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(613);
+      const cols = ['#168984', '#31bfb6', '#5ad6cb', '#229e98'];
+      for (let i = 0; i < 36; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 26 + rnd() * 34, 10 + rnd() * 14, cols[i % cols.length], 0.26, '#10716e', s, (rnd() - 0.5) * 0.45);
+      }
+      for (let i = 0; i < 34; i++) {
+        const x = rnd() * s, y = rnd() * s, len = 24 + rnd() * 34;
+        wcStroke(g, x, y, x + len * 0.5, y - 4 + rnd() * 8, x + len, y, 2.2 + rnd() * 1.8, i % 3 === 0 ? '#b2f7ef' : '#6be3d8', 0.28, s);
+      }
+      wcPaperGrain(g, s, 619, 0.045);
+    });
+
+    const waterfall = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#32c0be'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(701);
+      for (let i = 0; i < 30; i++) {
+        const x = rnd() * s, y = rnd() * s;
+        wcWash(g, x, y, 9 + rnd() * 10, 40 + rnd() * 36, i % 2 === 0 ? '#5adbd7' : '#249fa2', 0.30, '#198186', s);
+      }
+      for (let i = 0; i < 40; i++) {
+        const x = (i / 40) * s + (rnd() - 0.5) * 5;
+        const y = rnd() * s;
+        const len = 36 + rnd() * 48;
+        wcStroke(g, x, y, x + (rnd() - 0.5) * 4, y + len * 0.5, x, y + len, 2.2 + rnd() * 2.4, i % 3 === 0 ? '#e6fffe' : '#8bf2ee', 0.42, s);
+      }
+      wcPaperGrain(g, s, 709, 0.04);
     });
 
     const foam = makeTex(32, (g, s) => {
@@ -126,116 +381,108 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = 'rgba(120,240,240,0.6)'; g.beginPath(); g.arc(16, 16, 15, 0, Math.PI * 2); g.fill();
     }, false);
 
-    const cactus = makeTex(32, (g, s) => {
-      g.fillStyle = '#2f6e38'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#418f4b'; for (let x = 2; x < s; x += 6) g.fillRect(x, 0, 2, s);
-      g.fillStyle = '#d4e899'; for (let i = 0; i < 24; i++) g.fillRect((i * 13) % s, (i * 7) % s, 1, 1);
+    const cactus = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#3b7d42'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(811);
+      for (let x = 8; x < s; x += 24) {
+        wcWash(g, x, s * 0.5, 11, s * 0.55, '#59a35a', 0.42, '#285c2f', s);
+        wcInkLine(g, x + 11, 0, x + 11, s, '#204524', 1.4, 0.45, 820 + x, s);
+      }
+      for (let i = 0; i < 24; i++) {
+        const sx = rnd() * s, sy = rnd() * s;
+        wcStroke(g, sx, sy, sx + 2, sy - 2, sx + 4, sy - 3, 1.3, '#e2f2b0', 0.65, s);
+      }
+      wcPaperGrain(g, s, 829, 0.05);
     });
 
-    const desertCanopy = makeTex(64, (g, s) => {
-      // Olive / dusty sage / warm golden-ochre dry desert foliage (Wild Arms 2)
-      g.fillStyle = '#4c572a'; g.fillRect(0, 0, s, s);
-      // Darker underside clusters
-      g.fillStyle = '#363f1d';
-      for (let i = 0; i < 36; i++) {
-        g.fillRect((i * 19 + 5) % s, (i * 13 + 22) % s, 7, 4);
+    const desertCanopy = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#53602f'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(907);
+      const leafPalette = ['#39431f', '#5c6932', '#7a823c', '#9d9a4a', '#c0ad5d'];
+      for (let i = 0; i < 64; i++) {
+        const lx = rnd() * s, ly = rnd() * s;
+        const r = 16 + rnd() * 22;
+        const col = leafPalette[Math.floor((i / 64) * leafPalette.length)];
+        wcWash(g, lx, ly, r, r * (0.65 + rnd() * 0.35), col, 0.42, '#2f3819', s, rnd() * Math.PI);
       }
-      // Mid olive-sage leaf tufts
-      g.fillStyle = '#657036';
-      for (let i = 0; i < 48; i++) {
-        g.fillRect((i * 17 + 3) % s, (i * 23) % s, 6, 4);
+      for (let i = 0; i < 30; i++) {
+        const lx = rnd() * s, ly = rnd() * s;
+        wcStroke(g, lx - 10, ly, lx, ly - 5, lx + 10, ly + 1, 1.5, i % 3 === 0 ? '#d8c572' : '#2a3316', 0.34, s);
       }
-      // Warm sun-baked dry golden-olive highlights
-      g.fillStyle = '#8b8e45';
-      for (let i = 0; i < 34; i++) {
-        g.fillRect((i * 13 + 7) % s, (i * 11) % s, 5, 3);
-      }
-      // Pale straw-ochre rim highlights
-      g.fillStyle = '#b4a558';
-      for (let i = 0; i < 20; i++) {
-        g.fillRect((i * 29 + 2) % s, (i * 7) % s, 3, 2);
-      }
+      wcPaperGrain(g, s, 911, 0.06);
     });
     const pine = desertCanopy;
 
-    const campPathTex = makeTex(128, (g, s) => {
-      // Natural worn desert dirt trail (darker packed ochre/umber earth vs bright orange sand)
-      g.fillStyle = '#8b512c'; g.fillRect(0, 0, s, s);
-      // Soft darker compacted center track (foot-worn path)
-      const grad = g.createLinearGradient(0, 0, 0, s);
-      grad.addColorStop(0.00, '#a35d31');
-      grad.addColorStop(0.18, '#7c4625');
-      grad.addColorStop(0.50, '#6a3a1e');
-      grad.addColorStop(0.82, '#7c4625');
-      grad.addColorStop(1.00, '#a35d31');
-      g.fillStyle = grad; g.fillRect(0, 0, s, s);
-      // Organic packed soil mottling & subtle wheel/footprint patches
-      for (let i = 0; i < 420; i++) {
-        const px = (i * 53 + Math.floor(i / 17) * 29) % s;
-        const py = (i * 37 + Math.floor(i / 13) * 19) % s;
-        const w = 3 + (i % 6);
-        const h = 2 + ((i >> 2) % 4);
-        g.fillStyle = (i % 5 === 0) ? '#5a3017' : ((i % 3 === 0) ? '#7a4524' : ((i % 2 === 0) ? '#995b34' : '#65371c'));
-        g.fillRect(px, py, w, h);
+    const campPathTex = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#8b532f'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1009);
+      const soils = ['#6d3d20', '#9f6138', '#7c4828', '#b47448'];
+      for (let i = 0; i < 36; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 26 + rnd() * 28, 18 + rnd() * 22, soils[i % soils.length], 0.28, '#532d18', s, rnd() * Math.PI);
       }
-      // Subtle scattered desert pebbles & light sand wisps
-      for (let i = 0; i < 65; i++) {
-        const px = (i * 71 + 11) % s;
-        const py = (i * 43 + 7) % s;
-        g.fillStyle = (i % 4 === 0) ? '#c08556' : ((i % 3 === 0) ? '#4a2815' : '#9c6e4b');
-        g.fillRect(px, py, 2 + (i % 2), 2);
+      for (let i = 0; i < 40; i++) {
+        const px = rnd() * s, py = rnd() * s;
+        const rx = 6 + rnd() * 8, ry = 4 + rnd() * 6;
+        const col = i % 3 === 0 ? '#c48d60' : (i % 2 === 0 ? '#a8744e' : '#6c4228');
+        wcWash(g, px, py, rx, ry, col, 0.48, '#3f2419', s, rnd() * 2);
       }
-      // Very faint soft footprint marks meandering along the trail
-      for (let i = 0; i < 10; i++) {
-        const fx = (i * 13 + 5) % s;
-        const fy = 46 + (i % 2 === 0 ? -10 : 12) + ((i * 7) % 9);
-        g.fillStyle = 'rgba(72, 38, 18, 0.38)';
-        g.fillRect(fx, fy, 4, 3);
-      }
+      wcPaperGrain(g, s, 1013, 0.06);
     });
 
-    const windmillSailTex = makeTex(64, (g, s) => {
-      // Aged cream/beige frontier canvas cloth with stitched cross-ribs
-      g.fillStyle = '#dfd0ab'; g.fillRect(0, 0, s, s);
-      // Woven linen grain
-      for (let y = 0; y < s; y += 2) {
-        g.fillStyle = (y % 4 === 0) ? 'rgba(130, 96, 56, 0.12)' : 'rgba(255, 248, 224, 0.18)';
-        g.fillRect(0, y, s, 1);
+    const windmillSailTex = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#e8d9b8'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1103);
+      for (let i = 0; i < 20; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 32 + rnd() * 34, 24 + rnd() * 26, i % 2 === 0 ? '#d8c295' : '#f5ebd1', 0.30, '#a8875a', s);
       }
-      for (let x = 0; x < s; x += 4) {
-        g.fillStyle = 'rgba(120, 88, 50, 0.08)';
-        g.fillRect(x, 0, 1, s);
+      for (let y = 0; y < s; y += 8) {
+        wcStroke(g, 0, y, s * 0.5, y + 1, s, y, 1.1, '#a98558', 0.14, s);
       }
-      // Subtle weathered patches / gradient
-      g.fillStyle = 'rgba(168, 134, 88, 0.25)';
-      g.fillRect(0, 0, s, 8);
-      g.fillRect(0, s - 10, s, 10);
-      // Stitched dark border trim
-      g.fillStyle = '#6f4b2b';
-      g.fillRect(0, 0, s, 3); g.fillRect(0, s - 3, s, 3);
-      g.fillRect(0, 0, 3, s); g.fillRect(s - 3, 0, 3, s);
-      // Panel seam ribs
-      g.fillStyle = '#8b633c';
-      g.fillRect(0, 20, s, 2); g.fillRect(0, 42, s, 2);
-      // Brass corner grommets
-      g.fillStyle = '#d4a34a';
-      [[5, 5], [s - 7, 5], [5, s - 7], [s - 7, s - 7]].forEach(([gx, gy]) => g.fillRect(gx, gy, 3, 3));
+      wcInkLine(g, 4, 4, s - 4, 4, '#5a3b24', 4.0, 0.72, 1111);
+      wcInkLine(g, 4, s - 4, s - 4, s - 4, '#5a3b24', 4.0, 0.72, 1112);
+      wcInkLine(g, 4, 4, 4, s - 4, '#5a3b24', 4.0, 0.72, 1113);
+      wcInkLine(g, s - 4, 4, s - 4, s - 4, '#5a3b24', 4.0, 0.72, 1114);
+      wcInkLine(g, 0, s * 0.33, s, s * 0.33, '#6f4b2f', 2.6, 0.58, 1115);
+      wcInkLine(g, 0, s * 0.67, s, s * 0.67, '#6f4b2f', 2.6, 0.58, 1116);
+      [[18, 18], [s - 18, 18], [18, s - 18], [s - 18, s - 18]].forEach(([gx, gy]) => {
+        wcWash(g, gx, gy, 7, 7, '#dfae54', 0.85, '#5a3a18');
+      });
+      wcPaperGrain(g, s, 1117, 0.055);
     });
 
-    const rust = makeTex(32, (g, s) => {
-      g.fillStyle = '#5c3424'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#8a4c32'; g.fillRect(4, 4, 10, 6); g.fillRect(18, 16, 10, 8);
+    const rust = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#683a28'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1201);
+      for (let i = 0; i < 22; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 14 + rnd() * 20, 12 + rnd() * 16, i % 3 === 0 ? '#9c5638' : (i % 2 === 0 ? '#502a1e' : '#b26842'), 0.36, '#391d16', s);
+      }
+      wcInkLine(g, 0, s * 0.5, s, s * 0.5, '#331a15', 1.8, 0.55, 1205, s);
+      wcPaperGrain(g, s, 1207, 0.06);
     });
 
-    const bucket = makeTex(32, (g, s) => {
-      g.fillStyle = '#784828'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#4a2c16'; for (let x = 0; x < s; x += 6) g.fillRect(x, 0, 1, s);
-      g.fillStyle = '#3b424c'; g.fillRect(0, 4, s, 3); g.fillRect(0, 22, s, 3);
+    const bucket = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#86532f'; g.fillRect(0, 0, s, s);
+      for (let x = 0; x < s; x += 20) {
+        wcWash(g, x + 10, s * 0.5, 10, s * 0.6, x % 40 === 0 ? '#9d663c' : '#734424', 0.35, '#462614', s);
+        wcInkLine(g, x, 0, x, s, '#3b1f14', 1.8, 0.65, 1310 + x, s);
+      }
+      [20, s - 28].forEach((hy, hi) => {
+        g.fillStyle = '#485262'; g.fillRect(0, hy, s, 12);
+        wcWash(g, s * 0.45, hy + 6, 34, 6, '#6d7a8e', 0.42, '#282e3b', s);
+        wcInkLine(g, 0, hy, s, hy, '#251e28', 1.8, 0.72, 1320 + hi, s);
+        wcInkLine(g, 0, hy + 12, s, hy + 12, '#251e28', 1.8, 0.72, 1330 + hi, s);
+      });
+      wcPaperGrain(g, s, 1333, 0.055);
     });
 
-    const lantern = makeTex(16, (g, s) => {
-      g.fillStyle = '#ffb703'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#fff3b0'; g.fillRect(4, 4, 8, 8);
+    const lantern = makePaintedTex(64, (g, s) => {
+      const gr = g.createRadialGradient(s * 0.5, s * 0.5, 4, s * 0.5, s * 0.5, s * 0.55);
+      gr.addColorStop(0.0, '#fff9d6');
+      gr.addColorStop(0.55, '#ffd056');
+      gr.addColorStop(1.0, '#e08e26');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      wcInkLine(g, 2, 2, s - 2, 2, '#5a3216', 2.0, 0.55, 1401);
+      wcInkLine(g, 2, s - 2, s - 2, s - 2, '#5a3216', 2.0, 0.55, 1402);
     });
 
     function getHeroPoseMetrics(pose) {
@@ -343,7 +590,7 @@ window.WildApp = window.WildApp || {};
     }
 
     function makeHeroSprite(pose) {
-      return makeTex(128, (g, s) => {
+      return makePaintedSprite(128, 128, (g, s) => {
         g.clearRect(0, 0, s, s);
         const m = getHeroPoseMetrics(pose);
         const {
@@ -556,7 +803,7 @@ window.WildApp = window.WildApp || {};
     }
 
     function makeHeroReliefSprite(pose) {
-      return makeTex(128, (g, s) => {
+      return makePaintedSprite(128, 128, (g, s) => {
         g.clearRect(0, 0, s, s);
         const m = getHeroPoseMetrics(pose);
         const {
@@ -696,7 +943,7 @@ window.WildApp = window.WildApp || {};
 
     // 4-Directional Wild ARMs 2 Front Sprites (facing camera: FRONT_IDLE0..2, FRONT_WALK0..3)
     function makeHeroFrontSprite(pose, reliefOnly = false) {
-      return makeTex(128, (g, s) => {
+      return makePaintedSprite(128, 128, (g, s) => {
         g.clearRect(0, 0, s, s);
         const isWalk = pose.startsWith('FRONT_WALK');
         const wIdx = isWalk ? (parseInt(pose.slice(10), 10) || 0) : 0;
@@ -792,7 +1039,7 @@ window.WildApp = window.WildApp || {};
 
     // 4-Directional Wild ARMs 2 Back Sprites (facing away from camera: BACK_IDLE0..1, BACK_WALK0..3)
     function makeHeroBackSprite(pose, reliefOnly = false) {
-      return makeTex(128, (g, s) => {
+      return makePaintedSprite(128, 128, (g, s) => {
         g.clearRect(0, 0, s, s);
         const isWalk = pose.startsWith('BACK_WALK');
         const wIdx = isWalk ? (parseInt(pose.slice(9), 10) || 0) : 0;
@@ -875,7 +1122,7 @@ window.WildApp = window.WildApp || {};
         rune: { dark: '#1c1917', mid: '#44403c', hi: '#a8a29e', grip: '#292524', accent: '#facc15', glow: '#22f7e0' }
       }[rodId] || { dark: '#5c3309', mid: '#c28836', hi: '#f6d27a', grip: '#4a2511', accent: '#eab308', glow: null };
 
-      return makeTex(128, (g, s) => {
+      return makePaintedSprite(128, 128, (g, s) => {
         g.clearRect(0, 0, s, s);
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
 
@@ -928,7 +1175,7 @@ window.WildApp = window.WildApp || {};
 
     // 3-frame flowing pixel-art crimson scarf tail (64x32, left edge attaches cleanly to neck/collar)
     function makeScarfTailTex(frame = 0) {
-      return makeTex(64, (g, s) => {
+      return makePaintedSprite(64, 64, (g, s) => {
         g.clearRect(0, 0, s, s);
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
         const ph = (frame / 3) * Math.PI * 2;
@@ -1196,26 +1443,50 @@ window.WildApp = window.WildApp || {};
       g.fillRect(2,6,4,2); g.fillRect(6,8,4,3); g.fillRect(10,6,4,2);
     }, false);
 
-    const tent = makeTex(64, (g, s) => {
-      g.fillStyle = '#e6d2ad'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#d4b886';
-      for (let x = 0; x < s; x += 8) g.fillRect(x, 0, 2, s);
-      g.fillStyle = '#9b3d24'; g.fillRect(0, 48, s, 6);
-      g.fillStyle = '#1e3a5f'; g.fillRect(0, 55, s, 4);
-      g.fillStyle = '#eab308';
-      for (let x = 2; x < s; x += 8) g.fillRect(x, 50, 4, 2);
-      g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0, 59, s, 5);
+    const tent = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#ead8b8'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1501);
+      for (let i = 0; i < 24; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 32 + rnd() * 34, 24 + rnd() * 26, i % 2 === 0 ? '#dfc597' : '#f7ebd4', 0.30, '#ae8c5e', s);
+      }
+      for (let x = 0; x < s; x += 32) {
+        wcStroke(g, x + 2, 0, x + 4, s * 0.5, x + 2, s, 6, '#d6ba88', 0.28, s);
+        wcInkLine(g, x, 0, x, s, '#6c4932', 1.4, 0.32, 1510 + x, s);
+      }
+      // Hand-painted terracotta & indigo trim bands + golden stitching
+      g.fillStyle = '#a4442b'; g.fillRect(0, 192, s, 26);
+      wcWash(g, s * 0.5, 205, 80, 14, '#bf573b', 0.35, '#6d2a1b', s);
+      g.fillStyle = '#244169'; g.fillRect(0, 222, s, 18);
+      wcInkLine(g, 0, 192, s, 192, '#442419', 2.0, 0.62, 1521, s);
+      wcInkLine(g, 0, 218, s, 218, '#381e1a', 1.8, 0.58, 1522, s);
+      for (let x = 10; x < s; x += 28) {
+        wcWash(g, x + 6, 205, 8, 4, '#f0be4a', 0.82, '#8a5d16', s);
+      }
+      wcPaperGrain(g, s, 1531, 0.055);
     });
 
-    const tentDark = makeTex(32, (g, s) => {
-      g.fillStyle = '#241612'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#38221c'; g.fillRect(4, 4, s - 8, s - 8);
+    const tentDark = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#291a1c'; g.fillRect(0, 0, s, s);
+      wcWash(g, s * 0.5, s * 0.5, s * 0.44, s * 0.44, '#3e2729', 0.48, '#1a1014');
+      wcPaperGrain(g, s, 1541, 0.05);
     }, false);
 
-    const stone = makeTex(32, (g, s) => {
-      g.fillStyle = '#4a4e54'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#686e75'; g.fillRect(2, 2, 12, 10); g.fillRect(16, 14, 12, 12);
-      g.fillStyle = '#2b2e33'; g.fillRect(0, 14, s, 2); g.fillRect(14, 0, 2, s);
+    const stone = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#5a5d66'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1601);
+      const blocks = [
+        [6, 6, 114, 112], [130, 6, 118, 112],
+        [6, 130, 114, 118], [130, 130, 118, 118]
+      ];
+      blocks.forEach(([bx, by, bw, bh], bi) => {
+        wcWash(g, bx + bw * 0.5, by + bh * 0.5, bw * 0.52, bh * 0.50, bi % 2 === 0 ? '#777b85' : '#686d78', 0.65, '#3b3e48', s);
+        wcInkLine(g, bx, by, bx + bw, by, '#2a2832', 2.4, 0.68, 1610 + bi, s);
+        wcInkLine(g, bx, by, bx, by + bh, '#2a2832', 2.4, 0.68, 1620 + bi, s);
+        if (rnd() > 0.25) {
+          wcInkLine(g, bx + 20, by + 30 + bi * 8, bx + bw - 26, by + 48, '#32303c', 1.4, 0.42, 1630 + bi);
+        }
+      });
+      wcPaperGrain(g, s, 1641, 0.06);
     });
 
     function makeFlameTex(alt) {
@@ -1232,34 +1503,48 @@ window.WildApp = window.WildApp || {};
       }, false);
     }
 
-    const robotArmor = makeTex(64, (g, s) => {
-      g.fillStyle = '#cfd6dc'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#58697a'; g.fillRect(0, 20, s, 22);
-      g.fillStyle = '#3c4a59'; g.fillRect(0, 42, s, 22);
-      g.fillStyle = '#1b242e';
-      g.fillRect(0, 19, s, 2); g.fillRect(0, 41, s, 2);
-      g.fillRect(20, 0, 2, s); g.fillRect(44, 0, 2, s);
-      g.fillStyle = '#c88a36';
-      g.fillRect(4, 4, 5, 5); g.fillRect(25, 4, 5, 5); g.fillRect(49, 4, 5, 5);
-      g.fillRect(0, 38, s, 3);
-      g.fillStyle = '#8c561a';
-      g.fillRect(6, 26, 4, 4); g.fillRect(52, 26, 4, 4);
-      g.fillStyle = 'rgba(180, 95, 52, 0.22)';
-      g.fillRect(0, 54, s, 10);
+    const robotArmor = makePaintedTex(256, (g, s) => {
+      // Ark's hand-painted porcelain-steel & tarnished brass golem plates
+      g.fillStyle = '#d3d9df'; g.fillRect(0, 0, s, s);
+      wcWash(g, 128, 36, 120, 38, '#e8edf2', 0.55, '#9aa5b2', s);
+      g.fillStyle = '#5e6f82'; g.fillRect(0, 82, s, 86);
+      wcWash(g, 90, 124, 72, 34, '#73869b', 0.48, '#394656', s);
+      g.fillStyle = '#404e60'; g.fillRect(0, 168, s, 88);
+      wcWash(g, 170, 212, 82, 36, '#506074', 0.42, '#273140', s);
+      // Sepia-plum inked plate seams
+      wcInkLine(g, 0, 80, s, 80, '#2a222c', 3.0, 0.78, 1701, s);
+      wcInkLine(g, 0, 168, s, 168, '#2a222c', 3.0, 0.78, 1702, s);
+      wcInkLine(g, 82, 0, 82, s, '#2a222c', 2.8, 0.72, 1703, s);
+      wcInkLine(g, 174, 0, 174, s, '#2a222c', 2.8, 0.72, 1704, s);
+      // Brass belt & painted copper rivets
+      g.fillStyle = '#cf923e'; g.fillRect(0, 152, s, 14);
+      wcInkLine(g, 0, 152, s, 152, '#4a2b14', 2.0, 0.65, 1705, s);
+      [[22, 22], [104, 22], [198, 22], [28, 112], [206, 112]].forEach(([rx, ry], ri) => {
+        wcWash(g, rx, ry, 10, 10, '#e0a248', 0.88, '#4a2a14');
+      });
+      wcWash(g, 128, 232, 110, 24, '#b8643a', 0.24, '#6b341c', s);
+      wcPaperGrain(g, s, 1711, 0.055);
     });
 
-    const robotCore = makeTex(32, (g, s) => {
-      g.fillStyle = '#1a232e'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#0891b2'; g.fillRect(3, 3, s - 6, s - 6);
-      g.fillStyle = '#22f7e0'; g.fillRect(6, 6, s - 12, s - 12);
-      g.fillStyle = '#cffafe'; g.fillRect(10, 10, s - 20, s - 20);
+    const robotCore = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#1b2432'; g.fillRect(0, 0, s, s);
+      const gr = g.createRadialGradient(s * 0.5, s * 0.5, 6, s * 0.5, s * 0.5, s * 0.45);
+      gr.addColorStop(0.0, '#e2fefc');
+      gr.addColorStop(0.45, '#2cf7e4');
+      gr.addColorStop(0.82, '#0c8b9c');
+      gr.addColorStop(1.0, '#1b2432');
+      g.fillStyle = gr; g.fillRect(8, 8, s - 16, s - 16);
+      wcInkLine(g, 10, 10, s - 10, 10, '#111924', 3.0, 0.72, 1721);
+      wcInkLine(g, 10, s - 10, s - 10, s - 10, '#111924', 3.0, 0.72, 1722);
     }, false);
 
-    const robotScarf = makeTex(32, (g, s) => {
-      g.fillStyle = '#b91c1c'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#dc2626'; g.fillRect(0, 4, s, 10);
-      g.fillStyle = '#991b1b'; g.fillRect(0, 18, s, 4);
-      g.fillStyle = '#eab308'; g.fillRect(0, 26, s, 4);
+    const robotScarf = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#bf2327'; g.fillRect(0, 0, s, s);
+      wcWash(g, 64, 34, 62, 26, '#e23a36', 0.48, '#7a151b', s);
+      wcWash(g, 40, 82, 56, 22, '#991b22', 0.42, '#5c1016', s);
+      g.fillStyle = '#eab328'; g.fillRect(0, 104, s, 16);
+      wcInkLine(g, 0, 104, s, 104, '#4e2412', 2.2, 0.65, 1731, s);
+      wcPaperGrain(g, s, 1733, 0.05);
     });
 
     const shopIcon = makeTex(32, (g, s) => {
@@ -1343,136 +1628,140 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#ffffff'; g.fillRect(0, 9, s, 7);
     });
 
-    const ruinStone = makeTex(64, (g, s) => {
-      g.fillStyle = '#6e6259'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#8c7a6b'; g.fillRect(2, 2, 28, 26); g.fillRect(34, 34, 28, 28);
-      g.fillStyle = '#524842';
-      g.fillRect(0, 30, s, 3); g.fillRect(31, 0, 3, s);
-      for (let i = 0; i < 42; i++) {
-        g.fillStyle = i % 3 === 0 ? '#453c36' : (i % 5 === 0 ? '#4a5e44' : '#9c8a78');
-        g.fillRect((i * 19) % s, (i * 29) % s, 3, 2);
-      }
-      g.fillStyle = '#3e3530';
-      g.fillRect(8, 12, 16, 2); g.fillRect(40, 44, 16, 2);
+    const ruinStone = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#75685d'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1801);
+      const slabs = [[8, 8, 114, 112], [134, 8, 114, 112], [8, 134, 114, 114], [134, 134, 114, 114]];
+      slabs.forEach(([bx, by, bw, bh], bi) => {
+        wcWash(g, bx + bw * 0.5, by + bh * 0.5, bw * 0.55, bh * 0.52, bi % 2 === 0 ? '#968473' : '#857466', 0.65, '#483f39', s);
+        wcWash(g, bx + 24 + bi * 12, by + 28, 22, 14, '#566b4e', 0.32, '#344230');
+        wcInkLine(g, bx, by, bx + bw, by, '#3a302b', 2.6, 0.72, 1810 + bi, s);
+        wcInkLine(g, bx, by, bx, by + bh, '#3a302b', 2.6, 0.72, 1820 + bi, s);
+        wcInkLine(g, bx + 28, by + 44, bx + bw - 26, by + 56 + (rnd() - 0.5) * 14, '#3a312c', 1.6, 0.48, 1830 + bi);
+      });
+      wcPaperGrain(g, s, 1841, 0.06);
     });
 
-    const ancientBronze = makeTex(32, (g, s) => {
-      g.fillStyle = '#6e5233'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#8f6b40'; g.fillRect(2, 2, s - 4, s - 4);
-      g.fillStyle = '#3b7068';
-      g.fillRect(3, 5, 7, 5); g.fillRect(20, 18, 8, 6); g.fillRect(10, 24, 5, 4);
-      g.fillStyle = '#3d2a16';
-      g.fillRect(0, 15, s, 2); g.fillRect(4, 4, 2, 2); g.fillRect(26, 4, 2, 2);
+    const ancientBronze = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#745636'; g.fillRect(0, 0, s, s);
+      wcWash(g, s * 0.5, s * 0.5, s * 0.46, s * 0.46, '#9a7446', 0.65, '#46301b', s);
+      // Verdigris turquoise watercolor patina blooms
+      wcWash(g, 24, 28, 18, 14, '#3d7d74', 0.55, '#224a45', s);
+      wcWash(g, 92, 82, 22, 16, '#458a7f', 0.52, '#224a45', s);
+      wcInkLine(g, 0, s * 0.5, s, s * 0.5, '#3b2816', 2.4, 0.72, 1851, s);
+      [[18, 18], [s - 18, 18]].forEach(([rx, ry]) => wcWash(g, rx, ry, 6, 6, '#cda058', 0.85, '#3b2816'));
+      wcPaperGrain(g, s, 1855, 0.055);
     });
 
-    const vaultAbyss = makeTex(32, (g, s) => {
-      g.fillStyle = '#070b12'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#0c1b26'; g.fillRect(4, 4, s - 8, s - 8);
-      g.fillStyle = '#145c63';
-      g.fillRect(6, 15, 20, 2); g.fillRect(15, 6, 2, 20);
+    const vaultAbyss = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#09101a'; g.fillRect(0, 0, s, s);
+      wcWash(g, s * 0.5, s * 0.5, s * 0.44, s * 0.44, '#112536', 0.72, '#060a12');
+      wcStroke(g, 18, s * 0.5, s * 0.5, s * 0.48, s - 18, s * 0.5, 4.5, '#197b84', 0.85);
+      wcStroke(g, s * 0.5, 18, s * 0.52, s * 0.5, s * 0.5, s - 18, 4.5, '#197b84', 0.85);
+      wcPaperGrain(g, s, 1861, 0.04);
     });
 
-    // Raline Observatory (Wild Arms 2) inspired riveted olive-verdigris steel plates
-    const ralineMetal = makeTex(64, (g, s) => {
-      g.fillStyle = '#2d372f'; g.fillRect(0, 0, s, s);
-      const drawPlate = (px, py, pw, ph, base, hi, sh, patina) => {
-        g.fillStyle = sh; g.fillRect(px, py, pw, ph);
-        g.fillStyle = base; g.fillRect(px + 1, py + 1, pw - 2, ph - 2);
-        g.fillStyle = hi; g.fillRect(px + 1, py + 1, pw - 3, 2); g.fillRect(px + 1, py + 1, 2, ph - 3);
-        g.fillStyle = patina; g.fillRect(px + 4, py + ph - 8, 9, 5); g.fillRect(px + pw - 11, py + 3, 7, 4);
-        // Corner rivets
-        g.fillStyle = '#1b221c';
-        [[px + 3, py + 3], [px + pw - 5, py + 3], [px + 3, py + ph - 5], [px + pw - 5, py + ph - 5]].forEach(([rx, ry]) => g.fillRect(rx, ry, 2, 2));
-        g.fillStyle = '#8d9b85';
-        [[px + 3, py + 3], [px + pw - 5, py + 3], [px + 3, py + ph - 5], [px + pw - 5, py + ph - 5]].forEach(([rx, ry]) => g.fillRect(rx, ry, 1, 1));
+    // Raline Observatory (Wild Arms 2/3) painted verdigris-olive riveted steel plates
+    const ralineMetal = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#313c34'; g.fillRect(0, 0, s, s);
+      const drawPlate = (px, py, pw, ph, base, hi, patina, seed) => {
+        g.fillStyle = base; g.fillRect(px + 3, py + 3, pw - 6, ph - 6);
+        wcWash(g, px + pw * 0.45, py + ph * 0.45, pw * 0.42, ph * 0.40, hi, 0.48, '#232c25');
+        wcWash(g, px + pw * 0.72, py + ph * 0.72, pw * 0.25, ph * 0.22, patina, 0.42, '#1f2620');
+        wcInkLine(g, px + 2, py + 2, px + pw - 2, py + 2, '#1d241f', 2.6, 0.78, seed);
+        wcInkLine(g, px + 2, py + 2, px + 2, py + ph - 2, '#1d241f', 2.6, 0.78, seed + 1);
+        [[px + 12, py + 12], [px + pw - 14, py + 12], [px + 12, py + ph - 14], [px + pw - 14, py + ph - 14]].forEach(([rx, ry]) => {
+          wcWash(g, rx, ry, 5, 5, '#9aa890', 0.85, '#1a201c');
+        });
       };
-      drawPlate(1, 1, 30, 30, '#4d5d4e', '#6a7a63', '#222b23', '#356b5d');
-      drawPlate(33, 1, 30, 30, '#4a5748', '#68735b', '#202821', '#6b4931');
-      drawPlate(1, 33, 30, 30, '#465448', '#63715e', '#1e2620', '#63432c');
-      drawPlate(33, 33, 30, 30, '#506050', '#6f8068', '#232c24', '#316a60');
-      // Ventilation louver slats on upper-left & lower-right plates
-      g.fillStyle = '#19201a';
-      for (let vy = 10; vy <= 22; vy += 4) g.fillRect(9, vy, 14, 2);
-      for (let vy = 42; vy <= 54; vy += 4) g.fillRect(41, vy, 14, 2);
+      drawPlate(2, 2, 124, 124, '#506050', '#6d7e66', '#356b5d', 1901);
+      drawPlate(130, 2, 124, 124, '#4c594a', '#6b775f', '#734d34', 1903);
+      drawPlate(2, 130, 124, 124, '#48564a', '#677562', '#6b4931', 1905);
+      drawPlate(130, 130, 124, 124, '#536453', '#72836c', '#336c62', 1907);
+      for (let vy = 42; vy <= 92; vy += 16) wcInkLine(g, 34, vy, 92, vy, '#1a221b', 5.0, 0.82, 1910 + vy);
+      for (let vy = 170; vy <= 220; vy += 16) wcInkLine(g, 162, vy, 220, vy, '#1a221b', 5.0, 0.82, 1950 + vy);
+      wcPaperGrain(g, s, 1991, 0.05);
     });
 
-    const ralineGrate = makeTex(64, (g, s) => {
-      g.fillStyle = '#252d28'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#5a6658'; g.fillRect(2, 2, s - 4, s - 4);
-      g.fillStyle = '#485449'; g.fillRect(4, 4, s - 8, s - 8);
-      // Grate slots
-      g.fillStyle = '#161b18';
-      for (let x = 8; x < s - 8; x += 6) {
-        g.fillRect(x, 8, 3, 20);
-        g.fillRect(x, 36, 3, 20);
+    const ralineGrate = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#28302b'; g.fillRect(0, 0, s, s);
+      wcWash(g, 128, 128, 120, 120, '#5a6658', 0.72, '#242c27');
+      for (let x = 32; x < s - 32; x += 24) {
+        g.fillStyle = '#181e1b'; g.fillRect(x, 32, 12, 80); g.fillRect(x, 144, 12, 80);
       }
-      // Center seam + rivets
-      g.fillStyle = '#2a332d'; g.fillRect(0, 30, s, 4);
-      g.fillStyle = '#8b967f';
-      [6, 18, 30, 42, 54].forEach(rx => { g.fillRect(rx, 31, 2, 2); g.fillRect(rx, 3, 2, 2); g.fillRect(rx, 59, 2, 2); });
+      wcInkLine(g, 0, 126, s, 126, '#1f2622', 6.0, 0.85, 1995, s);
+      wcPaperGrain(g, s, 1997, 0.05);
     });
 
-    const ralinePipe = makeTex(32, (g, s) => {
-      g.fillStyle = '#26332c'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#3d574b'; g.fillRect(0, 4, s, 24);
-      g.fillStyle = '#5a7868'; g.fillRect(0, 8, s, 8);
-      g.fillStyle = '#738f7c'; g.fillRect(0, 10, s, 3);
-      // Pipe flange & rust band
-      g.fillStyle = '#63422b'; g.fillRect(10, 0, 5, s);
-      g.fillStyle = '#1b241f'; g.fillRect(15, 0, 2, s); g.fillRect(28, 0, 2, s);
+    const ralinePipe = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#2a3630'; g.fillRect(0, 0, s, s);
+      wcWash(g, s * 0.5, s * 0.5, s * 0.6, s * 0.38, '#4e6c5e', 0.82, '#202b25', s);
+      wcStroke(g, 0, 36, s * 0.5, 36, s, 36, 10, '#789682', 0.45, s);
+      g.fillStyle = '#6b472e'; g.fillRect(40, 0, 18, s);
+      wcInkLine(g, 58, 0, 58, s, '#1b241f', 3.0, 0.78, 1998, s);
+      wcPaperGrain(g, s, 1999, 0.05);
     });
 
-    const mossRock = makeTex(64, (g, s) => {
-      g.fillStyle = '#4c4a46'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#5e5952'; g.fillRect(2, 2, 26, 22); g.fillRect(34, 30, 26, 26);
-      g.fillStyle = '#363431';
-      for (let x = 6; x < s; x += 14) g.fillRect(x, 0, 2, s);
-      g.fillStyle = '#2d4a2b'; g.fillRect(0, 0, 22, 18); g.fillRect(26, 22, 28, 18);
-      g.fillStyle = '#3e6138'; g.fillRect(4, 3, 14, 10); g.fillRect(30, 26, 18, 10);
-      g.fillStyle = '#233b25'; g.fillRect(8, 42, 26, 14);
+    const mossRock = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#53514d'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(2001);
+      for (let i = 0; i < 20; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 36 + rnd() * 36, 28 + rnd() * 28, i % 2 === 0 ? '#68635b' : '#43413d', 0.48, '#2b2928', s);
+      }
+      for (let i = 0; i < 16; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 26 + rnd() * 30, 18 + rnd() * 22, i % 3 === 0 ? '#4a7040' : '#32522f', 0.46, '#213822', s);
+      }
+      wcInkLine(g, 16, 86, 140, 104, '#2c2927', 2.2, 0.52, 2011, s);
+      wcInkLine(g, 120, 180, 236, 196, '#2c2927', 2.0, 0.48, 2012, s);
+      wcPaperGrain(g, s, 2019, 0.06);
     });
 
-    const skyDay = makeTex(64, (g, s) => {
+    const skyDay = makePaintedTex(128, (g, s) => {
       const gr = g.createLinearGradient(0, 0, 0, s);
-      gr.addColorStop(0.0, '#465873');
-      gr.addColorStop(0.45, '#8b7f82');
-      gr.addColorStop(0.78, '#cfa076');
-      gr.addColorStop(1.0, '#d9a97c');
+      gr.addColorStop(0.0, '#4d607c');
+      gr.addColorStop(0.45, '#968989');
+      gr.addColorStop(0.78, '#d4a67c');
+      gr.addColorStop(1.0, '#e0b488');
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      wcPaperGrain(g, s, 2021, 0.04);
     }, false);
 
-    const skyNight = makeTex(64, (g, s) => {
+    const skyNight = makePaintedTex(128, (g, s) => {
       const gr = g.createLinearGradient(0, 0, 0, s);
-      gr.addColorStop(0.0, '#050a18');
-      gr.addColorStop(0.5, '#0d1b33');
-      gr.addColorStop(1.0, '#1d3552');
+      gr.addColorStop(0.0, '#070d1e');
+      gr.addColorStop(0.5, '#11203d');
+      gr.addColorStop(1.0, '#223b5a');
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      wcPaperGrain(g, s, 2023, 0.035);
     }, false);
 
-    const skyDawn = makeTex(64, (g, s) => {
+    const skyDawn = makePaintedTex(128, (g, s) => {
       const gr = g.createLinearGradient(0, 0, 0, s);
-      gr.addColorStop(0.0, '#26355a');
-      gr.addColorStop(0.36, '#6d5c84');
-      gr.addColorStop(0.68, '#cf7f7a');
-      gr.addColorStop(0.88, '#f4b07e');
-      gr.addColorStop(1.0, '#fde0a6');
+      gr.addColorStop(0.0, '#2a3a60');
+      gr.addColorStop(0.36, '#75628b');
+      gr.addColorStop(0.68, '#d3847f');
+      gr.addColorStop(0.88, '#f4b584');
+      gr.addColorStop(1.0, '#fde2ab');
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      wcPaperGrain(g, s, 2025, 0.04);
     }, false);
 
-    const skyDusk = makeTex(64, (g, s) => {
+    const skyDusk = makePaintedTex(128, (g, s) => {
       const gr = g.createLinearGradient(0, 0, 0, s);
-      gr.addColorStop(0.0, '#1f1c42');
-      gr.addColorStop(0.35, '#69324e');
-      gr.addColorStop(0.66, '#c75434');
-      gr.addColorStop(0.88, '#f08b36');
-      gr.addColorStop(1.0, '#fbc259');
+      gr.addColorStop(0.0, '#221f48');
+      gr.addColorStop(0.35, '#6e3654');
+      gr.addColorStop(0.66, '#cb593a');
+      gr.addColorStop(0.88, '#f1903d');
+      gr.addColorStop(1.0, '#fbc662');
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      wcPaperGrain(g, s, 2027, 0.04);
     }, false);
 
-    const distantHaze = makeTex(64, (g, s) => {
-      g.fillStyle = '#785e54'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#665048'; g.fillRect(0, 20, s, 14); g.fillRect(0, 48, s, 16);
-      g.fillStyle = '#8a6f62'; g.fillRect(0, 6, s, 8); g.fillRect(0, 36, s, 6);
+    const distantHaze = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#7e6359'; g.fillRect(0, 0, s, s);
+      wcWash(g, 64, 48, 60, 22, '#69534b', 0.48, '#4e3c36', s);
+      wcWash(g, 64, 96, 60, 24, '#927668', 0.42, '#5a453d', s);
+      wcPaperGrain(g, s, 2031, 0.045);
     });
 
     const lightShaft = makeTex(32, (g, s) => {
@@ -1488,12 +1777,13 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = vg; g.fillRect(0, 0, s, s);
     }, false);
 
-    const rope = makeTex(16, (g, s) => {
-      g.fillStyle = '#735634'; g.fillRect(0, 0, s, s);
-      g.fillStyle = '#9c7b52';
-      for (let i = 0; i < s; i += 4) g.fillRect(i, 0, 2, s);
-      g.fillStyle = '#bca074';
-      for (let i = 0; i < s; i += 4) g.fillRect(i, i, 2, 2);
+    const rope = makePaintedTex(64, (g, s) => {
+      g.fillStyle = '#85653e'; g.fillRect(0, 0, s, s);
+      for (let i = 0; i < s; i += 14) {
+        wcStroke(g, i, 0, i + 4, s * 0.5, i, s, 5, '#b89464', 0.62, s);
+        wcInkLine(g, i + 6, 0, i + 6, s, '#4a321a', 1.6, 0.55, 2040 + i, s);
+      }
+      wcPaperGrain(g, s, 2049, 0.05);
     });
 
     const techTwitch = makeTex(32, (g, s) => {
@@ -2401,7 +2691,7 @@ window.WildApp = window.WildApp || {};
     const scarfTail1 = makeScarfTailTex(1);
     const scarfTail2 = makeScarfTailTex(2);
     function makeCartographerSprite(frame) {
-      return makeTex(128, (g, s) => {
+      return makePaintedSprite(128, 128, (g, s) => {
         g.clearRect(0, 0, s, s);
         const bob = frame === 1 ? 1 : 0;
         const lanSw = frame === 1 ? 1 : 0;
@@ -2517,7 +2807,7 @@ window.WildApp = window.WildApp || {};
 
     // --- Bloco 3.1: Fauna de Fronteira & Golem Antigo Voador ---
     function makeWolfSprite(frame) {
-      return makeTexRect(64, 64, (g, w, h) => {
+      return makePaintedSprite(64, 64, (g, w, h) => {
         g.clearRect(0, 0, w, h);
         const out = '#1b1410';
         const coatDark = '#5c4c3c';
@@ -2632,7 +2922,7 @@ window.WildApp = window.WildApp || {};
     }
 
     function makeRabbitSprite(frame) {
-      return makeTexRect(48, 48, (g, w, h) => {
+      return makePaintedSprite(48, 48, (g, w, h) => {
         g.clearRect(0, 0, w, h);
         const out = '#241a12';
         const sandDark = '#9d815d';
@@ -2704,7 +2994,7 @@ window.WildApp = window.WildApp || {};
     }
 
     function makeHawkSprite(frame) {
-      return makeTexRect(64, 48, (g, w, h) => {
+      return makePaintedSprite(64, 48, (g, w, h) => {
         g.clearRect(0, 0, w, h);
         const out = '#120d0a';
         const dark = '#2b2019';
@@ -2766,7 +3056,7 @@ window.WildApp = window.WildApp || {};
     }
 
     function makeFlyingGolemSprite() {
-      return makeTexRect(128, 128, (g, w, h) => {
+      return makePaintedSprite(128, 128, (g, w, h) => {
         g.clearRect(0, 0, w, h);
         const out = '#121820';
         const stoneDark = '#3f4954';
@@ -2916,7 +3206,7 @@ window.WildApp = window.WildApp || {};
     }
 
     function makeOctopusBodySprite(isTired = false) {
-      return makeTexRect(192, 192, (g, w, h) => {
+      return makePaintedSprite(192, 192, (g, w, h) => {
         g.clearRect(0, 0, w, h);
         const outline = '#160824';
         const darkPurple = '#38125c';
@@ -3188,7 +3478,7 @@ window.WildApp = window.WildApp || {};
     }
 
     function makeOctopusTentacleSprite() {
-      return makeTexRect(64, 128, (g, w, h) => {
+      return makePaintedSprite(64, 128, (g, w, h) => {
         g.clearRect(0, 0, w, h);
         const outline = '#160824';
         const darkPurple = '#38125c';
@@ -3442,8 +3732,98 @@ window.WildApp = window.WildApp || {};
       rune: makeRodAssets('rune')
     };
 
+    const fishAtlas = makeTexRect(512, 512, (g, s) => {
+      const bH = s / 8; // 64px per band (v=0..1 top-to-bottom)
+      const rnd = wcRng(2401);
+      // 0: Hand-painted iridescent fish scales (ivory/silver base for vertex color)
+      g.fillStyle = '#e2dfd7'; g.fillRect(0, 0, s, bH);
+      for (let i = 0; i < 16; i++) {
+        wcWash(g, (i * 47) % s, bH * 0.5, 42, 22, i % 2 === 0 ? '#f4f1ea' : '#cac5ba', 0.32, '#8b8a92', s);
+      }
+      g.save();
+      g.beginPath(); g.rect(0, 0, s, bH); g.clip();
+      for (let row = 0; row < 5; row++) {
+        const cy = 6 + row * 13;
+        for (let cx = (row % 2 === 0 ? 0 : 12); cx < s + 24; cx += 24) {
+          g.strokeStyle = 'rgba(54, 42, 56, 0.30)';
+          g.lineWidth = 1.4;
+          g.beginPath(); g.arc(cx, cy, 11, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+          g.strokeStyle = 'rgba(255, 252, 244, 0.45)';
+          g.lineWidth = 1.5;
+          g.beginPath(); g.arc(cx, cy - 2, 9, 0.20 * Math.PI, 0.80 * Math.PI); g.stroke();
+        }
+      }
+      g.restore();
+
+      // 1: Watercolor translucent fin membrane with fine sepia/ivory rays
+      g.fillStyle = '#dadce3'; g.fillRect(0, bH, s, bH);
+      for (let i = 0; i < 12; i++) {
+        wcWash(g, (i * 53) % s, bH * 1.5, 34, 24, i % 2 === 0 ? '#eef0f6' : '#c0c4d0', 0.32, '#7d8496', s);
+      }
+      for (let x = 0; x < s; x += 10) {
+        wcStroke(g, x, bH + 2, x + 1, bH + bH * 0.5, x, bH + bH - 2, 1.5, '#f8fafc', 0.45, s);
+        wcStroke(g, x + 4, bH + 2, x + 5, bH + bH * 0.5, x + 4, bH + bH - 2, 1.2, '#4a3d52', 0.25, s);
+      }
+
+      // 2: Hand-painted brushed brass / bronze armor plates with sepia seams & rivets
+      g.fillStyle = '#cdc5b4'; g.fillRect(0, bH * 2, s, bH);
+      for (let x = 0; x < s; x += 64) {
+        wcWash(g, x + 32, bH * 2.5, 30, 26, '#dfd6c2', 0.48, '#7a6c56');
+        wcStroke(g, x + 3, bH * 2 + 6, x + 32, bH * 2 + 7, x + 61, bH * 2 + 6, 3.0, '#fbf5e4', 0.42);
+        wcInkLine(g, x, bH * 2, x, bH * 3, '#3c2a1e', 2.2, 0.58, 2500 + x);
+        wcInkLine(g, x, bH * 3 - 2, x + 64, bH * 3 - 2, '#3c2a1e', 2.2, 0.58, 2520 + x);
+        [[x + 10, bH * 2 + 12], [x + 54, bH * 2 + 12], [x + 10, bH * 3 - 12], [x + 54, bH * 3 - 12]].forEach(([rx, ry]) => {
+          wcWash(g, rx, ry, 4.5, 4.5, '#f8f0d8', 0.90, '#3c2a1e');
+        });
+      }
+
+      // 3: Hand-painted forged factory iron / steel plates
+      g.fillStyle = '#9ca5b0'; g.fillRect(0, bH * 3, s, bH);
+      for (let x = 0; x < s; x += 48) {
+        wcWash(g, x + 24, bH * 3.5, 24, 26, '#b4beca', 0.45, '#4c5562');
+        wcStroke(g, x + 3, bH * 3 + 5, x + 24, bH * 3 + 6, x + 45, bH * 3 + 5, 2.2, '#e4edf7', 0.35);
+        wcInkLine(g, x, bH * 3, x, bH * 4, '#242934', 2.2, 0.62, 2600 + x);
+        wcInkLine(g, x, bH * 4 - 2, x + 48, bH * 4 - 2, '#242934', 2.2, 0.62, 2620 + x);
+        [[x + 8, bH * 3 + 11], [x + 40, bH * 3 + 11]].forEach(([rx, ry]) => {
+          wcWash(g, rx, ry, 4.0, 4.0, '#e2e8f0', 0.88, '#1e2430');
+        });
+      }
+
+      // 4: Painted Filgaia sandstone / living rock strata
+      g.fillStyle = '#b9ab9b'; g.fillRect(0, bH * 4, s, bH);
+      for (let i = 0; i < 18; i++) {
+        wcWash(g, rnd() * s, bH * 4 + 10 + rnd() * (bH - 20), 34 + rnd() * 26, 9 + rnd() * 7, i % 2 === 0 ? '#ccbeae' : '#968678', 0.38, '#5a4a3f', s);
+      }
+      for (let y = bH * 4 + 12; y < bH * 5; y += 16) {
+        wcInkLine(g, 0, y, s, y, '#42332a', 1.7, 0.42, 2700 + y, s);
+      }
+
+      // 5: Glowing crystal / rune energy wash (pair with aEmissive = 1.0)
+      g.fillStyle = '#ccf9ff'; g.fillRect(0, bH * 5, s, bH);
+      g.fillStyle = '#ffffff'; g.fillRect(0, bH * 5 + 16, s, bH - 32);
+      for (let x = 0; x < s; x += 32) {
+        wcWash(g, x + 16, bH * 5.5, 14, 24, '#ffffff', 0.65, '#82dcff');
+      }
+
+      // 6: Hand-painted glossy fish eye & sepia-indigo iris ring
+      g.fillStyle = '#e8eaef'; g.fillRect(0, bH * 6, s, bH);
+      for (let x = 0; x < s; x += 64) {
+        wcWash(g, x + 32, bH * 6 + 32, 25, 25, '#526074', 0.85, '#2b2434');
+        wcWash(g, x + 32, bH * 6 + 32, 19, 19, '#f8fafc', 0.96, '#cbd5e1');
+        wcWash(g, x + 32, bH * 6 + 32, 11, 11, '#221c2c', 0.98, '#0f172a');
+        g.fillStyle = '#ffffff';
+        g.beginPath(); g.arc(x + 26, bH * 6 + 26, 4.5, 0, Math.PI * 2); g.fill();
+      }
+
+      // 7: Smooth cream-ivory watercolor belly skin gradient
+      g.fillStyle = '#f1ede3'; g.fillRect(0, bH * 7, s, bH);
+      wcWash(g, s * 0.5, bH * 7 + 16, s * 0.48, 16, '#fffdf7', 0.42, '#e2ddd2', s);
+      wcWash(g, s * 0.5, bH * 8 - 10, s * 0.48, 14, '#cfc9c4', 0.25, '#9e97a2', s);
+    }, false, false);
+
     return {
       sand, ground, campPathTex, runes, wood, water, waterfall, foam, cactus, pine, desertCanopy, windmillSailTex, rust, bucket, lantern,
+      fishAtlas, setFilterMode,
       mossRock, skyDay, skyNight, skyDawn, skyDusk, distantHaze, lightShaft, rope,
       techTwitch, techDouble, techDrop, techStopGo,
       heroIdle0: makeHeroSprite('IDLE0'),

@@ -968,13 +968,21 @@ window.WildApp = window.WildApp || {};
         timer: 0,
         elapsed: 0,
         camYaw: baseYaw,
+        inspectYaw: 0,
+        inspectPitch: 0,
+        thrashCooldown: 0.75,
         wasFpMode
       };
       Audio.playVictoryFanfare();
+      if (Audio.playFishSignature) {
+        setTimeout(() => {
+          if (game.state === 'SHOWCASE' && Audio.playFishSignature) Audio.playFishSignature(sp.id, 'showcase');
+        }, 210);
+      }
       if (recSafe.isRecord && Audio.playRecordChime) {
         setTimeout(() => {
           if (game.state === 'SHOWCASE' && Audio.playRecordChime) Audio.playRecordChime();
-        }, 420);
+        }, 480);
       }
       updateHUD();
     }

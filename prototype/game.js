@@ -110,6 +110,16 @@ window.WildApp = window.WildApp || {};
     legendary: { cooldown: 11 + Math.random() * 8, rippleTimer: 0 },
     respawnTimer: 0,
     weather: { type: 'CLEAR', timer: 55 + Math.random() * 35, dropTimer: 0 },
+    wind: { dirX: -0.82, dirZ: 0.57, angle: 2.53, strength: 0.45, gust: 0.14, gustTarget: 0.18, gustTimer: 2.4, leafTimer: 1.4, wmAngle: 0 },
+    footprints: [],
+    react: {
+      treeShakeX: 0, treeShakeZ: 0, treeShakeAmp: 0,
+      lanternTremor: 0, waterPulse: 0,
+      bushCooldown: 0, treeBumpCooldown: 0,
+      fireSparkTimer: 0, runeMoteTimer: 0,
+      lastHookWave: 0, lastTechWave: 0, lastSplash: 0,
+      lureRippleTimer: 0, pierRippleTimer: 0, shoreRippleTimer: 0
+    },
     xp: 0,
     rankLv: 1,
     storyStep: 0,
@@ -171,13 +181,37 @@ window.WildApp = window.WildApp || {};
     techFloatingTexts: [],
     fpAimKind: 'off',
     particles: [],
-    fireflies: Array.from({ length: 14 }, (_, i) => ({
-      x: -7.0 + (i % 7) * 1.4, y: 0.45 + (i % 3) * 0.45, z: -5.5 + Math.floor(i / 7) * 5.0, ph: i * 1.3
-    })),
-    butterflies: Array.from({ length: 6 }, (_, i) => ({
-      cx: 4.9 + (i % 3) * 1.65, cz: -3.2 + Math.floor(i / 3) * 5.4,
-      r: 0.65 + (i % 3) * 0.25, y: 1.85 + (i % 2) * 0.35, ph: i * 1.1, spd: 1.4 + (i % 3) * 0.45
-    })),
+    fireflies: [
+      ...Array.from({ length: 14 }, (_, i) => ({
+        x: -7.0 + (i % 7) * 1.4, y: 0.45 + (i % 3) * 0.45, z: -5.5 + Math.floor(i / 7) * 5.0, ph: i * 1.3
+      })),
+      ...[
+        [6.0, 2.25, -1.25], [9.8, 2.25, 1.75], [13.8, 2.25, -1.25], [17.6, 2.25, 1.75],
+        [19.15, 1.88, -8.80], [19.15, 1.88, 5.20], [17.35, 1.86, -5.15], [14.15, 1.82, -2.75],
+        [6.45, 1.85, 7.80], [13.25, 1.92, 7.15], [11.88, 2.45, -4.42], [10.65, 1.90, 6.90]
+      ].map(([x, y, z], i) => ({ x, y, z, ph: 4.5 + i * 0.95, camp: true }))
+    ],
+    butterflies: [
+      ...Array.from({ length: 6 }, (_, i) => ({
+        cx: 4.9 + (i % 3) * 1.65, cz: -3.2 + Math.floor(i / 3) * 5.4,
+        r: 0.65 + (i % 3) * 0.25, y: 1.85 + (i % 2) * 0.35, ph: i * 1.1, spd: 1.4 + (i % 3) * 0.45
+      })),
+      ...[
+        [19.05, 1.82, -8.70, 0.55, 1.55], [19.05, 1.84, 5.25, 0.60, 1.70],
+        [17.30, 1.82, -5.10, 0.52, 1.45], [14.15, 1.78, -2.70, 0.48, 1.60],
+        [6.50, 1.82, 7.80, 0.55, 1.50], [5.40, 1.76, 3.25, 0.50, 1.65]
+      ].map(([cx, y, cz, r, spd], i) => ({ cx, cz, r, y, ph: 2.2 + i * 1.3, spd })),
+      ...[
+        [4.45, 1.38, -5.40, 0.95, 2.6], [4.65, 1.42, 4.35, 1.05, 2.8], [4.35, 1.36, 7.45, 0.90, 2.5]
+      ].map(([cx, y, cz, r, spd], i) => ({ cx, cz, r, y, ph: i * 1.9, spd, kind: 'dragonfly' }))
+    ],
+    campBirds: [
+      { hx: 19.85, hy: 3.84, hz: -0.45, x: 19.85, y: 3.84, z: -0.45, vx: 0, vy: 0, vz: 0, state: 'PERCHED', flyT: 0, ph: 0.4, tint: [1.0, 0.90, 0.72] },
+      { hx: 19.85, hy: 2.38, hz: -6.50, x: 19.85, y: 2.38, z: -6.50, vx: 0, vy: 0, vz: 0, state: 'PERCHED', flyT: 0, ph: 1.7, tint: [0.95, 0.84, 0.68] },
+      { hx: 19.85, hy: 2.34, hz: 6.80,  x: 19.85, y: 2.34, z: 6.80,  vx: 0, vy: 0, vz: 0, state: 'PERCHED', flyT: 0, ph: 2.9, tint: [1.0, 0.88, 0.70] },
+      { hx: 11.88, hy: 3.22, hz: -4.42, x: 11.88, y: 3.22, z: -4.42, vx: 0, vy: 0, vz: 0, state: 'PERCHED', flyT: 0, ph: 4.1, tint: [0.94, 0.86, 0.74] },
+      { hx: 16.65, hy: 4.62, hz: 5.72,  x: 16.65, y: 4.62, z: 5.72,  vx: 0, vy: 0, vz: 0, state: 'PERCHED', flyT: 0, ph: 5.2, tint: [1.0, 0.86, 0.68], requiresHouse: true }
+    ],
     robotAnim: { waveT: 0, cheerT: 0, steamTimer: 0, wasNear: false },
     clouds: [
       { angle: -2.45, elev: 0.24, speed: 0.012, w: 6.8, h: 2.3 },
@@ -636,18 +670,25 @@ window.WildApp = window.WildApp || {};
     game.ps1Filter = valid !== 'CLEAN_HD';
     if (valid === 'PS1_CLASSIC') {
       canvas.width = 320; canvas.height = 180;
+      canvas.classList.add('pixelated');
       document.getElementById('btnPs1').innerText = '📺 Visual: PS1 Clássico';
     } else if (valid === 'CLEAN_HD') {
       canvas.width = 960; canvas.height = 540;
-      document.getElementById('btnPs1').innerText = '📺 Visual: HD Limpo';
+      canvas.classList.remove('pixelated');
+      document.getElementById('btnPs1').innerText = '🎨 Visual: Aquarela Limpa';
     } else {
-      canvas.width = 800; canvas.height = 450;
-      document.getElementById('btnPs1').innerText = '📺 Visual: HD-Retrô';
+      canvas.width = 960; canvas.height = 540;
+      canvas.classList.remove('pixelated');
+      document.getElementById('btnPs1').innerText = '🎨 Visual: Aquarela WA3';
+    }
+    if (typeof tex !== 'undefined' && tex && typeof tex.setFilterMode === 'function') {
+      tex.setFilterMode(valid !== 'PS1_CLASSIC');
     }
     const crtEl = document.getElementById('crtOverlay');
     if (crtEl) {
       crtEl.classList.toggle('hidden', valid === 'CLEAN_HD');
       crtEl.classList.toggle('crt-classic', valid === 'PS1_CLASSIC');
+      crtEl.classList.toggle('crt-watercolor', valid === 'HD_RETRO');
     }
   }
 
@@ -921,6 +962,7 @@ window.WildApp = window.WildApp || {};
     const crtEl = document.getElementById('crtOverlay');
     crtEl.classList.toggle('hidden', game.gfxMode === 'CLEAN_HD');
     crtEl.classList.toggle('crt-classic', game.gfxMode === 'PS1_CLASSIC');
+    crtEl.classList.toggle('crt-watercolor', game.gfxMode === 'HD_RETRO');
     updateAimZoneHUD();
 
     if (expeditionMapBtn) {
@@ -2271,7 +2313,12 @@ window.WildApp = window.WildApp || {};
       return;
     }
     if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) downPos.moved = true;
-    if (game.state === 'SHOWCASE') { lx = e.clientX; ly = e.clientY; return; }
+    if (game.state === 'SHOWCASE') {
+      game.showcase.inspectYaw = (game.showcase.inspectYaw || 0) + (e.clientX - lx) * 0.014;
+      game.showcase.inspectPitch = Math.max(-0.55, Math.min(0.55, (game.showcase.inspectPitch || 0) + (e.clientY - ly) * 0.010));
+      lx = e.clientX; ly = e.clientY;
+      return;
+    }
     if (fpMode) {
       fpYaw -= (e.clientX - lx) * 0.0065;
       fpPitch = Math.max(-1.02, Math.min(0.68, fpPitch - (e.clientY - ly) * 0.0055));
@@ -2526,16 +2573,93 @@ window.WildApp = window.WildApp || {};
     updateHUD();
   });
 
-  function drawMesh(m, tImg, mat, alpha = 1, alphaTest = 0, wave = 0, uvOff = [0, 0], tint = [1, 1, 1], waterMode = 0) {
+  function drawMesh(m, tImg, mat, alpha = 1, alphaTest = 0, wave = 0, uvOff = [0, 0], tint = [1, 1, 1], waterMode = 0, fishAnim = null) {
     gl.uniformMatrix4fv(loc.uModel, false, mat);
     gl.uniform1f(loc.uAlpha, alpha); gl.uniform1f(loc.uAlphaTest, alphaTest);
     gl.uniform1f(loc.uWaveAmp, wave); gl.uniform2f(loc.uUvOffset, uvOff[0], uvOff[1]);
     gl.uniform3f(loc.uTintColor, tint[0], tint[1], tint[2]);
     gl.uniform1f(loc.uWaterMode, waterMode);
+    if (loc.uFishAnim) {
+      if (fishAnim) gl.uniform4f(loc.uFishAnim, fishAnim[0] || 0, fishAnim[1] || 0, fishAnim[2] || 0, fishAnim[3] || 0);
+      else gl.uniform4f(loc.uFishAnim, 0, 0, 0, 0);
+    }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tImg); gl.uniform1i(loc.uTex, 0);
     const bind = (b, l, s) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 0, 0); };
     bind(m.vboPos, loc.aPos, 3); bind(m.vboNorm, loc.aNormal, 3); bind(m.vboUv, loc.aUv, 2); bind(m.vboEm, loc.aEmissive, 1);
+    if (loc.aWind !== undefined && loc.aWind >= 0) {
+      if (m.vboWind) bind(m.vboWind, loc.aWind, 1);
+      else { gl.disableVertexAttribArray(loc.aWind); gl.vertexAttrib1f(loc.aWind, 0.0); }
+    }
+    if (loc.aAo !== undefined && loc.aAo >= 0) {
+      if (m.vboAo) bind(m.vboAo, loc.aAo, 1);
+      else { gl.disableVertexAttribArray(loc.aAo); gl.vertexAttrib1f(loc.aAo, 1.0); }
+    }
+    if (loc.aColor !== undefined && loc.aColor >= 0) {
+      if (m.vboColor) bind(m.vboColor, loc.aColor, 3);
+      else { gl.disableVertexAttribArray(loc.aColor); gl.vertexAttrib3f(loc.aColor, 1.0, 1.0, 1.0); }
+    }
+    if (loc.aFishFlex !== undefined && loc.aFishFlex >= 0) {
+      if (m.vboFishFlex) bind(m.vboFishFlex, loc.aFishFlex, 1);
+      else { gl.disableVertexAttribArray(loc.aFishFlex); gl.vertexAttrib1f(loc.aFishFlex, 0.0); }
+    }
     gl.drawArrays(gl.TRIANGLES, 0, m.count);
+  }
+
+  function drawFish3D(sp, mat, opts = {}) {
+    const models = meshes.fishModels;
+    const fm = models && sp && (models[sp.id] || models._default);
+    const atlas = tex.fishAtlas;
+    if (!fm || !fm.main || !atlas) return false;
+    const alpha = opts.alpha !== undefined ? opts.alpha : 1.0;
+    const tint = opts.tint || [1, 1, 1];
+    const fAnim = [
+      opts.flexAmp || 0,
+      opts.flexFreq || 0,
+      opts.flexPhase || 0,
+      opts.arch || 0
+    ];
+    drawMesh(fm.main, atlas, mat, alpha, 0, 0, [0, 0], tint, 0, fAnim);
+    if (fm.parts && fm.parts.length) {
+      const tNow = opts.t || 0;
+      const thrashK = opts.thrashK || 0;
+      fm.parts.forEach(pt => {
+        if (!pt || !pt.mesh) return;
+        const [px, py, pz] = pt.pivot || [0, 0, 0];
+        let local = M.id();
+        const k = pt.kind;
+        if (k === 'jaw') {
+          const jAng = opts.jawOpen !== undefined
+            ? opts.jawOpen
+            : (0.06 + Math.max(0, Math.sin(tNow * (pt.speed || 3.4) + thrashK * 4.0)) * (pt.amp || 0.24) + thrashK * 0.20);
+          local = M.mul(M.tr(px, py, pz), M.mul(M.rz(-jAng), M.tr(-px, -py, -pz)));
+        } else if (k === 'wingL' || k === 'wingR') {
+          const sign = k === 'wingL' ? 1 : -1;
+          const flap = opts.wingFlap !== undefined
+            ? opts.wingFlap
+            : Math.sin(tNow * (pt.speed || 4.2) + (opts.flexPhase || 0)) * (pt.amp || 0.26);
+          local = M.mul(M.tr(px, py, pz), M.mul(M.rx(sign * flap), M.tr(-px, -py, -pz)));
+        } else if (k === 'gear' || k === 'turbine') {
+          const ang = (opts.spinPhase !== undefined ? opts.spinPhase : tNow * (pt.speed || 2.8)) * (1 + thrashK * 1.2);
+          const rotM = pt.axis === 'z' ? M.rz(ang) : (pt.axis === 'y' ? M.ry(ang) : M.rx(ang));
+          local = M.mul(M.tr(px, py, pz), M.mul(rotM, M.tr(-px, -py, -pz)));
+        } else if (k === 'lantern' || k === 'clapper') {
+          const ph = (opts.swingPhase !== undefined ? opts.swingPhase : tNow * (pt.speed || 3.2)) + thrashK * 2.5;
+          const rz = Math.sin(ph) * (pt.amp || 0.34) * (1 + thrashK * 0.8);
+          const rx = Math.cos(ph * 0.72) * (pt.amp || 0.22);
+          local = M.mul(M.tr(px, py, pz), M.mul(M.rz(rz), M.mul(M.rx(rx), M.tr(-px, -py, -pz))));
+        } else if (k === 'barbelL' || k === 'barbelR') {
+          const sign = k === 'barbelL' ? 1 : -1;
+          const sw = Math.sin(tNow * (pt.speed || 4.8) + sign * 1.1) * (pt.amp || 0.24) * (1 + thrashK);
+          local = M.mul(M.tr(px, py, pz), M.mul(M.ry(sw), M.mul(M.rz(sw * 0.5), M.tr(-px, -py, -pz))));
+        } else if (k === 'valve') {
+          const lift = Math.max(0, Math.sin(tNow * (pt.speed || 3.8) + (pt.phase || 0))) * (pt.amp || 0.045) * (1 + thrashK);
+          local = M.tr(0, lift, 0);
+        }
+        const pTint = pt.tint ? [tint[0] * pt.tint[0], tint[1] * pt.tint[1], tint[2] * pt.tint[2]] : tint;
+        drawMesh(pt.mesh, atlas, M.mul(mat, local), alpha, 0, 0, [0, 0], pTint, 0, fAnim);
+      });
+    }
+    return true;
   }
 
   function drawRodLine(hx, hy, hz, tx, ty, tz, bend = 0.25, taut = false, rodTint = [1, 1, 1], lineVib = 0, lineTint = [1, 1, 1], camEye = [0, 2, 5], tNow = 0) {
@@ -2749,6 +2873,15 @@ window.WildApp = window.WildApp || {};
             spawnSplashBurst(bowX + sRightX * 0.28, 0.08, bowZ + sRightZ * 0.28, turboOn ? 3 : 2, turboOn ? [0.42, 0.98, 1.0] : [0.90, 0.99, 1.0], turboOn ? 1.85 : 1.45, 'drop');
             spawnSplashBurst(bowX - sRightX * 0.28, 0.08, bowZ - sRightZ * 0.28, turboOn ? 3 : 2, turboOn ? [0.42, 0.98, 1.0] : [0.90, 0.99, 1.0], turboOn ? 1.85 : 1.45, 'drop');
           }
+          if (game.react.shoreRippleTimer <= 0) {
+            const nearShoreC = isCanyon() && boat.x > -1.2;
+            const nearIslS = isSanctuary() && Math.hypot(boat.x - 6.2, boat.z - 0.2) < 5.2;
+            const nearDockG = isCelestialGrotto() && boat.x > 10.5;
+            if (nearShoreC || nearIslS || nearDockG) {
+              game.react.shoreRippleTimer = 0.36;
+              game.extraRings.push({ x: boat.x + sRightX * 0.65, z: boat.z + sRightZ * 0.65, life: 0.72, decay: 0.95, scale: 0.85, alpha: 0.42, tint: [0.84, 0.97, 1.0] });
+            }
+          }
         }
       }
       pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
@@ -2866,9 +2999,35 @@ window.WildApp = window.WildApp || {};
           pl.lastStepIdx = stepIdx;
           const onWood = pl.x < 4.08;
           Audio.playFootstep(onWood);
-          if (!onWood) {
-            const dustCount = realSpd > 4.0 ? 7 : 4;
+          if (!onWood && !game.inHouse) {
+            const dustCount = realSpd > 4.0 ? 6 : 3;
             spawnSplashBurst(pl.x, pl.y, pl.z, dustCount, [0.88, 0.64, 0.42], realSpd > 4.0 ? 1.45 : 1.0);
+            const side = (stepIdx % 2 === 0 ? 1 : -1) * 0.13;
+            const dLen = Math.hypot(pl.dirX || 0, pl.dirZ || -1) || 1;
+            const fx = (pl.dirX || 0) / dLen, fz = (pl.dirZ || -1) / dLen;
+            if (game.footprints.length >= 26) game.footprints.shift();
+            game.footprints.push({
+              x: pl.x - fz * side,
+              y: pl.y + 0.032,
+              z: pl.z + fx * side,
+              yaw: Math.atan2(fx, fz),
+              life: 5.2,
+              maxLife: 5.2
+            });
+            if (game.particles.length < 165) {
+              game.particles.push({
+                x: pl.x + (Math.random() - 0.5) * 0.18,
+                y: pl.y + 0.09,
+                z: pl.z + (Math.random() - 0.5) * 0.18,
+                vx: (game.wind.dirX || -0.7) * 0.45 + (Math.random() - 0.5) * 0.3,
+                vy: 0.25 + Math.random() * 0.22,
+                vz: (game.wind.dirZ || 0.5) * 0.45 + (Math.random() - 0.5) * 0.3,
+                life: 0.65, maxLife: 0.65, dust: true, tint: [0.92, 0.72, 0.50]
+              });
+            }
+          } else if (onWood && !game.inHouse && game.react.pierRippleTimer <= 0) {
+            game.react.pierRippleTimer = 0.45;
+            game.extraRings.push({ x: Math.min(0.15, pl.x - 0.35), z: pl.z, life: 0.72, decay: 1.05, scale: 0.68, alpha: 0.45, tint: [0.80, 0.96, 1.0] });
           }
         }
       }
@@ -3641,13 +3800,54 @@ window.WildApp = window.WildApp || {};
     });
     game.extraRings = game.extraRings.filter(r => r.life > 0);
 
-    const windMult = game.weather.type === 'WIND' ? 2.2 : 1.0;
+    const wSt = game.wind;
+    const inGrottoW = isCelestialGrotto();
+    const wxType = game.weather.type;
+    const baseStr = inGrottoW ? 0.18 : (wxType === 'WIND' ? 1.48 : (wxType === 'ETHER_RAIN' ? 0.92 : (wxType === 'RAIN' ? 0.78 : 0.44)));
+    wSt.gustTimer -= dt;
+    if (wSt.gustTimer <= 0) {
+      wSt.gustTimer = inGrottoW ? (4.5 + Math.random() * 4.0) : (wxType === 'WIND' ? (2.2 + Math.random() * 2.6) : (3.6 + Math.random() * 4.2));
+      wSt.gustTarget = inGrottoW ? (0.06 + Math.random() * 0.18) : (wxType === 'WIND' ? (0.55 + Math.random() * 0.85) : (0.10 + Math.random() * 0.52));
+      wSt.angle += (Math.random() - 0.5) * 0.42;
+    }
+    wSt.gust += (wSt.gustTarget - wSt.gust) * Math.min(1, dt * 1.8);
+    wSt.strength += (baseStr + wSt.gust * (inGrottoW ? 0.08 : 0.42) - wSt.strength) * Math.min(1, dt * 2.2);
+    wSt.dirX = Math.cos(wSt.angle);
+    wSt.dirZ = Math.sin(wSt.angle);
+    wSt.wmAngle = (wSt.wmAngle || 0) + dt * (0.95 + wSt.strength * 1.45);
+
+    const windMult = Math.max(0.6, 0.75 + wSt.strength * 0.95);
     game.clouds.forEach(c => { c.angle += c.speed * windMult * dt; });
     if (!game.isNight) {
       game.windMotes.forEach(m => {
-        m.x -= m.spd * windMult * dt; m.z += m.spd * 0.45 * windMult * dt;
-        if (m.x < -16.0) { m.x = 8.5; m.z = -7.5 + Math.random() * 14.0; }
+        m.x += wSt.dirX * m.spd * windMult * dt; m.z += wSt.dirZ * m.spd * windMult * dt;
+        if (m.x < -16.5) m.x = 18.0; else if (m.x > 19.0) m.x = -16.0;
+        if (m.z < -11.0) m.z = 11.0; else if (m.z > 11.5) m.z = -10.5;
       });
+    }
+    if (!inGrottoW && !game.inHouse && game.particles.length < 160) {
+      wSt.leafTimer -= dt * (0.5 + wSt.strength);
+      if (wSt.leafTimer <= 0) {
+        wSt.leafTimer = wxType === 'WIND' ? (0.28 + Math.random() * 0.35) : (0.95 + Math.random() * 1.2);
+        const treesPool = isSanctuary() ? (meshes.sancTreeCoords || []) : (meshes.treeCoords || []);
+        if (treesPool.length) {
+          const tr = treesPool[Math.floor(Math.random() * treesPool.length)];
+          const angL = Math.random() * Math.PI * 2;
+          const radL = (0.35 + Math.random() * 0.85) * (tr.s || 1);
+          const lx = (tr.crownX || tr.x) + Math.cos(angL) * radL;
+          const lz = (tr.crownZ || tr.z) + Math.sin(angL) * radL;
+          const ly = (tr.canopyY || (tr.y + 2.0)) + (Math.random() - 0.4) * 0.35;
+          const leafTint = tr.kind === 'palm' ? [0.46, 0.68, 0.32] : [0.74, 0.64, 0.34];
+          game.particles.push({
+            x: lx, y: ly, z: lz,
+            vx: wSt.dirX * (0.75 + wSt.strength * 0.85) + (Math.random() - 0.5) * 0.35,
+            vy: -0.28 - Math.random() * 0.22,
+            vz: wSt.dirZ * (0.75 + wSt.strength * 0.85) + (Math.random() - 0.5) * 0.35,
+            life: 2.2 + Math.random() * 1.2, maxLife: 3.4,
+            leaf: true, ph: Math.random() * 6.28, tint: leafTint
+          });
+        }
+      }
     }
 
     // Waterfall mist & gentle river current ripples
@@ -3731,16 +3931,160 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    // Campfire embers (Canyon only; fire sound handled continuously by spatial ambience)
-    if (isCanyon()) {
-      game.emberTimer -= dt;
+    // Environment reactivity to player movement, proximity, and fishing impacts
+    {
+      const rc = game.react;
+      const pl = game.player;
+      const inBoatR = isSailingBoat();
+      const focusX = inBoatR ? game.boat.x : pl.x;
+      const focusZ = inBoatR ? game.boat.z : pl.z;
+      rc.treeShakeAmp = Math.max(0, rc.treeShakeAmp - dt * 1.35);
+      rc.lanternTremor = Math.max(0, rc.lanternTremor - dt * 1.25);
+      rc.waterPulse = Math.max(0, rc.waterPulse - dt * 1.15);
+      rc.bushCooldown = Math.max(0, rc.bushCooldown - dt);
+      rc.treeBumpCooldown = Math.max(0, rc.treeBumpCooldown - dt);
+      rc.pierRippleTimer = Math.max(0, rc.pierRippleTimer - dt);
+      rc.shoreRippleTimer = Math.max(0, rc.shoreRippleTimer - dt);
+
+      for (let fi = game.footprints.length - 1; fi >= 0; fi--) {
+        game.footprints[fi].life -= dt;
+        if (game.footprints[fi].life <= 0) game.footprints.splice(fi, 1);
+      }
+
+      const triggerTreeShake = (tx, tz, amp = 0.9, leafCnt = 4) => {
+        rc.treeShakeX = tx;
+        rc.treeShakeZ = tz;
+        rc.treeShakeAmp = Math.max(rc.treeShakeAmp, amp);
+        const pool = isSanctuary() ? (meshes.sancTreeCoords || []) : (meshes.treeCoords || []);
+        const tr = pool.find(item => Math.hypot(item.x - tx, item.z - tz) < 1.2) || pool[0];
+        if (tr && game.particles.length < 165) {
+          const leafTint = tr.kind === 'palm' ? [0.46, 0.70, 0.34] : [0.76, 0.66, 0.34];
+          for (let li = 0; li < leafCnt; li++) {
+            const angL = Math.random() * Math.PI * 2;
+            const radL = (0.35 + Math.random() * 0.95) * (tr.s || 1);
+            game.particles.push({
+              x: (tr.crownX || tr.x) + Math.cos(angL) * radL,
+              y: (tr.canopyY || (tr.y + 2.0)) + (Math.random() - 0.5) * 0.35,
+              z: (tr.crownZ || tr.z) + Math.sin(angL) * radL,
+              vx: (game.wind.dirX || -0.7) * (0.65 + game.wind.strength * 0.55) + (Math.random() - 0.5) * 0.75,
+              vy: -0.22 - Math.random() * 0.30,
+              vz: (game.wind.dirZ || 0.5) * (0.65 + game.wind.strength * 0.55) + (Math.random() - 0.5) * 0.75,
+              life: 2.0 + Math.random() * 1.1, maxLife: 3.1,
+              leaf: true, ph: Math.random() * 6.28, tint: leafTint
+            });
+          }
+        }
+        if (Audio.playLeafRustle) Audio.playLeafRustle(Math.max(-0.85, Math.min(0.85, (tx - focusX) * 0.08)), Math.min(1.0, 0.45 + amp * 0.55));
+      };
+
+      if (!game.inHouse && !inBoatR && !game.titleScreen && pl.moving) {
+        const gPool = isSanctuary() ? (meshes.sancGrassCoords || []) : (meshes.grassCoords || []);
+        if (rc.bushCooldown <= 0 && gPool.length) {
+          for (let gi = 0; gi < gPool.length; gi++) {
+            const g = gPool[gi];
+            if (Math.abs(pl.y - g.y) < 0.8 && Math.hypot(pl.x - g.x, pl.z - g.z) < 0.88) {
+              rc.bushCooldown = 0.42;
+              if (Audio.playLeafRustle) Audio.playLeafRustle(0, 0.32);
+              for (let k = 0; k < 2 && game.particles.length < 165; k++) {
+                game.particles.push({
+                  x: g.x + (Math.random() - 0.5) * 0.25, y: g.y + 0.22, z: g.z + (Math.random() - 0.5) * 0.25,
+                  vx: (pl.dirX || 0) * 0.4 + (Math.random() - 0.5) * 0.6, vy: 0.45 + Math.random() * 0.35, vz: (pl.dirZ || 0) * 0.4 + (Math.random() - 0.5) * 0.6,
+                  life: 0.75, maxLife: 0.75, leaf: true, ph: Math.random() * 6.28, tint: [0.76, 0.66, 0.36]
+                });
+              }
+              break;
+            }
+          }
+        }
+        const tPool = isSanctuary() ? (meshes.sancTreeCoords || []) : (meshes.treeCoords || []);
+        if (rc.treeBumpCooldown <= 0 && tPool.length) {
+          for (let ti = 0; ti < tPool.length; ti++) {
+            const tr = tPool[ti];
+            if (Math.abs(pl.y - tr.y) < 1.1 && Math.hypot(pl.x - tr.x, pl.z - tr.z) < 0.96 * (tr.s || 1)) {
+              rc.treeBumpCooldown = 0.88;
+              triggerTreeShake(tr.x, tr.z, 0.92, 4);
+              break;
+            }
+          }
+        }
+      }
+
+      // Runes & crystals emit gentle reactive motes when player/boat approaches
+      if (!game.inHouse && !game.titleScreen) {
+        rc.runeMoteTimer -= dt;
+        if (rc.runeMoteTimer <= 0 && game.particles.length < 165) {
+          let rPos = null;
+          if (isCanyon() && Math.hypot(focusX - (-13.6), focusZ - 0.4) < 5.0) rPos = [-13.6, 0.75, 0.4];
+          else if (isSanctuary() && Math.hypot(focusX - BELL_CHIME_POS.x, focusZ - BELL_CHIME_POS.z) < 5.2) rPos = [BELL_CHIME_POS.x, 1.0, BELL_CHIME_POS.z];
+          else if (isCelestialGrotto()) {
+            const nearC = GROTTO_CRYSTAL_SPOTS.find(gs => Math.hypot(focusX - gs[0], focusZ - gs[2]) < 4.8);
+            if (nearC) rPos = [nearC[0], (nearC[1] || 0.2) + 0.7, nearC[2]];
+          }
+          if (rPos) {
+            rc.runeMoteTimer = 0.34;
+            game.particles.push({
+              x: rPos[0] + (Math.random() - 0.5) * 1.1, y: rPos[1] + Math.random() * 0.4, z: rPos[2] + (Math.random() - 0.5) * 1.1,
+              vx: (Math.random() - 0.5) * 0.35, vy: 0.75 + Math.random() * 0.45, vz: (Math.random() - 0.5) * 0.35,
+              life: 1.05, maxLife: 1.05, ember: true, tint: [0.38, 0.96, 1.0]
+            });
+          } else {
+            rc.runeMoteTimer = 0.25;
+          }
+        }
+      }
+
+      // Continuous subtle lure ripples when drifting/twitching in water
+      if (game.state === 'FISHING') {
+        rc.lureRippleTimer -= dt;
+        const lureSpd = Math.hypot(game.lure.vx || 0, game.lure.vz || 0);
+        if (rc.lureRippleTimer <= 0 && (lureSpd > 0.12 || (game.lure.bobberWobble || 0) > 0.08)) {
+          rc.lureRippleTimer = 0.26;
+          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.58, decay: 1.25, scale: 0.46, alpha: 0.52, tint: [0.76, 0.96, 1.0] });
+        }
+      }
+
+      // Fishing shockwaves (hook set, tech surge, heavy splash, legendary battle bursts)
+      const hookHit = game.hookWave > rc.lastHookWave + 0.35;
+      const techHit = game.techWave > rc.lastTechWave + 0.35;
+      const splashHit = game.lure.splash > rc.lastSplash + 0.35;
+      const legFightSurge = game.state === 'FIGHTING' && game.fight.fish && game.fight.fish.isLegendary && (game.fight.heavyDive || game.fight.runicShock) && Math.random() < dt * 2.4;
+      rc.lastHookWave = game.hookWave;
+      rc.lastTechWave = game.techWave;
+      rc.lastSplash = game.lure.splash;
+
+      if (hookHit || techHit || splashHit || legFightSurge) {
+        const isHeavy = hookHit || legFightSurge || (game.state === 'FIGHTING' && game.fight.fish && game.fight.fish.isLegendary);
+        rc.waterPulse = Math.max(rc.waterPulse, isHeavy ? 1.0 : 0.48);
+        rc.lanternTremor = Math.max(rc.lanternTremor, isHeavy ? 0.95 : 0.40);
+        if (isHeavy) {
+          game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.92, decay: 0.95, scale: 1.65, alpha: 0.65, tint: [0.82, 0.97, 1.0] });
+        }
+        const tPool = isSanctuary() ? (meshes.sancTreeCoords || []) : (meshes.treeCoords || []);
+        if (!isCelestialGrotto() && tPool.length && (hookHit || legFightSurge || splashHit)) {
+          let bestT = null, bestD = 14.0;
+          for (let ti = 0; ti < tPool.length; ti++) {
+            const d = Math.hypot(tPool[ti].x - game.lure.x, tPool[ti].z - game.lure.z);
+            if (d < bestD) { bestD = d; bestT = tPool[ti]; }
+          }
+          if (bestT) triggerTreeShake(bestT.x, bestT.z, isHeavy ? 0.95 : 0.52, isHeavy ? 5 : 2);
+        }
+      }
+    }
+
+    // Campfire embers (Canyon & Sanctuary Island; flares up when player approaches)
+    if (isCanyon() || isSanctuary()) {
+      const fAnchor = isSanctuary() ? SANCTUARY_CAMPFIRE_POS : CAMPFIRE_POS;
+      const nearFire = !game.inHouse && !isSailingBoat() && Math.hypot(game.player.x - fAnchor.x, game.player.z - fAnchor.z) < 3.2;
+      game.emberTimer -= dt * (nearFire ? 2.1 : 1.0);
       if (game.emberTimer <= 0) {
         game.emberTimer = 0.22 + Math.random() * 0.18;
         game.particles.push({
-          x: CAMPFIRE_POS.x + (Math.random() - 0.5) * 0.35,
-          y: CAMPFIRE_POS.y + 0.35,
-          z: CAMPFIRE_POS.z + (Math.random() - 0.5) * 0.35,
-          vx: (Math.random() - 0.5) * 0.45, vy: 1.4 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 0.45,
+          x: fAnchor.x + (Math.random() - 0.5) * (nearFire ? 0.46 : 0.35),
+          y: fAnchor.y + 0.35,
+          z: fAnchor.z + (Math.random() - 0.5) * (nearFire ? 0.46 : 0.35),
+          vx: (Math.random() - 0.5) * (nearFire ? 0.72 : 0.45),
+          vy: (nearFire ? 1.85 : 1.4) + Math.random() * 0.9,
+          vz: (Math.random() - 0.5) * (nearFire ? 0.72 : 0.45),
           life: 0.75 + Math.random() * 0.35, maxLife: 1.1, ember: true,
           tint: Math.random() < 0.5 ? [1.0, 0.55, 0.15] : [1.0, 0.9, 0.35]
         });
@@ -3793,6 +4137,12 @@ window.WildApp = window.WildApp || {};
           game.extraRings.push({ x: p.x, z: p.z, life: 0.45, decay: 1.55, scale: 0.34, alpha: 0.62, tint: p.ringTint || [0.76, 0.94, 0.98] });
         }
       }
+      else if (p.leaf) {
+        p.x += Math.sin(t * 4.2 + (p.ph || 0)) * 0.45 * dt;
+        p.z += Math.cos(t * 3.7 + (p.ph || 0)) * 0.45 * dt;
+        p.vy = Math.max(-0.55, Math.min(0.18, p.vy + Math.sin(t * 5.6 + (p.ph || 0)) * 0.45 * dt));
+      }
+      else if (p.dust) { p.vx *= 0.94; p.vz *= 0.94; p.vy *= 0.94; }
       else if (p.mist) { p.vy *= 0.96; }
       else if (p.ember) { p.vy *= 0.98; }
       else { p.vy -= 7.8 * dt; }
@@ -3800,6 +4150,45 @@ window.WildApp = window.WildApp || {};
     });
     game.particles = game.particles.filter(p => p.life > 0 && (p.bubble ? p.y <= 0.08 : p.y > -0.1));
     game.birds.forEach(b => b.angle += b.speed * dt);
+    if (isCanyon() && game.campBirds) {
+      const px = game.player.x, pz = game.player.z;
+      game.campBirds.forEach(b => {
+        if (b.requiresHouse && game.houseLv < 1) return;
+        const dP = Math.hypot(px - b.hx, pz - b.hz);
+        if (b.state === 'PERCHED') {
+          b.x = b.hx; b.y = b.hy; b.z = b.hz;
+          if (!game.titleScreen && dP < 2.75) {
+            b.state = 'FLYING';
+            b.flyT = 0;
+            const dLen = Math.max(0.1, Math.hypot(b.hx - px, b.hz - pz));
+            const dirX = (b.hx - px) / dLen, dirZ = (b.hz - pz) / dLen;
+            b.vx = dirX * 2.4 + Math.cos(b.ph) * 0.9;
+            b.vy = 2.6 + (b.ph % 1) * 0.8;
+            b.vz = dirZ * 2.4 + Math.sin(b.ph) * 0.9;
+          }
+        } else {
+          b.flyT += dt;
+          if (b.flyT < 5.2 || dP < 4.5) {
+            const swirl = b.flyT * 1.6 + b.ph;
+            b.vx = b.vx * (1 - 0.8 * dt) + Math.cos(swirl) * 2.2 * dt;
+            b.vz = b.vz * (1 - 0.8 * dt) + Math.sin(swirl) * 2.2 * dt;
+            b.vy = Math.max(-0.35, Math.min(2.6, b.vy - 0.95 * dt + Math.sin(b.flyT * 3.1) * 0.6 * dt));
+            b.x += b.vx * dt; b.y = Math.min(8.2, Math.max(b.hy + 0.5, b.y + b.vy * dt)); b.z += b.vz * dt;
+          } else {
+            const dx = b.hx - b.x, dy = b.hy - b.y, dz = b.hz - b.z;
+            const distH = Math.hypot(dx, dy, dz);
+            if (distH < 0.24) {
+              b.state = 'PERCHED'; b.x = b.hx; b.y = b.hy; b.z = b.hz; b.vx = 0; b.vy = 0; b.vz = 0;
+            } else {
+              const spd = Math.min(3.8, 1.8 + distH * 0.55);
+              b.x += (dx / distH) * spd * dt;
+              b.y += (dy / distH) * spd * dt;
+              b.z += (dz / distH) * spd * dt;
+            }
+          }
+        }
+      });
+    }
 
     if (!isModalOpen()) {
       updateWaterSigns(dt);
@@ -4563,6 +4952,7 @@ window.WildApp = window.WildApp || {};
             game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.85, tint: [1.0, 0.90, 0.35] });
             spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 10, [1.0, 0.92, 0.45], 2.9);
             Audio.playJumpExitSound();
+            if (Audio.playFishSignature) Audio.playFishSignature(f.sp.id, 'jump');
           }
         } else {
           game.fight.jumpTimer -= fdt;
@@ -4577,6 +4967,7 @@ window.WildApp = window.WildApp || {};
             game.extraRings.push({ x: game.lure.x, z: game.lure.z, life: 0.85, tint: [0.85, 0.98, 1.0] });
             spawnSplashBurst(game.lure.x, 0.06, game.lure.z, 10, [0.85, 0.98, 1.0], 2.8);
             Audio.playJumpExitSound();
+            if (Audio.playFishSignature) Audio.playFishSignature(f.sp.id, 'jump');
           }
         }
       }
@@ -4589,6 +4980,7 @@ window.WildApp = window.WildApp || {};
           game.fight.diveCooldown = 6.0 + Math.random() * 2.5;
           game.fight.fishDir = 0;
           Audio.playStoneRumble(0.6);
+          if (Audio.playFishSignature) Audio.playFishSignature(f.sp.id, 'special');
         }
       } else if ((f.sp.specialMove === 'RUNIC_SHOCK' || f.sp.specialMove === 'ARMOR_BRACE') && !game.fight.isJumping && !game.fight.heavyDive && !game.fight.runicShock && !game.fight.armorBrace) {
         game.fight.specialCooldown -= fdt;
@@ -4600,6 +4992,7 @@ window.WildApp = window.WildApp || {};
             game.fight.specialCooldown = 5.2 + Math.random() * 2.0;
             game.fight.fishDir = 0;
             flashVignette('#22d3ee', 0.28);
+            if (Audio.playFishSignature) Audio.playFishSignature(f.sp.id, 'special');
           } else {
             game.fight.armorBrace = true;
             game.fight.braceTimer = 2.2;
@@ -4608,6 +5001,7 @@ window.WildApp = window.WildApp || {};
             game.fight.specialCooldown = 5.4 + Math.random() * 2.0;
             game.fight.fishDir = 0;
             Audio.playStoneRumble(0.45);
+            if (Audio.playFishSignature) Audio.playFishSignature(f.sp.id, 'special');
             flashVignette('#fbbf24', 0.25);
           }
         }
@@ -4934,9 +5328,41 @@ window.WildApp = window.WildApp || {};
     } else if (game.state === 'SHOWCASE') {
       Audio.updateLineTensionAudio(false, 0, false, false);
       game.showcase.elapsed = (game.showcase.elapsed || 0) + dt;
+      if (keys['KeyA'] || keys['ArrowLeft']) game.showcase.inspectYaw = (game.showcase.inspectYaw || 0) - 1.9 * dt;
+      if (keys['KeyD'] || keys['ArrowRight']) game.showcase.inspectYaw = (game.showcase.inspectYaw || 0) + 1.9 * dt;
+      if (keys['KeyW'] || keys['ArrowUp']) game.showcase.inspectPitch = Math.max(-0.55, (game.showcase.inspectPitch || 0) - 1.3 * dt);
+      if (keys['KeyS'] || keys['ArrowDown']) game.showcase.inspectPitch = Math.min(0.55, (game.showcase.inspectPitch || 0) + 1.3 * dt);
       const cdNow = game.showcase.catchData;
       const spNow = (cdNow && cdNow.sp) || game.showcase.sp;
       const recNow = game.showcase.rec;
+      const fmNow = spNow && meshes.fishModels && (meshes.fishModels[spNow.id] || meshes.fishModels._default);
+      const scCfg = (fmNow && fmNow.showcaseCfg) || { style: 'FRANTIC', burstPeriod: 1.9, particles: { tint: [0.78, 0.94, 1.0], count: 4 } };
+      game.showcase.thrashCooldown = (game.showcase.thrashCooldown !== undefined ? game.showcase.thrashCooldown : 0.7) - dt;
+      if (game.showcase.thrashCooldown <= 0 && spNow) {
+        const bp = scCfg.burstPeriod || 1.9;
+        game.showcase.thrashCooldown = bp * (0.82 + Math.random() * 0.36);
+        game.showcase.thrashTimer = 0.55;
+        const pCfg = scCfg.particles || { tint: [0.78, 0.94, 1.0], count: 4 };
+        const pCnt = pCfg.count || 4;
+        const pTint = pCfg.tint || [0.78, 0.94, 1.0];
+        for (let pi = 0; pi < pCnt; pi++) {
+          game.particles.push({
+            x: game.player.x + (Math.random() - 0.5) * 0.85,
+            y: game.player.y + 0.75 + Math.random() * 0.55,
+            z: game.player.z + (Math.random() - 0.5) * 0.85,
+            vx: (Math.random() - 0.5) * 1.45,
+            vy: 1.15 + Math.random() * 1.25,
+            vz: (Math.random() - 0.5) * 1.45,
+            life: 0.48, maxLife: 0.48,
+            star: Boolean(pCfg.star),
+            tint: pTint
+          });
+        }
+        if (Audio.playFishThrash && game.showcase.elapsed > 0.65) {
+          Audio.playFishThrash(spNow.id);
+        }
+      }
+      if (game.showcase.thrashTimer > 0) game.showcase.thrashTimer = Math.max(0, game.showcase.thrashTimer - dt);
       if (cdNow && spNow) {
         const isHigh = cdNow.grade === 'Troféu 👑' || spNow.type === 'LENDÁRIO' || (recNow && recNow.isRecord);
         const isMid = cdNow.grade === 'Grande ★' || spNow.type === 'ÚNICO' || spNow.type === 'RARO';
@@ -5350,10 +5776,38 @@ window.WildApp = window.WildApp || {};
       lc0.nightK += (pTarget.nightK - lc0.nightK) * lk;
     }
     const lc = game.lightCur;
-    const flicker = 0.86 + 0.14 * (Math.sin(t * 13) * 0.6 + Math.sin(t * 29) * 0.4);
+    const trem = game.react.lanternTremor || 0;
+    const flicker = (0.86 + 0.14 * (Math.sin(t * 13) * 0.6 + Math.sin(t * 29) * 0.4)) * (1.0 - trem * 0.22 * Math.abs(Math.sin(t * 31)));
     const byC = Math.cos(game.boat.yaw), byS = Math.sin(game.boat.yaw);
     const boatLanternWx = game.boat.x + (-0.22) * byC + (-0.60) * byS;
     const boatLanternWz = game.boat.z - (-0.22) * byS + (-0.60) * byC;
+    const realismLevel = game.gfxMode === 'PS1_CLASSIC' ? 0.58 : 1.0;
+    if (loc.uRealismLevel) gl.uniform1f(loc.uRealismLevel, realismLevel);
+
+    const extraPosArr = game._extraLightPosBuf || (game._extraLightPosBuf = new Float32Array(18));
+    const extraColArr = game._extraLightColBuf || (game._extraLightColBuf = new Float32Array(24));
+    const uploadExtraLights = (cands, refX, refZ) => {
+      extraPosArr.fill(0);
+      extraColArr.fill(0);
+      if (!loc.uExtraLightPos || !loc.uExtraLightColor) return;
+      cands.sort((a, b) => {
+        const da = (a.x - refX) * (a.x - refX) + (a.z - refZ) * (a.z - refZ) - (a.prio || 0);
+        const db = (b.x - refX) * (b.x - refX) + (b.z - refZ) * (b.z - refZ) - (b.prio || 0);
+        return da - db;
+      });
+      const nL = Math.min(6, cands.length);
+      for (let i = 0; i < nL; i++) {
+        const l = cands[i];
+        extraPosArr[i * 3] = l.x; extraPosArr[i * 3 + 1] = l.y; extraPosArr[i * 3 + 2] = l.z;
+        extraColArr[i * 4] = l.r; extraColArr[i * 4 + 1] = l.g; extraColArr[i * 4 + 2] = l.b; extraColArr[i * 4 + 3] = l.rad;
+      }
+      gl.uniform3fv(loc.uExtraLightPos, extraPosArr);
+      gl.uniform4fv(loc.uExtraLightColor, extraColArr);
+    };
+
+    const refFocusX = isSailingBoat() ? game.boat.x : game.player.x;
+    const refFocusZ = isSailingBoat() ? game.boat.z : game.player.z;
+    const proxFactor = (lx, lz, maxR = 5.0) => Math.max(0, 1.0 - Math.hypot(refFocusX - lx, refFocusZ - lz) / maxR);
 
     const inGrotto = isCelestialGrotto();
     const gFog = [0.055, 0.088, 0.175];
@@ -5363,12 +5817,26 @@ window.WildApp = window.WildApp || {};
       gl.uniform3f(loc.uSunDir, 0.12, 0.94, 0.32);
       gl.uniform3f(loc.uSunColor, 0.42, 0.72, 0.94);
       gl.uniform3f(loc.uAmbientColor, 0.48, 0.58, 0.80);
+      if (loc.uSkyBounceColor) gl.uniform3f(loc.uSkyBounceColor, 0.32, 0.58, 0.84);
+      if (loc.uGroundBounceColor) gl.uniform3f(loc.uGroundBounceColor, 0.16, 0.24, 0.36);
       gl.uniform3f(loc.uLanternColor, 1.0, 0.82, 0.46);
       gl.uniform3f(loc.uLanternPos, boatLanternWx, 0.76, boatLanternWz);
       const facInt = (game.grottoFactoryPowered ? 1.45 : 0.62) * flicker;
       gl.uniform3f(loc.uCampfirePos, 9.2, 2.4, -7.2);
       if (game.grottoFactoryPowered) gl.uniform3f(loc.uCampfireColor, 0.35 * facInt, 0.98 * facInt, 1.0 * facInt);
       else gl.uniform3f(loc.uCampfireColor, 0.98 * facInt, 0.66 * facInt, 0.28 * facInt);
+      const gCands = [
+        { x: GROTTO_WHIRLPOOL_POS.x, y: 0.45, z: GROTTO_WHIRLPOOL_POS.z, r: 0.26, g: 0.78, b: 0.95, rad: 8.5, prio: 8 },
+        { x: -11.5, y: 1.8, z: -7.5, r: 0.28, g: 0.84, b: 1.0, rad: 9.0, prio: 6 },
+        { x: 6.2, y: 4.8, z: -5.2, r: game.grottoFactoryPowered ? 0.95 : 0.35, g: game.grottoFactoryPowered ? 0.85 : 0.30, b: game.grottoFactoryPowered ? 0.48 : 0.22, rad: 8.5, prio: 5 },
+        { x: 12.8, y: 4.8, z: -5.2, r: game.grottoFactoryPowered ? 0.32 : 0.30, g: game.grottoFactoryPowered ? 0.95 : 0.32, b: game.grottoFactoryPowered ? 1.0 : 0.40, rad: 8.5, prio: 5 }
+      ];
+      GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
+        const pK = proxFactor(gs[0], gs[2], 5.5);
+        const cp = (0.78 + 0.22 * Math.sin(t * 2.4 + gi * 1.7)) * (1.0 + pK * 0.48);
+        gCands.push({ x: gs[0], y: (gs[1] || 0.2) + 0.9, z: gs[2], r: 0.32 * cp, g: 0.82 * cp, b: 1.0 * cp, rad: 7.5 + pK * 1.8, prio: 4 + pK * 8 });
+      });
+      uploadExtraLights(gCands, refFocusX, refFocusZ);
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 62.0);
     } else {
       gl.clearColor(lc.fog[0], lc.fog[1], lc.fog[2], 1);
@@ -5376,30 +5844,101 @@ window.WildApp = window.WildApp || {};
       gl.uniform3f(loc.uSunDir, lc.sunDir[0], lc.sunDir[1], lc.sunDir[2]);
       gl.uniform3f(loc.uSunColor, lc.sun[0], lc.sun[1], lc.sun[2]);
       gl.uniform3f(loc.uAmbientColor, lc.amb[0], lc.amb[1], lc.amb[2]);
+      if (loc.uSkyBounceColor && loc.uGroundBounceColor) {
+        const isSancB = isSanctuary();
+        const skyB = phaseNow === 'NIGHT'
+          ? [0.16, 0.26, 0.48]
+          : (phaseNow === 'DUSK' ? [0.78, 0.44, 0.38] : (phaseNow === 'DAWN' ? [0.72, 0.56, 0.72] : (isSancB ? [0.44, 0.64, 0.82] : [0.56, 0.74, 0.94])));
+        const gndB = phaseNow === 'NIGHT'
+          ? [0.08, 0.11, 0.18]
+          : (phaseNow === 'DUSK' ? [0.54, 0.28, 0.16] : (phaseNow === 'DAWN' ? [0.44, 0.32, 0.34] : (isSancB ? [0.22, 0.32, 0.38] : [0.56, 0.40, 0.26])));
+        const rainDim = isRain ? 0.74 : 1.0;
+        gl.uniform3f(loc.uSkyBounceColor, skyB[0] * rainDim, skyB[1] * rainDim, skyB[2] * rainDim);
+        gl.uniform3f(loc.uGroundBounceColor, gndB[0] * rainDim, gndB[1] * rainDim, gndB[2] * rainDim);
+      }
       gl.uniform3f(loc.uLanternColor, lc.lantern[0], lc.lantern[1], lc.lantern[2]);
+      const lanBoost = 0.22 + lc.lanternScale * 0.92;
+      const etherBoost = game.weather.type === 'ETHER_RAIN' ? 1.35 : 0.85;
       if (isSanctuary()) {
         gl.uniform3f(loc.uLanternPos, boatLanternWx, 0.72, boatLanternWz);
-        const dockInt = lc.lanternScale * flicker;
-        gl.uniform3f(loc.uCampfirePos, 11.66, 1.78, 9.60);
+        const dockProx = proxFactor(11.66, 9.60, 3.6);
+        const dockInt = lc.lanternScale * flicker * (1.0 + dockProx * 0.28);
+        const dockSway = (dockProx + trem) * 0.14;
+        gl.uniform3f(loc.uCampfirePos, 11.66 + Math.sin(t * 7.2) * dockSway, 1.78, 9.60 + Math.cos(t * 6.4) * dockSway);
         gl.uniform3f(loc.uCampfireColor, 1.0 * dockInt, 0.74 * dockInt, 0.26 * dockInt);
+        const sfProx = proxFactor(SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.z, 3.5);
+        const bellProx = proxFactor(BELL_CHIME_POS.x, BELL_CHIME_POS.z, 5.2);
+        const towerProx = proxFactor(BELL_TOWER_POS.x, BELL_TOWER_POS.z, 6.2);
+        const sCands = [
+          { x: 3.45, y: 2.55, z: -0.82, r: 0.95 * lanBoost * flicker, g: 0.72 * lanBoost * flicker, b: 0.28 * lanBoost * flicker, rad: 8.0, prio: 10 },
+          { x: SANCTUARY_CAMPFIRE_POS.x, y: SANCTUARY_CAMPFIRE_POS.y + 0.55, z: SANCTUARY_CAMPFIRE_POS.z, r: 0.95 * flicker * (0.45 + lc.lanternScale * 0.55) * (1 + sfProx * 0.35), g: 0.48 * flicker * (0.45 + lc.lanternScale * 0.55) * (1 + sfProx * 0.32), b: 0.14 * flicker, rad: 7.5 + sfProx * 1.4, prio: 10 },
+          { x: BELL_CHIME_POS.x, y: 1.35, z: BELL_CHIME_POS.z, r: 0.28 * etherBoost * (1 + bellProx * 0.5), g: 0.82 * etherBoost * (1 + bellProx * 0.5), b: 0.92 * etherBoost * (1 + bellProx * 0.5), rad: 7.0 + bellProx * 1.6, prio: 6 + bellProx * 6 },
+          { x: BELL_TOWER_POS.x, y: 2.1, z: BELL_TOWER_POS.z, r: 0.34 * etherBoost * (1 + towerProx * 0.45), g: 0.62 * etherBoost * (1 + towerProx * 0.45), b: 0.95 * etherBoost * (1 + towerProx * 0.45), rad: 8.5 + towerProx * 1.8, prio: 5 },
+          { x: 11.4, y: 0.65, z: 13.8, r: 0.78 * lanBoost, g: 0.62 * lanBoost, b: 0.22 * lanBoost, rad: 5.5, prio: 2 },
+          { x: -16.5, y: 1.2, z: -6.0, r: 0.32 * etherBoost, g: 0.78 * etherBoost, b: 1.0 * etherBoost, rad: 7.0, prio: 2 }
+        ];
+        uploadExtraLights(sCands, refFocusX, refFocusZ);
       } else {
-        gl.uniform3f(loc.uLanternPos, 0.65, 1.45, -2.35);
-        const fireInt = (0.50 + lc.lanternScale * 0.65) * flicker;
+        const pierProx = proxFactor(0.65, -2.35, 3.2);
+        const pierSway = (pierProx + trem) * 0.14;
+        gl.uniform3f(loc.uLanternPos, 0.65 + Math.sin(t * 7.5) * pierSway, 1.45, -2.35 + Math.cos(t * 6.8) * pierSway);
+        const fireProx = proxFactor(CAMPFIRE_POS.x, CAMPFIRE_POS.z, 3.5);
+        const fireInt = (0.50 + lc.lanternScale * 0.65) * flicker * (1.0 + fireProx * 0.34);
         gl.uniform3f(loc.uCampfirePos, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.45, CAMPFIRE_POS.z);
         gl.uniform3f(loc.uCampfireColor, 1.0 * fireInt, 0.52 * fireInt, 0.16 * fireInt);
+        const cCands = [];
+        PATH_LANTERNS.forEach(([lx, lz], li) => {
+          const pLan = proxFactor(lx, lz, 2.8);
+          const sway = (pLan + trem * 0.6) * 0.15;
+          const lMul = lanBoost * flicker * (1.0 + pLan * 0.30);
+          cCands.push({ x: lx + Math.sin(t * 7.8 + li) * sway, y: 2.15, z: lz + Math.cos(t * 6.9 + li) * sway, r: 0.92 * lMul, g: 0.64 * lMul, b: 0.24 * lMul, rad: 6.4 + pLan * 1.2, prio: 4 + pLan * 8 });
+        });
+        if (game.canyonBoatMode) {
+          cCands.push({ x: boatLanternWx, y: 0.72, z: boatLanternWz, r: 0.95 * lanBoost * flicker, g: 0.68 * lanBoost * flicker, b: 0.26 * lanBoost * flicker, rad: 6.5, prio: 14 });
+        } else if (game.woodBoatRepaired) {
+          cCands.push({ x: BOAT_POS.x - 0.22, y: 0.72, z: BOAT_POS.z - 0.60, r: 0.72 * lanBoost * flicker, g: 0.52 * lanBoost * flicker, b: 0.20 * lanBoost * flicker, rad: 5.5, prio: 3 });
+        }
+        if (game.houseLv >= 1) {
+          const isH2 = game.houseLv >= 2;
+          cCands.push({ x: 15.7, y: 2.15, z: 3.5, r: (isH2 ? 0.35 : 0.95) * lanBoost, g: (isH2 ? 0.85 : 0.68) * lanBoost, b: (isH2 ? 1.0 : 0.28) * lanBoost, rad: 6.8, prio: 5 });
+        }
+        if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) {
+          cCands.push({ x: 10.8, y: 1.9, z: -4.1, r: 0.28 * etherBoost, g: 0.82 * etherBoost, b: 0.88 * etherBoost, rad: 5.8, prio: 4 });
+        }
+        const abyssProx = proxFactor(-13.6, 0.4, 5.2);
+        cCands.push({ x: -13.6, y: 1.5, z: 0.4, r: 0.30 * etherBoost * (1 + abyssProx * 0.48), g: 0.80 * etherBoost * (1 + abyssProx * 0.48), b: 1.0 * etherBoost * (1 + abyssProx * 0.48), rad: 7.5 + abyssProx * 1.8, prio: 3 + abyssProx * 8 });
+        if (game.woodBoatRepaired) {
+          cCands.push({ x: CANYON_SOUTH_PASSAGE.x, y: 0.65, z: CANYON_SOUTH_PASSAGE.z, r: 0.26 * lanBoost, g: 0.85 * lanBoost, b: 0.98 * lanBoost, rad: 5.5, prio: 2 });
+        }
+        uploadExtraLights(cCands, refFocusX, refFocusZ);
       }
       gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 22.0); gl.uniform1f(loc.uFogEnd, isRain ? 44.0 : 82.0);
     }
-    const snapVal = game.gfxMode === 'PS1_CLASSIC' ? 2.0 : (game.gfxMode === 'HD_RETRO' ? 1.0 : 0.0);
-    const ditherVal = game.gfxMode === 'PS1_CLASSIC' ? 1.0 : (game.gfxMode === 'HD_RETRO' ? 0.5 : 0.0);
+    const isPs1 = game.gfxMode === 'PS1_CLASSIC';
+    const snapVal = isPs1 ? 2.0 : 0.0;
+    const ditherVal = isPs1 ? 1.0 : 0.0;
     gl.uniform1f(loc.uPs1Snap, snapVal); gl.uniform1f(loc.uDither, ditherVal);
+    if (loc.uWatercolor) gl.uniform1f(loc.uWatercolor, isPs1 ? 0.0 : 1.0);
     gl.uniform1f(loc.uTime, t);
+    if (loc.uWindParams) gl.uniform3f(loc.uWindParams, game.wind.strength, game.wind.dirX, game.wind.dirZ);
+    if (loc.uWindGust) gl.uniform1f(loc.uWindGust, game.wind.gust);
+    if (loc.uPlayerPush) {
+      const pushStr = (!game.inHouse && !isSailingBoat() && !game.titleScreen) ? (game.player.moving ? 1.0 : 0.62) : 0.0;
+      gl.uniform4f(loc.uPlayerPush, game.player.x, game.player.y, game.player.z, pushStr);
+    }
+    if (loc.uTreeImpulse) {
+      gl.uniform4f(loc.uTreeImpulse, game.react.treeShakeX, 0.0, game.react.treeShakeZ, game.react.treeShakeAmp);
+    }
 
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
 
     if (game.inHouse && meshes.hiFloor) {
+      if (loc.uWindParams) gl.uniform3f(loc.uWindParams, 0.0, 1.0, 0.0);
+      if (loc.uWindGust) gl.uniform1f(loc.uWindGust, 0.0);
+      if (loc.uPlayerPush) gl.uniform4f(loc.uPlayerPush, 0.0, 0.0, 0.0, 0.0);
+      if (loc.uTreeImpulse) gl.uniform4f(loc.uTreeImpulse, 0.0, 0.0, 0.0, 0.0);
       const houseLv = Math.max(1, Math.floor(game.houseLv || 1));
       const isLv2 = houseLv >= 2;
       const phaseH = getTimePhase();
@@ -5417,6 +5956,8 @@ window.WildApp = window.WildApp || {};
       gl.uniform1f(loc.uFogStart, 14.0);
       gl.uniform1f(loc.uFogEnd, 34.0);
       gl.uniform3f(loc.uSunDir, 0.25, 0.85, 0.45);
+      if (loc.uSkyBounceColor) gl.uniform3f(loc.uSkyBounceColor, winColor[0] * 0.45, winColor[1] * 0.45, winColor[2] * 0.45);
+      if (loc.uGroundBounceColor) gl.uniform3f(loc.uGroundBounceColor, isLv2 ? 0.18 : 0.26, isLv2 ? 0.24 : 0.20, isLv2 ? 0.30 : 0.15);
       if (isLv2) {
         gl.uniform3f(loc.uSunColor, 0.62, 0.86, 0.98);
         gl.uniform3f(loc.uAmbientColor, isNightH ? 0.44 : 0.60, isNightH ? 0.54 : 0.68, isNightH ? 0.68 : 0.76);
@@ -5432,6 +5973,9 @@ window.WildApp = window.WildApp || {};
       gl.uniform3f(loc.uCampfirePos, 2.38, 0.70, -1.78);
       if (isLv2) gl.uniform3f(loc.uCampfireColor, 0.25 * heatPow, 0.92 * heatPow, 1.0 * heatPow);
       else gl.uniform3f(loc.uCampfireColor, 1.0 * heatPow, 0.48 * heatPow, 0.14 * heatPow);
+      uploadExtraLights([
+        { x: -1.75, y: 2.02, z: -2.85, r: winColor[0] * 0.75, g: winColor[1] * 0.75, b: winColor[2] * 0.75, rad: 5.5, prio: 5 }
+      ], 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
       const cpH = getCameraPose(t, 0, 0);
@@ -5461,8 +6005,11 @@ window.WildApp = window.WildApp || {};
       if (game.houseFrameFishId) {
         const spH = SPECIES.find(s => s.id === game.houseFrameFishId);
         const faH = spH ? getFishAsset(spH) : null;
-        if (spH && (faH?.caught0 || spH.caughtTex)) {
-          drawMesh(meshes.fishCenter, faH ? faH.caught0 : spH.caughtTex, M.mul(M.tr(1.05, 2.06, -2.92), M.sc(1.18, 1.18, 1.0)), 1, 1);
+        if (spH) {
+          const pMat = M.mul(M.tr(1.05, 2.06, -2.86), M.sc(0.74, 0.74, 0.74));
+          if (!drawFish3D(spH, pMat, { t, flexAmp: 0 }) && (faH?.caught0 || spH.caughtTex)) {
+            drawMesh(meshes.fishCenter, faH ? faH.caught0 : spH.caughtTex, M.mul(M.tr(1.05, 2.06, -2.92), M.sc(1.18, 1.18, 1.0)), 1, 1);
+          }
         }
       }
 
@@ -5567,6 +6114,8 @@ window.WildApp = window.WildApp || {};
         biome: game.biome,
         timePhase: getTimePhase(),
         weather: game.weather.type,
+        windStrength: game.wind.strength,
+        windGust: game.wind.gust,
         dt: rawDt,
         playerX: inBoatAudio ? game.boat.x : game.player.x,
         playerZ: inBoatAudio ? game.boat.z : game.player.z,
@@ -5911,12 +6460,15 @@ window.WildApp = window.WildApp || {};
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(-2.0, -2.0);
       drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id);
+      if (meshes.campSoilPatches) drawMesh(meshes.campSoilPatches, tex.campPathTex || tex.ground, id, 1, 0, 0, [0, 0], [0.76, 0.68, 0.62]);
       if (!(game.houseLv >= 1 && meshes.houseWalls)) {
         drawMesh(meshes.houseLotMarkers, tex.wood, id);
       } else {
         drawMesh(meshes.houseFloor, tex.wood, id);
       }
       gl.disable(gl.POLYGON_OFFSET_FILL);
+      if (meshes.campMounds) drawMesh(meshes.campMounds, tex.sand, id, 1, 0, 0, [0, 0], [1.08, 0.96, 0.88]);
+      if (meshes.campTrailStones) drawMesh(meshes.campTrailStones, tex.stone, id, 1, 0, 0, [0, 0], [1.04, 0.92, 0.82]);
       drawMesh(meshes.campPathTrim, tex.wood, id);
       if (game.houseLv >= 1 && meshes.houseWalls) {
         const isHouseLv2 = game.houseLv >= 2;
@@ -5973,13 +6525,18 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.pathLanternPosts, tex.wood, id);
       drawMesh(meshes.pathLanternOrbs, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.72 - 0.14 * lc.nightK]);
       drawMesh(meshes.cacti, tex.cactus, id);
+      if (meshes.campFlowers) drawMesh(meshes.campFlowers, tex.windmillSailTex || tex.tent, id, 1, 0, 0, [0, 0], [1.0, 0.56, 0.24]);
       drawMesh(meshes.trunks, tex.wood, id);
       drawMesh(meshes.leaves, tex.desertCanopy || tex.pine, id);
       drawMesh(meshes.tent, tex.tent, id);
       drawMesh(meshes.tentInterior, tex.tentDark, id);
       drawMesh(meshes.tentPoles, tex.wood, id);
-      const windMulF = game.weather.type === 'WIND' ? 1.85 : 1.0;
-      const flagSway = Math.sin(t * 5.2 * windMulF) * 0.18 * windMulF;
+      if (meshes.campPropsWood) drawMesh(meshes.campPropsWood, tex.wood, id);
+      if (meshes.campPropsCloth) drawMesh(meshes.campPropsCloth, tex.windmillSailTex || tex.tent, id, 1, 0, 0, [0, 0], [0.92, 0.86, 0.78]);
+      if (meshes.campPropsMetal) drawMesh(meshes.campPropsMetal, tex.ancientBronze, id);
+      if (meshes.campPropsGlow) drawMesh(meshes.campPropsGlow, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.68 - 0.12 * lc.nightK]);
+      const windMulF = 0.72 + game.wind.strength * 0.75 + game.wind.gust * 0.45;
+      const flagSway = Math.sin(t * 4.8 * windMulF) * 0.16 * windMulF;
       const flagMat = M.mul(M.tr(11.71, 2.86, -5.085), M.mul(M.ry(-0.72 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
       drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
 
@@ -5999,9 +6556,12 @@ window.WildApp = window.WildApp || {};
         const wy = TROPHY_POS.y + ly;
         const wz = TROPHY_POS.z - lx * trS + lz * trC;
         const fa = getFishAsset(trItem.sp);
-        const tTint = trItem.isLegendary ? [0.95, 1.15, 1.15] : (trItem.isTrophy ? [1.15, 1.08, 0.88] : [1.05, 1.05, 1.05]);
-        const tSc = trItem.isLegendary ? 0.52 : (trItem.isTrophy ? 0.48 : 0.44);
-        drawMesh(meshes.fishCenter, fa ? fa.caught0 : trItem.sp.caughtTex, M.mul(M.tr(wx, wy, wz), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, 1))), 1, 1, 0, [0, 0], tTint);
+        const tTint = trItem.isLegendary ? [0.98, 1.12, 1.12] : (trItem.isTrophy ? [1.12, 1.06, 0.90] : [1.02, 1.02, 1.02]);
+        const tSc = trItem.isLegendary ? 0.56 : (trItem.isTrophy ? 0.50 : 0.45);
+        const trFishMat = M.mul(M.tr(wx + trS * 0.04, wy, wz + trC * 0.04), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, tSc)));
+        if (!drawFish3D(trItem.sp, trFishMat, { tint: tTint, t, flexAmp: 0 })) {
+          drawMesh(meshes.fishCenter, fa ? fa.caught0 : trItem.sp.caughtTex, M.mul(M.tr(wx, wy, wz), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, 1))), 1, 1, 0, [0, 0], tTint);
+        }
       });
 
       // Etapa B: Evolução Visual do Acampamento / Oficina do Ark
@@ -6115,7 +6675,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.windmillStone, tex.stone, id);
       drawMesh(meshes.windmillTower, tex.wood, id);
       drawMesh(meshes.windmillMetal, tex.ancientBronze, id);
-      const wmHubMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(t * (game.weather.type === 'WIND' ? 3.2 : 1.4))));
+      const wmHubMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
       drawMesh(meshes.windmillBlades, tex.wood, wmHubMat);
       drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmHubMat);
       drawMesh(meshes.waterfallRuins, tex.ruinStone, id);
@@ -6184,9 +6744,12 @@ window.WildApp = window.WildApp || {};
         const cItem = game.bucket[i];
         const fa = getFishAsset(cItem.sp);
         const bx = 2.23 + (i % 3) * 0.11, by = 0.96, bz = 0.5 + Math.floor(i / 3) * 0.1;
-        const bYaw = Math.atan2(ex - bx, ez - bz);
-        const bm = M.mul(M.tr(bx, by, bz), M.mul(M.ry(bYaw), M.mul(M.rz(0.35 - 0.15 * (i % 2)), M.sc(0.34, 0.34, 1))));
-        drawMesh(meshes.fishCenter, fa ? fa.caught0 : cItem.sp.caughtTex, bm, 1, 1, 0, [0, 0], fa ? [1, 1, 1] : cItem.sp.tint);
+        const bYaw = Math.atan2(ex - bx, ez - bz) + i * 0.45;
+        const bm3 = M.mul(M.tr(bx, by, bz), M.mul(M.ry(bYaw), M.mul(M.rz(0.42 - 0.15 * (i % 2)), M.sc(0.38, 0.38, 0.38))));
+        if (!drawFish3D(cItem.sp, bm3, { t, flexAmp: 0.03, flexPhase: t * 5 + i })) {
+          const bm = M.mul(M.tr(bx, by, bz), M.mul(M.ry(bYaw), M.mul(M.rz(0.35 - 0.15 * (i % 2)), M.sc(0.34, 0.34, 1))));
+          drawMesh(meshes.fishCenter, fa ? fa.caught0 : cItem.sp.caughtTex, bm, 1, 1, 0, [0, 0], fa ? [1, 1, 1] : cItem.sp.tint);
+        }
       }
     }
 
@@ -6493,19 +7056,43 @@ window.WildApp = window.WildApp || {};
         const flap = 0.6 + 0.4 * Math.abs(Math.sin(t * 7 + b.angle));
         drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(bx, b.y, bz), M.mul(M.ry(Math.atan2(ex - bx, ez - bz)), M.sc(1, flap, 1))), 1, 1);
       });
+      if (game.campBirds) {
+        game.campBirds.forEach(b => {
+          if (b.requiresHouse && game.houseLv < 1) return;
+          const perched = b.state === 'PERCHED';
+          const hop = perched ? Math.max(0, Math.sin(t * 3.1 + b.ph)) * 0.04 : 0;
+          const scX = perched ? 0.52 : 0.64;
+          const scY = perched ? 0.52 : 0.64 * (0.45 + 0.55 * Math.abs(Math.sin(t * 16 + b.ph)));
+          drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(b.x, b.y + hop, b.z), M.mul(M.ry(Math.atan2(ex - b.x, ez - b.z)), M.sc(scX, scY, 1))), 1, 1, 0, [0, 0], b.tint);
+        });
+      }
       game.butterflies.forEach((bf, bfi) => {
         const bfx = bf.cx + Math.cos(t * bf.spd + bf.ph) * bf.r;
         const bfz = bf.cz + Math.sin(t * bf.spd * 1.15 + bf.ph) * bf.r;
-        const bfy = bf.y + Math.sin(t * 4.5 + bf.ph) * 0.16;
-        const bfTex = (Math.floor(t * 9 + bfi) % 2 === 0) ? tex.butterfly0 : tex.butterfly1;
-        const bfTint = bfi % 2 === 0 ? [1, 1, 1] : [0.78, 0.96, 1.0];
-        drawMesh(meshes.lureQuad, bfTex, M.mul(M.tr(bfx, bfy, bfz), M.mul(M.ry(Math.atan2(ex - bfx, ez - bfz)), M.sc(0.78, 0.78, 1))), 1, 1, 0, [0, 0], bfTint);
+        const bfy = bf.y + Math.sin(t * (bf.kind === 'dragonfly' ? 6.5 : 4.5) + bf.ph) * 0.16;
+        const bfTex = (Math.floor(t * (bf.kind === 'dragonfly' ? 14 : 9) + bfi) % 2 === 0) ? tex.butterfly0 : tex.butterfly1;
+        const bfTint = bf.kind === 'dragonfly' ? [0.64, 0.96, 1.0] : (bfi % 2 === 0 ? [1, 1, 1] : [0.78, 0.96, 1.0]);
+        const bfSx = bf.kind === 'dragonfly' ? 0.96 : 0.78;
+        const bfSy = bf.kind === 'dragonfly' ? 0.42 : 0.78;
+        drawMesh(meshes.lureQuad, bfTex, M.mul(M.tr(bfx, bfy, bfz), M.mul(M.ry(Math.atan2(ex - bfx, ez - bfz)), M.sc(bfSx, bfSy, 1))), 1, 1, 0, [0, 0], bfTint);
       });
     }
     if ((phaseNow === 'NIGHT' || phaseNow === 'DUSK') && isCanyon()) {
+      const px = game.player.x, pz = game.player.z;
       game.fireflies.forEach((ff, ffi) => {
         if (phaseNow === 'DUSK' && ffi % 2 !== 0) return;
-        const fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4, fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2, fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
+        let fx = ff.x + Math.sin(t * 1.4 + ff.ph) * 0.4;
+        let fy = ff.y + Math.cos(t * 2.1 + ff.ph) * 0.2;
+        let fz = ff.z + Math.cos(t * 1.2 + ff.ph) * 0.4;
+        if (ff.camp) {
+          const dx = fx - px, dz = fz - pz, dP = Math.hypot(dx, dz);
+          if (dP < 1.8 && dP > 0.02) {
+            const push = (1.8 - dP) * 0.45;
+            fx += (dx / dP) * push;
+            fz += (dz / dP) * push;
+            fy += push * 0.55;
+          }
+        }
         const pulse = (0.65 + 0.35 * Math.sin(t * 5 + ff.ph)) * (phaseNow === 'DUSK' ? 0.85 : 1.0);
         drawMesh(meshes.particle, tex.firefly, M.mul(M.tr(fx, fy, fz), M.mul(M.ry(Math.atan2(ex - fx, ez - fz)), M.sc(pulse, pulse, 1))), 1, 1);
       });
@@ -6549,7 +7136,10 @@ window.WildApp = window.WildApp || {};
       } else if (bt.state === 'ESCAPING' && bt.stolenFish) {
         const sFa = getFishAsset(bt.stolenFish.sp);
         const sTex = sFa ? (Math.floor(t * 9) % 2 === 0 ? sFa.caught0 : sFa.caught1) : bt.stolenFish.sp.caughtTex;
-        drawMesh(meshes.fishCenter, sTex, M.mul(M.tr(bt.x, bt.y - 0.24, bt.z), M.mul(M.ry(bYaw), M.sc(0.48, 0.48, 1))), 1, 1, 0, [0, 0], sFa ? [1, 1, 1] : bt.stolenFish.sp.tint);
+        const stMat = M.mul(M.tr(bt.x, bt.y - 0.24, bt.z), M.mul(M.ry(bYaw), M.sc(0.55, 0.55, 0.55)));
+        if (!drawFish3D(bt.stolenFish.sp, stMat, { t, flexAmp: 0.08, flexPhase: t * 18, thrashK: 0.9 })) {
+          drawMesh(meshes.fishCenter, sTex, M.mul(M.tr(bt.x, bt.y - 0.24, bt.z), M.mul(M.ry(bYaw), M.sc(0.48, 0.48, 1))), 1, 1, 0, [0, 0], sFa ? [1, 1, 1] : bt.stolenFish.sp.tint);
+        }
       }
     }
 
@@ -6581,51 +7171,64 @@ window.WildApp = window.WildApp || {};
       if (isOctopusArena()) return;
       const fa = getFishAsset(f.sp);
       const isFightingFish = (game.state === 'FIGHTING' && game.fight.fish === f);
+      const sx = f.sp.scale[0], sy = f.sp.scale[1];
       if (f.y > 0.0) {
-        const fYaw = Math.atan2(ex - f.x, ez - f.z);
+        const fYaw = Math.atan2(ex - f.x, ez - f.z) + (f.dir >= 0 ? 0.25 : Math.PI - 0.25);
         const pitch = Math.cos((f.jumpT || 0) * Math.PI) * 0.55;
-        const cTex = fa ? (Math.floor(t * 10) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
-        const jMat = M.mul(M.tr(f.x, f.y, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(pitch), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1), f.sp.scale[1], 1))));
-        drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? [1, 1, 1] : f.sp.tint);
+        const jMat3 = M.mul(M.tr(f.x, f.y, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(pitch), M.sc(sx, sy, sx))));
+        if (!drawFish3D(f.sp, jMat3, { t, flexAmp: 0.09, flexPhase: t * 18, jawOpen: 0.35, thrashK: 0.85 })) {
+          const cTex = fa ? (Math.floor(t * 10) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
+          const jMat = M.mul(M.tr(f.x, f.y, f.z), M.mul(M.ry(Math.atan2(ex - f.x, ez - f.z)), M.mul(M.rz(pitch), M.sc(sx * (f.dir >= 0 ? 1 : -1), sy, 1))));
+          drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? [1, 1, 1] : f.sp.tint);
+        }
       } else if (isFightingFish) {
-        // Dynamic 2D-in-3D fighting animation (surface banking, runic jitter, & abyssal dive)
         const pullDir = game.fight.armorBrace ? game.fight.braceDir : game.fight.fishDir;
         if ((game.fight.diveDepth || 0) > 0.35) {
           const diveY = -0.22 - (game.fight.diveDepth || 0) * 0.72;
-          const fYaw = Math.atan2(ex - f.x, ez - f.z);
-          const divePitch = -0.38 + Math.sin(t * 14) * 0.12;
-          const cTex = fa ? (Math.floor(t * 12) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
-          const dMat = M.mul(M.tr(f.x, diveY, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(divePitch), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1) * 0.82, f.sp.scale[1] * 0.82, 1))));
-          drawMesh(meshes.fishCenter, cTex, dMat, 0.88, 1, 0, [0, 0], [0.52, 0.82, 1.0]);
+          const fYaw = Math.atan2(ex - f.x, ez - f.z) + (f.dir >= 0 ? 0.35 : Math.PI - 0.35);
+          const divePitch = -0.45 + Math.sin(t * 14) * 0.12;
+          const dMat3 = M.mul(M.tr(f.x, diveY, f.z), M.mul(M.ry(fYaw), M.mul(M.rz(divePitch), M.sc(sx * 0.92, sy * 0.92, sx * 0.92))));
+          if (!drawFish3D(f.sp, dMat3, { alpha: 0.90, tint: [0.60, 0.86, 1.0], t, flexAmp: 0.10, flexPhase: t * 16, thrashK: 0.9 })) {
+            const cTex = fa ? (Math.floor(t * 12) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
+            const dMat = M.mul(M.tr(f.x, diveY, f.z), M.mul(M.ry(Math.atan2(ex - f.x, ez - f.z)), M.mul(M.rz(divePitch), M.sc(sx * (f.dir >= 0 ? 1 : -1) * 0.82, sy * 0.82, 1))));
+            drawMesh(meshes.fishCenter, cTex, dMat, 0.88, 1, 0, [0, 0], [0.52, 0.82, 1.0]);
+          }
         } else {
           const jx = game.fight.runicShock ? Math.sin(t * 48) * 0.05 : 0;
           const jz = game.fight.runicShock ? Math.cos(t * 53) * 0.05 : 0;
-          const fYaw = Math.atan2(ex - (f.x + jx), ez - (f.z + jz));
+          const fYaw = Math.atan2(ex - (f.x + jx), ez - (f.z + jz)) + (f.dir >= 0 ? 0.42 : Math.PI - 0.42);
           const thrashFreq = pullDir !== 0 ? 22 : (game.reeling ? 18 : 13);
-          const bankAngle = pullDir !== 0 ? (-pullDir * 0.26) : (game.reeling ? 0.22 : 0);
-          const thrashRoll = bankAngle + Math.sin(t * thrashFreq) * (pullDir !== 0 ? 0.26 : 0.16);
-          const cTex = fa ? (Math.floor(t * (pullDir !== 0 ? 14 : 10)) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
+          const bankAngle = pullDir !== 0 ? (-pullDir * 0.24) : (game.reeling ? 0.18 : 0);
+          const thrashRoll = bankAngle + Math.sin(t * thrashFreq) * (pullDir !== 0 ? 0.22 : 0.14);
           const fy = Math.max(-0.22, game.lure.y - 0.04);
           const fightTint = game.fight.runicShock
-            ? [0.55, 1.35, 1.50]
-            : (game.fight.armorBrace ? [1.35, 1.15, 0.45] : (fa ? [1, 1, 1] : f.sp.tint));
-          const jMat = M.mul(M.tr(f.x + jx, fy, f.z + jz), M.mul(M.ry(fYaw), M.mul(M.rz(thrashRoll), M.sc(f.sp.scale[0] * (f.dir >= 0 ? 1 : -1) * 0.88, f.sp.scale[1] * 0.88, 1))));
-          drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fightTint);
+            ? [0.65, 1.35, 1.50]
+            : (game.fight.armorBrace ? [1.35, 1.15, 0.55] : [1, 1, 1]);
+          const jMat3 = M.mul(M.tr(f.x + jx, fy, f.z + jz), M.mul(M.ry(fYaw), M.mul(M.rx(thrashRoll), M.sc(sx * 0.96, sy * 0.96, sx * 0.96))));
+          if (!drawFish3D(f.sp, jMat3, { tint: fightTint, t, flexAmp: 0.12, flexPhase: t * thrashFreq, thrashK: 1.0 })) {
+            const cTex = fa ? (Math.floor(t * (pullDir !== 0 ? 14 : 10)) % 2 === 0 ? fa.caught0 : fa.caught1) : f.sp.caughtTex;
+            const jMat = M.mul(M.tr(f.x + jx, fy, f.z + jz), M.mul(M.ry(Math.atan2(ex - (f.x + jx), ez - (f.z + jz))), M.mul(M.rz(thrashRoll), M.sc(sx * (f.dir >= 0 ? 1 : -1) * 0.88, sy * 0.88, 1))));
+            drawMesh(meshes.fishCenter, cTex, jMat, 1.0, 1, 0, [0, 0], fa ? fightTint : f.sp.tint);
+          }
         }
       } else {
         const wob = Math.sin(f.phase) * 0.08;
         const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
         const subTint = [
-          1.18 - depthNorm * 0.72,
-          1.18 - depthNorm * 0.50,
-          1.12 - depthNorm * 0.10
+          1.12 - depthNorm * 0.65,
+          1.14 - depthNorm * 0.44,
+          1.10 - depthNorm * 0.08
         ];
-        const baseAlpha = 0.98 - depthNorm * 0.20;
+        const baseAlpha = 0.98 - depthNorm * 0.18;
         const alphaF = f.isLegendary ? baseAlpha * (f.fadeAlpha ?? 1) : baseAlpha;
-        const sTex = fa ? (Math.floor(f.phase * 1.6) % 2 === 0 ? fa.swim0 : fa.swim1) : f.sp.tex;
-        const scSwim = 1.22 - depthNorm * 0.08;
-        const fm = M.mul(M.tr(f.x, f.y, f.z + wob), M.mul(M.ry(f.dir > 0 ? 0 : Math.PI), M.mul(M.rx(-Math.PI / 2), M.sc(f.sp.scale[0] * scSwim, f.sp.scale[1] * scSwim, 1))));
-        drawMesh(meshes.fishQuad, sTex, fm, alphaF, 1, 0, [0, 0], subTint);
+        const scSwim = 1.24 - depthNorm * 0.08;
+        const swimYaw = (f.dir > 0 ? 0 : Math.PI) + Math.sin(f.phase * 0.5) * 0.12;
+        const fm3 = M.mul(M.tr(f.x, f.y, f.z + wob), M.mul(M.ry(swimYaw), M.sc(sx * scSwim, sy * scSwim, sx * scSwim)));
+        if (!drawFish3D(f.sp, fm3, { alpha: alphaF, tint: subTint, t, flexAmp: 0.065, flexPhase: f.phase * 1.4, arch: 0.01 })) {
+          const sTex = fa ? (Math.floor(f.phase * 1.6) % 2 === 0 ? fa.swim0 : fa.swim1) : f.sp.tex;
+          const fm = M.mul(M.tr(f.x, f.y, f.z + wob), M.mul(M.ry(f.dir > 0 ? 0 : Math.PI), M.mul(M.rx(-Math.PI / 2), M.sc(sx * scSwim, sy * scSwim, 1))));
+          drawMesh(meshes.fishQuad, sTex, fm, alphaF, 1, 0, [0, 0], subTint);
+        }
       }
     });
 
@@ -6784,6 +7387,15 @@ window.WildApp = window.WildApp || {};
       const fa = getFishAsset(sp);
       const sTex = fa ? (Math.floor(t * 6) % 2 === 0 ? fa.caught0 : fa.caught1) : sp.caughtTex;
       const sTint = fa ? [1, 1, 1] : sp.tint;
+      const fmModel = meshes.fishModels && (meshes.fishModels[sp.id] || meshes.fishModels._default);
+      const scCfg = (fmModel && fmModel.showcaseCfg) || { style: 'FRANTIC', thrashFreq: 13.0, thrashAmp: 0.11 };
+      const thrashBurst = (game.showcase.thrashTimer || 0) > 0 ? Math.min(1, game.showcase.thrashTimer / 0.35) : 0;
+      const thrashK = 0.25 + thrashBurst * 0.75;
+      const flexAmpNow = (scCfg.thrashAmp || 0.10) * (0.35 + thrashBurst * 0.95);
+      const flexFreqNow = scCfg.thrashFreq || 12.0;
+      const flexPhNow = t * flexFreqNow;
+      const insYaw = game.showcase.inspectYaw || 0;
+      const insPitch = game.showcase.inspectPitch || 0;
       const fwdX = Math.sin(billA), fwdZ = Math.cos(billA);
       const latX = Math.cos(billA), latZ = -Math.sin(billA);
 
@@ -6799,34 +7411,43 @@ window.WildApp = window.WildApp || {};
         showcaseGantryShadow = [gx - latX * 0.25 * gantryScale, gy + 0.035, gz - latZ * 0.25 * gantryScale, 1.35 * gantryScale, 0.85 * gantryScale];
 
         const fishLen = Math.max(1.30, Math.min(gantryScale * 1.66, 1.18 + (Math.max(0, cm - 100) / 220) * 1.15));
-        const fishThick = fishLen * (isRay ? 1.42 : (isTall ? 1.24 : 1.04));
-        const hookY = gy + 1.96 * gantryScale;
-        const fy = Math.max(gy + 0.65, hookY - fishLen * 0.40);
+        const fishThick = fishLen * (isRay ? 1.38 : (isTall ? 1.18 : 1.0));
+        const hookY = gy + 2.04 * gantryScale;
+        const fy = Math.max(gy + 0.68, hookY - fishLen * 0.50);
         const fx = gx + fwdX * 0.14;
         const fz = gz + fwdZ * 0.14;
-        const rotZ = Math.PI / 2 + Math.sin(t * 2.6) * 0.045;
-        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(fishLen, fishThick, 1))));
-        drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        const rotZ = Math.PI / 2 + Math.sin(t * 2.6) * (0.045 + thrashBurst * 0.055);
+        const fm3 = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA + insYaw), M.mul(M.rx(insPitch), M.mul(M.rz(rotZ), M.sc(fishLen, fishThick, fishLen)))));
+        if (!drawFish3D(sp, fm3, { t, flexAmp: flexAmpNow, flexFreq: flexFreqNow, flexPhase: flexPhNow, arch: 0.02 * thrashK, thrashK })) {
+          const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(fishLen, fishThick, 1))));
+          drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        }
         showcaseFx = fx; showcaseFy = fy; showcaseFz = fz;
       } else if (pTier === 'MEDIUM') {
-        const len = Math.max(0.82, Math.min(1.42, 0.74 + (Math.max(0, cm - 35) / 65) * 0.62));
-        const hSc = len * (isRay ? 1.45 : (isTall ? 1.25 : 1.08));
+        const len = Math.max(0.86, Math.min(1.46, 0.78 + (Math.max(0, cm - 35) / 65) * 0.62));
+        const hSc = len * (isRay ? 1.38 : (isTall ? 1.18 : 1.04));
         const fx = hPos[0] + latX * (-0.16) + fwdX * 0.28;
         const fy = hPos[1] + 0.78;
         const fz = hPos[2] + latZ * (-0.16) + fwdZ * 0.28;
-        const rotZ = -0.06 + Math.sin(t * 6.5) * 0.045;
-        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(len, hSc, 1))));
-        drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        const rotZ = -0.06 + Math.sin(t * 6.5) * (0.045 + thrashBurst * 0.09);
+        const fm3 = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA + insYaw), M.mul(M.rx(insPitch), M.mul(M.rz(rotZ), M.sc(len, hSc, len)))));
+        if (!drawFish3D(sp, fm3, { t, flexAmp: flexAmpNow, flexFreq: flexFreqNow, flexPhase: flexPhNow, arch: 0.025 * thrashK, thrashK })) {
+          const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(len, hSc, 1))));
+          drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        }
         showcaseFx = fx; showcaseFy = fy; showcaseFz = fz;
       } else {
-        const len = Math.max(0.44, Math.min(0.86, 0.32 + (Math.min(48, cm) / 35) * 0.46));
-        const hSc = len * (isRay ? 1.45 : (isTall ? 1.25 : 1.08));
+        const len = Math.max(0.52, Math.min(0.92, 0.38 + (Math.min(48, cm) / 35) * 0.46));
+        const hSc = len * (isRay ? 1.38 : (isTall ? 1.18 : 1.04));
         const fx = hPos[0] + latX * (-0.44) + fwdX * 0.22;
         const fy = hPos[1] + 1.04;
         const fz = hPos[2] + latZ * (-0.44) + fwdZ * 0.22;
-        const rotZ = 0.36 + Math.sin(t * 11) * 0.11;
-        const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(len, hSc, 1))));
-        drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        const rotZ = 0.36 + Math.sin(t * 11) * (0.10 + thrashBurst * 0.14);
+        const fm3 = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA + insYaw), M.mul(M.rx(insPitch), M.mul(M.rz(rotZ), M.sc(len, hSc, len)))));
+        if (!drawFish3D(sp, fm3, { t, flexAmp: flexAmpNow, flexFreq: flexFreqNow, flexPhase: flexPhNow, arch: 0.03 * thrashK, thrashK })) {
+          const fm = M.mul(M.tr(fx, fy, fz), M.mul(M.ry(billA), M.mul(M.rz(rotZ), M.sc(len, hSc, 1))));
+          drawMesh(meshes.fishCenter, sTex, fm, 1.0, 1, 0, [0, 0], sTint);
+        }
         showcaseFx = fx; showcaseFy = fy; showcaseFz = fz;
       }
     }
@@ -6928,13 +7549,21 @@ window.WildApp = window.WildApp || {};
         drawShadow(f.x, seaFloorY, f.z, f.sp.scale[0] * scBoost, 0.76 * scBoost, 0.22 + depthNorm * 0.24);
       }
     });
+    if (game.footprints && game.footprints.length && !isCelestialGrotto()) {
+      game.footprints.forEach(fp => {
+        const aFp = Math.max(0, Math.min(1, fp.life / fp.maxLife)) * 0.34;
+        const fpMat = M.mul(M.tr(fp.x, fp.y, fp.z), M.mul(M.ry(fp.yaw), M.mul(M.rx(-Math.PI / 2), M.sc(0.18, 0.30, 1))));
+        drawMesh(meshes.shadowQuad, tex.shadow, fpMat, aFp, 0, 0, [0, 0], [0.76, 0.56, 0.38]);
+      });
+    }
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // Water + Shoreline Foam + Water Surface Sun/Moon Glints, Reflections & Species Signs
+    const windWaterMul = 0.88 + game.wind.strength * 0.28 + game.wind.gust * 0.16 + (game.react.waterPulse || 0) * 0.42;
     if (isOctopusArena()) {
-      drawMesh(meshes.sunkenWater, tex.water, id, 0.68, 0, 0.08, [t * 0.018, -t * 0.048], [0.36, 0.24, 0.64], 1);
+      drawMesh(meshes.sunkenWater, tex.water, id, 0.68, 0, 0.08 * windWaterMul, [t * 0.018, -t * 0.048], [0.36, 0.24, 0.64], 2);
     } else if (isCelestialGrotto()) {
-      drawMesh(meshes.grottoWater, tex.water, id, 0.58, 0, 0.06, [t * 0.014, -t * 0.036], [0.28, 0.78, 0.96], 1);
+      drawMesh(meshes.grottoWater, tex.water, id, 0.58, 0, 0.055 * (0.9 + game.wind.gust * 0.2), [t * 0.014, -t * 0.036], [0.28, 0.78, 0.96], 3);
       // Soft ambient occlusion shadow cast by the elevated bridge onto the water surface
       drawMesh(meshes.skyQuad, tex.shadow, M.mul(M.tr(1.3, 0.068, -7.8), M.mul(M.rx(-Math.PI / 2), M.sc(8.6, 3.2, 1))), 0.42, 0, 0, [0, 0], [0.12, 0.16, 0.24]);
       // Subtle prismatic cyan/violet shimmer on the water near crystal banks
@@ -6954,14 +7583,14 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(10.2, 0.08, -0.5), M.mul(M.rx(-Math.PI / 2), M.sc(5.2, 5.2, 1))), 0.30, 0, 0, [0, 0], [1.0, 0.96, 0.68]);
       }
     } else if (isSanctuary()) {
-      drawMesh(meshes.sunkenWater, tex.water, id, phaseNow === 'NIGHT' ? 0.56 : 0.60, 0, 0.055, [t * 0.012, -t * 0.032], lc.waterTint, 1);
+      drawMesh(meshes.sunkenWater, tex.water, id, phaseNow === 'NIGHT' ? 0.56 : 0.60, 0, 0.055 * windWaterMul, [t * 0.012, -t * 0.032], lc.waterTint, 2);
       if (lc.nightK > 0.2) {
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.34 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(11.66, 0.055, 9.60), M.mul(M.rx(-Math.PI / 2), M.sc(2.6, 2.6, 1))), 0.28 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.70, 0.24]);
       }
     } else {
-      drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.52 : 0.56, 0, 0.05, [t * 0.015, -t * 0.055], lc.waterTint, 1);
-      drawMesh(meshes.shoreFoam, tex.foam, id, 0.34 + 0.12 * Math.sin(t * 2.4), 0, 0.02);
+      drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.52 : 0.56, 0, 0.05 * windWaterMul, [t * 0.015, -t * 0.055], lc.waterTint, 1);
+      drawMesh(meshes.shoreFoam, tex.foam, id, 0.34 + 0.12 * Math.sin(t * 2.4), 0, 0.02 * windWaterMul);
       if (lc.nightK > 0.2) {
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.24 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
@@ -6998,19 +7627,22 @@ window.WildApp = window.WildApp || {};
     const runePulse = 0.28 + 0.14 * Math.sin(t * 3.0);
     if (isSanctuary()) {
       [[-9.5, 2.2, -8.5], [5.5, 5.1, -11.5], [1.6, 2.45, -11.5], [9.4, 2.45, -11.5], [-14.3, 1.5, 10.4]].forEach(([rx0, ry0, rz0]) => {
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.0, runePulse * (0.85 + 0.60 * lc.nightK), [0.22, 0.94, 0.98]);
+        const pR = proxFactor(rx0, rz0, 5.2);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5 + pR * 0.7, 3.0 + pR * 0.8, runePulse * (0.85 + 0.60 * lc.nightK + pR * 0.45), [0.22, 0.94, 0.98]);
       });
       const bellGlowAlpha = game.bellEvent.phase === 'TOLLING'
         ? (0.65 + 0.25 * Math.sin(t * 14))
-        : (0.28 + 0.12 * Math.sin(t * 3.4));
+        : (0.28 + 0.12 * Math.sin(t * 3.4) + proxFactor(BELL_CHIME_POS.x, BELL_CHIME_POS.z, 5.0) * 0.24);
       const bellGlowTint = (game.bellEvent.phase === 'TOLLING' || game.campaign.bellRung) ? [1.0, 0.84, 0.34] : [0.24, 0.96, 0.98];
       drawSkyBill(meshes.skyQuad, tex.glowOrb, BELL_CHIME_POS.x, 1.0, BELL_CHIME_POS.z, 1.75, 1.75, bellGlowAlpha, bellGlowTint);
       if (game.bellEvent.phase === 'TOLLING' || game.campaign.chronicleDone) {
         drawSkyBill(meshes.skyQuad, tex.glowOrb, BELL_TOWER_POS.x, 3.55, BELL_TOWER_POS.z, 3.8, 3.8, 0.38 + 0.14 * Math.sin(t * 4.2), [1.0, 0.82, 0.34]);
       }
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.66, 1.78, 9.60, 2.0, 2.0, 0.22 + 0.28 * lc.nightK, [1.0, 0.72, 0.28]);
+      const dLanProx = proxFactor(11.66, 9.60, 3.4);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.66, 1.78, 9.60, 2.0 + dLanProx * 0.5, 2.0 + dLanProx * 0.5, (0.22 + 0.28 * lc.nightK + dLanProx * 0.22) * flicker, [1.0, 0.72, 0.28]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, 3.45, 2.55, -0.82, 2.65 * flicker, 2.65 * flicker, 0.34 + 0.36 * lc.nightK, [1.0, 0.78, 0.28]);
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.y + 0.52, SANCTUARY_CAMPFIRE_POS.z, 2.35 * flicker, 2.35 * flicker, 0.26 + 0.28 * lc.nightK, [1.0, 0.56, 0.18]);
+      const sfGlowProx = proxFactor(SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.z, 3.4);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.y + 0.52, SANCTUARY_CAMPFIRE_POS.z, (2.35 + sfGlowProx * 0.55) * flicker, (2.35 + sfGlowProx * 0.55) * flicker, 0.26 + 0.28 * lc.nightK + sfGlowProx * 0.22, [1.0, 0.56, 0.18]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.64 + boatBob, boatLanternWz, 1.55, 1.55, 0.18 + 0.27 * lc.nightK, [1.0, 0.76, 0.30]);
       getActiveExploreRelics().forEach(rel => {
         const gA = 0.42 + 0.16 * Math.sin(t * 4.2);
@@ -7018,9 +7650,25 @@ window.WildApp = window.WildApp || {};
       });
     } else {
       [[-11.4, 1.3, -7.2], [-7.7, 0.8, -9.1], [-14.6, 0.6, 3.2]].forEach(([rx0, ry0, rz0]) => {
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5, 3.2, runePulse * (0.75 + 0.65 * lc.nightK), [0.18, 0.96, 0.92]);
+        const pR = proxFactor(rx0, rz0, 5.2);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, rx0, ry0, rz0, 2.5 + pR * 0.7, 3.2 + pR * 0.8, runePulse * (0.75 + 0.65 * lc.nightK + pR * 0.45), [0.18, 0.96, 0.92]);
       });
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, 2.5 * flicker, 2.5 * flicker, 0.24 + 0.24 * lc.nightK, [1.0, 0.56, 0.18]);
+      const cfProx = proxFactor(CAMPFIRE_POS.x, CAMPFIRE_POS.z, 3.4);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.55, CAMPFIRE_POS.z, (2.5 + cfProx * 0.6) * flicker, (2.5 + cfProx * 0.6) * flicker, 0.24 + 0.24 * lc.nightK + cfProx * 0.22, [1.0, 0.56, 0.18]);
+      if (isCanyon()) {
+        if (lc.nightK > 0.15) {
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, 12.15, 1.88, -5.58, 1.75, 1.55, (0.14 + 0.24 * lc.nightK) * flicker, [1.0, 0.68, 0.28]);
+        }
+        PATH_LANTERNS.forEach(([lx, lz], li) => {
+          const pLan = proxFactor(lx, lz, 2.8);
+          if (lc.nightK > 0.18 || pLan > 0.05 || (game.react.lanternTremor || 0) > 0.15) {
+            const sway = (pLan + (game.react.lanternTremor || 0) * 0.5) * 0.10;
+            const haloSc = 1.25 + pLan * 0.55;
+            const haloA = (0.12 + 0.26 * lc.nightK + pLan * 0.24) * flicker;
+            drawSkyBill(meshes.skyQuad, tex.glowOrb, lx + Math.sin(t * 7.8 + li) * sway, 2.15, lz + Math.cos(t * 6.9 + li) * sway, haloSc, haloSc, haloA, [1.0, 0.74, 0.28]);
+          }
+        });
+      }
       // Shipyard glowing beacons (Stage 6 work lamp, Stage 9 bow headlamp — hidden once Turbo Boat is launched)
       {
         const bStGlow = getInstalledBoatStage();
