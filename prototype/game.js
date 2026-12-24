@@ -586,6 +586,22 @@ window.WildApp = window.WildApp || {};
     return game.ambientFloaters[b];
   }
 
+  function collectAmbientFloater(fl) {
+    if (!fl || fl.collected) return false;
+    fl.collected = true;
+    game.houseOldWood = (game.houseOldWood || 0) + 1;
+    grantXp(18, 'ambient_wood');
+    if (Audio.playClueChime) Audio.playClueChime();
+    else Audio.playUiBlip(820);
+    spawnSplashBurst(fl.x, 0.12, fl.z, 10, [1.0, 0.84, 0.36], 2.1, 'star');
+    pushWaterImpulse(fl.x, fl.z, 0.72, 1.3);
+    flashVignette('#f59e0b', 0.22);
+    showBanner(`🪵 Madeira Flutuante coletada! (+1 Madeira Antiga • +18 XP)`, 2.2);
+    saveProgress();
+    updateHUD();
+    return true;
+  }
+
   function getTrailPebbles() {
     if (!game.trailPebbles && meshes && Array.isArray(meshes.trailPebbleSpecs)) {
       game.trailPebbles = meshes.trailPebbleSpecs.map(s => ({
@@ -660,6 +676,11 @@ window.WildApp = window.WildApp || {};
     const list = getAmbientFloaters(game.biome);
     for (let i = 0; i < list.length; i++) {
       const fl = list[i];
+      if (fl.collected) continue;
+      if (sailing && !game.titleScreen && Math.hypot(game.boat.x - fl.x, game.boat.z - fl.z) <= 2.10) {
+        collectAmbientFloater(fl);
+        continue;
+      }
       const st = stepFloatingBodyPhysics(fl, dt, t, {
         biome: game.biome,
         boat: game.boat,
@@ -4954,16 +4975,6 @@ window.WildApp = window.WildApp || {};
           f.x = clFish.x; f.z = clFish.z;
           f.dir = -f.dir;
         }
-        // Keep free-swimming fish from clipping inside the player's boat hull
-        if (isSailingBoat() && game.targetFish !== f && game.stalkFish !== f) {
-          const bdx = f.x - game.boat.x, bdz = f.z - game.boat.z;
-          const bd = Math.hypot(bdx, bdz);
-          if (bd < 1.65 && bd > 0.001) {
-            const push = (1.65 - bd);
-            f.x += (bdx / bd) * push;
-            f.z += (bdz / bd) * push;
-          }
-        }
         // Soft fish-to-fish separation so swimming fish never overlap/pass through each other
         for (let oi = 0; oi < game.fishes.length; oi++) {
           const o = game.fishes[oi];
@@ -5123,12 +5134,19 @@ window.WildApp = window.WildApp || {};
         spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1, 'drop');
         Audio.playLureSplash(game.equippedLure.id);
         const hitPlank = (isCanyon() && !game.woodBoatRepaired) ? getFloatingPlankAt(game.lure.x, game.lure.z) : null;
+        const hitAmbWood = !hitPlank ? getAmbientFloaters(game.biome).find(fl => !fl.collected && Math.hypot(game.lure.x - fl.x, game.lure.z - fl.z) <= 1.55) : null;
         if (isCanyon() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.2) {
           activateWaterfallLever();
         } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.75) {
           ringSunkenBell('cast');
         } else if (hitPlank) {
           collectFloatingPlank(hitPlank);
+          game.state = 'IDLE';
+          game.reeling = false;
+          game.perfectCast = false;
+          updateHUD();
+        } else if (hitAmbWood) {
+          collectAmbientFloater(hitAmbWood);
           game.state = 'IDLE';
           game.reeling = false;
           game.perfectCast = false;
@@ -6845,6 +6863,7 @@ window.WildApp = window.WildApp || {};
       const oarDipG = game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.14 : 0;
       drawActiveBoat(gBoatMat, [1.10, 0.96, 0.65], oarDipG);
       getAmbientFloaters('celestial_grotto').forEach(fl => {
+        if (fl.collected) return;
         const fMat = M.mul(M.tr(fl.x, 0.04 + (fl.bob || 0), fl.z), M.mul(M.ry(fl.rot || 0), M.mul(M.rx(fl.pitch || 0), M.rz(fl.roll || 0))));
         drawMesh(fl.kind === 'plank' ? meshes.floatingPlank : (meshes.driftwoodFloat || meshes.floatingPlank), tex.plank || tex.wood, fMat, 1, 0, 0, [0, 0], [0.76, 0.88, 1.02]);
       });
@@ -6890,6 +6909,7 @@ window.WildApp = window.WildApp || {};
       drawActiveBoat(liveBoatMat, [0.85 + 0.35 * lc.nightK, 0.82 + 0.14 * lc.nightK, 0.74 - 0.12 * lc.nightK], oarDip);
 
       getAmbientFloaters('sunken_bell').forEach(fl => {
+        if (fl.collected) return;
         const fMat = M.mul(M.tr(fl.x, 0.04 + (fl.bob || 0), fl.z), M.mul(M.ry(fl.rot || 0), M.mul(M.rx(fl.pitch || 0), M.rz(fl.roll || 0))));
         drawMesh(fl.kind === 'plank' ? meshes.floatingPlank : (meshes.driftwoodFloat || meshes.floatingPlank), tex.plank || tex.wood, fMat, 1, 0, 0, [0, 0], [0.92, 0.90, 0.82]);
       });
@@ -6971,6 +6991,7 @@ window.WildApp = window.WildApp || {};
         });
       }
       getAmbientFloaters('canyon').forEach(fl => {
+        if (fl.collected) return;
         const fMat = M.mul(M.tr(fl.x, 0.04 + (fl.bob || 0), fl.z), M.mul(M.ry(fl.rot || 0), M.mul(M.rx(fl.pitch || 0), M.rz(fl.roll || 0))));
         drawMesh(fl.kind === 'plank' ? meshes.floatingPlank : (meshes.driftwoodFloat || meshes.floatingPlank), tex.plank || tex.wood, fMat, 1, 0, 0, [0, 0], [1.02, 0.92, 0.76]);
       });
