@@ -4894,17 +4894,6 @@ window.WildApp = window.WildApp || {};
           : (f.roamZone || cfg.normalZone);
         f.x += f.dir * f.sp.speed * 0.30 * dt;
         f.z += Math.sin(t * 0.48 + f.phase) * 0.14 * dt;
-        const fPhys = stepFishWaterPhysics(f, dt, t, {
-          biome: game.biome,
-          attracted: false,
-          boat: game.boat,
-          sailing: isSailingBoat()
-        });
-        if (fPhys.scattered) {
-          pushWaterImpulse(f.x, f.z, f.sp.heavyWake ? 0.65 : 0.42, 1.35);
-          spawnSplashBurst(f.x, 0.04, f.z, 3, [0.84, 0.97, 1.0], 1.35, 'drop');
-          if (Audio.playFishWaterDart) Audio.playFishWaterDart(calcWaterPan(f.x, f.z), Boolean(f.sp.heavyWake || f.sp.big));
-        }
         let sepX = 0, sepZ = 0;
         for (let oi = 0; oi < game.fishes.length; oi++) {
           const of = game.fishes[oi];

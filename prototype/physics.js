@@ -615,79 +615,9 @@ window.WildApp = window.WildApp || {};
       return { x: tx, z: tz };
     }
 
-    // Campo contínuo de correnteza da água por bioma (Cânion: jato da cachoeira + brisa de vento;
-    // Santuário: vórtice sutil na Torre do Sino + fluxo sob o Arco Leste, mantendo o ancoradouro calmo).
-    function sampleWaterCurrent(biome = game.biome, x = 0, z = 0, t = 0) {
-      const b = biome || (game && game.biome) || 'canyon';
-      const sx = safeNum(x, 0);
-      const sz = safeNum(z, 0);
-      const st = safeNum(t, 0);
-      let vx = 0;
-      let vz = 0;
-
-      if (b === 'canyon') {
-        // Jato de corredeira saindo de WATERFALL_POS (-2.2, -9.15) em direção sul (+z) com leve abertura (-x),
-        // cobrindo Corredeira/SHALLOWS e zerando suavemente ao entrar no Canal Central (z > 0.2).
-        const dz = sz - wfOrigin.z;
-        if (sz <= 0.2 && dz >= -0.6) {
-          const zHead = smoothstep(-0.6, 0.35, dz);
-          const zTail = 1 - smoothstep(-3.6, 0.2, sz);
-          const jetDecay = Math.exp(-Math.max(0, dz) * 0.14);
-          const centerX = wfOrigin.x - Math.max(0, dz) * 0.26;
-          const halfWidth = 2.6 + Math.max(0, dz) * 0.32;
-          const latNorm = Math.abs(sx - centerX) / halfWidth;
-          const latFade = latNorm < 1 ? (1 - smoothstep(0.18, 1.0, latNorm)) : 0;
-          const jetK = zHead * zTail * latFade * (0.45 + 0.55 * jetDecay);
-          if (jetK > 1e-4) {
-            const turbX = Math.sin(st * 2.1 + sz * 0.95 + sx * 0.55) * 0.12;
-            const turbZ = Math.cos(st * 1.7 + sx * 0.85 - sz * 0.60) * 0.08;
-            const fanX = clamp((sx - centerX) * 0.06, -0.14, 0.14);
-            vx += (-0.24 + fanX + turbX) * 0.58 * jetK;
-            vz += (0.94 + turbZ) * 0.58 * jetK;
-          }
-        }
-        // Brisa leve no lago durante clima de vento
-        if (game && game.weather && game.weather.type === 'WIND') {
-          const gust = 0.72 + 0.28 * Math.sin(st * 0.85 + sx * 0.18 + sz * 0.14);
-          vx += -0.12 * gust;
-          vz += 0.07 * gust;
-        }
-      } else if (b === 'sunken_bell') {
-        // Redemoinho sutil ao redor da Torre do Sino Afogado (-9.5, -8.5)
-        const wp = sampleWhirlpoolField(BELL_TOWER_POS.x, BELL_TOWER_POS.z, 8.4, 0.28, 0.07, sx, sz);
-        const wpPulse = 0.92 + 0.08 * Math.sin(st * 1.15);
-        vx += wp.vx * wpPulse;
-        vz += wp.vz * wpPulse;
-
-        // Leve fluxo passando sob o Arco Leste (5.5, -11.5)
-        const adx = sx - 5.5;
-        const adz = sz - (-11.5);
-        const aNorm = Math.hypot(adx / 5.2, adz / 5.8);
-        if (aNorm < 1) {
-          const archK = 1 - smoothstep(0.15, 1.0, aNorm);
-          const archTurb = 0.90 + 0.10 * Math.sin(st * 1.6 + adz * 0.7);
-          vx += -0.05 * archK * archTurb;
-          vz += 0.22 * archK * archTurb;
-        }
-
-        // Mantém águas calmas no ancoradouro sudeste
-        const dockDist = Math.hypot(sx - dockOrigin.x, sz - dockOrigin.z);
-        const dockCalmMask = smoothstep(3.8, 7.2, dockDist);
-        vx *= dockCalmMask;
-        vz *= dockCalmMask;
-      } else if (b === 'celestial_grotto' && GROTTO_WHIRLPOOL_POS) {
-        const wp = sampleWhirlpoolField(GROTTO_WHIRLPOOL_POS.x, GROTTO_WHIRLPOOL_POS.z, 9.5, 0.34, 0.14, sx, sz);
-        vx += wp.vx;
-        vz += wp.vz;
-      }
-
-      const spd = Math.hypot(vx, vz);
-      const strength = clamp(spd / 0.60, 0, 1);
-      return {
-        vx: safeNum(vx, 0),
-        vz: safeNum(vz, 0),
-        strength: safeNum(strength, 0)
-      };
+    // Correnteza removida a pedido do usuário (mantida assinatura neutra para compatibilidade).
+    function sampleWaterCurrent() {
+      return { vx: 0, vz: 0, strength: 0 };
     }
 
     // Catálogo de estruturas fixas na água por bioma (pilares do píer, rochas, ruínas, colunas, ilha)
@@ -932,88 +862,9 @@ window.WildApp = window.WildApp || {};
       };
     }
 
-    // Física hidrodinâmica para peixes livres: correnteza/vórtice proporcionais ao porte e profundidade,
-    // empurrão radial da queda da cachoeira e dispersão pela marola/casco do barco rápido.
-    function stepFishWaterPhysics(fish, dt, t, opts = {}) {
-      if (!fish || !fish.sp) {
-        return { drifted: false, wakePush: 0, scattered: false, currentStrength: 0 };
-      }
-      const safeDt = clampDt(dt);
-      const safeT = safeNum(t, 0);
-      const {
-        biome = game.biome,
-        attracted = false,
-        boat = null,
-        sailing = false
-      } = opts || {};
-
-      const cur = sampleWaterCurrent(biome, fish.x, fish.z, safeT);
-      const sp = fish.sp;
-      const scX = Array.isArray(sp.scale) ? safeNum(sp.scale[0], 1) : 1;
-      const heavyWeight = (sp.isLegendary || fish.isLegendary) ? 0.85 : (sp.heavyWake ? 0.65 : clamp((scX - 0.7) * 0.45, 0, 0.55));
-      const depthResist = fish.y <= -0.82 ? 0.35 : (fish.y >= -0.35 ? 0.0 : 0.16);
-      const driftYield = clamp(1.0 - heavyWeight * 0.72 - depthResist, 0.14, 0.88);
-
-      let drifted = false;
-      if (!attracted && cur.strength > 0.02) {
-        fish.x += cur.vx * driftYield * safeDt;
-        fish.z += cur.vz * driftYield * safeDt;
-        if (Math.abs(cur.vx) > 0.16 && Math.random() < safeDt * 0.6) {
-          fish.dir = cur.vx >= 0 ? 1 : -1;
-        }
-        drifted = true;
-      }
-
-      // Zona turbulenta logo abaixo da cachoeira do Cânion empurra peixes leves para fora do impacto direto
-      if (!attracted && biome === 'canyon') {
-        const wdx = fish.x - wfOrigin.x;
-        const wdz = fish.z - wfOrigin.z;
-        const wfD = Math.hypot(wdx, wdz);
-        if (wfD < 2.6 && wfD > 0.02) {
-          const pushK = (1 - smoothstep(0.3, 2.6, wfD)) * (0.35 + 0.65 * driftYield);
-          fish.x += (wdx / wfD) * pushK * 1.1 * safeDt;
-          fish.z += (wdz / wfD) * pushK * 1.3 * safeDt;
-          drifted = true;
-        }
-      }
-
-      // Dispersão pela marola do barco rápido (somente em peixes livres, sem atrapalhar SINC/investigação)
-      let wakePush = 0;
-      let scattered = false;
-      if (!attracted && sailing && boat && safeNum(boat.speed, 0) > 1.35) {
-        const bdx = fish.x - safeNum(boat.x, 0);
-        const bdz = fish.z - safeNum(boat.z, 0);
-        const bd = Math.hypot(bdx, bdz);
-        const scareR = 2.65 + (1 - heavyWeight) * 0.75;
-        if (bd < scareR && bd > 0.02) {
-          const spdFactor = clamp((boat.speed - 1.1) / 4.2, 0, 1.2);
-          const prox = 1 - smoothstep(0.8, scareR, bd);
-          wakePush = prox * spdFactor * (0.42 + 0.58 * driftYield);
-          const ux = bdx / bd;
-          const uz = bdz / bd;
-          fish.x += ux * wakePush * 2.4 * safeDt;
-          fish.z += uz * wakePush * 2.4 * safeDt;
-          fish.dir = ux >= 0 ? 1 : -1;
-          if (bd < 2.15 && boat.speed > 2.25 && (fish.boatScatterCd || 0) <= 0 && !fish.isLegendary) {
-            fish.boatScatterCd = 2.4 + Math.random() * 1.2;
-            fish.fleeTimer = Math.max(safeNum(fish.fleeTimer, 0), 0.75 + driftYield * 0.45);
-            fish.escapeWakeTimer = Math.max(safeNum(fish.escapeWakeTimer, 0), 0.65);
-            fish.fleeDx = ux;
-            fish.fleeDz = uz;
-            scattered = true;
-          }
-        }
-      }
-      if ((fish.boatScatterCd || 0) > 0) {
-        fish.boatScatterCd = Math.max(0, fish.boatScatterCd - safeDt);
-      }
-
-      return {
-        drifted,
-        wakePush,
-        scattered,
-        currentStrength: cur.strength
-      };
+    // Efeitos de correnteza e dispersão de peixes por barco removidos a pedido do usuário.
+    function stepFishWaterPhysics() {
+      return { drifted: false, wakePush: 0, scattered: false, currentStrength: 0 };
     }
 
     // Física para objetos flutuantes (tábuas da missão, galhos/detritos ambientais e boias):
