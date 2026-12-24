@@ -1,0 +1,54 @@
+name: Wild Waters CI & WebGL Smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'prototype/**'
+      - '.agents/skills/wild-qa/**'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  syntax-and-webgl:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JS syntax (prototype/*.js)
+        run: |
+          for f in prototype/*.js; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install chromium --with-deps
+
+      - name: Run Wild Waters WebGL Smoke & Screenshot QA
+        run: |
+          python3 .agents/skills/wild-qa/scripts/smoke_webgl.py --screenshots --out-dir /tmp/wild_qa
+
+      - name: Upload WebGL QA Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wild-qa-screenshots
+          path: /tmp/wild_qa/*.png
+          if-no-files-found: ignore
