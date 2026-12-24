@@ -1219,7 +1219,7 @@ window.WildApp = window.WildApp || {};
 
     // 1. Sky Dome (inverted cylinder gradient enveloping the canyon & outer horizon ring)
     const skyD = { pos:[], norm:[], uv:[], em:[] };
-    const skySides = 16, skyR = 72.0, skyY0 = -12.0, skyY1 = 38.0;
+    const skySides = 20, skyR = 104.0, skyY0 = -16.0, skyY1 = 48.0;
     for (let i = 0; i < skySides; i++) {
       const a0 = (i / skySides) * Math.PI * 2, a1 = ((i + 1) / skySides) * Math.PI * 2;
       const p00 = [Math.cos(a0) * skyR, skyY0, Math.sin(a0) * skyR];
@@ -1283,6 +1283,121 @@ window.WildApp = window.WildApp || {};
       pushPrism(monD, ox, -1.5, oz, r, r, r * 0.42, r * 0.42, h, 4, rot, 0.2);
     });
     const horizonMonuments = createMesh(monD.pos, monD.norm, monD.uv, monD.em);
+
+    // 2b. Canyon 1.0 Mid-Ground World Depth (25-44m): Gorge continuity, Frontier Windmills, Viaducts & Hoodoos
+    const midD = { pos:[], norm:[], uv:[], em:[] };
+    // North gorge stepped cliffs & ruined frontier viaduct behind waterfall (z = -25..-40)
+    [
+      [-17.5, -2.0, -29.0, 4.4, 3.8, 3.1, 2.7, 13.5, 6, 0.2],
+      [13.5, -2.0, -30.5, 4.6, 3.9, 3.2, 2.8, 14.0, 6, -0.3],
+      [-14.5, -1.8, -36.5, 5.2, 4.2, 3.8, 3.0, 16.5, 6, 0.15],
+      [10.5, -1.8, -38.0, 5.4, 4.4, 3.9, 3.1, 17.2, 6, -0.22]
+    ].forEach(([x, y, z, rx0, rz0, rx1, rz1, h, sides, rot]) => {
+      pushPrism(midD, x, y, z, rx0, rz0, rx1, rz1, h, sides, rot, 0.22);
+    });
+    // Broken North viaduct span crossing the upper gorge (z = -31)
+    [-12.5, -4.5, 3.5, 11.5].forEach(vx => {
+      pushBox(midD, vx, 3.6, -31.0, 1.35, 11.0, 1.45, 0.25);
+    });
+    pushRotatedBox(midD, -8.5, 9.2, -31.0, 9.2, 1.25, 1.8, 0.0, 0.02, 0.04, 0.25);
+    pushRotatedBox(midD, 7.5, 8.9, -31.0, 8.8, 1.25, 1.8, 0.0, -0.02, -0.06, 0.25);
+
+    // East frontier plateau, trail continuation & 2 Frontier Windmill Towers (x = 28..45)
+    pushBox(midD, 35.5, -0.8, 0.5, 16.0, 1.2, 12.0, 0.22);
+    pushPrism(midD, 34.5, -0.2, -9.5, 3.2, 3.0, 2.5, 2.4, 2.2, 6, 0.2, 0.22); // Bluff 1
+    pushPrism(midD, 34.5, 2.0, -9.5, 1.25, 1.25, 0.88, 0.88, 4.6, 8, 0.1, 0.24); // Windmill Tower 1
+    pushBox(midD, 33.4, 6.2, -9.5, 1.2, 0.24, 0.24, 0.3); // Axle 1
+    pushPrism(midD, 40.5, -0.2, 10.5, 3.6, 3.4, 2.7, 2.6, 2.8, 6, -0.3, 0.22); // Bluff 2
+    pushPrism(midD, 40.5, 2.6, 10.5, 1.32, 1.32, 0.92, 0.92, 4.8, 8, 0.2, 0.24); // Windmill Tower 2
+    pushBox(midD, 39.4, 7.0, 10.5, 1.2, 0.24, 0.24, 0.3); // Axle 2
+
+    // South river gorge continuity & stepped canyon terraces (z = 22..42)
+    [
+      [-12.5, -2.0, 25.0, 3.8, 3.4, 2.7, 2.4, 11.0, 6, 0.35],
+      [9.5, -2.0, 26.0, 4.0, 3.6, 2.9, 2.5, 11.5, 6, -0.25],
+      [-14.5, -2.0, 34.0, 4.6, 4.0, 3.3, 2.9, 13.5, 6, 0.18],
+      [11.5, -2.0, 35.5, 4.8, 4.2, 3.4, 3.0, 14.0, 6, -0.32]
+    ].forEach(([x, y, z, rx0, rz0, rx1, rz1, h, sides, rot]) => {
+      pushPrism(midD, x, y, z, rx0, rz0, rx1, rz1, h, sides, rot, 0.22);
+    });
+
+    // West desert shelf, hoodoo spires & ruined watchtower (x = -25..-42)
+    [
+      [-28.0, -1.8, -4.0, 2.6, 2.4, 1.4, 1.3, 10.5, 6, 0.4],
+      [-31.0, -1.8, 12.0, 3.0, 2.8, 1.6, 1.5, 12.2, 6, -0.2],
+      [-36.5, -1.8, -12.0, 3.4, 3.2, 2.1, 2.0, 13.8, 6, 0.15]
+    ].forEach(([x, y, z, rx0, rz0, rx1, rz1, h, sides, rot]) => {
+      pushPrism(midD, x, y, z, rx0, rz0, rx1, rz1, h, sides, rot, 0.22);
+    });
+    // Western ruined watchtower (x = -33, z = 4)
+    pushPrism(midD, -33.0, -1.0, 4.0, 2.8, 2.8, 2.2, 2.2, 3.0, 6, 0.1, 0.24);
+    pushBox(midD, -33.0, 6.2, 4.0, 2.5, 8.4, 2.5, 0.24);
+    pushRotatedBox(midD, -33.0, 10.8, 4.0, 3.2, 1.1, 3.2, 0.06, 0.2, -0.08, 0.25);
+    const canyonHorizonMid = createMesh(midD.pos, midD.norm, midD.uv, midD.em);
+
+    // 2c. Buried Ancient Filgaia Golem Silhouette on the Eastern Desert Ridge (36.5, 0.2, -16.5)
+    const bgD = { pos:[], norm:[], uv:[], em:[] };
+    // Massive tilted chest & armored shoulders emerging from desert sand
+    pushRotatedBox(bgD, 36.5, 2.4, -16.5, 4.4, 5.2, 3.2, -0.18, -0.58, 0.22, 0.26);
+    pushRotatedBox(bgD, 34.4, 3.8, -14.8, 2.4, 2.4, 2.6, -0.12, -0.58, 0.35, 0.26); // Left pauldron
+    pushRotatedBox(bgD, 38.8, 2.9, -18.2, 2.4, 2.4, 2.6, -0.22, -0.58, 0.12, 0.26); // Right pauldron
+    // Helm & Wild Arms twin ear-antennae
+    pushRotatedBox(bgD, 36.2, 5.7, -16.3, 2.0, 2.1, 2.0, -0.15, -0.52, 0.18, 0.28);
+    pushRotatedBox(bgD, 35.4, 7.1, -15.3, 0.42, 1.9, 0.42, -0.15, -0.52, 0.32, 0.28);
+    pushRotatedBox(bgD, 37.2, 6.8, -17.3, 0.42, 1.9, 0.42, -0.15, -0.52, 0.04, 0.28);
+    // Giant raised forearm & fist reaching out of the sand
+    pushRotatedBox(bgD, 32.8, 2.6, -13.2, 1.5, 4.6, 1.5, 0.35, -0.45, 0.42, 0.26);
+    pushRotatedBox(bgD, 31.6, 5.1, -12.3, 1.9, 1.8, 1.9, 0.28, -0.45, 0.35, 0.28);
+    const canyonBuriedGolem = createMesh(bgD.pos, bgD.norm, bgD.uv, bgD.em);
+
+    // 2d. Distant Leyline & Golem Night Glow Elements
+    const hgD = { pos:[], norm:[], uv:[], em:[] };
+    // Golem visor slit & chest core
+    pushRotatedBox(hgD, 35.3, 5.7, -15.8, 0.22, 0.36, 1.35, -0.15, -0.52, 0.18, 1.0);
+    pushRotatedBox(hgD, 35.3, 3.0, -15.9, 0.30, 1.15, 1.15, -0.18, -0.58, 0.22, 1.0);
+    // Western watchtower beacon crystal & distant obelisk rune bands
+    pushBox(hgD, -33.0, 11.9, 4.0, 0.72, 1.1, 0.72, 1.0);
+    pushBox(hgD, 36.0, 12.6, 0.4, 1.75, 0.45, 1.75, 1.0);
+    pushBox(hgD, -6.0, 13.0, -34.2, 5.2, 0.32, 1.95, 1.0);
+    const canyonHorizonGlow = createMesh(hgD.pos, hgD.norm, hgD.uv, hgD.em);
+
+    // 2e. Canyon 1.0 Far Mountain Ranges & Colossal Skyward Ruin Silhouettes (50-92m radius)
+    const farD = { pos:[], norm:[], uv:[], em:[] };
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2 + 0.12;
+      const dist = 62.0 + (i % 3) * 11.5;
+      const fx = Math.cos(ang) * dist;
+      const fz = Math.sin(ang) * dist;
+      const rx = 12.5 + (i % 4) * 3.2;
+      const rz = 10.5 + ((i + 1) % 3) * 2.8;
+      const fh = 18.0 + ((i * 7) % 5) * 3.6;
+      pushPrism(farD, fx, -4.0, fz, rx, rz, rx * 0.66, rz * 0.66, fh * 0.64, 6, ang * 0.5, 0.12);
+      pushPrism(farD, fx + rx * 0.12, -4.0 + fh * 0.60, fz - rz * 0.08, rx * 0.58, rz * 0.56, rx * 0.36, rz * 0.34, fh * 0.45, 5, ang, 0.12);
+    }
+    // Colossal broken Skyward Ring Arch far NW (-56, -48) and broken monolith spire far SE (56, 46)
+    pushRotatedBox(farD, -58.0, 11.0, -48.0, 3.8, 28.0, 3.8, 0.08, 0.4, 0.24, 0.14);
+    pushRotatedBox(farD, -46.0, 10.0, -56.0, 3.6, 26.0, 3.6, -0.06, 0.4, -0.14, 0.14);
+    pushRotatedBox(farD, -52.0, 23.5, -52.0, 18.5, 3.2, 3.8, 0.04, -0.6, 0.08, 0.14);
+    pushPrism(farD, 56.0, -3.0, 46.0, 4.2, 4.2, 1.5, 1.5, 32.0, 5, 0.3, 0.14);
+    const canyonHorizonFar = createMesh(farD.pos, farD.norm, farD.uv, farD.em);
+
+    // 2f. Distant Secondary Waterfalls on Northern Gorge Cliffs
+    const dwfD = { pos:[], norm:[], uv:[], em:[] };
+    [
+      [-14.5, 6.2, -33.2, 2.2, 13.5, 0.22],
+      [10.5, 6.4, -34.6, 2.5, 14.2, -0.25]
+    ].forEach(([wx, wy, wz, wW, wH, ry]) => {
+      const hw = wW * 0.5, hh = wH * 0.5;
+      const c = Math.cos(ry), s = Math.sin(ry);
+      const p = (lx, ly) => [wx + lx * c, wy + ly, wz - lx * s];
+      const nx = s, nz = c;
+      const v00 = p(-hw, -hh), v10 = p(hw, -hh), v11 = p(hw, hh), v01 = p(-hw, hh);
+      dwfD.pos.push(...v00, ...v10, ...v11, ...v00, ...v11, ...v01);
+      for (let k = 0; k < 6; k++) dwfD.norm.push(nx, 0.05, nz);
+      dwfD.uv.push(0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0);
+      for (let k = 0; k < 6; k++) dwfD.em.push(0.45);
+    });
+    const canyonDistWaterfalls = createMesh(dwfD.pos, dwfD.norm, dwfD.uv, dwfD.em);
 
     // 3. Wet Mossy Rocks around Waterfall & Golem Sanctuary
     const mossD = { pos:[], norm:[], uv:[], em:[] };
@@ -2837,7 +2952,7 @@ window.WildApp = window.WildApp || {};
       waterfallRuins, golemPit, golemDoorL, golemDoorR,
       leverBase, leverArm, leverOrb,
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
-      skyDome, horizonMesas, horizonMonuments, mossRocks, abyssRuins,
+      skyDome, horizonMesas, horizonMonuments, canyonHorizonMid, canyonHorizonFar, canyonBuriedGolem, canyonHorizonGlow, canyonDistWaterfalls, mossRocks, abyssRuins,
       pierRope, pierPlanks, pierRocks, shoreFoam, lightShaft,
       trophyPosts, trophyBoard, trophyTrim,
       campBarrel, campBarrelTrim, campBarrel2,

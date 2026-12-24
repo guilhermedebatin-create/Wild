@@ -165,6 +165,16 @@ window.WildApp = window.WildApp || {};
       { angle: 2.1, r: 7.4, y: 5.6, speed: 0.34 },
       { angle: 4.2, r: 5.0, y: 5.2, speed: 0.46 }
     ],
+    distantFlocks: [
+      { cx: -4.0, cz: -30.0, y: 14.5, r: 8.5, angle: 0.2, speed: 0.13, phase: 0.0, sc: 1.55 },
+      { cx: -2.0, cz: -31.5, y: 15.2, r: 9.2, angle: 0.5, speed: 0.13, phase: 1.3, sc: 1.45 },
+      { cx: -5.2, cz: -29.0, y: 14.0, r: 7.8, angle: 0.8, speed: 0.13, phase: 2.5, sc: 1.40 },
+      { cx: 36.0, cz: -2.0, y: 12.8, r: 7.5, angle: 1.4, speed: -0.11, phase: 0.7, sc: 1.50 },
+      { cx: 37.5, cz: -0.5, y: 13.4, r: 8.2, angle: 1.7, speed: -0.11, phase: 1.9, sc: 1.40 },
+      { cx: 35.0, cz: -3.2, y: 12.2, r: 7.0, angle: 2.0, speed: -0.11, phase: 3.1, sc: 1.35 },
+      { cx: 0.0, cz: 30.0, y: 13.2, r: 8.8, angle: 3.2, speed: 0.12, phase: 0.4, sc: 1.55 },
+      { cx: 1.5, cz: 31.2, y: 13.8, r: 9.4, angle: 3.5, speed: 0.12, phase: 1.7, sc: 1.45 }
+    ],
     fight: {
       fish: null, dist: 10, tension: 20, fishDir: 0, dirTimer: 0, graceTimer: 0,
       biteTimer: 0, biteMax: 1.5, wakeTimer: 0, dirX: -1, dirZ: 0, sideOffset: 0,
@@ -4746,6 +4756,7 @@ window.WildApp = window.WildApp || {};
     updateTrailPebbles(dt);
     updateWaterStructures(dt, t);
     game.birds.forEach(b => b.angle += b.speed * dt);
+    if (game.distantFlocks) game.distantFlocks.forEach(b => b.angle += b.speed * dt);
     if (isCanyon() && game.campBirds) {
       const px = game.player.x, pz = game.player.z;
       game.campBirds.forEach(b => {
@@ -7071,11 +7082,61 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.flameQuad, sfTex, M.mul(M.tr(SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.y + 0.16, SANCTUARY_CAMPFIRE_POS.z), M.mul(M.ry(sfYaw), M.sc(sfSc, sfSc, 1))), 1, 1);
       }
     } else {
-      // 1b. Distant Horizon Mesas & Colossal Forgotten Monuments
-      gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 40.0 : 54.0);
+      // 1b. Multi-Layer Filgaia World Horizon (Far Mountain Ranges -> Mid-Ground Gorges/Windmills/Golem -> Drifting Mist)
       const distTint = lc.distTint;
-      drawMesh(meshes.horizonMesas, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
-      drawMesh(meshes.horizonMonuments, tex.distantHaze, id, 1, 0, 0, [0, 0], distTint);
+      const farTint = [
+        distTint[0] * 0.66 + lc.fog[0] * 0.34,
+        distTint[1] * 0.66 + lc.fog[1] * 0.34,
+        distTint[2] * 0.66 + lc.fog[2] * 0.34
+      ];
+      const midTint = [
+        distTint[0] * 0.84 + 0.16,
+        distTint[1] * 0.84 + 0.16,
+        distTint[2] * 0.84 + 0.16
+      ];
+      // Far Layer (46-92m): blends into sky/fog
+      gl.uniform1f(loc.uFogStart, 24.0); gl.uniform1f(loc.uFogEnd, isRain ? 58.0 : 94.0);
+      if (meshes.canyonHorizonFar) drawMesh(meshes.canyonHorizonFar, tex.distantHaze, id, 1, 0, 0, [0, 0], farTint);
+      drawMesh(meshes.horizonMesas, tex.distantHaze, id, 1, 0, 0, [0, 0], farTint);
+      // Mid Layer (25-44m): crisper silhouettes & structures
+      gl.uniform1f(loc.uFogStart, 20.0); gl.uniform1f(loc.uFogEnd, isRain ? 44.0 : 66.0);
+      drawMesh(meshes.horizonMonuments, tex.distantHaze, id, 1, 0, 0, [0, 0], midTint);
+      if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.distantHaze, id, 1, 0, 0, [0, 0], midTint);
+      if (meshes.canyonBuriedGolem) drawMesh(meshes.canyonBuriedGolem, tex.rust, id, 1, 0, 0, [0, 0], midTint);
+      // Rotating Distant Frontier Windmills
+      if (meshes.windmillBlades && meshes.windmillSailCloth) {
+        const dwmAng = game.wind.wmAngle || 0;
+        [
+          [33.4, 6.2, -9.5, -Math.PI / 2, 1.35, 0.0],
+          [39.4, 7.0, 10.5, -Math.PI / 2 + 0.35, 1.42, 1.6]
+        ].forEach(([wx, wy, wz, wyaw, wsc, ph]) => {
+          const dwmMat = M.mul(M.tr(wx, wy, wz), M.mul(M.ry(wyaw), M.mul(M.rz(dwmAng * 0.82 + ph), M.sc(wsc, wsc, wsc))));
+          drawMesh(meshes.windmillBlades, tex.wood, dwmMat, 1, 0, 0, [0, 0], midTint);
+          drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, dwmMat, 1, 0, 0, [0, 0], midTint);
+        });
+      }
+      // Subtle Night/Dusk Leyline & Buried Golem Core Glow
+      if (meshes.canyonHorizonGlow) {
+        const hGlow = (0.28 + 0.72 * lc.nightK) * (0.85 + 0.15 * Math.sin(t * 2.2));
+        drawMesh(meshes.canyonHorizonGlow, tex.robotCore, id, 1, hGlow, 0, [0, 0], [0.45 * hGlow + 0.35, 0.95, 1.0]);
+      }
+      // Distant Animated Waterfalls & Drifting Gorge Mist Bands
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      if (meshes.canyonDistWaterfalls) {
+        drawMesh(meshes.canyonDistWaterfalls, tex.waterfall, id, 0.82, 0.15, 0, [0, -((t * 0.65) % 1.0)], midTint);
+      }
+      gl.depthMask(false);
+      const mistCol = [lc.fog[0] * 0.75 + 0.25, lc.fog[1] * 0.75 + 0.25, lc.fog[2] * 0.75 + 0.22];
+      [
+        [-4.0 + Math.sin(t * 0.09) * 3.5, 4.6, -27.5, 22.0, 5.2, 0.24],
+        [-1.0 + Math.cos(t * 0.07) * 3.0, 4.0, 27.0, 20.0, 4.8, 0.22],
+        [33.5, 3.8, -2.0 + Math.sin(t * 0.08) * 3.2, 18.0, 4.4, 0.18],
+        [-30.5, 4.2, 3.0 + Math.cos(t * 0.08) * 3.0, 18.0, 4.5, 0.19]
+      ].forEach(([mx, my, mz, mw, mh, ma]) => {
+        const mYaw = Math.atan2(ex - mx, ez - mz);
+        drawMesh(meshes.skyQuad, tex.cloud, M.mul(M.tr(mx, my, mz), M.mul(M.ry(mYaw), M.sc(mw, mh, 1))), ma * (isRain ? 1.25 : 1.0), 0, 0, [0, 0], mistCol);
+      });
+      gl.depthMask(true); gl.disable(gl.BLEND);
       gl.uniform1f(loc.uFogStart, isRain ? 10.5 : 14.0); gl.uniform1f(loc.uFogEnd, isRain ? 30.0 : 40.0);
 
       drawMesh(meshes.canyon, tex.sand, id);
@@ -7771,6 +7832,14 @@ window.WildApp = window.WildApp || {};
         const flap = 0.6 + 0.4 * Math.abs(Math.sin(t * 7 + b.angle));
         drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(bx, b.y, bz), M.mul(M.ry(Math.atan2(ex - bx, ez - bz)), M.sc(1, flap, 1))), 1, 1);
       });
+      if (game.distantFlocks) {
+        game.distantFlocks.forEach(b => {
+          const bx = b.cx + Math.cos(b.angle) * b.r, bz = b.cz + Math.sin(b.angle) * b.r;
+          const by = b.y + Math.sin(t * 0.9 + b.phase) * 0.45;
+          const flap = 0.55 + 0.45 * Math.abs(Math.sin(t * 5.4 + b.phase));
+          drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(bx, by, bz), M.mul(M.ry(Math.atan2(ex - bx, ez - bz)), M.sc(b.sc, b.sc * flap, 1))), 0.88, 1, 0, [0, 0], lc.distTint);
+        });
+      }
       if (game.campBirds) {
         game.campBirds.forEach(b => {
           if (b.requiresHouse && game.houseLv < 1) return;
