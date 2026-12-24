@@ -254,7 +254,7 @@ window.WildApp = window.WildApp || {};
       vec3 pointSum = lantern + fireLight + extraLight;
       vec3 lit = texColor.rgb * ((ambientLight + uSunColor * sunTerm * mix(0.76, 1.0, aoFactor)) * aoFactor + pointSum);
 
-      if (wcK > 0.01 && vEmissive < 0.5 && uWaterMode < 0.5) {
+      if (wcK > 0.01 && vEmissive < 0.5) {
         // Cool indigo/violet watercolor shadows & warm sunlit pigment balance
         float shadowBand = clamp((1.0 - celMid) * (1.0 - clamp(length(pointSum) * 0.65, 0.0, 0.85)), 0.0, 1.0);
         float poolLine = exp(-pow((celFactor - 0.41) * 11.0, 2.0)) * (1.0 - clamp(length(pointSum) * 0.6, 0.0, 0.8));
@@ -280,7 +280,7 @@ window.WildApp = window.WildApp || {};
       if (vEmissive > 0.5) {
         float pulse = 0.85 + 0.15 * sin(uTime * 3.0);
         lit = mix(lit, texColor.rgb * 1.3 * pulse, 0.85);
-      } else if (uWaterMode < 0.5 && uAlpha > 0.98) {
+      } else if (uAlpha > 0.98) {
         float fresRim = pow(1.0 - max(dot(n, V), 0.0), 3.4);
         float slopeMask = smoothstep(0.98, 0.32, abs(n.y)) * 0.72 + 0.28;
         vec3 rimTone = mix(uSkyBounceColor, uSunColor, 0.55 * ndotl);
@@ -293,98 +293,360 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      if (uWaterMode > 0.5) {
-        float depthF = 0.2;
-        float foamAmt = 0.0;
-        float foamWave = 0.55 + 0.45 * sin(vWorldPos.z * 3.2 + vWorldPos.x * 2.4 - uTime * 2.6);
-
-        if (uWaterMode < 1.5) {
-          float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-7.1, -3.4)) / 3.8, 0.0, 1.0);
-          float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-9.6, -7.8)) / 3.2, 0.0, 1.0);
-          float dWest = clamp((-vWorldPos.x - 1.2) / 7.0, 0.0, 1.0);
-          depthF = clamp(max(dWest * 0.65, max(dAbyss, dGolem)), 0.0, 1.0);
-          float eastFoam = smoothstep(0.65, 0.02, abs(vWorldPos.x - 0.35)) * step(-8.5, vWorldPos.z) * step(vWorldPos.z, 6.8);
-          float westFoam = smoothstep(-8.8, -9.8, vWorldPos.x);
-          float wfFoam = smoothstep(2.5, 0.6, length(vWorldPos.xz - vec2(-2.2, -9.1)));
-          foamAmt = clamp(max(wfFoam, max(eastFoam, westFoam)) * foamWave, 0.0, 1.0);
-        } else if (uWaterMode < 2.5) {
-          float dBell = clamp(1.0 - length(vWorldPos.xz - vec2(-9.5, -8.5)) / 5.4, 0.0, 1.0);
-          float dCol = clamp(1.0 - length(vWorldPos.xz - vec2(-17.5, -4.0)) / 5.5, 0.0, 1.0);
-          depthF = clamp(max(dBell, dCol * 0.85), 0.0, 1.0);
-          float islFoam = smoothstep(0.85, 0.08, abs(length(vWorldPos.xz - vec2(6.2, 0.2)) - 3.35));
-          float bellFoam = smoothstep(1.9, 0.4, length(vWorldPos.xz - vec2(-9.5, -8.5)));
-          foamAmt = clamp(max(islFoam * 0.8, bellFoam * 0.65) * foamWave, 0.0, 1.0);
-        } else {
-          float dWhirl = clamp(1.0 - length(vWorldPos.xz - vec2(-11.2, -7.4)) / 6.2, 0.0, 1.0);
-          depthF = clamp(dWhirl * 0.9, 0.0, 1.0);
-          float whirlFoam = smoothstep(3.4, 0.9, length(vWorldPos.xz - vec2(-11.2, -7.4)));
-          float bankFoam = smoothstep(0.75, 0.05, abs(vWorldPos.x - 13.8)) * step(-6.0, vWorldPos.z) * step(vWorldPos.z, 8.0);
-          foamAmt = clamp(max(whirlFoam * 0.72, bankFoam * 0.7) * foamWave, 0.0, 1.0);
-        }
-
-        vec3 abyssCol = (uWaterMode > 2.5 ? vec3(0.03, 0.14, 0.26) : vec3(0.04, 0.16, 0.22)) * (uAmbientColor + uSunColor * 0.45);
-        float wcDepth = mix(depthF, smoothstep(0.15, 0.85, floor(depthF * 4.0 + 0.5) / 4.0), wcK * 0.55);
-        lit = mix(lit, abyssCol, wcDepth * 0.52);
-
-        float wNx = sin(vWorldPos.x * 2.5 + uTime * 2.2) * 0.11 + cos(vWorldPos.z * 4.1 - vWorldPos.x * 1.9 + uTime * 2.9) * 0.055;
-        float wNz = cos(vWorldPos.z * 2.3 - uTime * 1.85) * 0.11 + sin(vWorldPos.x * 3.8 + vWorldPos.z * 2.2 - uTime * 2.5) * 0.055;
-        vec3 wn = normalize(vec3(wNx, 1.0, wNz));
-
-        float NdotV = max(dot(wn, V), 0.03);
-        float fresnel = clamp(0.05 + 0.76 * pow(1.0 - NdotV, 3.6), 0.0, 0.85);
-        vec3 R = reflect(-V, wn);
-        vec3 skyRefl = mix(uFogColor * 0.96, uSkyBounceColor * 1.18, clamp(R.y * 1.45, 0.0, 1.0));
-        lit = mix(lit, skyRefl, fresnel * (0.28 + 0.44 * realK));
-
-        float caustic = sin(vWorldPos.x * 4.2 + uTime * 2.2) * cos(vWorldPos.z * 4.0 - uTime * 1.9);
-        float wcCaustic = mix(max(caustic, 0.0), smoothstep(0.32, 0.52, caustic) * 0.85, wcK);
-        lit += uSunColor * wcCaustic * (1.0 - wcDepth) * 0.12 * realK;
-
-        vec3 H = normalize(sunD + V);
-        float spec = pow(max(dot(wn, H), 0.0), 32.0);
-        float broadSun = pow(max(dot(R, sunD), 0.0), 9.0) * 0.24 * realK;
-        float wcSpec = mix(spec, smoothstep(0.28, 0.42, spec) * 0.85, wcK * 0.75);
-        lit += uSunColor * (wcSpec * 0.92 + broadSun);
-
-        vec3 dL = uLanternPos - vWorldPos;
-        float lDist = length(dL);
-        float lAtt = clamp(1.0 - lDist / 8.2, 0.0, 1.0);
-        float lSpec = pow(max(dot(wn, normalize(normalize(dL) + V)), 0.0), 18.0);
-        lit += uLanternColor * (lAtt * lAtt) * (0.42 + 0.32 * sin(vWorldPos.z * 5.0 + uTime * 3.5) + lSpec * 0.85 * realK);
-
-        vec3 dF = uCampfirePos - vWorldPos;
-        float fDist = length(dF);
-        float fAtt = clamp(1.0 - fDist / 9.8, 0.0, 1.0);
-        float fSpec = pow(max(dot(wn, normalize(normalize(dF) + V)), 0.0), 16.0);
-        lit += uCampfireColor * (fAtt * fAtt) * (0.34 + 0.24 * cos(vWorldPos.x * 4.5 - uTime * 3.0) + fSpec * 0.8 * realK);
-
-        for (int i = 0; i < 6; i++) {
-          float rad = uExtraLightColor[i].a;
-          if (rad > 0.01) {
-            vec3 dE = uExtraLightPos[i] - vWorldPos;
-            float eDist = length(dE);
-            float eAtt = clamp(1.0 - eDist / rad, 0.0, 1.0);
-            if (eAtt > 0.001) {
-              float eSpec = pow(max(dot(wn, normalize(normalize(dE) + V)), 0.0), 16.0);
-              lit += uExtraLightColor[i].rgb * (eAtt * eAtt) * (0.26 + eSpec * 0.92 * realK);
-            }
-          }
-        }
-
-        float wcFoam = mix(foamAmt, smoothstep(0.26, 0.45, foamAmt + (brushN - 0.5) * 0.12), wcK * 0.78);
-        vec3 foamLight = vec3(0.84, 0.97, 0.99) * (uAmbientColor + uSunColor * 0.65 + uSkyBounceColor * 0.22);
-        lit = mix(lit, foamLight, wcFoam * 0.58);
-        if (wcK > 0.01) {
-          lit *= 1.0 + (paperG - 0.5) * 0.045 * wcK;
-        }
-      }
-
       float hFog = clamp(1.06 - max(vWorldPos.y, 0.0) * 0.032, 0.78, 1.06);
       float fogFactor = clamp(((vDist - uFogStart) / max(uFogEnd - uFogStart, 0.01)) * hFog, 0.0, 1.0);
       float sunScatter = pow(max(dot(-V, sunD), 0.0), 4.0) * fogFactor * 0.20 * realK;
       vec3 fogOut = uFogColor + uSunColor * sunScatter;
       vec3 col = mix(lit, fogOut, fogFactor);
 
+      vec3 over = max(col - vec3(0.86), vec3(0.0));
+      col = col - over * (0.34 / (vec3(1.0) + over));
+
+      if (uDither > 0.2) {
+        float d = (bayer4x4(gl_FragCoord.xy) - 0.5) / 24.0;
+        if (uDither > 0.8) {
+          col = floor((col + d) * 31.0 + 0.5) / 31.0;
+        } else {
+          col = floor((col + d * 0.45) * 95.0 + 0.5) / 95.0;
+        }
+      }
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), texColor.a * uAlpha);
+    }
+  `;
+
+  const FS_WATER = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vWorldPos;
+    varying float vDist;
+    varying float vEmissive;
+    varying float vAo;
+    varying vec3 vColor;
+
+    uniform sampler2D uTex;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform vec3 uAmbientColor;
+    uniform vec3 uSkyBounceColor;
+    uniform vec3 uGroundBounceColor;
+    uniform float uRealismLevel;
+    uniform vec3 uFogColor;
+    uniform float uFogStart;
+    uniform float uFogEnd;
+    uniform vec3 uLanternPos;
+    uniform vec3 uLanternColor;
+    uniform vec3 uCampfirePos;
+    uniform vec3 uCampfireColor;
+    uniform vec3 uExtraLightPos[6];
+    uniform vec4 uExtraLightColor[6];
+    uniform float uAlpha;
+    uniform float uDither;
+    uniform float uTime;
+    uniform vec3 uTintColor;
+    uniform vec3 uCamPos;
+    uniform float uWaterMode;
+    uniform float uWatercolor;
+    uniform vec4 uWaterImpulses[8];
+    uniform vec4 uWaterWake;
+    uniform vec4 uWaterWakeMeta;
+
+    float bayer4x4(vec2 p) {
+      float x = floor(mod(p.x, 4.0));
+      float y = floor(mod(p.y, 4.0));
+      float idx = y * 4.0 + x;
+      if (idx < 0.5) return 0.0/16.0;
+      if (idx < 1.5) return 8.0/16.0;
+      if (idx < 2.5) return 2.0/16.0;
+      if (idx < 3.5) return 10.0/16.0;
+      if (idx < 4.5) return 12.0/16.0;
+      if (idx < 5.5) return 4.0/16.0;
+      if (idx < 6.5) return 14.0/16.0;
+      if (idx < 7.5) return 6.0/16.0;
+      if (idx < 8.5) return 3.0/16.0;
+      if (idx < 9.5) return 11.0/16.0;
+      if (idx < 10.5) return 1.0/16.0;
+      if (idx < 11.5) return 9.0/16.0;
+      if (idx < 12.5) return 15.0/16.0;
+      if (idx < 13.5) return 7.0/16.0;
+      if (idx < 14.5) return 13.0/16.0;
+      return 5.0/16.0;
+    }
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    float wcNoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i);
+      float b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0));
+      float d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+
+    float waterCollar(vec2 p, vec2 c, float r, vec2 flowDir, float lapWave, vec2 boatPos, float boatSpd) {
+      vec2 rel = p - c;
+      float maxR = r + r * 2.2 + 0.95;
+      float d2 = dot(rel, rel);
+      if (d2 > maxR * maxR) return 0.0;
+      float d = sqrt(d2);
+      float bu = clamp(1.0 - abs(d - r) / 0.42, 0.0, 1.0);
+      float band = bu * bu;
+      float dBoat = length(c - boatPos);
+      float boatLap = boatSpd > 0.05 ? clamp(1.0 - dBoat / 4.8, 0.0, 1.0) * boatSpd * 0.75 : 0.0;
+      float eddy = 0.0;
+      float fLen2 = dot(flowDir, flowDir);
+      if (fLen2 > 0.0002) {
+        vec2 fd = flowDir * inversesqrt(fLen2);
+        float along = dot(rel, fd);
+        float maxAlong = r * 2.6 + 0.85;
+        if (along > 0.0 && along < maxAlong) {
+          float side = abs(dot(rel, vec2(-fd.y, fd.x)));
+          float spread = max(r * 0.78 + along * 0.22, 0.24);
+          float su = clamp(1.0 - side / spread, 0.0, 1.0);
+          eddy = su * su * (1.0 - along / maxAlong) * 0.65;
+        }
+      }
+      return clamp((band * (0.62 + 0.38 * lapWave) + eddy * (0.55 + 0.45 * lapWave)) * (1.0 + boatLap), 0.0, 1.25);
+    }
+
+    void main() {
+      vec4 texColor = texture2D(uTex, vUv);
+      texColor.rgb *= uTintColor * vColor;
+
+      vec3 sunD = normalize(uSunDir);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float realK = clamp(uRealismLevel, 0.0, 1.0);
+      float wcK = clamp(uWatercolor, 0.0, 1.0);
+      float brushN = wcK > 0.01 ? wcNoise(vWorldPos.xz * 2.1) : 0.5;
+      float paperG = wcK > 0.01 ? wcNoise(gl_FragCoord.xy * 0.34) : 0.5;
+
+      float sunTerm = mix(max(sunD.y, 0.0), 0.75, wcK * 0.45);
+      vec3 baseLit = texColor.rgb * (uAmbientColor + uSunColor * sunTerm);
+
+      float depthF = 0.2;
+      float foamAmt = 0.0;
+      float windAg = clamp(uWaterWakeMeta.y, 0.0, 1.5);
+      float pulseAg = clamp(uWaterWakeMeta.z, 0.0, 1.5);
+      float boatSpd = uWaterWakeMeta.w > 0.5 ? clamp(uWaterWakeMeta.x, 0.0, 1.5) : 0.0;
+      vec2 boatPos = uWaterWake.xy;
+      vec2 boatFwd = uWaterWake.zw;
+      float lapWave = 0.52 + 0.48 * sin(vWorldPos.z * 3.4 + vWorldPos.x * 2.5 - uTime * (2.6 + windAg * 1.1));
+      float structFoam = 0.0;
+
+      if (uWaterMode < 1.5) {
+        float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-7.1, -3.4)) / 3.8, 0.0, 1.0);
+        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-9.6, -7.8)) / 3.2, 0.0, 1.0);
+        float dWest = clamp((-vWorldPos.x - 1.2) / 7.0, 0.0, 1.0);
+        depthF = clamp(max(dWest * 0.65, max(dAbyss, dGolem)), 0.0, 1.0);
+        float eastFoam = smoothstep(0.68, 0.02, abs(vWorldPos.x - 0.35)) * step(-8.5, vWorldPos.z) * step(vWorldPos.z, 6.8);
+        float westFoam = smoothstep(-8.8, -9.8, vWorldPos.x);
+        float wfFoam = smoothstep(2.7, 0.55, length(vWorldPos.xz - vec2(-2.2, -9.1)));
+        if (vWorldPos.x > -0.8) {
+          vec2 cFlow = vec2(-0.18, 0.96);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(0.65, -2.35), 0.38, cFlow, lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(0.65, 2.35), 0.38, cFlow * 0.35, lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.90, -2.35), 0.32, cFlow * 0.45, lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.90, 2.35), 0.32, cFlow * 0.25, lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -5.00), 0.30, cFlow * 0.70, lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -4.00), 0.30, cFlow * 0.65, lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.02, 5.72), 0.34, vec2(0.0, 0.25), lapWave, boatPos, boatSpd));
+        } else if (vWorldPos.x < -5.8 && vWorldPos.z < -3.0) {
+          structFoam = waterCollar(vWorldPos.xz, vec2(-9.60, -7.80), 2.10, vec2(0.45, 0.65), lapWave, boatPos, boatSpd) * 0.78;
+        }
+        foamAmt = clamp(max(max(wfFoam, max(eastFoam, westFoam)) * lapWave, structFoam * (0.72 + windAg * 0.35)), 0.0, 1.15);
+      } else if (uWaterMode < 2.5) {
+        float dBell = clamp(1.0 - length(vWorldPos.xz - vec2(-9.5, -8.5)) / 5.4, 0.0, 1.0);
+        float dCol = clamp(1.0 - length(vWorldPos.xz - vec2(-17.5, -4.0)) / 5.5, 0.0, 1.0);
+        depthF = clamp(max(dBell, dCol * 0.85), 0.0, 1.0);
+        float islFoam = smoothstep(0.88, 0.08, abs(length(vWorldPos.xz - vec2(6.2, 0.2)) - 3.35));
+        float bellFoam = smoothstep(2.1, 0.4, length(vWorldPos.xz - vec2(-9.5, -8.5)));
+        vec2 archFlow = vec2(-0.18, 0.98);
+        if (vWorldPos.z < -4.5) {
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.6, -11.5), 1.45, archFlow, lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(9.4, -11.5), 1.45, archFlow, lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-9.5, -8.5), 2.75, vec2(0.65, -0.65), lapWave, boatPos, boatSpd) * 0.82);
+        }
+        if (vWorldPos.x < -9.5) {
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-17.5, -5.5), 1.12, vec2(0.25, 0.65), lapWave, boatPos, boatSpd) * 0.82);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-17.5, 1.0), 1.12, vec2(0.25, 0.65), lapWave, boatPos, boatSpd) * 0.82);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-13.8, 10.2), 2.85, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.72);
+        } else if (vWorldPos.x > 1.5 && abs(vWorldPos.z) < 5.5) {
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(6.2, 0.2), 3.15, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.68);
+        }
+        foamAmt = clamp(max(max(islFoam * 0.82, bellFoam * 0.68) * lapWave, structFoam * (0.72 + windAg * 0.35)), 0.0, 1.15);
+      } else {
+        float dWhirl = clamp(1.0 - length(vWorldPos.xz - vec2(-10.5, -7.2)) / 6.2, 0.0, 1.0);
+        depthF = clamp(dWhirl * 0.9, 0.0, 1.0);
+        float whirlFoam = smoothstep(3.6, 0.8, length(vWorldPos.xz - vec2(-10.5, -7.2)));
+        float bankFoam = smoothstep(0.78, 0.05, abs(vWorldPos.x - 13.8)) * step(-6.0, vWorldPos.z) * step(vWorldPos.z, 8.0);
+        if (vWorldPos.z < -2.0) {
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-4.8, -7.8), 2.05, vec2(-0.55, 0.45), lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-2.4, -7.8), 0.70, vec2(-0.55, 0.35), lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(5.0, -7.8), 0.70, vec2(-0.45, 0.25), lapWave, boatPos, boatSpd));
+        } else if (vWorldPos.z > 6.5 && vWorldPos.x > 4.0) {
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(8.2, 11.4), 1.18, vec2(0.0, 0.0), lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(12.8, 11.4), 1.18, vec2(0.0, 0.0), lapWave, boatPos, boatSpd));
+        }
+        foamAmt = clamp(max(max(whirlFoam * 0.76, bankFoam * 0.72) * lapWave, structFoam * (0.76 + windAg * 0.30)), 0.0, 1.15);
+      }
+
+      vec3 abyssCol = (uWaterMode > 2.5 ? vec3(0.03, 0.14, 0.26) : vec3(0.04, 0.16, 0.22)) * (uAmbientColor + uSunColor * 0.45);
+      float wcDepth = mix(depthF, smoothstep(0.15, 0.85, floor(depthF * 4.0 + 0.5) / 4.0), wcK * 0.55);
+      vec3 lit = mix(baseLit, abyssCol, wcDepth * 0.52);
+
+      float chopScale = 1.0 + windAg * 0.58 + pulseAg * 0.42;
+      float wNx = (sin(vWorldPos.x * 2.5 + uTime * 2.2) * 0.11 + cos(vWorldPos.z * 4.1 - vWorldPos.x * 1.9 + uTime * 2.9) * 0.055) * chopScale;
+      float wNz = (cos(vWorldPos.z * 2.3 - uTime * 1.85) * 0.11 + sin(vWorldPos.x * 3.8 + vWorldPos.z * 2.2 - uTime * 2.5) * 0.055) * chopScale;
+
+      if (uWaterMode > 2.5) {
+        vec2 dw = vWorldPos.xz - vec2(-10.5, -7.2);
+        float rw2 = dot(dw, dw);
+        if (rw2 < 40.96 && rw2 > 0.02) {
+          float rw = sqrt(rw2);
+          float swAmp = (1.0 - smoothstep(0.8, 6.4, rw)) * 0.22;
+          vec2 tang = vec2(-dw.y, dw.x) / rw;
+          float spir = sin(rw * 4.2 - uTime * 3.2);
+          wNx += tang.x * spir * swAmp;
+          wNz += tang.y * spir * swAmp;
+        }
+      } else if (uWaterMode < 1.5) {
+        vec2 dWf = vWorldPos.xz - vec2(-2.2, -9.15);
+        float rWf2 = dot(dWf, dWf);
+        if (rWf2 < 17.64 && rWf2 > 0.004) {
+          float rWf = sqrt(rWf2);
+          float wfRipple = sin(rWf * 7.5 - uTime * 6.5) * (1.0 - smoothstep(0.5, 4.2, rWf)) * 0.18;
+          wNx += (dWf.x / rWf) * wfRipple;
+          wNz += (dWf.y / rWf) * wfRipple;
+        }
+      }
+
+      float dynFoam = 0.0;
+      if (boatSpd > 0.04) {
+        vec2 relB = vWorldPos.xz - boatPos;
+        if (dot(relB, relB) < 42.0 && dot(boatFwd, boatFwd) > 0.04) {
+          vec2 bDir = normalize(boatFwd);
+          vec2 bSide = vec2(-bDir.y, bDir.x);
+          float aft = dot(relB, -bDir);
+          float lat = dot(relB, bSide);
+          if (aft > -0.95 && aft < 6.2) {
+            float armPos = 0.24 + max(0.0, aft + 0.85) * 0.41;
+            float armDiff = abs(lat) - armPos;
+            float armW = 0.34 + max(0.0, aft) * 0.07;
+            float armQ = clamp(1.0 - abs(armDiff) / armW, 0.0, 1.0);
+            float armEnv = armQ * armQ * (1.0 - smoothstep(0.8, 6.2, aft)) * smoothstep(-0.95, -0.15, aft) * clamp(boatSpd, 0.0, 1.35);
+            float armSlope = -armDiff * 3.8 * armEnv * sign(lat + 1e-4);
+            wNx += bSide.x * armSlope * 0.26 - bDir.x * armEnv * 0.09;
+            wNz += bSide.y * armSlope * 0.26 - bDir.y * armEnv * 0.09;
+
+            float sternQ = clamp(1.0 - abs(lat) / 0.65, 0.0, 1.0);
+            float sternEnv = sternQ * sternQ * smoothstep(-0.1, 0.55, aft) * (1.0 - smoothstep(0.9, 3.6, aft)) * clamp(boatSpd, 0.0, 1.35);
+            float sternChop = sin(aft * 9.5 - uTime * 11.0 + lat * 4.0) * sternEnv;
+            wNx += bDir.x * sternChop * 0.16;
+            wNz += bDir.y * sternChop * 0.16;
+            dynFoam = max(dynFoam, clamp(armEnv * 0.88 + sternEnv * (0.48 + 0.28 * sin(aft * 6.5 - uTime * 9.0)), 0.0, 1.1));
+          }
+        }
+      }
+
+      for (int i = 0; i < 8; i++) {
+        vec4 imp = uWaterImpulses[i];
+        if (imp.w > 0.002) {
+          vec2 dVec = vWorldPos.xz - imp.xy;
+          float rad = 0.12 + imp.z * (1.55 + imp.w * 1.15);
+          float maxR = rad + 0.82;
+          float d2 = dot(dVec, dVec);
+          if (d2 < maxR * maxR) {
+            float dist = sqrt(d2);
+            float ringDiff = dist - rad;
+            if (abs(ringDiff) < 0.80) {
+              float fade = (1.0 - imp.z) * imp.w;
+              float u1 = clamp(1.0 - abs(ringDiff) / 0.48, 0.0, 1.0);
+              float u2 = clamp(1.0 - abs(ringDiff + 0.34) / 0.38, 0.0, 1.0);
+              float env = u1 * u1 * fade;
+              float sec = u2 * u2 * fade * 0.55;
+              float waveEnv = env + sec;
+              float slope = (-ringDiff * 4.8 * env - (ringDiff + 0.34) * 3.8 * sec);
+              vec2 rDir = dist > 0.03 ? (dVec / dist) : vec2(1.0, 0.0);
+              wNx += rDir.x * slope * 0.24;
+              wNz += rDir.y * slope * 0.24;
+              dynFoam = max(dynFoam, clamp(waveEnv * 0.82, 0.0, 0.95));
+            }
+          }
+        }
+      }
+
+      vec3 wn = normalize(vec3(wNx, 1.0, wNz));
+      float NdotV = max(dot(wn, V), 0.03);
+      float omnv = 1.0 - NdotV;
+      float omnv2 = omnv * omnv;
+      float fresnel = clamp(0.05 + 0.76 * omnv2 * omnv2, 0.0, 0.85);
+      vec3 R = reflect(-V, wn);
+      vec3 skyRefl = mix(uFogColor * 0.96, uSkyBounceColor * 1.18, clamp(R.y * 1.45, 0.0, 1.0));
+      lit = mix(lit, skyRefl, fresnel * (0.28 + 0.44 * realK));
+
+      float caustic = sin(vWorldPos.x * 4.2 + wNx * 2.2 + uTime * 2.2) * cos(vWorldPos.z * 4.0 + wNz * 2.2 - uTime * 1.9);
+      float wcCaustic = mix(max(caustic, 0.0), smoothstep(0.32, 0.52, caustic) * 0.85, wcK);
+      lit += uSunColor * wcCaustic * (1.0 - wcDepth) * 0.12 * realK;
+
+      vec3 H = normalize(sunD + V);
+      float ndh = max(dot(wn, H), 0.0);
+      float spec = pow(ndh, 32.0);
+      float broadSun = pow(max(dot(R, sunD), 0.0), 9.0) * 0.24 * realK;
+      float wcSpec = mix(spec, smoothstep(0.28, 0.42, spec) * 0.85, wcK * 0.75);
+      lit += uSunColor * (wcSpec * 0.92 + broadSun);
+
+      vec3 dL = uLanternPos - vWorldPos;
+      float lDist = length(dL);
+      float lAtt = clamp(1.0 - lDist / 8.2, 0.0, 1.0);
+      if (lAtt > 0.002) {
+        float lSpec = pow(max(dot(wn, normalize(dL / max(lDist, 0.001) + V)), 0.0), 18.0);
+        lit += uLanternColor * (lAtt * lAtt) * (0.42 + 0.32 * sin(vWorldPos.z * 5.0 + uTime * 3.5) + lSpec * 0.85 * realK);
+      }
+
+      vec3 dF = uCampfirePos - vWorldPos;
+      float fDist = length(dF);
+      float fAtt = clamp(1.0 - fDist / 9.8, 0.0, 1.0);
+      if (fAtt > 0.002) {
+        float fSpec = pow(max(dot(wn, normalize(dF / max(fDist, 0.001) + V)), 0.0), 16.0);
+        lit += uCampfireColor * (fAtt * fAtt) * (0.34 + 0.24 * cos(vWorldPos.x * 4.5 - uTime * 3.0) + fSpec * 0.8 * realK);
+      }
+
+      for (int i = 0; i < 6; i++) {
+        float rad = uExtraLightColor[i].a;
+        if (rad > 0.01) {
+          vec3 dE = uExtraLightPos[i] - vWorldPos;
+          float eDist = length(dE);
+          float eAtt = clamp(1.0 - eDist / rad, 0.0, 1.0);
+          if (eAtt > 0.002) {
+            float eSpec = pow(max(dot(wn, normalize(dE / max(eDist, 0.001) + V)), 0.0), 16.0);
+            lit += uExtraLightColor[i].rgb * (eAtt * eAtt) * (0.26 + eSpec * 0.92 * realK);
+          }
+        }
+      }
+
+      float totalFoam = clamp(max(foamAmt, dynFoam), 0.0, 1.15);
+      float wcFoam = mix(totalFoam, smoothstep(0.24, 0.44, totalFoam + (brushN - 0.5) * 0.12), wcK * 0.78);
+      vec3 foamLight = vec3(0.86, 0.98, 1.0) * (uAmbientColor + uSunColor * 0.68 + uSkyBounceColor * 0.24);
+      lit = mix(lit, foamLight, clamp(wcFoam * 0.62, 0.0, 0.78));
+      if (wcK > 0.01) {
+        lit *= 1.0 + (paperG - 0.5) * 0.045 * wcK;
+      }
+
+      float fogFactor = clamp((vDist - uFogStart) / max(uFogEnd - uFogStart, 0.01), 0.0, 1.0);
+      vec3 col = mix(lit, uFogColor, fogFactor);
       vec3 over = max(col - vec3(0.86), vec3(0.0));
       col = col - over * (0.34 / (vec3(1.0) + over));
 
@@ -413,26 +675,32 @@ window.WildApp = window.WildApp || {};
       return s;
     }
 
-    const prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS_SOURCE));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS_SOURCE));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
-    gl.useProgram(prog);
+    function buildProg(fsSrc, extraUniNames = []) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, VS_SOURCE));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+      const l = {};
+      ['aPos','aNormal','aUv','aEmissive','aWind','aAo','aColor','aFishFlex'].forEach(k => l[k] = gl.getAttribLocation(p, k));
+      [
+        'uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uPlanetCurve','uCurveCenter',
+        'uWindParams','uWindGust','uPlayerPush','uTreeImpulse','uFishAnim',
+        'uTex','uSunDir','uSunColor','uAmbientColor','uSkyBounceColor','uGroundBounceColor','uRealismLevel',
+        'uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor',
+        'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor'
+      ].concat(extraUniNames).forEach(k => l[k] = gl.getUniformLocation(p, k));
+      l.uExtraLightPos = gl.getUniformLocation(p, 'uExtraLightPos[0]');
+      l.uExtraLightColor = gl.getUniformLocation(p, 'uExtraLightColor[0]');
+      return { p, l };
+    }
 
-    const loc = {};
-    ['aPos','aNormal','aUv','aEmissive','aWind','aAo','aColor','aFishFlex'].forEach(k => loc[k] = gl.getAttribLocation(prog, k));
-    [
-      'uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uPlanetCurve','uCurveCenter',
-      'uWindParams','uWindGust','uPlayerPush','uTreeImpulse','uFishAnim',
-      'uTex','uSunDir','uSunColor','uAmbientColor','uSkyBounceColor','uGroundBounceColor','uRealismLevel',
-      'uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor',
-      'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor'
-    ].forEach(k => loc[k] = gl.getUniformLocation(prog, k));
-    loc.uExtraLightPos = gl.getUniformLocation(prog, 'uExtraLightPos[0]');
-    loc.uExtraLightColor = gl.getUniformLocation(prog, 'uExtraLightColor[0]');
+    const main = buildProg(FS_SOURCE);
+    const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta']);
+    water.l.uWaterImpulses = gl.getUniformLocation(water.p, 'uWaterImpulses[0]');
 
-    return { gl, loc };
+    gl.useProgram(main.p);
+    return { gl, loc: main.l, mainProg: main.p, waterProg: water.p, waterLoc: water.l };
   }
 
   const Math3D = {

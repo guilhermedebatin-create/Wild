@@ -1970,6 +1970,12 @@ window.WildApp = window.WildApp || {};
     pushRotatedBox(plankD, 0.04, 0.08, 0.05, 0.58, 0.06, 0.16, 0, 0.22, 0, 0.80);
     const floatingPlank = createMesh(plankD.pos, plankD.norm, plankD.uv, plankD.em);
 
+    // Ambient weathered driftwood log/branch floaters for dynamic water wake interaction across biomes
+    const driftD = mkMeshAcc();
+    pushRotatedBox(driftD, 0, 0.02, 0, 0.58, 0.09, 0.13, 0.02, 0.08, -0.02, 0.72);
+    pushRotatedBox(driftD, 0.16, 0.05, 0.07, 0.22, 0.05, 0.06, 0.05, 0.52, 0.10, 0.76);
+    const driftwoodFloat = createMesh(driftD.pos, driftD.norm, driftD.uv, driftD.em);
+
     // Water passage marker buoy (wood post + glowing lantern top)
     const pBuoyWoodD = mkMeshAcc();
     const pBuoyGlowD = mkMeshAcc();
@@ -2743,7 +2749,7 @@ window.WildApp = window.WildApp || {};
       canyon, ground, waterfall, upperRiver, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
-      floatingPlank, passageBuoyWood, passageBuoyGlow,
+      floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow,
       oldWoodPile,
       houseFloor, houseWalls, houseRoof, houseDoor, houseWindow, houseChimney,
       hiFloor, hiRug, hiWalls, hiBeams, hiWinFrame, hiWinPane, hiLightShaft, hiFloorLight,

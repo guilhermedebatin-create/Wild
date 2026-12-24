@@ -2648,6 +2648,75 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  let lastWakeWashAt = 0;
+  let lastFishDartAt = 0;
+
+  function playWaterWakeWash(pan = 0, intensity = 0.6, woodKnock = false) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const nowMs = performance.now();
+      if (nowMs - lastWakeWashAt < 260) return;
+      lastWakeWashAt = nowMs;
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'sfx');
+      const amp = Math.max(0.15, Math.min(1.0, intensity || 0.6));
+      const nb = getNoiseBuf();
+      if (nb) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = nb;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(620 + amp * 340, now);
+        bp.frequency.exponentialRampToValueAtTime(240, now + 0.24);
+        bp.Q.value = 1.4;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.048 * amp, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(now); src.stop(now + 0.26);
+      }
+      if (woodKnock) {
+        const osc = audioCtx.createOscillator();
+        const og = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(165 + Math.random() * 35, now);
+        osc.frequency.exponentialRampToValueAtTime(92, now + 0.065);
+        og.gain.setValueAtTime(0.042 * amp, now);
+        og.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+        osc.connect(og); og.connect(out);
+        osc.start(now); osc.stop(now + 0.075);
+      }
+    } catch (e) {}
+  }
+
+  function playFishWaterDart(pan = 0, heavy = false) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const nowMs = performance.now();
+      if (nowMs - lastFishDartAt < 220) return;
+      lastFishDartAt = nowMs;
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'sfx');
+      const nb = getNoiseBuf();
+      if (nb) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = nb;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(heavy ? 720 : 1250, now);
+        bp.frequency.exponentialRampToValueAtTime(heavy ? 220 : 420, now + 0.16);
+        bp.Q.value = 1.9;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(heavy ? 0.068 : 0.045, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(now); src.stop(now + 0.18);
+      }
+    } catch (e) {}
+  }
+
   function playStrikeAlert(isHard = false) {
     if (!audioOn || !audioCtx) return;
     try {
@@ -4825,6 +4894,8 @@ window.WildApp = window.WildApp || {};
     playGolemAwaken,
     playNibblePlop,
     playFakeBiteTug,
+    playWaterWakeWash,
+    playFishWaterDart,
     playStrikeAlert,
     playFishEscape,
     playCritStrike,

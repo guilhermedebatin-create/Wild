@@ -690,8 +690,117 @@ window.WildApp = window.WildApp || {};
       };
     }
 
+    // Catálogo de estruturas fixas na água por bioma (pilares do píer, rochas, ruínas, colunas, ilha)
+    // usadas para deflexão de correnteza, espuma direcional e resposta à marola do barco.
+    function getWaterStructures(biome = game.biome) {
+      const b = biome || (game && game.biome) || 'canyon';
+      if (b === 'canyon') {
+        return [
+          { x: 0.65, z: -2.35, r: 0.42, kind: 'pier_piling' },
+          { x: 0.65, z: 2.35, r: 0.42, kind: 'pier_piling' },
+          { x: 1.90, z: -2.35, r: 0.34, kind: 'pier_piling' },
+          { x: 1.90, z: 2.35, r: 0.34, kind: 'pier_piling' },
+          { x: 2.75, z: -0.95, r: 0.54, kind: 'shore_rock' },
+          { x: 2.75, z: 0.95, r: 0.56, kind: 'shore_rock' },
+          { x: 1.28, z: -5.00, r: 0.32, kind: 'pier_piling' },
+          { x: 1.28, z: -4.00, r: 0.32, kind: 'pier_piling' },
+          { x: 1.28, z: 3.60, r: 0.32, kind: 'pier_piling' },
+          { x: 1.28, z: 4.60, r: 0.32, kind: 'pier_piling' },
+          { x: 1.02, z: 5.72, r: 0.36, kind: 'pier_piling' },
+          { x: -9.60, z: -7.80, r: 2.15, kind: 'ruin_rock' },
+          { x: -13.60, z: 0.40, r: 1.35, kind: 'ruin_rock' }
+        ];
+      }
+      if (b === 'sunken_bell') {
+        return (SANCTUARY_OBSTACLES || []).map(o => ({
+          x: o.x,
+          z: o.z,
+          r: o.hx ? Math.max(o.hx, o.hz) * 0.85 : (o.r || 1.3),
+          kind: o.r && o.r > 2.5 ? 'island' : 'ruin_pillar'
+        }));
+      }
+      if (b === 'celestial_grotto') {
+        const list = (GROTTO_OBSTACLES || []).map(o => ({
+          x: o.x,
+          z: o.z,
+          r: o.hx ? Math.max(o.hx, o.hz) * 0.82 : (o.r || 1.1),
+          kind: o.hx ? 'factory_pier' : 'cavern_pillar'
+        }));
+        return list;
+      }
+      return [];
+    }
+
+    // Amostra o nível de agitação local da água em (x, z): correnteza, impacto de cachoeira/redemoinho,
+    // rajadas de vento e proximidade da esteira do barco em movimento.
+    function sampleWaterAgitation(biome = game.biome, x = 0, z = 0, t = 0, boatState = null) {
+      const b = biome || (game && game.biome) || 'canyon';
+      const sx = safeNum(x, 0);
+      const sz = safeNum(z, 0);
+      const st = safeNum(t, 0);
+      const cur = sampleWaterCurrent(b, sx, sz, st);
+
+      let plungeK = 0;
+      if (b === 'canyon') {
+        const dWf = Math.hypot(sx - wfOrigin.x, sz - wfOrigin.z);
+        plungeK = Math.max(0, 1 - smoothstep(0.6, 4.4, dWf)) * 0.85;
+      } else if (b === 'celestial_grotto' && GROTTO_WHIRLPOOL_POS) {
+        const dWp = Math.hypot(sx - GROTTO_WHIRLPOOL_POS.x, sz - GROTTO_WHIRLPOOL_POS.z);
+        plungeK = Math.max(0, 1 - smoothstep(0.8, 6.2, dWp)) * 0.78;
+      } else if (b === 'sunken_bell' && BELL_TOWER_POS) {
+        const dBell = Math.hypot(sx - BELL_TOWER_POS.x, sz - BELL_TOWER_POS.z);
+        plungeK = Math.max(0, 1 - smoothstep(2.2, 6.8, dBell)) * 0.42;
+      }
+
+      const windStr = game && game.wind ? safeNum(game.wind.strength, 0.35) : 0.35;
+      const windGust = game && game.wind ? safeNum(game.wind.gust, 0) : 0;
+      const rainBoost = game && game.weather && (game.weather.type === 'RAIN' || game.weather.type === 'ETHER_RAIN') ? 0.24 : 0;
+      const windK = clamp(windStr * 0.26 + windGust * 0.22 + rainBoost, 0, 0.68);
+
+      let wakeK = 0;
+      let wakeVx = 0;
+      let wakeVz = 0;
+      const bs = boatState || (isSailingBoat() && game ? game.boat : null);
+      if (bs && safeNum(bs.speed, 0) > 0.35) {
+        const dx = sx - safeNum(bs.x, 0);
+        const dz = sz - safeNum(bs.z, 0);
+        const distB = Math.hypot(dx, dz);
+        if (distB < 5.2 && distB > 1e-4) {
+          const spdN = clamp(bs.speed / 5.4, 0, 1.3);
+          const fwdX = -Math.sin(safeNum(bs.yaw, 0));
+          const fwdZ = -Math.cos(safeNum(bs.yaw, 0));
+          const sideX = -fwdZ;
+          const sideZ = fwdX;
+          const aft = -(dx * fwdX + dz * fwdZ);
+          const lat = dx * sideX + dz * sideZ;
+          // Cone de Kelvin atrás da proa + onda de deslocamento radial próxima ao casco
+          const vLine = Math.max(0, aft + 0.85) * 0.42;
+          const kelvinMatch = aft > -0.85 ? Math.exp(-Math.pow((Math.abs(lat) - vLine) * 1.45, 2)) : 0;
+          const hullHalo = Math.exp(-distB * distB * 0.34);
+          const falloff = 1 - smoothstep(0.6, 5.2, distB);
+          wakeK = clamp((hullHalo * 0.85 + kelvinMatch * 0.72) * spdN * falloff, 0, 1.25);
+          const pushX = dx / distB;
+          const pushZ = dz / distB;
+          const pushSpd = (0.55 + spdN * 1.15) * wakeK;
+          wakeVx = (pushX * 0.78 - fwdX * 0.22) * pushSpd;
+          wakeVz = (pushZ * 0.78 - fwdZ * 0.22) * pushSpd;
+        }
+      }
+
+      const level = clamp(cur.strength * 0.55 + plungeK * 0.65 + windK * 0.45 + wakeK * 0.85, 0, 1.5);
+      return {
+        level,
+        current: cur,
+        plungeK,
+        windK,
+        wakeK,
+        wakeVx: safeNum(wakeVx, 0),
+        wakeVz: safeNum(wakeVz, 0)
+      };
+    }
+
     // Integração física contínua da isca na água (arrasto exponencial, deriva de correnteza,
-    // proteção total à SINC, recolhimento, flutuabilidade/afundamento e limites de rio/profundidade).
+    // resposta à marola do barco e vento fora da janela SINC, flutuabilidade e limites de rio/profundidade).
     function stepLurePhysics(dt, t, opts = {}) {
       const safeDt = clampDt(dt);
       const safeT = safeNum(t, 0);
@@ -712,7 +821,8 @@ window.WildApp = window.WildApp || {};
         stalkActive = false,
         reelMult = 1,
         anchorX,
-        anchorZ
+        anchorZ,
+        boatWake = null
       } = opts || {};
 
       const fallbackAnchor = (!Number.isFinite(anchorX) || !Number.isFinite(anchorZ))
@@ -724,11 +834,13 @@ window.WildApp = window.WildApp || {};
       const prevX = lure.x;
       const prevZ = lure.z;
 
-      const current = sampleWaterCurrent(game.biome, lure.x, lure.z, safeT);
-      // Proteção absoluta à janela de SINC (strikeActive => deriva 0) e atenuação durante investigação (stalkActive => 0.22)
-      const currentFactor = strikeActive ? 0.0 : (stalkActive ? 0.22 : 1.0);
-      const curVx = current.vx * profile.currentScale * currentFactor;
-      const curVz = current.vz * profile.currentScale * currentFactor;
+      const ag = sampleWaterAgitation(game.biome, lure.x, lure.z, safeT, boatWake);
+      const current = ag.current;
+      // Proteção absoluta à janela de SINC (strikeActive => deriva 0) e atenuação durante investigação (stalkActive => 0.16)
+      const currentFactor = strikeActive ? 0.0 : (stalkActive ? 0.16 : 1.0);
+      const wakeFactor = strikeActive ? 0.0 : (stalkActive ? 0.10 : (lure.y > -0.35 ? 1.0 : 0.42));
+      const curVx = current.vx * profile.currentScale * currentFactor + ag.wakeVx * 0.46 * wakeFactor;
+      const curVz = current.vz * profile.currentScale * currentFactor + ag.wakeVz * 0.46 * wakeFactor;
 
       // Arrasto hidrodinâmico horizontal exponencial independente de FPS
       const hDamp = Math.exp(-profile.waterDrag * safeDt);
@@ -738,7 +850,8 @@ window.WildApp = window.WildApp || {};
       lure.x += (lure.vx + curVx) * safeDt;
       lure.z += (lure.vz + curVz) * safeDt;
 
-      // Recolhimento horizontal + comportamento vertical por perfil de isca
+      // Recolhimento horizontal + comportamento vertical por perfil de isca e agitação da superfície
+      const waveAmpMult = 1 + ag.windK * 1.15 + ag.wakeK * 1.45 + ag.plungeK * 0.85;
       if (reeling) {
         const dxA = ax - lure.x;
         const dzA = az - lure.z;
@@ -756,17 +869,22 @@ window.WildApp = window.WildApp || {};
         }
       } else {
         if (profile.targetY !== null) {
-          const bob = Math.sin(safeT * profile.bobFreq + lure.x * 0.7) * profile.bobAmp;
+          const bob = Math.sin(safeT * (profile.bobFreq + ag.windK * 1.4) + lure.x * 0.7) * profile.bobAmp * waveAmpMult;
           const desiredY = profile.targetY + bob;
           lure.vy += ((desiredY - lure.y) * profile.buoyancy - profile.sinkRate) * safeDt;
         } else {
-          const bob = Math.sin(safeT * profile.bobFreq) * profile.bobAmp * 1.2;
+          const bob = Math.sin(safeT * profile.bobFreq) * profile.bobAmp * 1.2 * Math.min(1.6, waveAmpMult);
           lure.vy += (-profile.sinkRate + bob) * safeDt;
         }
       }
 
       lure.y += lure.vy * safeDt;
       lure.vy *= Math.exp(-5.8 * safeDt);
+
+      // Balanço extra na boia causado por vento/marola quando não há fisgada em curso
+      if (!strikeActive && ag.wakeK + ag.windK > 0.25 && lure.y > -0.24) {
+        lure.bobberWobble = Math.min(0.45, Math.max(safeNum(lure.bobberWobble, 0), (ag.wakeK * 0.28 + ag.windK * 0.14)));
+      }
 
       // Clamp horizontal (respeitando margem do píer e obstáculos sólidos) com quique/desvio suave
       const rawLx = lure.x, rawLz = lure.z;
@@ -807,9 +925,213 @@ window.WildApp = window.WildApp || {};
 
       return {
         current,
+        agitation: ag,
         distShore: safeNum(distShore, 0),
         hSpd: safeNum(hSpd, 0),
         profile
+      };
+    }
+
+    // Física hidrodinâmica para peixes livres: correnteza/vórtice proporcionais ao porte e profundidade,
+    // empurrão radial da queda da cachoeira e dispersão pela marola/casco do barco rápido.
+    function stepFishWaterPhysics(fish, dt, t, opts = {}) {
+      if (!fish || !fish.sp) {
+        return { drifted: false, wakePush: 0, scattered: false, currentStrength: 0 };
+      }
+      const safeDt = clampDt(dt);
+      const safeT = safeNum(t, 0);
+      const {
+        biome = game.biome,
+        attracted = false,
+        boat = null,
+        sailing = false
+      } = opts || {};
+
+      const cur = sampleWaterCurrent(biome, fish.x, fish.z, safeT);
+      const sp = fish.sp;
+      const scX = Array.isArray(sp.scale) ? safeNum(sp.scale[0], 1) : 1;
+      const heavyWeight = (sp.isLegendary || fish.isLegendary) ? 0.85 : (sp.heavyWake ? 0.65 : clamp((scX - 0.7) * 0.45, 0, 0.55));
+      const depthResist = fish.y <= -0.82 ? 0.35 : (fish.y >= -0.35 ? 0.0 : 0.16);
+      const driftYield = clamp(1.0 - heavyWeight * 0.72 - depthResist, 0.14, 0.88);
+
+      let drifted = false;
+      if (!attracted && cur.strength > 0.02) {
+        fish.x += cur.vx * driftYield * safeDt;
+        fish.z += cur.vz * driftYield * safeDt;
+        if (Math.abs(cur.vx) > 0.16 && Math.random() < safeDt * 0.6) {
+          fish.dir = cur.vx >= 0 ? 1 : -1;
+        }
+        drifted = true;
+      }
+
+      // Zona turbulenta logo abaixo da cachoeira do Cânion empurra peixes leves para fora do impacto direto
+      if (!attracted && biome === 'canyon') {
+        const wdx = fish.x - wfOrigin.x;
+        const wdz = fish.z - wfOrigin.z;
+        const wfD = Math.hypot(wdx, wdz);
+        if (wfD < 2.6 && wfD > 0.02) {
+          const pushK = (1 - smoothstep(0.3, 2.6, wfD)) * (0.35 + 0.65 * driftYield);
+          fish.x += (wdx / wfD) * pushK * 1.1 * safeDt;
+          fish.z += (wdz / wfD) * pushK * 1.3 * safeDt;
+          drifted = true;
+        }
+      }
+
+      // Dispersão pela marola do barco rápido (somente em peixes livres, sem atrapalhar SINC/investigação)
+      let wakePush = 0;
+      let scattered = false;
+      if (!attracted && sailing && boat && safeNum(boat.speed, 0) > 1.35) {
+        const bdx = fish.x - safeNum(boat.x, 0);
+        const bdz = fish.z - safeNum(boat.z, 0);
+        const bd = Math.hypot(bdx, bdz);
+        const scareR = 2.65 + (1 - heavyWeight) * 0.75;
+        if (bd < scareR && bd > 0.02) {
+          const spdFactor = clamp((boat.speed - 1.1) / 4.2, 0, 1.2);
+          const prox = 1 - smoothstep(0.8, scareR, bd);
+          wakePush = prox * spdFactor * (0.42 + 0.58 * driftYield);
+          const ux = bdx / bd;
+          const uz = bdz / bd;
+          fish.x += ux * wakePush * 2.4 * safeDt;
+          fish.z += uz * wakePush * 2.4 * safeDt;
+          fish.dir = ux >= 0 ? 1 : -1;
+          if (bd < 2.15 && boat.speed > 2.25 && (fish.boatScatterCd || 0) <= 0 && !fish.isLegendary) {
+            fish.boatScatterCd = 2.4 + Math.random() * 1.2;
+            fish.fleeTimer = Math.max(safeNum(fish.fleeTimer, 0), 0.75 + driftYield * 0.45);
+            fish.escapeWakeTimer = Math.max(safeNum(fish.escapeWakeTimer, 0), 0.65);
+            fish.fleeDx = ux;
+            fish.fleeDz = uz;
+            scattered = true;
+          }
+        }
+      }
+      if ((fish.boatScatterCd || 0) > 0) {
+        fish.boatScatterCd = Math.max(0, fish.boatScatterCd - safeDt);
+      }
+
+      return {
+        drifted,
+        wakePush,
+        scattered,
+        currentStrength: cur.strength
+      };
+    }
+
+    // Física para objetos flutuantes (tábuas da missão, galhos/detritos ambientais e boias):
+    // oscilação vertical por agitação da água, deriva por correnteza/vórtice e empurrão/giro pela onda do barco.
+    function stepFloatingBodyPhysics(body, dt, t, opts = {}) {
+      if (!body) return { bob: 0, roll: 0, pitch: 0, boatHit: false, wakeEnergy: 0 };
+      const safeDt = clampDt(dt);
+      const safeT = safeNum(t, 0);
+      const {
+        biome = game.biome,
+        boat = null,
+        sailing = false,
+        canDrift = true,
+        anchorPos = null,
+        maxDriftRadius = 2.4
+      } = opts || {};
+
+      body.x = safeNum(body.x, 0);
+      body.z = safeNum(body.z, 0);
+      body.vx = safeNum(body.vx, 0);
+      body.vz = safeNum(body.vz, 0);
+      body.rot = safeNum(body.rot, 0);
+      body.angVel = safeNum(body.angVel, 0);
+      body.phase = safeNum(body.phase, 0);
+      body.hitCooldown = Math.max(0, safeNum(body.hitCooldown, 0) - safeDt);
+
+      const ag = sampleWaterAgitation(biome, body.x, body.z, safeT, sailing ? boat : null);
+      const massScale = clamp(safeNum(body.mass, 1.0), 0.4, 3.0);
+      const invMass = 1.0 / massScale;
+
+      if (canDrift) {
+        // Deriva suave na correnteza + brisa + onda da marola do barco
+        const windX = game && game.wind ? safeNum(game.wind.dirX, 0) * ag.windK * 0.14 : 0;
+        const windZ = game && game.wind ? safeNum(game.wind.dirZ, 0) * ag.windK * 0.14 : 0;
+        const targetFlowX = (ag.current.vx * 0.48 + windX) * invMass;
+        const targetFlowZ = (ag.current.vz * 0.48 + windZ) * invMass;
+        body.vx += (targetFlowX - body.vx) * Math.min(1, 2.2 * safeDt);
+        body.vz += (targetFlowZ - body.vz) * Math.min(1, 2.2 * safeDt);
+      } else {
+        body.vx *= Math.exp(-3.5 * safeDt);
+        body.vz *= Math.exp(-3.5 * safeDt);
+      }
+
+      let boatHit = false;
+      if (sailing && boat) {
+        const dx = body.x - safeNum(boat.x, 0);
+        const dz = body.z - safeNum(boat.z, 0);
+        const dist = Math.hypot(dx, dz);
+        const hullRad = safeNum(body.radius, 0.55) + 1.05;
+        if (dist < hullRad + 1.35 && dist > 1e-4) {
+          const ux = dx / dist;
+          const uz = dz / dist;
+          if (dist < hullRad && canDrift) {
+            const overlap = hullRad - dist;
+            body.x += ux * overlap * 0.85;
+            body.z += uz * overlap * 0.85;
+            const bSpd = safeNum(boat.speed, 0);
+            body.vx += ux * (0.9 + bSpd * 0.55) * invMass;
+            body.vz += uz * (0.9 + bSpd * 0.55) * invMass;
+            body.angVel += (ux * safeNum(boat.vz, 0) - uz * safeNum(boat.vx, 0)) * 0.85 * invMass;
+            if (body.hitCooldown <= 0 && bSpd > 0.65) {
+              body.hitCooldown = 0.65;
+              boatHit = true;
+            }
+          } else if (ag.wakeK > 0.16) {
+            if (canDrift) {
+              body.vx += ag.wakeVx * 0.65 * invMass * safeDt * 4.0;
+              body.vz += ag.wakeVz * 0.65 * invMass * safeDt * 4.0;
+            }
+            body.angVel += (ag.wakeVx * Math.cos(body.rot) - ag.wakeVz * Math.sin(body.rot)) * 0.35 * invMass * safeDt * 3.0;
+            if (body.hitCooldown <= 0 && ag.wakeK > 0.42) {
+              body.hitCooldown = 0.85;
+              boatHit = true;
+            }
+          }
+        }
+      }
+
+      if (canDrift) {
+        body.x += body.vx * safeDt;
+        body.z += body.vz * safeDt;
+        // Mola suave mantendo detritos próximos ao ponto seguro de origem para não bloquear rotas ou sair do rio
+        if (anchorPos) {
+          const adx = anchorPos.x - body.x;
+          const adz = anchorPos.z - body.z;
+          const ad = Math.hypot(adx, adz);
+          if (ad > maxDriftRadius * 0.6) {
+            const pull = clamp((ad - maxDriftRadius * 0.6) / Math.max(0.4, maxDriftRadius * 0.4), 0, 1.5);
+            body.vx += (adx / ad) * pull * 0.52 * safeDt;
+            body.vz += (adz / ad) * pull * 0.52 * safeDt;
+          }
+        }
+        const clB = clampToRiver(body.x, body.z);
+        if (Math.hypot(clB.x - body.x, clB.z - body.z) > 0.02) {
+          body.x = clB.x;
+          body.z = clB.z;
+          body.vx *= -0.35;
+          body.vz *= -0.35;
+        }
+      }
+
+      body.rot += body.angVel * safeDt;
+      body.angVel *= Math.exp(-3.4 * safeDt);
+      body.vx *= Math.exp(-1.4 * safeDt);
+      body.vz *= Math.exp(-1.4 * safeDt);
+
+      const waveScale = 1 + ag.windK * 1.1 + ag.wakeK * 1.85 + ag.plungeK * 0.9;
+      const bob = Math.sin(safeT * (2.5 + ag.windK * 1.1) + body.phase) * 0.032 * waveScale;
+      const roll = Math.sin(safeT * 2.1 + body.phase * 1.3) * 0.075 * waveScale + clamp(body.angVel * 0.08, -0.22, 0.22);
+      const pitch = Math.cos(safeT * 1.8 + body.phase * 0.7) * 0.055 * waveScale;
+
+      return {
+        bob,
+        roll,
+        pitch,
+        boatHit,
+        wakeEnergy: ag.wakeK,
+        agitation: ag.level
       };
     }
 
@@ -852,7 +1174,8 @@ window.WildApp = window.WildApp || {};
       const vMax = Math.max(0.5, safeNum(maxSpeed, 4.6));
 
       const current = sampleWaterCurrent(game.biome, boat.x, boat.z, safeT);
-      const waveBob = Math.sin(safeT * 2.15 + boat.x * 0.25 + boat.z * 0.22) * (0.022 + current.strength * 0.012);
+      const windWaveK = game && game.wind ? (safeNum(game.wind.strength, 0.3) * 0.014 + safeNum(game.wind.gust, 0) * 0.012) : 0;
+      const waveBob = Math.sin(safeT * 2.15 + boat.x * 0.25 + boat.z * 0.22) * (0.022 + current.strength * 0.014 + windWaveK);
 
       if (anchored) {
         const kd = Math.exp(-6.5 * safeDt);
@@ -970,7 +1293,8 @@ window.WildApp = window.WildApp || {};
         current,
         pitch: boat.physPitch,
         roll: boat.physRoll,
-        bob: boat.physBob
+        bob: boat.physBob,
+        yawRate
       };
     }
 
@@ -998,7 +1322,11 @@ window.WildApp = window.WildApp || {};
       clampPlayerPos,
       getSteerTarget,
       sampleWaterCurrent,
+      getWaterStructures,
+      sampleWaterAgitation,
       stepLurePhysics,
+      stepFishWaterPhysics,
+      stepFloatingBodyPhysics,
       stepBoatHydrodynamics
     };
   }
