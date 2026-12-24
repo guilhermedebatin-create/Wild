@@ -2000,87 +2000,129 @@ window.WildApp = window.WildApp || {};
     const oz = isSailingBoat() ? game.boat.z : game.player.z;
     const oy = isSailingBoat() ? 0.35 : (getTerrainY(ox, oz) + 0.15);
 
-    game.extraRings.push({ x: ox, y: Math.max(0.08, oy), z: oz, r: 0.45, maxR: 11.5, spd: 16.0, life: 0.85, maxLife: 0.85, color: [0.32, 0.92, 1.0] });
+    game.extraRings.push({ x: ox, y: Math.max(0.08, oy), z: oz, r: 0.45, maxR: 16.0, spd: 20.0, life: 0.85, maxLife: 0.85, color: [0.32, 0.92, 1.0] });
     if (isSailingBoat() || oy < 0.45) pushWaterImpulse(ox, oz, 0.85, 3.8);
 
-    const hits = [];
-    const addHit = (x, y, z, badge, label, kind) => {
-      const d = Math.hypot(x - ox, z - oz);
-      if (d <= 28.0) hits.push({ x, y, z, badge, label, kind, d, ttl: 4.5, maxTtl: 4.5 });
+    const SONAR_COLORS = {
+      legend: [1.0, 0.84, 0.22],
+      rare: [0.18, 0.92, 1.0],
+      relic: [0.78, 0.48, 1.0],
+      route: [0.22, 0.94, 0.58],
+      camp: [1.0, 0.58, 0.22]
     };
 
-    // 1. Landmarks, Relics & NPCs
+    const hits = [];
+    const addHit = (x, y, z, badge, label, kind, ringY = null) => {
+      const d = Math.hypot(x - ox, z - oz);
+      if (d <= 16.0) {
+        hits.push({
+          x, y, z, badge, label, kind, d,
+          ttl: 3.0, maxTtl: 3.0,
+          ringColor: SONAR_COLORS[kind] || SONAR_COLORS.rare,
+          ringY: ringY !== null ? ringY : 0.068
+        });
+      }
+    };
+
+    // 1. Landmarks, Relics, Routes & NPCs
     if (isCanyon()) {
-      addHit(10.8, 2.35, -2.5, '!', 'Ark (Oficina)', 'relic');
-      addHit(15.2, 1.95, 1.6, '!', 'Fogueira', 'info');
-      addHit(-4.2, 1.55, 5.2, '?', 'Passagem Norte', 'relic');
+      addHit(10.8, 2.35, -2.5, '!', 'Ark (Oficina)', 'camp', getTerrainY(10.8, -2.5) + 0.06);
+      addHit(15.2, 1.95, 1.6, '!', 'Fogueira', 'camp', getTerrainY(15.2, 1.6) + 0.06);
+      if (typeof isCartographerPresent === 'function' && isCartographerPresent() && typeof CARTOGRAPHER_POS !== 'undefined') {
+        addHit(CARTOGRAPHER_POS.x, 2.2, CARTOGRAPHER_POS.z, '?', 'Cartógrafo', 'camp', getTerrainY(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.z) + 0.06);
+      }
+      if (game.woodBoatRepaired && typeof CANYON_SOUTH_PASSAGE !== 'undefined') {
+        addHit(CANYON_SOUTH_PASSAGE.x, 0.85, CANYON_SOUTH_PASSAGE.z, '⛵', 'Passagem Sul', 'route', 0.068);
+        if (typeof isTurbineBoatComplete === 'function' && isTurbineBoatComplete() && typeof WATERFALL_POS !== 'undefined') {
+          addHit(WATERFALL_POS.x, 1.1, WATERFALL_POS.z + 1.9, '★', game.octopusBossDefeated ? 'Gruta da Cachoeira' : 'Cachoeira (Chefe)', 'legend', 0.072);
+        }
+      }
     } else if (isSanctuary()) {
-      addHit(-10.6, 2.0, 7.2, '!', 'Estela Antiga', 'relic');
-      if (typeof BELL_CHIME_POS !== 'undefined') addHit(BELL_CHIME_POS.x, 2.2, BELL_CHIME_POS.z, '★', 'Sino Afogado', 'relic');
+      addHit(-10.6, 2.0, 7.2, '!', 'Estela Antiga', 'relic', getTerrainY(-10.6, 7.2) + 0.06);
+      if (typeof BELL_CHIME_POS !== 'undefined') addHit(BELL_CHIME_POS.x, 2.2, BELL_CHIME_POS.z, '★', 'Sino Afogado', 'relic', 0.072);
+      if (typeof SANCTUARY_RETURN_PASSAGE !== 'undefined') addHit(SANCTUARY_RETURN_PASSAGE.x, 0.85, SANCTUARY_RETURN_PASSAGE.z, '⛵', 'Retorno ao Cânion', 'route', 0.068);
     } else if (isCelestialGrotto()) {
-      addHit(0.0, 2.2, -16.5, '★', 'Reator Raline', 'relic');
+      addHit(0.0, 2.2, -16.5, '★', 'Reator Raline', 'legend', 0.072);
+      if (typeof GROTTO_DOCK_POS !== 'undefined') addHit(GROTTO_DOCK_POS.x, 0.85, GROTTO_DOCK_POS.z, '⛵', 'Doca da Gruta', 'route', 0.072);
+      if (!game.grottoFactoryPowered && typeof GROTTO_FACTORY_LEVER_POS !== 'undefined') {
+        addHit(GROTTO_FACTORY_LEVER_POS.x, 1.1, GROTTO_FACTORY_LEVER_POS.z, '⚙', 'Alavanca da Fábrica', 'route', 0.075);
+      }
+      if (typeof GROTTO_TERMINAL_POS !== 'undefined') {
+        addHit(GROTTO_TERMINAL_POS.x + 1.1, 1.1, GROTTO_TERMINAL_POS.z + 2.1, '⚙', 'Terminal Antigo', 'route', 0.075);
+      }
+      if (typeof GROTTO_CRYSTAL_SPOTS !== 'undefined') {
+        const cgRings = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
+        GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
+          if (!cgRings.includes(gi)) addHit(gs[0], 0.9, gs[2], '◆', 'Cristal de Éter', 'relic', 0.072);
+        });
+      }
     }
 
-    // 2. Rare / Epic / Legendary Fish on hidden routes
+    // 2. Rare / Epic / Legendary Fish (all within 16m radius)
     if (Array.isArray(game.fishes)) {
-      let bestRare = null;
       for (const f of game.fishes) {
         if (!f || !f.sp) continue;
         const tp = f.sp.type || '';
         const isLeg = Boolean(f.isLegendary || tp === 'LENDÁRIO');
         const isRare = isLeg || tp === 'ÉPICO' || tp === 'RARO';
         if (isRare) {
-          const d = Math.hypot(f.x - ox, f.z - oz);
-          if (d <= 28.0 && (!bestRare || (isLeg && !bestRare.isLeg) || (isLeg === bestRare.isLeg && d < bestRare.d))) {
-            bestRare = { f, d, isLeg };
-          }
+          addHit(f.x, 0.75, f.z, isLeg ? '★' : '◈', isLeg ? 'Peixe Lendário' : (tp === 'ÉPICO' ? 'Peixe Épico' : 'Peixe Raro'), isLeg ? 'legend' : 'rare', 0.064);
         }
-      }
-      if (bestRare) {
-        addHit(bestRare.f.x, 0.75, bestRare.f.z, bestRare.isLeg ? '★' : '!', bestRare.isLeg ? 'Guardião / Lendário' : 'Raro (Esconderijo)', bestRare.isLeg ? 'legend' : 'info');
       }
     }
 
-    // 3. Active hotspot or floating planks/driftwood
-    if (game.hotspot && game.hotspot.active) {
-      addHit(game.hotspot.x, 0.55, game.hotspot.z, '✦', 'Ressonância Éter', 'legend');
+    // 3. Active hotspot, Water Echoes & Floating Planks
+    if (!isOctopusArena() && game.hotspot && game.hotspot.active) {
+      addHit(game.hotspot.x, 0.55, game.hotspot.z, '✦', 'Ressonância Éter', 'legend', 0.068);
     }
-    if (Array.isArray(game.floatingPlanks)) {
+    if (!isOctopusArena() && typeof getActiveWaterEchoes === 'function') {
+      getActiveWaterEchoes().forEach(ec => {
+        if (ec && ec.spot) addHit(ec.spot.x, 0.75, ec.spot.z, '✧', 'Eco do Passado', 'relic', 0.072);
+      });
+    }
+    if (isCanyon() && !game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
       for (const pl of game.floatingPlanks) {
         if (pl && !pl.collected) {
-          addHit(pl.x, 0.55, pl.z, '?', 'Tábua à Deriva', 'info');
-          break;
+          addHit(pl.x, 0.55, pl.z, '🪵', 'Tábua à Deriva', 'route', 0.064);
         }
       }
     }
 
     hits.sort((a, b) => a.d - b.d);
-    game.searchMarkers = hits.slice(0, 5);
+    game.searchMarkers = hits.slice(0, 8);
     if (Audio.playSearchPulse) Audio.playSearchPulse(game.searchMarkers.length);
-    if (game.searchMarkers.length > 0) {
-      const top = game.searchMarkers[0];
-      showBanner(`🔍 SEARCH: ${game.searchMarkers.length} sinal(is) — ${top.label} (${top.d.toFixed(1)}m)`, 2.2);
-    } else {
-      showBanner('🔍 SEARCH: Nenhum sinal anômalo no alcance.', 1.5);
+    if (game.searchMarkers.length === 0) {
+      showBanner('🔍 SONAR: Nenhum sinal no alcance (16m).', 1.6);
     }
   }
 
   function updateSearchMarkers(dt, vpMat) {
     if ((game.searchPulseCd || 0) > 0) game.searchPulseCd = Math.max(0, game.searchPulseCd - dt);
     const layer = document.getElementById('searchFloatLayer');
-    if (!layer) return;
+    const rightPanel = document.getElementById('sonarRightPanel');
     if (!Array.isArray(game.searchMarkers) || game.searchMarkers.length === 0) {
-      if (layer.childElementCount > 0) layer.innerHTML = '';
+      if (layer && layer.childElementCount > 0) layer.innerHTML = '';
+      if (rightPanel && !rightPanel.classList.contains('hidden')) {
+        rightPanel.classList.add('hidden');
+        rightPanel.innerHTML = '';
+      }
       return;
     }
     const next = [];
-    const w = canvas.clientWidth || canvas.width;
-    const h = canvas.clientHeight || canvas.height;
+    const w = canvas ? (canvas.clientWidth || canvas.width) : 960;
+    const h = canvas ? (canvas.clientHeight || canvas.height) : 540;
     let html = '';
+    let rightHtml = '';
+    let maxOp = 0;
     for (const m of game.searchMarkers) {
       m.ttl -= dt;
       if (m.ttl <= 0) continue;
       next.push(m);
+      const op = Math.min(1, m.ttl / 0.55);
+      if (op > maxOp) maxOp = op;
+      const kCls = `kind-${m.kind || 'rare'}`;
+      rightHtml += `<div class="sonar-right-row ${kCls}" style="opacity:${op.toFixed(2)}"><span class="sonar-dot"></span><span>${m.badge} ${m.label}</span><span class="sonar-dist">${m.d.toFixed(1)}m</span></div>`;
+
       const x = m.x, y = m.y, z = m.z;
       const cx = vpMat[0] * x + vpMat[4] * y + vpMat[8] * z + vpMat[12];
       const cy = vpMat[1] * x + vpMat[5] * y + vpMat[9] * z + vpMat[13];
@@ -2089,12 +2131,19 @@ window.WildApp = window.WildApp || {};
       const sx = ((cx / cw) * 0.5 + 0.5) * w;
       const sy = (1 - ((cy / cw) * 0.5 + 0.5)) * h;
       if (sx < -40 || sx > w + 40 || sy < -30 || sy > h + 30) continue;
-      const op = Math.min(1, m.ttl / 0.8);
-      const kCls = m.kind === 'legend' ? 'kind-legend' : (m.kind === 'relic' ? 'kind-relic' : 'kind-info');
       html += `<div class="wa2-search-marker ${kCls}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px;opacity:${op.toFixed(2)}"><span class="wa2-badge">${m.badge}</span><span>${m.label}</span></div>`;
     }
     game.searchMarkers = next;
-    layer.innerHTML = html;
+    if (layer) layer.innerHTML = html;
+    if (rightPanel) {
+      if (next.length > 0) {
+        rightPanel.classList.remove('hidden');
+        rightPanel.innerHTML = rightHtml;
+      } else {
+        rightPanel.classList.add('hidden');
+        rightPanel.innerHTML = '';
+      }
+    }
   }
 
   function startGameFromTitle(silent = false) {
@@ -7021,16 +7070,19 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.sunkenBellChime, tex.ancientBronze, id);
       const chimeOrbTint = (game.bellEvent.phase === 'TOLLING' || game.campaign.bellRung) ? [1.35, 1.18, 0.55] : [0.35, 1.15, 1.18];
       drawMesh(meshes.sunkenBellChimeOrb, tex.robotCore, M.tr(0, Math.sin(t * 3.2) * 0.05, 0), 1, 0, 0, [0, 0], chimeOrbTint);
-      const bellIconY = BELL_CHIME_POS.y + 1.05 + Math.sin(t * 3.0) * 0.08;
-      const bellIconYaw = Math.atan2(ex - BELL_CHIME_POS.x, ez - BELL_CHIME_POS.z);
-      drawMesh(meshes.shopIcon, tex.bellIcon, M.mul(M.tr(BELL_CHIME_POS.x, bellIconY, BELL_CHIME_POS.z), M.ry(bellIconYaw)), 1, 1);
+      const sonarHitsNow = Array.isArray(game.searchMarkers) ? game.searchMarkers : [];
+      if (sonarHitsNow.some(m => Math.hypot(m.x - BELL_CHIME_POS.x, m.z - BELL_CHIME_POS.z) < 2.2)) {
+        const bellIconY = BELL_CHIME_POS.y + 1.05 + Math.sin(t * 3.0) * 0.08;
+        const bellIconYaw = Math.atan2(ex - BELL_CHIME_POS.x, ez - BELL_CHIME_POS.z);
+        drawMesh(meshes.shopIcon, tex.bellIcon, M.mul(M.tr(BELL_CHIME_POS.x, bellIconY, BELL_CHIME_POS.z), M.ry(bellIconYaw)), 1, 1);
+      }
       getActiveExploreRelics().forEach(rel => {
         const ry = (rel.spot.y || 0.42) + 0.48 + Math.sin(t * 2.8) * 0.12;
         const rMat = M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(t * 1.45));
         drawMesh(meshes.relicCrystal, tex.robotCore, rMat, 1, 0, 0, [0, 0], [1.18, 0.78, 1.35]);
         drawMesh(meshes.relicRing, tex.ancientBronze, M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(-t * 1.9)));
       });
-      if (!game.campaign.ruinSteleRead) {
+      if (!game.campaign.ruinSteleRead && sonarHitsNow.some(m => Math.hypot(m.x - RUIN_CLUE_POS.x, m.z - RUIN_CLUE_POS.z) < 2.2)) {
         const steleIconY = RUIN_CLUE_POS.y + 1.35 + Math.sin(t * 2.8) * 0.07;
         const steleIconYaw = Math.atan2(ex - RUIN_CLUE_POS.x, ez - RUIN_CLUE_POS.z);
         drawMesh(meshes.shopIcon, tex.clueIcon, M.mul(M.tr(RUIN_CLUE_POS.x, steleIconY, RUIN_CLUE_POS.z), M.ry(steleIconYaw)), 1, 1);
@@ -7469,19 +7521,22 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.robotGlow, tex.robotCore, roboMat, 1, 0, 0, [0, 0], coreTintR);
       drawMesh(meshes.robotScarf, tex.robotScarf, roboMat);
 
-      // Floating upgrade / quest (!) prompt icon above Ark
-      const arkBang = shouldShowArkBang();
-      const iconY = ROBOT_POS.y + (arkBang ? 2.22 : 2.08) + Math.sin(t * (arkBang ? 5.2 : 3.4)) * (arkBang ? 0.12 : 0.07);
-      const iconYaw = Math.atan2(ex - ROBOT_POS.x, ez - ROBOT_POS.z);
-      const iconSc = arkBang ? (1.18 + Math.sin(t * 5.2) * 0.08) : 1.0;
-      drawMesh(meshes.shopIcon, arkBang ? tex.questBangIcon : tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.mul(M.ry(iconYaw), M.sc(iconSc, iconSc, 1))), 1, 1);
+      // Floating upgrade / quest (!) prompt icon above Ark (revealed by Sonar F)
+      const sonarHitsC = Array.isArray(game.searchMarkers) ? game.searchMarkers : [];
+      if (sonarHitsC.some(m => Math.hypot(m.x - ROBOT_POS.x, m.z - ROBOT_POS.z) < 2.2)) {
+        const arkBang = shouldShowArkBang();
+        const iconY = ROBOT_POS.y + (arkBang ? 2.22 : 2.08) + Math.sin(t * (arkBang ? 5.2 : 3.4)) * (arkBang ? 0.12 : 0.07);
+        const iconYaw = Math.atan2(ex - ROBOT_POS.x, ez - ROBOT_POS.z);
+        const iconSc = arkBang ? (1.18 + Math.sin(t * 5.2) * 0.08) : 1.0;
+        drawMesh(meshes.shopIcon, arkBang ? tex.questBangIcon : tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.mul(M.ry(iconYaw), M.sc(iconSc, iconSc, 1))), 1, 1);
+      }
 
       if (isCartographerPresent()) {
         const cartTex = (Math.floor(t * 2.1) % 2 === 0) ? tex.cartographer0 : tex.cartographer1;
         const cartYaw = Math.atan2(ex - CARTOGRAPHER_POS.x, ez - CARTOGRAPHER_POS.z);
         const cartBreathe = 1.0 + Math.sin(t * 2.4) * 0.015;
         drawMesh(meshes.cartographerQuad, cartTex, M.mul(M.tr(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y, CARTOGRAPHER_POS.z), M.mul(M.ry(cartYaw), M.sc(1, cartBreathe, 1))), 1, 1);
-        if (!game.campaign.vesperMet) {
+        if (!game.campaign.vesperMet && sonarHitsC.some(m => Math.hypot(m.x - CARTOGRAPHER_POS.x, m.z - CARTOGRAPHER_POS.z) < 2.2)) {
           const cIconY = CARTOGRAPHER_POS.y + 1.88 + Math.sin(t * 3.2) * 0.07;
           drawMesh(meshes.shopIcon, tex.clueIcon, M.mul(M.tr(CARTOGRAPHER_POS.x, cIconY, CARTOGRAPHER_POS.z), M.ry(cartYaw)), 1, 1);
         }
@@ -8752,61 +8807,15 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    // Tábuas flutuantes: anéis dourados sutis para fácil localização a partir do píer
-    if (isCanyon() && !game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
-      game.floatingPlanks.forEach((p, pi) => {
-        const pSc = 0.95 + Math.sin(t * 3.4 + pi) * 0.10;
-        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(p.x, 0.062, p.z), M.mul(M.rx(-Math.PI / 2), M.sc(pSc, pSc, 1))), 0.62, 0, 0, [0, 0], [1.0, 0.78, 0.28]);
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, p.x, 0.24 + Math.sin(t * 3.0 + pi) * 0.05, p.z, 0.82, 0.82, 0.26, [1.0, 0.82, 0.35]);
-      });
-    }
-
-    // Marcadores luminosos das Passagens Náuticas (Área 1.0 <-> Área 1.1) e da Gruta Celestial (2.0)
-    if (isCanyon() && game.woodBoatRepaired) {
-      const pSc = 1.95 + Math.sin(t * 2.8) * 0.14;
-      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(CANYON_SOUTH_PASSAGE.x, 0.064, CANYON_SOUTH_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.55), M.sc(pSc, pSc, 1)))), 0.52, 0, 0, [0, 0], [0.28, 0.96, 1.0]);
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, CANYON_SOUTH_PASSAGE.x, 0.42, CANYON_SOUTH_PASSAGE.z, 2.4, 1.6, 0.24 + 0.08 * Math.sin(t * 3.5), [0.35, 0.95, 1.0]);
-      if (isTurbineBoatComplete()) {
-        const wfSc = 2.35 + Math.sin(t * 3.6) * 0.18;
-        const wfTint = game.octopusBossDefeated ? [0.25, 0.98, 1.0] : [1.0, 0.86, 0.28];
-        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(WATERFALL_POS.x, 0.068, WATERFALL_POS.z + 1.9), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 0.85), M.sc(wfSc, wfSc, 1)))), 0.72, 0, 0, [0, 0], wfTint);
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, WATERFALL_POS.x, 0.65, WATERFALL_POS.z + 1.8, 3.2, 2.0, 0.34 + 0.10 * Math.sin(t * 4.2), wfTint);
-      }
-    } else if (isSanctuary()) {
-      const rSc = 2.05 + Math.sin(t * 2.8) * 0.14;
-      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(SANCTUARY_RETURN_PASSAGE.x, 0.064, SANCTUARY_RETURN_PASSAGE.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 0.55), M.sc(rSc, rSc, 1)))), 0.56, 0, 0, [0, 0], [1.0, 0.82, 0.32]);
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, SANCTUARY_RETURN_PASSAGE.x, 0.44, SANCTUARY_RETURN_PASSAGE.z, 2.5, 1.7, 0.26 + 0.08 * Math.sin(t * 3.5), [1.0, 0.84, 0.36]);
-    } else if (isCelestialGrotto()) {
-      const dSc = 1.65 + Math.sin(t * 2.6) * 0.12;
-      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(GROTTO_DOCK_POS.x, 0.068, GROTTO_DOCK_POS.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.5), M.sc(dSc, dSc, 1)))), 0.48, 0, 0, [0, 0], [1.0, 0.84, 0.34]);
-      if (!game.grottoFactoryPowered) {
-        const lSc = 1.15 + Math.sin(t * 4.0) * 0.12;
-        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(GROTTO_FACTORY_LEVER_POS.x, 0.072, GROTTO_FACTORY_LEVER_POS.z), M.mul(M.rx(-Math.PI / 2), M.sc(lSc, lSc, 1))), 0.65, 0, 0, [0, 0], [1.0, 0.72, 0.22]);
-      }
-      const tmSc = 1.0 + Math.sin(t * 3.1) * 0.08;
-      drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(GROTTO_TERMINAL_POS.x + 1.1, 0.072, GROTTO_TERMINAL_POS.z + 2.1), M.mul(M.rx(-Math.PI / 2), M.sc(tmSc, tmSc, 1))), 0.45, 0, 0, [0, 0], [0.35, 0.96, 0.92]);
-      const cgRings = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
-      GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
-        if (cgRings.includes(gi)) return;
-        const cSc = 1.05 + Math.sin(t * 3.6 + gi) * 0.12;
-        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(gs[0], 0.070, gs[2]), M.mul(M.rx(-Math.PI / 2), M.sc(cSc, cSc, 1))), 0.62, 0, 0, [0, 0], [0.35, 0.96, 1.0]);
-      });
-    }
-
-    if (!isOctopusArena() && game.hotspot.active) {
-      const hsSc = 1.0 + Math.sin(t * 3.8) * 0.10;
-      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(game.hotspot.x, 0.06, game.hotspot.z), M.mul(M.rx(-Math.PI / 2), M.sc(hsSc, hsSc, 1))), 0.34, 0, 0, [0, 0], [0.65, 0.98, 1.0]);
-    }
-    // Ecos do Passado na água (anéis dourado-violeta rotativos p/ os 8 fragmentos de pesca)
-    if (!isOctopusArena()) {
-      const echoBoost = getInstalledBoatStage() >= 3 ? 1.24 : 1.0;
-      const echoesNow = getActiveWaterEchoes();
-      echoesNow.forEach((ec, ei) => {
-        const scOut = (1.18 + Math.sin(t * 3.2 + ei) * 0.12) * echoBoost;
-        const scIn = (0.72 + Math.cos(t * 4.4 + ei) * 0.08) * echoBoost;
-        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(ec.spot.x, 0.064, ec.spot.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.9), M.sc(scOut, scOut, 1)))), 0.52 * Math.min(1.25, echoBoost), 0, 0, [0, 0], [0.85, 0.45, 1.0]);
-        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(ec.spot.x, 0.072, ec.spot.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 1.4), M.sc(scIn, scIn, 1)))), 0.68, 0, 0, [0, 0], [1.0, 0.86, 0.32]);
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, ec.spot.x, 0.36 + Math.sin(t * 3.0 + ei) * 0.08, ec.spot.z, 1.25 * echoBoost, 1.25 * echoBoost, 0.32 + 0.12 * Math.sin(t * 4.2 + ei), [0.92, 0.62, 1.0]);
+    // Demarcações 3D do cenário: exibidas exclusivamente durante os 3s do Sonar (F), na cor da categoria
+    if (Array.isArray(game.searchMarkers) && game.searchMarkers.length > 0) {
+      game.searchMarkers.forEach((m, mi) => {
+        const sAlpha = Math.min(1, m.ttl / 0.55);
+        const sCol = m.ringColor || [0.18, 0.92, 1.0];
+        const sSc = (m.kind === 'legend' || m.kind === 'route' ? 1.55 : 1.15) + Math.sin(t * 4.2 + mi) * 0.12;
+        const sY = m.ringY !== undefined ? m.ringY : 0.068;
+        drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(m.x, sY, m.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 0.85 + mi), M.sc(sSc, sSc, 1)))), 0.78 * sAlpha, 0, 0, [0, 0], sCol);
+        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(m.x, sY + 0.008, m.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 1.2 + mi), M.sc(sSc * 0.65, sSc * 0.65, 1)))), 0.65 * sAlpha, 0, 0, [0, 0], sCol);
       });
     }
     if (game.walkRing.timer > 0) {

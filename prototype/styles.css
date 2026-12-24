@@ -3804,20 +3804,116 @@ body.boss-arena-active #aimZoneLine {
   font-weight: 900;
 }
 
-.wa2-search-marker.kind-legend .wa2-badge {
-  background: #d97706;
-  color: #fef3c7;
-}
-
 .wa2-search-marker.kind-legend {
-  border-color: #fbbf24;
-  box-shadow: 0 0 12px rgba(251, 191, 36, 0.52), 0 3px 8px rgba(0, 0, 0, 0.75);
+  border-color: #facc15;
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.52), 0 3px 8px rgba(0, 0, 0, 0.75);
+}
+.wa2-search-marker.kind-legend .wa2-badge {
+  background: #ca8a04;
+  color: #fef9c3;
 }
 
-.wa2-search-marker.kind-relic .wa2-badge {
-  background: #4f46e5;
-  color: #e0e7ff;
+.wa2-search-marker.kind-rare {
+  border-color: #22d3ee;
+  color: #a5f3fc;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.50), 0 3px 8px rgba(0, 0, 0, 0.75);
 }
+.wa2-search-marker.kind-rare .wa2-badge {
+  background: #0891b2;
+  color: #ecfeff;
+}
+
+.wa2-search-marker.kind-relic {
+  border-color: #c084fc;
+  color: #e9d5ff;
+  box-shadow: 0 0 12px rgba(192, 132, 252, 0.50), 0 3px 8px rgba(0, 0, 0, 0.75);
+}
+.wa2-search-marker.kind-relic .wa2-badge {
+  background: #7e22ce;
+  color: #f3e8ff;
+}
+
+.wa2-search-marker.kind-route {
+  border-color: #34d399;
+  color: #a7f3d0;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.48), 0 3px 8px rgba(0, 0, 0, 0.75);
+}
+.wa2-search-marker.kind-route .wa2-badge {
+  background: #059669;
+  color: #ecfdf5;
+}
+
+.wa2-search-marker.kind-camp {
+  border-color: #fb923c;
+  color: #fed7aa;
+  box-shadow: 0 0 12px rgba(251, 146, 60, 0.48), 0 3px 8px rgba(0, 0, 0, 0.75);
+}
+.wa2-search-marker.kind-camp .wa2-badge {
+  background: #c2410c;
+  color: #ffedd5;
+}
+
+.sonar-right-panel {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  pointer-events: none;
+  max-width: 290px;
+}
+
+.sonar-right-panel.hidden {
+  display: none;
+}
+
+.sonar-right-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(13, 25, 62, 0.92), rgba(7, 13, 34, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-right-width: 3px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.62);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sonar-right-row .sonar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+
+.sonar-right-row .sonar-dist {
+  font-size: 10px;
+  opacity: 0.78;
+  margin-left: 4px;
+}
+
+.sonar-right-row.kind-legend { color: #facc15; border-right-color: #facc15; }
+.sonar-right-row.kind-legend .sonar-dot { background: #facc15; box-shadow: 0 0 6px #facc15; }
+
+.sonar-right-row.kind-rare { color: #22d3ee; border-right-color: #22d3ee; }
+.sonar-right-row.kind-rare .sonar-dot { background: #22d3ee; box-shadow: 0 0 6px #22d3ee; }
+
+.sonar-right-row.kind-relic { color: #c084fc; border-right-color: #c084fc; }
+.sonar-right-row.kind-relic .sonar-dot { background: #c084fc; box-shadow: 0 0 6px #c084fc; }
+
+.sonar-right-row.kind-route { color: #34d399; border-right-color: #34d399; }
+.sonar-right-row.kind-route .sonar-dot { background: #34d399; box-shadow: 0 0 6px #34d399; }
+
+.sonar-right-row.kind-camp { color: #fb923c; border-right-color: #fb923c; }
+.sonar-right-row.kind-camp .sonar-dot { background: #fb923c; box-shadow: 0 0 6px #fb923c; }
 
 @keyframes wa2MarkerPop {
   from {
