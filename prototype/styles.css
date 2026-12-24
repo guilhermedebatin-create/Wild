@@ -3835,3 +3835,35 @@ body.boss-arena-active #aimZoneLine {
   box-shadow: 0 0 12px rgba(103, 232, 249, 0.65) !important;
   color: #cffafe !important;
 }
+
+/* Battle tension meter directional feedback pulses */
+.vmeter-col.vmeter-relieving .vmeter-track {
+  border-color: #2dd4bf !important;
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.72), inset 0 0 8px rgba(34, 211, 238, 0.42) !important;
+  animation: tensionPulseOk 0.75s ease-in-out infinite alternate;
+}
+
+.vmeter-col.vmeter-relieving .vmeter-lbl {
+  color: #5eead4 !important;
+}
+
+.vmeter-col.vmeter-wrong .vmeter-track {
+  border-color: #f43f5e !important;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.82), inset 0 0 8px rgba(244, 63, 94, 0.45) !important;
+  animation: tensionPulseBad 0.36s ease-in-out infinite alternate;
+}
+
+.vmeter-col.vmeter-wrong .vmeter-lbl {
+  color: #fda4af !important;
+}
+
+@keyframes tensionPulseOk {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+
+@keyframes tensionPulseBad {
+  from { transform: translateX(-1px); }
+  to { transform: translateX(1px); }
+}
+

@@ -372,7 +372,7 @@ window.WildApp = window.WildApp || {};
   };
 
   const TIER_CFG = {
-    EASY:   { calmChance: 0.46, reelRate: 3.90, penReel: 17, penIdle: 7, dragPull: 0.58 },
+    EASY:   { calmChance: 0.36, reelRate: 3.25, penReel: 22, penIdle: 11, dragPull: 0.72 },
     MEDIUM: { calmChance: 0.35, reelRate: 2.35, penReel: 25, penIdle: 12, dragPull: 0.82 },
     HARD:   { calmChance: 0.25, reelRate: 1.65, penReel: 35, penIdle: 18, dragPull: 1.05 }
   };

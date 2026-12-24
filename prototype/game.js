@@ -3145,6 +3145,7 @@ window.WildApp = window.WildApp || {};
     gl.uniform1f(loc.uWaveAmp, 0);
     gl.uniform2f(loc.uUvOffset, 0, 0);
     gl.uniform1f(loc.uWaterMode, 0);
+    if (loc.uFishAnim !== undefined && loc.uFishAnim !== null) gl.uniform4f(loc.uFishAnim, 0, 0, 0, 0);
     if (rodAsset) gl.uniform3f(loc.uTintColor, 1, 1, 1);
     else gl.uniform3f(loc.uTintColor, rodTint[0], rodTint[1], rodTint[2]);
     gl.activeTexture(gl.TEXTURE0);
@@ -3152,6 +3153,10 @@ window.WildApp = window.WildApp || {};
     const bind = (b, l, s) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 0, 0); };
     bind(meshes.dynLine.vboPos, loc.aPos, 3); bind(meshes.dynLine.vboNorm, loc.aNormal, 3);
     bind(meshes.dynLine.vboUv, loc.aUv, 2); bind(meshes.dynLine.vboEm, loc.aEmissive, 1);
+    if (loc.aWind !== undefined && loc.aWind >= 0) { gl.disableVertexAttribArray(loc.aWind); gl.vertexAttrib1f(loc.aWind, 0.0); }
+    if (loc.aAo !== undefined && loc.aAo >= 0) { gl.disableVertexAttribArray(loc.aAo); gl.vertexAttrib1f(loc.aAo, 1.0); }
+    if (loc.aColor !== undefined && loc.aColor >= 0) { gl.disableVertexAttribArray(loc.aColor); gl.vertexAttrib3f(loc.aColor, 1.0, 1.0, 1.0); }
+    if (loc.aFishFlex !== undefined && loc.aFishFlex >= 0) { gl.disableVertexAttribArray(loc.aFishFlex); gl.vertexAttrib1f(loc.aFishFlex, 0.0); }
     gl.drawArrays(gl.TRIANGLES, 0, segs * 6);
 
     const bossReeling = isOctopusArena() && game.boss.phase === 'REELING_TENTACLE';
@@ -3171,6 +3176,19 @@ window.WildApp = window.WildApp || {};
       const rSc = fpMode ? 0.56 : 0.72;
       const rMat = M.mul(M.tr(hiltP[0], hiltP[1], hiltP[2]), M.mul(M.ry(rYaw), M.sc(rSc, rSc, 1)));
       drawMesh(meshes.rodReelQuad, reelTex, rMat, 1, 1, 0, [0, 0], [1, 1, 1]);
+
+      // Subtle green ring on the reel when fish is calm (fishDir === 0) and player is not pulling sideways
+      if (game.state === 'FIGHTING' && game.fight.fishDir === 0 && !game.fight.heavyDive && !game.fight.runicShock && !game.fight.armorBrace && Math.abs(game.rodTilt) <= 0.36 && meshes.splashRing) {
+        const ringPulse = 0.56 + 0.24 * Math.sin(tNow * 9.0);
+        const ringSc = (fpMode ? 0.36 : 0.48) * (0.94 + 0.08 * Math.sin(tNow * 9.0));
+        const dirC = [camEye[0] - hiltP[0], camEye[1] - hiltP[1], camEye[2] - hiltP[2]];
+        const dL = Math.hypot(dirC[0], dirC[1], dirC[2]) || 1;
+        const gMat = M.mul(
+          M.tr(hiltP[0] + (dirC[0] / dL) * 0.04, hiltP[1] + (dirC[1] / dL) * 0.04, hiltP[2] + (dirC[2] / dL) * 0.04),
+          M.mul(M.ry(rYaw), M.mul(M.rx(Math.PI * 0.5), M.sc(ringSc, ringSc, ringSc)))
+        );
+        drawMesh(meshes.splashRing, tex.ring, gMat, ringPulse, 0, 0, [0, 0], [0.22, 1.0, 0.54]);
+      }
     }
   }
 
@@ -5373,7 +5391,8 @@ window.WildApp = window.WildApp || {};
           }
           if (game.fight.fishDir === 0) {
             game.fight.swapsInRound = 0;
-            game.fight.dirTimer = 1.9 + Math.random() * 1.1 + game.fight.calmBonus;
+            const baseCalm = f.sp.tier === 'EASY' ? 1.45 : 1.9;
+            game.fight.dirTimer = baseCalm + Math.random() * 0.95 + game.fight.calmBonus;
             game.fight.calmBonus = 0;
           } else {
             game.fight.dirTimer = getDirChangeInterval(f.sp, game.fight.catchRoll, game.fight.round);
@@ -5552,8 +5571,14 @@ window.WildApp = window.WildApp || {};
         }
       } else if (game.fight.fishDir === 0) {
         game.fight.lastOkTilt = false;
+        const sidePullingCalm = Math.abs(game.rodTilt) > 0.36;
         reelBtn.className = jumpWindow ? 'reel-btn reel-btn-crit' : 'reel-btn reel-btn-pull';
         rIconEl.innerText = jumpWindow ? '⚡' : '🟢'; rLblEl.innerText = jumpWindow ? 'CRÍTICO!' : 'PUXAR!';
+        if (sidePullingCalm) {
+          isStraining = true;
+          game.fight.tension += 18.5 * tensMult * fdt;
+          Audio.playTensionWarn();
+        }
         if (game.reeling) {
           const prevDist = game.fight.dist;
           const powerResist = Math.max(0.75, 1.0 - Math.max(0, (f.sp.power || 1.0) - 0.85) * 0.14);
@@ -5571,7 +5596,7 @@ window.WildApp = window.WildApp || {};
           if (prevDist > 0.45 && game.fight.round < (game.fight.totalRounds || 1) && game.fight.dist <= rTarget) {
             advanceBattleRound(f, true);
           }
-        } else { game.fight.tension -= 24 * fdt; }
+        } else if (!sidePullingCalm) { game.fight.tension -= 24 * fdt; }
       } else {
         reelBtn.className = jumpWindow ? 'reel-btn reel-btn-crit' : 'reel-btn reel-btn-wait';
         rIconEl.innerText = jumpWindow ? '⚡' : '✋'; rLblEl.innerText = jumpWindow ? 'CRÍTICO!' : 'SOLTE!';
@@ -5593,12 +5618,12 @@ window.WildApp = window.WildApp || {};
             const rIdx = getRarityIndex(f.sp);
             const sizeScale = getFishSizeFactor(f.sp, game.fight.catchRoll);
             const basePen = game.reeling ? (tier.penReel * 1.45) : (tier.penIdle * 1.85);
-            const raritySizeMult = (1 + rIdx * 0.24) * Math.pow(sizeScale, 0.65) * (wrongTilt ? 1.38 : 1.0);
+            const raritySizeMult = (1 + rIdx * 0.24) * Math.pow(sizeScale, 0.65) * (wrongTilt ? 2.15 : 1.0);
             const dragPull = (tier.dragPull || 0.65) * (game.reeling ? 1.25 : 0.90) * Math.pow(sizeScale, 0.4);
             game.fight.tension += basePen * raritySizeMult * tensMult * fdt;
             game.fight.dist += dragPull * fdt;
             Audio.playDragClick(game.fight.tension);
-            if (game.reeling) Audio.playTensionWarn();
+            if (game.reeling || wrongTilt) Audio.playTensionWarn();
           }
         }
       }
@@ -5708,7 +5733,16 @@ window.WildApp = window.WildApp || {};
       document.getElementById('hudDistance').innerText = `${game.fight.dist.toFixed(1)}m (${game.fight.round || 1}/${game.fight.totalRounds || 1})`;
       const tf = document.getElementById('tensionFill');
       tf.style.height = `${game.fight.tension}%`;
-      tf.className = game.fight.tension > 75 ? 'vmeter-fill bg-rose' : (game.fight.tension > 45 ? 'vmeter-fill bg-amber' : 'vmeter-fill bg-emerald');
+      tf.className = isRelieving
+        ? 'vmeter-fill bg-emerald'
+        : (game.fight.tension > 75 || wrongTilt || (game.fight.fishDir === 0 && Math.abs(game.rodTilt) > 0.36)
+          ? 'vmeter-fill bg-rose'
+          : (game.fight.tension > 45 ? 'vmeter-fill bg-amber' : 'vmeter-fill bg-emerald'));
+      const tCol = document.getElementById('tensionCol');
+      if (tCol) {
+        tCol.classList.toggle('vmeter-relieving', Boolean(isRelieving));
+        tCol.classList.toggle('vmeter-wrong', Boolean(wrongTilt || (game.fight.fishDir === 0 && Math.abs(game.rodTilt) > 0.36)));
+      }
 
       if (game.fight.dist <= 0.4) {
         Audio.setBattleMusic(false);
@@ -7899,9 +7933,19 @@ window.WildApp = window.WildApp || {};
           });
         }
         lineVib = (tens / 100) * 0.052;
-        if (tens > 75) lineTint = (Math.floor(t * 14) % 2 === 0) ? [1.0, 0.25, 0.25] : [1.0, 0.78, 0.25];
-        else if (tens > 45) lineTint = [1.0, 0.85, 0.35];
-        else if (game.fight.fishDir !== 0 && Math.sign(game.rodTilt) === game.fight.fishDir && !game.reeling) lineTint = [0.25, 1.0, 0.95];
+        const fDirNow = game.fight.fishDir || 0;
+        const isRelNow = fDirNow !== 0 && Math.sign(game.rodTilt) === fDirNow && Math.abs(game.rodTilt) > 0.38 && !game.reeling;
+        const isWrongNow = (fDirNow !== 0 && Math.sign(game.rodTilt) === -fDirNow && Math.abs(game.rodTilt) > 0.35) || (fDirNow === 0 && Math.abs(game.rodTilt) > 0.36);
+        if (isRelNow) {
+          const p = 0.5 + 0.5 * Math.sin(t * 14);
+          lineTint = [0.16 + 0.16 * p, 1.0, 0.85 + 0.15 * p];
+        } else if (isWrongNow || tens > 75) {
+          lineTint = (Math.floor(t * 14) % 2 === 0) ? [1.0, 0.20, 0.24] : [1.0, 0.62, 0.22];
+        } else if (fDirNow === 0 && Math.abs(game.rodTilt) <= 0.36) {
+          lineTint = [0.36, 1.0, 0.58];
+        } else if (tens > 45) {
+          lineTint = [1.0, 0.85, 0.35];
+        }
       } else if (isOctopusArena() && game.boss.phase === 'REELING_TENTACLE') {
         lineVib = 0.028 + (game.boss.reelProgress / 100) * 0.026;
         lineTint = (Math.floor(t * 14) % 2 === 0) ? [1.0, 0.92, 0.36] : [0.38, 0.96, 1.0];
