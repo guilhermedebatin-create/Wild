@@ -302,6 +302,13 @@ window.WildApp = window.WildApp || {};
       vec3 over = max(col - vec3(0.86), vec3(0.0));
       col = col - over * (0.34 / (vec3(1.0) + over));
 
+      float ps1Grade = 1.0 - clamp(uWatercolor, 0.0, 1.0);
+      if (ps1Grade > 0.05) {
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        vec3 steelTint = col * vec3(0.91, 0.95, 1.07);
+        col = mix(col, steelTint, (1.0 - smoothstep(0.15, 0.65, lum)) * 0.24 * ps1Grade);
+      }
+
       if (uDither > 0.2) {
         float d = (bayer4x4(gl_FragCoord.xy) - 0.5) / 24.0;
         if (uDither > 0.8) {
@@ -356,6 +363,7 @@ window.WildApp = window.WildApp || {};
     uniform vec4 uWaterImpulses[8];
     uniform vec4 uWaterWake;
     uniform vec4 uWaterWakeMeta;
+    uniform vec4 uLeylinePos;
 
     float bayer4x4(vec2 p) {
       float x = floor(mod(p.x, 4.0));
@@ -645,10 +653,32 @@ window.WildApp = window.WildApp || {};
         lit *= 1.0 + (paperG - 0.5) * 0.045 * wcK;
       }
 
+      if (uLeylinePos.w > 0.5 && abs(vWorldPos.x - uLeylinePos.x) < 4.2 && abs(vWorldPos.z - uLeylinePos.y) < 4.2) {
+        vec2 ld = vWorldPos.xz - uLeylinePos.xy;
+        float lr = length(ld);
+        if (lr < 4.0) {
+          float ang = atan(ld.y, ld.x) + uTime * 0.55;
+          float outerR = clamp(1.0 - abs(lr - 2.35) / 0.11, 0.0, 1.0);
+          float innerR = clamp(1.0 - abs(lr - 1.35) / 0.09, 0.0, 1.0);
+          float spokes = clamp(1.0 - abs(sin(ang * 3.0)) / 0.16, 0.0, 1.0) * step(1.35, lr) * step(lr, 2.35);
+          float pulse = 0.55 + 0.45 * sin(uTime * 2.8 - lr * 1.4);
+          float runeAmt = max(max(outerR, innerR * 0.85), spokes * 0.65) * uLeylinePos.z * pulse;
+          vec3 runeCol = mix(vec3(0.24, 0.88, 1.0), vec3(1.0, 0.80, 0.36), innerR * 0.55);
+          lit += runeCol * runeAmt * 0.48;
+        }
+      }
+
       float fogFactor = clamp((vDist - uFogStart) / max(uFogEnd - uFogStart, 0.01), 0.0, 1.0);
       vec3 col = mix(lit, uFogColor, fogFactor);
       vec3 over = max(col - vec3(0.86), vec3(0.0));
       col = col - over * (0.34 / (vec3(1.0) + over));
+
+      float ps1Grade = 1.0 - wcK;
+      if (ps1Grade > 0.05) {
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        vec3 steelTint = col * vec3(0.91, 0.95, 1.07);
+        col = mix(col, steelTint, (1.0 - smoothstep(0.15, 0.65, lum)) * 0.22 * ps1Grade);
+      }
 
       if (uDither > 0.2) {
         float d = (bayer4x4(gl_FragCoord.xy) - 0.5) / 24.0;
@@ -696,7 +726,7 @@ window.WildApp = window.WildApp || {};
     }
 
     const main = buildProg(FS_SOURCE);
-    const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta']);
+    const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos']);
     water.l.uWaterImpulses = gl.getUniformLocation(water.p, 'uWaterImpulses[0]');
 
     gl.useProgram(main.p);

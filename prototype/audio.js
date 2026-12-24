@@ -2217,6 +2217,86 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playUiConfirm() {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('sfx');
+      [660, 990].forEach((fr, idx) => {
+        const t0 = now + idx * 0.042;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(fr, t0);
+        g.gain.setValueAtTime(0.04, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
+        osc.connect(g); g.connect(out);
+        osc.start(t0); osc.stop(t0 + 0.08);
+      });
+    } catch (e) {}
+  }
+
+  function playSearchPulse(hits = 0) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('sfx');
+      const sweep = audioCtx.createOscillator();
+      const sg = audioCtx.createGain();
+      sweep.type = 'sine';
+      sweep.frequency.setValueAtTime(420, now);
+      sweep.frequency.exponentialRampToValueAtTime(1260, now + 0.19);
+      sg.gain.setValueAtTime(0.001, now);
+      sg.gain.linearRampToValueAtTime(0.065, now + 0.025);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      sweep.connect(sg); sg.connect(out);
+      sweep.start(now); sweep.stop(now + 0.25);
+
+      if (hits > 0) {
+        const notes = hits >= 2 ? [1046.5, 1318.5, 1568.0] : [1046.5, 1318.5];
+        notes.forEach((fr, idx) => {
+          const t0 = now + 0.11 + idx * 0.055;
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(fr, t0);
+          g.gain.setValueAtTime(0.042, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+          o.connect(g); g.connect(out);
+          o.start(t0); o.stop(t0 + 0.17);
+        });
+      }
+    } catch (e) {}
+  }
+
+  function playAreaChime(biome = 'canyon') {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('sfx');
+      const seq = biome === 'celestial_grotto'
+        ? [329.63, 493.88, 659.25, 739.99]
+        : (biome === 'sunken_bell'
+          ? [293.66, 349.23, 440.0, 587.33]
+          : [293.66, 440.0, 523.25, 587.33]);
+      seq.forEach((fr, idx) => {
+        const t0 = now + idx * 0.095;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = biome === 'celestial_grotto' ? 'sawtooth' : 'sine';
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(biome === 'celestial_grotto' ? 1600 : 2400, t0);
+        o.frequency.setValueAtTime(fr, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(0.036, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+        o.connect(lp); lp.connect(g); g.connect(out);
+        o.start(t0); o.stop(t0 + 0.44);
+      });
+    } catch (e) {}
+  }
+
   function playErrorBeep() {
     if (!audioOn || !audioCtx) return;
     try {
@@ -4930,6 +5010,9 @@ window.WildApp = window.WildApp || {};
     playRodToggle,
     playFootstep,
     playUiBlip,
+    playUiConfirm,
+    playSearchPulse,
+    playAreaChime,
     playErrorBeep,
     playRobotTalk,
     playRobotReaction,

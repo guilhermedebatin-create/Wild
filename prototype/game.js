@@ -182,6 +182,9 @@ window.WildApp = window.WildApp || {};
     aimZoneState: { lastText: '', timer: 0 },
     techPop: { tex: null, x: 0, y: 0, z: 0, timer: 0, maxTimer: 0.9, tint: [1, 1, 1] },
     techFloatingTexts: [],
+    searchMarkers: [],
+    searchPulseCd: 0,
+    areaCardTimer: 0,
     fpAimKind: 'off',
     particles: [],
     fireflies: [
@@ -1743,6 +1746,144 @@ window.WildApp = window.WildApp || {};
     syncTitleUI();
   }
 
+  const AREA_CARDS = {
+    canyon: { eyebrow: 'FILGAIA SECTOR 1.0', name: 'CÂNION DE FILGAIA', sub: 'Posto Avançado da Fronteira' },
+    sunken_bell: { eyebrow: 'FILGAIA SECTOR 1.1', name: 'SANTUÁRIO SUBMERSO', sub: 'Ruínas das Leylines & Sino Afogado' },
+    celestial_grotto: { eyebrow: 'FILGAIA SECTOR 1.2', name: 'GRUTA DE RALINE', sub: 'Abismo do Reator & Éter Antigo' },
+    octopus_arena: { eyebrow: 'ALERTA DE GUARDIÃO', name: 'FENDA DO ORÁCULO', sub: 'Zona de Ressonância Abissal' }
+  };
+  let areaCardHideTimer = null;
+
+  function triggerAreaTitleCard(biome = game.biome, playChime = true) {
+    const card = document.getElementById('areaTitleCard');
+    if (!card) return;
+    const info = AREA_CARDS[biome] || AREA_CARDS.canyon;
+    const eb = document.getElementById('areaEyebrow');
+    const nm = document.getElementById('areaName');
+    const sb = document.getElementById('areaSub');
+    if (eb) eb.textContent = info.eyebrow;
+    if (nm) nm.textContent = info.name;
+    if (sb) sb.textContent = info.sub;
+    card.classList.remove('hidden');
+    void card.offsetWidth;
+    card.classList.add('is-visible');
+    if (playChime && Audio.playAreaChime) Audio.playAreaChime(biome);
+    if (areaCardHideTimer) clearTimeout(areaCardHideTimer);
+    areaCardHideTimer = setTimeout(() => {
+      card.classList.remove('is-visible');
+      setTimeout(() => { if (!card.classList.contains('is-visible')) card.classList.add('hidden'); }, 420);
+    }, 3400);
+  }
+
+  function triggerSearchPulse() {
+    if (game.titleScreen || game.inHouse || isModalOpen()) return;
+    if ((game.searchPulseCd || 0) > 0) return;
+    initGameAudio();
+    game.searchPulseCd = 0.85;
+    const btnS = document.getElementById('btnSearch');
+    if (btnS) {
+      btnS.classList.add('is-searching');
+      setTimeout(() => btnS.classList.remove('is-searching'), 550);
+    }
+
+    const ox = isSailingBoat() ? game.boat.x : game.player.x;
+    const oz = isSailingBoat() ? game.boat.z : game.player.z;
+    const oy = isSailingBoat() ? 0.35 : (getTerrainY(ox, oz) + 0.15);
+
+    game.extraRings.push({ x: ox, y: Math.max(0.08, oy), z: oz, r: 0.45, maxR: 11.5, spd: 16.0, life: 0.85, maxLife: 0.85, color: [0.32, 0.92, 1.0] });
+    if (isSailingBoat() || oy < 0.45) pushWaterImpulse(ox, oz, 0.85, 3.8);
+
+    const hits = [];
+    const addHit = (x, y, z, badge, label, kind) => {
+      const d = Math.hypot(x - ox, z - oz);
+      if (d <= 28.0) hits.push({ x, y, z, badge, label, kind, d, ttl: 4.5, maxTtl: 4.5 });
+    };
+
+    // 1. Landmarks, Relics & NPCs
+    if (isCanyon()) {
+      addHit(10.8, 2.35, -2.5, '!', 'Ark (Oficina)', 'relic');
+      addHit(15.2, 1.95, 1.6, '!', 'Fogueira', 'info');
+      addHit(-4.2, 1.55, 5.2, '?', 'Passagem Norte', 'relic');
+    } else if (isSanctuary()) {
+      addHit(-10.6, 2.0, 7.2, '!', 'Estela Antiga', 'relic');
+      if (typeof BELL_CHIME_POS !== 'undefined') addHit(BELL_CHIME_POS.x, 2.2, BELL_CHIME_POS.z, '★', 'Sino Afogado', 'relic');
+    } else if (isCelestialGrotto()) {
+      addHit(0.0, 2.2, -16.5, '★', 'Reator Raline', 'relic');
+    }
+
+    // 2. Rare / Legendary Fish in pool
+    if (Array.isArray(game.fishPool)) {
+      let bestRare = null;
+      for (const f of game.fishPool) {
+        if (!f || f.caught) continue;
+        const rar = f.species && f.species.rarity;
+        if (rar === 'legendary' || rar === 'epic' || rar === 'rare') {
+          const d = Math.hypot(f.x - ox, f.z - oz);
+          if (d <= 28.0 && (!bestRare || d < bestRare.d)) bestRare = { f, d, rar };
+        }
+      }
+      if (bestRare) {
+        const isLeg = bestRare.rar === 'legendary';
+        addHit(bestRare.f.x, 0.75, bestRare.f.z, isLeg ? '★' : '!', isLeg ? 'Guardião / Lendário' : 'Cardume Raro', isLeg ? 'legend' : 'info');
+      }
+    }
+
+    // 3. Active hotspot or floating planks/driftwood
+    if (game.hotspot && game.hotspot.active) {
+      addHit(game.hotspot.x, 0.55, game.hotspot.z, '✦', 'Ressonância Éter', 'legend');
+    }
+    if (Array.isArray(game.floatingPlanks)) {
+      for (const pl of game.floatingPlanks) {
+        if (pl && !pl.collected) {
+          addHit(pl.x, 0.55, pl.z, '?', 'Tábua à Deriva', 'info');
+          break;
+        }
+      }
+    }
+
+    hits.sort((a, b) => a.d - b.d);
+    game.searchMarkers = hits.slice(0, 5);
+    if (Audio.playSearchPulse) Audio.playSearchPulse(game.searchMarkers.length);
+    if (game.searchMarkers.length > 0) {
+      const top = game.searchMarkers[0];
+      showBanner(`🔍 SEARCH: ${game.searchMarkers.length} sinal(is) — ${top.label} (${top.d.toFixed(1)}m)`, 2.2);
+    } else {
+      showBanner('🔍 SEARCH: Nenhum sinal anômalo no alcance.', 1.5);
+    }
+  }
+
+  function updateSearchMarkers(dt, vpMat) {
+    if ((game.searchPulseCd || 0) > 0) game.searchPulseCd = Math.max(0, game.searchPulseCd - dt);
+    const layer = document.getElementById('searchFloatLayer');
+    if (!layer) return;
+    if (!Array.isArray(game.searchMarkers) || game.searchMarkers.length === 0) {
+      if (layer.childElementCount > 0) layer.innerHTML = '';
+      return;
+    }
+    const next = [];
+    const w = canvas.clientWidth || canvas.width;
+    const h = canvas.clientHeight || canvas.height;
+    let html = '';
+    for (const m of game.searchMarkers) {
+      m.ttl -= dt;
+      if (m.ttl <= 0) continue;
+      next.push(m);
+      const x = m.x, y = m.y, z = m.z;
+      const cx = vpMat[0] * x + vpMat[4] * y + vpMat[8] * z + vpMat[12];
+      const cy = vpMat[1] * x + vpMat[5] * y + vpMat[9] * z + vpMat[13];
+      const cw = vpMat[3] * x + vpMat[7] * y + vpMat[11] * z + vpMat[15];
+      if (cw <= 0.05) continue;
+      const sx = ((cx / cw) * 0.5 + 0.5) * w;
+      const sy = (1 - ((cy / cw) * 0.5 + 0.5)) * h;
+      if (sx < -40 || sx > w + 40 || sy < -30 || sy > h + 30) continue;
+      const op = Math.min(1, m.ttl / 0.8);
+      const kCls = m.kind === 'legend' ? 'kind-legend' : (m.kind === 'relic' ? 'kind-relic' : 'kind-info');
+      html += `<div class="wa2-search-marker ${kCls}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px;opacity:${op.toFixed(2)}"><span class="wa2-badge">${m.badge}</span><span>${m.label}</span></div>`;
+    }
+    game.searchMarkers = next;
+    layer.innerHTML = html;
+  }
+
   function startGameFromTitle(silent = false) {
     if (!game.titleScreen) return;
     game.titleScreen = false;
@@ -1769,6 +1910,7 @@ window.WildApp = window.WildApp || {};
     game.camRestoreTimer = 1.1;
     updateHUD();
     if (!silent) {
+      triggerAreaTitleCard(game.biome, false);
       const welcomeMsg = isSanctuary()
         ? '🔔 Área 1.1 • Santuário do Sino Afogado!'
         : (!game.arkIntroDone
@@ -1914,6 +2056,8 @@ window.WildApp = window.WildApp || {};
     game.waterSignT = 0;
     game.waterImpulses = [];
     game.waterStructCd = {};
+    game.searchMarkers = [];
+    triggerAreaTitleCard(dest, true);
     game.bellEvent.phase = 'IDLE';
     game.bellEvent.swayAmp = 0;
     if (game.waterfallAscent) {
@@ -2412,6 +2556,7 @@ window.WildApp = window.WildApp || {};
       return;
     }
     if (e.code === 'KeyQ') { toggleRodMode(); return; }
+    if (e.code === 'KeyF') { triggerSearchPulse(); return; }
     if (e.code === 'KeyG') { initGameAudio(); openExpeditionMap(); return; }
     if (e.code === 'KeyV') { initGameAudio(); toggleFirstPerson(); return; }
     if (e.code === 'KeyR') { initGameAudio(); quickRecast(); return; }
@@ -2753,6 +2898,9 @@ window.WildApp = window.WildApp || {};
     const order = ['HD_RETRO', 'PS1_CLASSIC', 'CLEAN_HD'];
     const idx = order.indexOf(game.gfxMode);
     applyGfxMode(order[(idx + 1) % order.length]);
+  });
+  document.getElementById('btnSearch')?.addEventListener('click', () => {
+    triggerSearchPulse();
   });
   document.getElementById('btnCamPreset').addEventListener('click', () => {
     initGameAudio(); Audio.playUiBlip();
@@ -6406,7 +6554,9 @@ window.WildApp = window.WildApp || {};
     gl.uniform3f(loc.uCamPos, ex, ey, ez);
     gl.uniformMatrix4fv(loc.uView, false, viewMat);
     gl.uniformMatrix4fv(loc.uProj, false, projMat);
-    updateTechFloatTexts(rawDt, M.mul(projMat, viewMat));
+    const vpMatFrame = M.mul(projMat, viewMat);
+    updateTechFloatTexts(rawDt, vpMatFrame);
+    updateSearchMarkers(rawDt, vpMatFrame);
 
     if (fpMode && game.rodEquipped && (game.state === 'IDLE' || game.state === 'CHARGING')) {
       let nextKind = 'off';
@@ -7885,6 +8035,20 @@ window.WildApp = window.WildApp || {};
       const windAgW = Math.min(1.4, (game.wind.strength || 0) * 0.55 + (game.wind.gust || 0) * 0.45 + (isRain ? 0.25 : 0));
       gl.uniform4f(wl.uWaterWake, game.boat.x || 0, game.boat.z || 0, bFwdXW, bFwdZW);
       gl.uniform4f(wl.uWaterWakeMeta, bSpdNormW, windAgW, game.react.waterPulse || 0, sailNowW ? 1.0 : 0.0);
+      if (wl.uLeylinePos) {
+        let lx = 0, lz = 0, lStr = 0, lAct = 0;
+        const legFish = Array.isArray(game.fishPool) ? game.fishPool.find(f => f && !f.caught && f.species && f.species.rarity === 'legendary') : null;
+        if (legFish) {
+          lx = legFish.x; lz = legFish.z; lStr = 0.92; lAct = 1.0;
+        } else if (game.hotspot && game.hotspot.active) {
+          lx = game.hotspot.x; lz = game.hotspot.z; lStr = 0.78; lAct = 1.0;
+        } else if (isSanctuary() && typeof BELL_CHIME_POS !== 'undefined') {
+          lx = BELL_CHIME_POS.x; lz = BELL_CHIME_POS.z; lStr = 0.65; lAct = 1.0;
+        } else if (isCelestialGrotto()) {
+          lx = 0.0; lz = -13.5; lStr = 0.62; lAct = 1.0;
+        }
+        gl.uniform4f(wl.uLeylinePos, lx, lz, lStr, lAct);
+      }
       if (wl.uWaterImpulses) {
         const impBuf = game._waterImpBuf || (game._waterImpBuf = new Float32Array(32));
         impBuf.fill(0);
@@ -8365,6 +8529,7 @@ window.WildApp = window.WildApp || {};
     clampPlayerPos, getActiveInteract, isModalOpen, getCameraPose, resolveHeroViewDir,
     LURE_PHYSICS_PROFILES, sampleWaterCurrent, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics,
     getWaterStructures, sampleWaterAgitation, stepFishWaterPhysics, stepFloatingBodyPhysics, getAmbientFloaters, pushWaterImpulse,
+    triggerSearchPulse, triggerAreaTitleCard,
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
     setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; }

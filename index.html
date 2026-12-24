@@ -20,6 +20,7 @@
       </div>
       <div class="toolbar">
         <button id="btnToggleRod" class="btn-tool btn-mode-fish">🎒 Guardar Vara (Q)</button>
+        <button id="btnSearch" class="btn-tool" title="Pulso Search WA2 (F)">🔍 Search (F)</button>
         <button id="btnCamPreset" class="btn-tool">🎥 Câmera</button>
         <button id="btnAudio" class="btn-tool">🔊 Som: ON</button>
         <button id="btnPs1" class="btn-tool">🎨 Visual: Aquarela WA3</button>
@@ -32,10 +33,17 @@
       <div id="feedbackVignette" class="feedback-vignette"></div>
       <div id="impactFlash" class="impact-flash"></div>
       <div id="techFloatLayer" class="tech-float-layer"></div>
+      <div id="searchFloatLayer" class="tech-float-layer"></div>
       <div id="crtOverlay" class="crt-overlay"></div>
 
       <!-- HUD Overlay -->
       <div class="hud-layer">
+        <div id="areaTitleCard" class="area-title-card hidden">
+          <div id="areaEyebrow" class="area-eyebrow">FILGAIA SECTOR</div>
+          <div id="areaName" class="area-name">CÂNION DE FILGAIA</div>
+          <div class="area-rule"></div>
+          <div id="areaSub" class="area-sub">Posto Avançado da Fronteira</div>
+        </div>
         <!-- Top Row -->
         <div class="hud-top">
           <div class="hud-top-left-stack">
@@ -317,7 +325,7 @@
       <span>
         <b>Controles:</b> <code>Q</code> ou <b>Guardar Vara</b> = explorar acampamento (<code>WASD</code> / clicar no chão) •
         <code>E</code> ou clique em <b>Ark/Fogueira</b> = oficina de upgrades e fogueira •
-        Pesca: <code>Espaço</code>/<b>água</b> = arremessar &amp; recolher • <b>Técnicas:</b> pressione <code>W</code><code>A</code><code>S</code><code>D</code> em sequência conforme o <b>COMBO</b> • <code>V</code> = 1ª/3ª Pessoa • <code>R</code> = relançar • <code>L</code> / <code>1-7</code> = isca • <code>G</code> = Mapa/Barco • <code>B</code> = Bestiário • <code>M</code> = Menu
+        Pesca: <code>Espaço</code>/<b>água</b> = arremessar &amp; recolher • <b>Técnicas:</b> pressione <code>W</code><code>A</code><code>S</code><code>D</code> em sequência conforme o <b>COMBO</b> • <code>F</code> = Search (Radar) • <code>V</code> = 1ª/3ª Pessoa • <code>R</code> = relançar • <code>L</code> / <code>1-7</code> = isca • <code>G</code> = Mapa/Barco • <code>B</code> = Bestiário • <code>M</code> = Menu
       </span>
     </footer>
   </div>
