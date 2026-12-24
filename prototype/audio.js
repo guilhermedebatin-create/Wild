@@ -3588,6 +3588,73 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  function playWesternSnare(kind = 'brush', vol = 0.018) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('music');
+      ensureNoiseBuffer();
+      if (noiseBuffer) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = kind === 'shaker' ? 'highpass' : 'bandpass';
+        bp.frequency.value = kind === 'rim' ? 2400 : (kind === 'shaker' ? 5400 : 1650);
+        bp.Q.value = kind === 'rim' ? 1.4 : 0.9;
+        const g = audioCtx.createGain();
+        const dur = kind === 'rim' ? 0.085 : (kind === 'shaker' ? 0.045 : 0.065);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0003, now + dur);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(now, Math.random() * 0.5, dur + 0.02);
+      }
+      if (kind === 'rim') {
+        const thump = audioCtx.createOscillator();
+        const tg = audioCtx.createGain();
+        thump.type = 'triangle';
+        thump.frequency.setValueAtTime(195, now);
+        thump.frequency.exponentialRampToValueAtTime(92, now + 0.055);
+        tg.gain.setValueAtTime(vol * 0.85, now);
+        tg.gain.exponentialRampToValueAtTime(0.0004, now + 0.06);
+        thump.connect(tg); tg.connect(out);
+        thump.start(now); thump.stop(now + 0.065);
+      }
+    } catch (e) {}
+  }
+
+  function playFrontierStrings(freqs, dur = 1.95, vol = 0.014) {
+    if (!audioOn || !audioCtx || !Array.isArray(freqs)) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('music');
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1150, now);
+      lp.frequency.linearRampToValueAtTime(1750, now + dur * 0.45);
+      lp.frequency.linearRampToValueAtTime(1050, now + dur);
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(vol, now + 0.24);
+      master.gain.setValueAtTime(vol * 0.86, Math.max(now + 0.28, now + dur - 0.35));
+      master.gain.exponentialRampToValueAtTime(0.0004, now + dur);
+      lp.connect(master);
+      master.connect(out);
+
+      freqs.forEach(f => {
+        [-4.5, 4.5].forEach(det => {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, now);
+          osc.detune.setValueAtTime(det, now);
+          osc.connect(lp);
+          osc.start(now);
+          osc.stop(now + dur + 0.04);
+        });
+      });
+    } catch (e) {}
+  }
+
   function startGuitarLoop(phaseOrNightGetter, biomeGetter) {
     const dayChords = [
       { bass: 73.42, arp: [146.83, 220.00, 293.66, 329.63] },
@@ -3649,12 +3716,100 @@ window.WildApp = window.WildApp || {};
       28: [493.88, 1.25]   // B4
     };
 
+    // Map 1.0 Canyon Theme — "Horizonte de Filgaia" (estilo Wild Arms 2 Field ~ Roaming: galope western em Dm + assobio + cordas PS1)
+    const canyonRoamingChords = [
+      // Section A (bars 0..3): Dm -> Bb -> C -> A7
+      { bass: 73.42, fifth: 110.00, arp: [146.83, 220.00, 293.66, 349.23], pad: [293.66, 349.23, 440.00] },
+      { bass: 58.27, fifth: 87.31,  arp: [116.54, 174.61, 233.08, 293.66], pad: [233.08, 293.66, 349.23] },
+      { bass: 65.41, fifth: 98.00,  arp: [130.81, 196.00, 261.63, 329.63], pad: [261.63, 329.63, 392.00] },
+      { bass: 55.00, fifth: 82.41,  arp: [110.00, 164.81, 220.00, 277.18], pad: [220.00, 277.18, 329.63] },
+      // Section B (bars 4..7): Gm -> Dm -> Bb -> A7
+      { bass: 98.00, fifth: 73.42,  arp: [146.83, 196.00, 233.08, 293.66], pad: [196.00, 233.08, 293.66] },
+      { bass: 73.42, fifth: 110.00, arp: [146.83, 220.00, 293.66, 349.23], pad: [293.66, 349.23, 440.00] },
+      { bass: 58.27, fifth: 87.31,  arp: [116.54, 174.61, 233.08, 293.66], pad: [233.08, 293.66, 349.23] },
+      { bass: 55.00, fifth: 82.41,  arp: [110.00, 164.81, 220.00, 277.18], pad: [220.00, 277.18, 329.63] }
+    ];
+    const canyonArpPat = [0, 2, 1, 3, 2, 1, 3, 2];
+    const canyonWhistle = {
+      // Section A (steps 0..31)
+      0:  [587.33, 0.70, 523.25], // D5
+      3:  [659.25, 0.45, null],   // E5
+      4:  [698.46, 0.85, 659.25], // F5
+      8:  [880.00, 0.75, 783.99], // A5
+      11: [783.99, 0.45, null],   // G5
+      12: [698.46, 0.85, null],   // F5
+      16: [659.25, 0.70, 587.33], // E5
+      19: [587.33, 0.45, null],   // D5
+      20: [523.25, 0.85, null],   // C5
+      24: [554.37, 0.90, 587.33], // C#5
+      28: [440.00, 0.85, 554.37], // A4
+      // Section B (steps 32..63)
+      32: [783.99, 0.75, 698.46], // G5
+      35: [880.00, 0.50, null],   // A5
+      36: [932.33, 0.95, 880.00], // Bb5
+      40: [880.00, 0.75, null],   // A5
+      43: [783.99, 0.45, null],   // G5
+      44: [698.46, 0.85, null],   // F5
+      48: [659.25, 0.65, 587.33], // E5
+      50: [698.46, 0.48, null],   // F5
+      52: [659.25, 0.75, null],   // E5
+      56: [587.33, 0.75, 659.25], // D5
+      60: [554.37, 1.05, 587.33]  // C#5 -> resolves to D5
+    };
+
+    let cStep = 0;
+    setInterval(() => {
+      if (!audioOn || !audioCtx || audioCtx.state !== 'running' || battleMusicOn || titleMusicOn || octopusBossMusicOn) return;
+      const raw = phaseOrNightGetter ? phaseOrNightGetter() : 'DAY';
+      const phase = typeof raw === 'boolean' ? (raw ? 'NIGHT' : 'DAY') : (raw || 'DAY');
+      const biome = biomeGetter ? biomeGetter() : 'canyon';
+      if (biome !== 'canyon' || phase === 'NIGHT') return;
+
+      const s64 = cStep % 64;
+      const bar = Math.floor(s64 / 8);
+      const sub = s64 % 8;
+      const ch = canyonRoamingChords[bar];
+      const isDusk = phase === 'DUSK';
+      const isDawn = phase === 'DAWN';
+      const dyn = isDusk ? 0.86 : (isDawn ? 0.94 : 1.0);
+
+      // Driving western guitar gallop
+      const gNote = ch.arp[canyonArpPat[sub]];
+      const gBright = sub === 0 ? 1.24 : (sub === 4 ? 1.12 : 0.90);
+      playAcousticGuitar(gNote, sub % 2 === 0 ? 0.72 : 0.52, (sub === 0 ? 0.036 : 0.025) * dyn, gBright);
+
+      // Galloping bass (root - fifth - octave/root - fifth)
+      if (sub === 0) playWarmBass(ch.bass, 0.68, 0.034 * dyn);
+      else if (sub === 3) playWarmBass(ch.fifth, 0.34, 0.021 * dyn);
+      else if (sub === 4) playWarmBass(ch.bass * 2, 0.52, 0.026 * dyn);
+      else if (sub === 6) playWarmBass(ch.fifth, 0.38, 0.022 * dyn);
+
+      // Crisp western frontier percussion (rimshot backbeat + brush/shaker gallop)
+      if (sub === 0 || sub === 4) playWesternSnare('brush', 0.014 * dyn);
+      else if (sub === 2 || sub === 6) playWesternSnare('rim', 0.019 * dyn);
+      else if (sub === 5 || sub === 7) playWesternSnare('shaker', 0.009 * dyn);
+
+      // Heroic PS1 synth-strings swell in Section B (bars 4..7)
+      if (bar >= 4 && sub === 0) {
+        playFrontierStrings(ch.pad, 1.92, 0.014 * dyn);
+      }
+
+      // Soaring WA2-style vibrato whistle lead
+      if (canyonWhistle[s64]) {
+        const [wf, wDur, wGlide] = canyonWhistle[s64];
+        playFrontierWhistle(wf, wDur, 0.027 * dyn, wGlide);
+      }
+
+      cStep++;
+    }, 245);
+
     let step = 0;
     setInterval(() => {
       if (!audioOn || !audioCtx || audioCtx.state !== 'running' || battleMusicOn || titleMusicOn || octopusBossMusicOn) return;
       const raw = phaseOrNightGetter ? phaseOrNightGetter() : 'DAY';
       const phase = typeof raw === 'boolean' ? (raw ? 'NIGHT' : 'DAY') : (raw || 'DAY');
       const biome = biomeGetter ? biomeGetter() : 'canyon';
+      if (biome === 'canyon' && phase !== 'NIGHT') return;
       const bar = Math.floor(step / 8) % 4;
       const sub = step % 8;
       const stepInPhrase = step % 32;
