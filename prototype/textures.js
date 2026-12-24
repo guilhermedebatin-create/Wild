@@ -685,7 +685,8 @@ window.WildApp = window.WildApp || {};
       const isShowcase = isShowcaseSmall || isShowcaseMedium || isShowcaseGiant;
 
       let bob = 0;
-      if (isIdle1 || (isWalk && (walkIdx === 1 || walkIdx === 3))) bob = 1;
+      if (isWalk) bob = (walkIdx === 1 || walkIdx === 3) ? -2 : 1;
+      else if (isIdle1) bob = 1;
       else if (isCharge0 || (isReel && reelIdx === 1) || isShowcaseMedium || isCastFollow) bob = 1;
       else if (isPull0 || isAlertStance || isChargeMax || isFightLeanL) bob = 2;
       else if (isPull1 || isFightLeanR || isTechDown) bob = 3;
@@ -694,7 +695,8 @@ window.WildApp = window.WildApp || {};
       else if (isFightJumpCrit) bob = -2;
 
       let lean = 0;
-      if (isCharge0) lean = 2;
+      if (isWalk) lean = (walkIdx === 0 || walkIdx === 2) ? -2 : -1;
+      else if (isCharge0) lean = 2;
       else if (isCharge1) lean = 5;
       else if (isChargeMax) lean = 7;
       else if (isAim || isCastSwing || isAlertStance || isTechDown) lean = -3;
@@ -715,12 +717,12 @@ window.WildApp = window.WildApp || {};
 
       const wind = (isIdle1 || isStrike || isCastSwing || (isWalk && walkIdx % 2 === 1) || isPull1 || isReactMiss || isFightLeanL || isFightLeanR || isFightBrace || isFightJumpCrit) ? -1 : 1;
 
-      let fStep = 0, bStep = 0;
+      let fStep = 0, bStep = 0, fLift = 0, bLift = 0;
       if (isWalk) {
-        if (walkIdx === 0) { fStep = -5; bStep = 4; }
-        else if (walkIdx === 1) { fStep = -1; bStep = 1; }
-        else if (walkIdx === 2) { fStep = 4; bStep = -4; }
-        else { fStep = 1; bStep = -1; }
+        if (walkIdx === 0) { fStep = -7; bStep = 6; fLift = -3; bLift = 0; }
+        else if (walkIdx === 1) { fStep = -2; bStep = 2; fLift = 0; bLift = -2; }
+        else if (walkIdx === 2) { fStep = 6; bStep = -6; fLift = 0; bLift = -3; }
+        else { fStep = 2; bStep = -2; fLift = -2; bLift = 0; }
       } else if (isFightLeanL) {
         fStep = -7; bStep = 4;
       } else if (isFightLeanR) {
@@ -751,7 +753,7 @@ window.WildApp = window.WildApp || {};
         isReel, reelIdx, isPull0, isPull1, isPull,
         isFightLeanL, isFightLeanR, isFightBrace, isFightJumpCrit,
         isReactMiss, isShowcase, isShowcaseSmall, isShowcaseMedium, isShowcaseGiant,
-        bob, lean, wind, fStep, bStep
+        bob, lean, wind, fStep, bStep, fLift, bLift
       };
     }
 
@@ -765,7 +767,7 @@ window.WildApp = window.WildApp || {};
           isTwitchL, isTwitchR, isTechUp, isTechDown, isReel, reelIdx, isPull, isPull1,
           isFightLeanL, isFightLeanR, isFightBrace, isFightJumpCrit,
           isReactMiss, isShowcase, isShowcaseMedium, isShowcaseGiant,
-          bob, lean, fStep, bStep
+          bob, lean, fStep, bStep, fLift, bLift
         } = m;
 
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
@@ -779,8 +781,8 @@ window.WildApp = window.WildApp || {};
         }
 
         // Crisp #140b0e PS1 pixel outline silhouette
-        px(19 + fStep, 51, 9, 11, '#140b0e');
-        px(33 + bStep, 50, 10, 12, '#140b0e');
+        px(19 + fStep, 51 + fLift, 9, 11, '#140b0e');
+        px(33 + bStep, 50 + bLift, 10, 12, '#140b0e');
         px(21 + Math.round(lean * 0.4), 38, 17, 15, '#140b0e');
         px(33 + lean, 32 + Math.min(2, bob), 16, 15, '#140b0e');
         px(22 + lean, 21 + bob, 19, 18, '#140b0e');
@@ -796,7 +798,7 @@ window.WildApp = window.WildApp || {};
           px(17, 23 + bob, 7, 12, '#140b0e');
         } else if (isShowcaseGiant) px(15 + lean, 24 + bob, 10, 12, '#140b0e');
         else if (isShowcase) px(9, 20 + bob, 14, 7, '#140b0e');
-        else if (isWalk) px(17 + Math.round(fStep * 0.5), 25 + bob, 10, 6, '#140b0e');
+        else if (isWalk) px(17 + Math.round(fStep * 0.7), 24 + bob + Math.round(fLift * 0.5), 11, 7, '#140b0e');
         else px(11 + lean, 23 + bob, 13, 8, '#140b0e');
         px(34 + lean, 18 + bob, 16, 7, '#140b0e');
         px(21 + lean, 10 + bob, 14, 12, '#140b0e');
@@ -807,16 +809,16 @@ window.WildApp = window.WildApp || {};
         // Frontier leather boots + cuff/spur crisp highlights
         const fBootX = 20 + fStep;
         const bBootX = 34 + bStep;
-        px(fBootX, 52, 7, 9, '#5c2c16'); px(fBootX, 52, 3, 7, '#7d3e20'); px(fBootX, 59, 7, 2, '#2a140a');
-        pxHi(fBootX * 2, 52 * 2, 14, 1, '#9a512a');
-        pxHi((fBootX + 6) * 2, 57 * 2, 2, 2, '#facc15');
-        px(bBootX, 51, 8, 10, '#4a2311'); px(bBootX + 1, 51, 3, 7, '#6b341a'); px(bBootX, 59, 8, 2, '#2a140a');
-        pxHi((bBootX + 1) * 2, 51 * 2, 12, 1, '#824122');
+        px(fBootX, 52 + fLift, 7, 9, '#5c2c16'); px(fBootX, 52 + fLift, 3, 7, '#7d3e20'); px(fBootX, 59 + fLift, 7, 2, '#2a140a');
+        pxHi(fBootX * 2, (52 + fLift) * 2, 14, 1, '#9a512a');
+        pxHi((fBootX + 6) * 2, (57 + fLift) * 2, 2, 2, '#facc15');
+        px(bBootX, 51 + bLift, 8, 10, '#4a2311'); px(bBootX + 1, 51 + bLift, 3, 7, '#6b341a'); px(bBootX, 59 + bLift, 8, 2, '#2a140a');
+        pxHi((bBootX + 1) * 2, (51 + bLift) * 2, 12, 1, '#824122');
 
         // Denim trousers
         const legX = Math.round(lean * 0.4);
-        px(22 + legX + Math.round(fStep * 0.5), 39, 6, 13, '#25334a'); px(23 + legX + Math.round(fStep * 0.5), 39, 2, 11, '#364969');
-        px(31 + legX + Math.round(bStep * 0.5), 39, 6, 12, '#1c2638'); px(33 + legX + Math.round(bStep * 0.5), 39, 2, 10, '#2b3b54');
+        px(22 + legX + Math.round(fStep * 0.5), 39, 6, 13 + fLift, '#25334a'); px(23 + legX + Math.round(fStep * 0.5), 39, 2, 11 + fLift, '#364969');
+        px(31 + legX + Math.round(bStep * 0.5), 39, 6, 12 + bLift, '#1c2638'); px(33 + legX + Math.round(bStep * 0.5), 39, 2, 10 + bLift, '#2b3b54');
 
         // Flowing Filgaia duster coat tail (flares wider on intense anime pulls!)
         const tailLen = (isStrike || isCastSwing || isPull || isFightLeanL || isFightLeanR || isFightBrace || isFightJumpCrit) ? 15 : (isIdle1 || isWalk || isCastFollow ? 13 : 11);
@@ -1115,11 +1117,11 @@ window.WildApp = window.WildApp || {};
         const wIdx = isWalk ? (parseInt(pose.slice(10), 10) || 0) : 0;
         const isIdle1 = pose === 'FRONT_IDLE1';
         const isBlink = pose === 'FRONT_IDLE2';
-        const bob = (isIdle1 || (isWalk && (wIdx === 1 || wIdx === 3))) ? 1 : 0;
-        const lLift = isWalk ? (wIdx === 0 ? -3 : (wIdx === 2 ? 1 : 0)) : 0;
-        const rLift = isWalk ? (wIdx === 2 ? -3 : (wIdx === 0 ? 1 : 0)) : 0;
-        const lArmY = isWalk ? (wIdx === 0 ? 2 : (wIdx === 2 ? -2 : 0)) : 0;
-        const rArmY = isWalk ? (wIdx === 2 ? 2 : (wIdx === 0 ? -2 : 0)) : 0;
+        const bob = isWalk ? ((wIdx === 1 || wIdx === 3) ? -2 : 1) : (isIdle1 ? 1 : 0);
+        const lLift = isWalk ? (wIdx === 0 ? -4 : (wIdx === 1 ? -1 : (wIdx === 2 ? 1 : -1))) : 0;
+        const rLift = isWalk ? (wIdx === 2 ? -4 : (wIdx === 3 ? -1 : (wIdx === 0 ? 1 : -1))) : 0;
+        const lArmY = isWalk ? (wIdx === 0 ? 3 : (wIdx === 1 ? 1 : (wIdx === 2 ? -3 : -1))) : 0;
+        const rArmY = isWalk ? (wIdx === 2 ? 3 : (wIdx === 3 ? 1 : (wIdx === 0 ? -3 : -1))) : 0;
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
         const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
 
@@ -1210,12 +1212,12 @@ window.WildApp = window.WildApp || {};
         const isWalk = pose.startsWith('BACK_WALK');
         const wIdx = isWalk ? (parseInt(pose.slice(9), 10) || 0) : 0;
         const isIdle1 = pose === 'BACK_IDLE1';
-        const bob = (isIdle1 || (isWalk && (wIdx === 1 || wIdx === 3))) ? 1 : 0;
-        const lLift = isWalk ? (wIdx === 0 ? -3 : (wIdx === 2 ? 1 : 0)) : 0;
-        const rLift = isWalk ? (wIdx === 2 ? -3 : (wIdx === 0 ? 1 : 0)) : 0;
-        const coatSway = isWalk ? (wIdx === 0 ? -1 : (wIdx === 2 ? 1 : 0)) : 0;
-        const lArmY = isWalk ? (wIdx === 0 ? -2 : (wIdx === 2 ? 2 : 0)) : 0;
-        const rArmY = isWalk ? (wIdx === 2 ? -2 : (wIdx === 0 ? 2 : 0)) : 0;
+        const bob = isWalk ? ((wIdx === 1 || wIdx === 3) ? -2 : 1) : (isIdle1 ? 1 : 0);
+        const lLift = isWalk ? (wIdx === 0 ? -4 : (wIdx === 1 ? -1 : (wIdx === 2 ? 1 : -1))) : 0;
+        const rLift = isWalk ? (wIdx === 2 ? -4 : (wIdx === 3 ? -1 : (wIdx === 0 ? 1 : -1))) : 0;
+        const coatSway = isWalk ? (wIdx === 0 ? -2 : (wIdx === 1 ? -1 : (wIdx === 2 ? 2 : 1))) : 0;
+        const lArmY = isWalk ? (wIdx === 0 ? -3 : (wIdx === 1 ? -1 : (wIdx === 2 ? 3 : 1))) : 0;
+        const rArmY = isWalk ? (wIdx === 2 ? -3 : (wIdx === 3 ? -1 : (wIdx === 0 ? 3 : 1))) : 0;
         const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
         const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
 

@@ -7329,7 +7329,7 @@ window.WildApp = window.WildApp || {};
     let heroTex = blinkCycle ? tex.heroIdle2 : ((Math.floor(t * 2.4) % 2 === 0) ? tex.heroIdle0 : tex.heroIdle1);
     let poseKey = blinkCycle ? 'IDLE2' : ((Math.floor(t * 2.4) % 2 === 0) ? 'IDLE0' : 'IDLE1');
     let handOffset = -0.36, handHeight = 0.94;
-    let qScaleX = 1.0, qScaleY = 1.0, qRoll = 0.0;
+    let qScaleX = 1.0, qScaleY = 1.0, qRoll = 0.0, walkHop = 0.0;
     if (useFourDir) {
       const isWalkingFoot = !inBoatNow && game.player.moving;
       const wIdx = isWalkingFoot ? (Math.floor((game.player.walkPhase / Math.PI) * 2) % 4) : 0;
@@ -7361,9 +7361,11 @@ window.WildApp = window.WildApp || {};
       }
       if (isWalkingFoot) {
         const spdN = Math.min(1, (game.player.speed || 0) / 3.35);
-        qScaleY = 1.0 + Math.abs(Math.sin(game.player.walkPhase)) * 0.045 * spdN;
-        qScaleX = 1.0 - Math.abs(Math.sin(game.player.walkPhase)) * 0.03 * spdN;
-        qRoll = viewDir === 'SIDE' ? (game.player.lean || 0) : Math.sin(game.player.walkPhase) * 0.025 * spdN;
+        const stepSin = Math.abs(Math.sin(game.player.walkPhase));
+        qScaleY = 1.0 + stepSin * 0.065 * spdN;
+        qScaleX = 1.0 - stepSin * 0.040 * spdN;
+        qRoll = (viewDir === 'SIDE' ? (game.player.lean || 0) * 1.15 : 0) + Math.sin(game.player.walkPhase) * 0.045 * spdN;
+        walkHop = stepSin * 0.095 * spdN;
       } else {
         qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
       }
@@ -7501,8 +7503,22 @@ window.WildApp = window.WildApp || {};
         heroTex = tex.heroAim; poseKey = 'AIM'; handOffset = -0.36; handHeight = 0.98;
       }
     } else if (game.rodEquipped && game.state === 'IDLE') {
-      heroTex = tex.heroAim; poseKey = 'AIM';
-      qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
+      if (!inBoatNow && game.player.moving) {
+        const wIdx = Math.floor((game.player.walkPhase / Math.PI) * 2) % 4;
+        const spdN = Math.min(1, (game.player.speed || 0) / 3.35);
+        const stepSin = Math.abs(Math.sin(game.player.walkPhase));
+        heroTex = [tex.heroWalk0, tex.heroWalk1, tex.heroWalk2, tex.heroWalk3][wIdx] || tex.heroWalk0;
+        poseKey = ['WALK0', 'WALK1', 'WALK2', 'WALK3'][wIdx] || 'WALK0';
+        handOffset = -0.34 + Math.sin(game.player.walkPhase) * 0.06 * spdN;
+        handHeight = 0.96 + stepSin * 0.05 * spdN;
+        qScaleY = 1.0 + stepSin * 0.060 * spdN;
+        qScaleX = 1.0 - stepSin * 0.036 * spdN;
+        qRoll = (game.player.lean || 0) + Math.sin(game.player.walkPhase) * 0.040 * spdN;
+        walkHop = stepSin * 0.085 * spdN;
+      } else {
+        heroTex = tex.heroAim; poseKey = 'AIM';
+        qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
+      }
     } else {
       qScaleY = 1.0 + Math.sin(t * 2.2) * 0.015;
     }
@@ -7537,7 +7553,7 @@ window.WildApp = window.WildApp || {};
     // Stylized anime horizontal lean shift + intense 50%+ tension tremor (shared by hero & 3D rod!)
     const fwdXHero = Math.sin(billA), fwdZHero = Math.cos(billA);
     const rgtXHero = Math.cos(billA), rgtZHero = -Math.sin(billA);
-    let heroShiftR = 0, heroShiftY = 0;
+    let heroShiftR = 0, heroShiftY = walkHop;
     if (game.state === 'FIGHTING') {
       const bLean = game.player.battleLean || 0;
       const tNorm = game.fight.tension / 100;
