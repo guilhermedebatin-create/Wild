@@ -34,6 +34,7 @@ window.WildApp = window.WildApp || {};
     uniform sampler2D uWaterFieldTex;
     uniform vec4 uWaterFieldBounds;
     uniform float uUseVertexWater;
+    uniform float uSurfaceMode;
 
     varying vec2 vUv;
     varying vec3 vNormal;
@@ -45,6 +46,13 @@ window.WildApp = window.WildApp || {};
 
     void main() {
       vec3 pos = aPos;
+      if (uSurfaceMode > 3.5 && uSurfaceMode < 4.5) {
+        float dispAmp = uPs1Snap > 1.5 ? 0.028 : 0.068;
+        float ridge = sin(pos.x * 1.85 + pos.z * 1.35) * cos(pos.y * 2.1 - pos.x * 0.95) * 0.65
+                    + sin(pos.z * 3.4 - pos.y * 2.7) * 0.35;
+        vec3 nSafe = length(aNormal) > 0.01 ? normalize(aNormal) : vec3(0.0, 1.0, 0.0);
+        pos += nSafe * (ridge * dispAmp);
+      }
       if (aFishFlex > 0.001 && abs(uFishAnim.x) > 0.0001) {
         float wPhase = uFishAnim.z - aFishFlex * 3.6;
         pos.z += sin(wPhase) * uFishAnim.x * aFishFlex;
@@ -302,6 +310,7 @@ window.WildApp = window.WildApp || {};
     uniform mat4 uLightVP;
     uniform float uShadowStrength;
     uniform float uClipY;
+    uniform float uSurfaceMode;
 
     float unpackDepthRGBA(vec4 v) {
       return dot(v, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));
@@ -423,6 +432,79 @@ window.WildApp = window.WildApp || {};
       float brushN = wcK > 0.01 ? wcNoise(vWorldPos.xz * 2.1 + vWorldPos.xy * 1.15) : 0.5;
       float paperG = wcK > 0.01 ? (wcNoise(gl_FragCoord.xy * 0.26) * 0.65 + wcNoise(gl_FragCoord.xy * 0.68) * 0.35) : 0.5;
 
+      float decalWetBoost = 0.0;
+      if (uSurfaceMode > 0.5 && uSurfaceMode < 1.5) {
+        // Mode 1: Terrain Texture Splatting (sand / trail / damp shore / stone) + Decal Projection
+        float splatN = wcNoise(vWorldPos.xz * 0.72) * 0.65 + wcNoise(vWorldPos.xz * 2.3) * 0.35;
+        float shoreW = smoothstep(0.42, -0.05, vWorldPos.y);
+        float slopeW = smoothstep(0.84, 0.42, abs(n.y));
+        float dryPatchW = smoothstep(0.46, 0.76, splatN) * (1.0 - shoreW);
+        vec3 dampSandCol = texColor.rgb * vec3(0.68, 0.64, 0.60);
+        vec3 stoneSplatCol = vec3(0.54, 0.46, 0.40) * (0.85 + 0.30 * splatN);
+        vec3 warmSandCol = texColor.rgb * vec3(1.06, 0.99, 0.90);
+        texColor.rgb = mix(texColor.rgb, warmSandCol, dryPatchW * 0.45);
+        texColor.rgb = mix(texColor.rgb, dampSandCol, shoreW * 0.68);
+        texColor.rgb = mix(texColor.rgb, stoneSplatCol, slopeW * 0.62);
+
+        // Decal 1: Campfire ash / scorch ring projected around uCampfirePos
+        float dFire = length(vWorldPos.xz - uCampfirePos.xz);
+        float ashMask = smoothstep(1.55, 0.35, dFire) * step(0.15, vWorldPos.y);
+        texColor.rgb = mix(texColor.rgb, vec3(0.22, 0.17, 0.14), ashMask * 0.55);
+
+        // Decal 2: Wet rain puddles in low depressions when wet/raining
+        if (uMatPbr.w > 0.25) {
+          float puddleN = wcNoise(vWorldPos.xz * 0.95 + vec2(4.2, -3.1));
+          float puddleMask = smoothstep(0.60, 0.74, puddleN) * smoothstep(1.1, 0.2, vWorldPos.y) * smoothstep(0.25, 0.7, uMatPbr.w);
+          texColor.rgb = mix(texColor.rgb, texColor.rgb * vec3(0.62, 0.68, 0.74), puddleMask * 0.65);
+          decalWetBoost = puddleMask * 0.85;
+        }
+
+        // Decal 3: Ancient rune ring near Golem sanctuary (-9.6, -7.8)
+        float dRune = length(vWorldPos.xz - vec2(-9.6, -7.8));
+        float runeRing = smoothstep(0.14, 0.02, abs(dRune - 2.6)) * smoothstep(1.0, 0.0, vWorldPos.y);
+        texColor.rgb = mix(texColor.rgb, vec3(0.32, 0.92, 1.0), runeRing * 0.42);
+      } else if (uSurfaceMode > 1.5 && uSurfaceMode < 2.5) {
+        // Mode 2: Peeling Paint exposing underlying timber / oxidized rust
+        float peelN = wcNoise(vWorldPos.xz * 6.2 + vWorldPos.xy * 4.8) * 0.65 + wcNoise(vWorldPos.xz * 15.0) * 0.35;
+        float wearEdge = clamp((1.0 - vAo) * 0.65 + (1.0 - abs(n.y)) * 0.25, 0.0, 1.0);
+        float peelMask = smoothstep(0.56, 0.70, peelN + wearEdge * 0.24);
+        float lipMask = smoothstep(0.06, 0.0, abs((peelN + wearEdge * 0.24) - 0.58));
+        vec3 underLayer = texColor.rgb * vec3(0.58, 0.42, 0.32);
+        texColor.rgb = mix(texColor.rgb, underLayer, peelMask * 0.78);
+        texColor.rgb += vec3(0.10, 0.08, 0.06) * lipMask * (1.0 - peelMask * 0.5);
+      } else if (uSurfaceMode > 2.5 && uSurfaceMode < 3.5) {
+        // Mode 3: Interior Mapping (virtual parallax room behind windows)
+        vec2 winUv = fract(vUv * vec2(2.0, 2.0)) * 2.0 - 1.0;
+        vec2 par = vec2(dot(V, vec3(1.0, 0.0, 0.0)), dot(V, vec3(0.0, 1.0, 0.0))) * 0.45;
+        vec2 roomUv = clamp(winUv + par, -0.95, 0.95);
+        float frame = step(0.86, max(abs(winUv.x), abs(winUv.y)));
+        float wallBand = smoothstep(-0.35, -0.15, roomUv.y);
+        float shelf = smoothstep(0.08, 0.02, abs(roomUv.y + 0.12)) * step(abs(roomUv.x), 0.62);
+        float lampGlow = exp(-dot(roomUv - vec2(0.25, 0.35), roomUv - vec2(0.25, 0.35)) * 4.5);
+        vec3 roomCol = mix(vec3(0.24, 0.15, 0.10), vec3(0.68, 0.44, 0.24), wallBand);
+        roomCol = mix(roomCol, vec3(0.18, 0.11, 0.07), shelf * 0.8);
+        roomCol += vec3(1.0, 0.76, 0.36) * lampGlow * 0.75;
+        roomCol *= texColor.rgb;
+        texColor.rgb = mix(roomCol, texColor.rgb * 0.45, frame);
+      } else if (uSurfaceMode > 4.5) {
+        // Mode 5: Atmospheric Scattering (Rayleigh + Mie) on Sky Dome
+        vec3 rdSky = normalize(vWorldPos - uCamPos);
+        float mu = max(0.04, rdSky.y);
+        float airMass = 1.0 / (mu + 0.14);
+        float dayK = clamp((sunD.y + 0.12) / 0.65, 0.0, 1.0);
+        float twiK = max(0.0, 1.0 - abs(sunD.y - 0.12) * 3.2);
+        vec3 rayleigh = vec3(
+          min(1.0, 0.22 * airMass * (0.35 + twiK * 1.45) * dayK + 0.04),
+          min(1.0, 0.34 * airMass * (0.45 + twiK * 0.65) * dayK + 0.05),
+          min(1.0, 0.56 * pow(airMass, 0.65) * (0.75 - twiK * 0.30) * dayK + 0.08)
+        );
+        float cosS = dot(rdSky, sunD);
+        float gM = 0.72;
+        float mie = ((1.0 - gM * gM) / pow(max(0.08, 1.0 + gM * gM - 2.0 * gM * cosS), 1.5)) * 0.09 * dayK;
+        vec3 scatterCol = clamp(rayleigh + uSunColor * mie, 0.0, 1.0);
+        texColor.rgb = mix(texColor.rgb, scatterCol, 0.44);
+      }
+
       float rawNdotL = dot(n, sunD);
       float ndotl = max(rawNdotL, 0.0);
       float wrapNdotL = clamp((rawNdotL + 0.34) / 1.34, 0.0, 1.0);
@@ -454,7 +536,7 @@ window.WildApp = window.WildApp || {};
       float matRough = clamp(uMatPbr.x > 0.01 ? uMatPbr.x : 0.78, 0.08, 0.98);
       float matMetal = clamp(uMatPbr.y, 0.0, 1.0);
       float matSpecK = clamp(uMatPbr.z > 0.001 ? uMatPbr.z : 0.32, 0.0, 1.6);
-      float matWet = clamp(uMatPbr.w, 0.0, 1.0);
+      float matWet = clamp(uMatPbr.w + decalWetBoost, 0.0, 1.0);
 
       float effRough = clamp(mix(matRough, min(matRough, 0.22), matWet * 0.65), 0.08, 0.98);
       vec3 H = normalize(sunD + V);
@@ -1543,7 +1625,7 @@ window.WildApp = window.WildApp || {};
         'uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor',
         'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor','uMatPbr',
         'uWaterFieldTex','uWaterFieldBounds','uUseVertexWater',
-        'uShadowTex','uLightVP','uShadowStrength','uClipY'
+        'uShadowTex','uLightVP','uShadowStrength','uClipY','uSurfaceMode'
       ].concat(extraUniNames).forEach(k => l[k] = gl.getUniformLocation(p, k));
       l.uExtraLightPos = gl.getUniformLocation(p, 'uExtraLightPos[0]');
       l.uExtraLightColor = gl.getUniformLocation(p, 'uExtraLightColor[0]');

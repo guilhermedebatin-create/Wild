@@ -1,5 +1,6 @@
 import type { GameState, RewardSkinDef, Species } from '../types';
 import { resolvePbrMaterial, type PbrMaterialName, type PbrMaterialVec } from './pbrMaterials';
+import { resolveSurfaceMode, type SurfaceModeName } from './surfaceEffects';
 
 export interface GlMesh {
   vboPos: WebGLBuffer;
@@ -66,6 +67,7 @@ export interface ShaderLocs {
   uSunScreenPos?: WebGLUniformLocation | null;
   uWfScreenPos?: WebGLUniformLocation | null;
   uBlurDir?: WebGLUniformLocation | null;
+  uSurfaceMode?: WebGLUniformLocation | null;
   aPos: number;
   aNormal: number;
   aUv: number;
@@ -172,6 +174,7 @@ export function drawMesh(
   waterMode = 0,
   fishAnim: [number, number, number, number] | null = null,
   pbr?: PbrMaterialName | PbrMaterialVec | null,
+  surfaceMode?: SurfaceModeName | number | null,
 ): void {
   const { gl, mainProg, waterProg, loc, waterLoc } = ctx;
   const useW = waterMode > 0.5 && waterMode < 3.5 && Boolean(waterProg) && Boolean(waterLoc);
@@ -184,6 +187,9 @@ export function drawMesh(
   gl.uniform2f(L.uUvOffset, uvOff[0], uvOff[1]);
   gl.uniform3f(L.uTintColor, tint[0], tint[1], tint[2]);
   if (L.uWaterMode !== undefined && L.uWaterMode !== null) gl.uniform1f(L.uWaterMode, waterMode);
+  if (L.uSurfaceMode !== undefined && L.uSurfaceMode !== null) {
+    gl.uniform1f(L.uSurfaceMode, resolveSurfaceMode(surfaceMode));
+  }
   if (L.uMatPbr !== undefined && L.uMatPbr !== null) {
     const pv = resolvePbrMaterial(pbr);
     gl.uniform4f(L.uMatPbr, pv[0], pv[1], pv[2], pv[3]);

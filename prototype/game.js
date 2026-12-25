@@ -2513,8 +2513,8 @@ window.WildApp = window.WildApp || {};
     getArtifactDef: typeof getArtifactDef === 'function' ? getArtifactDef : undefined,
     getEquippedActiveArtifactSlots: typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots : undefined
   });
-  function drawMesh(m, tImg, mat, alpha = 1, alphaTest = 0, wave = 0, uvOff = [0, 0], tint = [1, 1, 1], waterMode = 0, fishAnim = null, pbr = null) {
-    return RenderMod.drawMesh(_renderCtx(), m, tImg, mat, alpha, alphaTest, wave, uvOff, tint, waterMode, fishAnim, pbr);
+  function drawMesh(m, tImg, mat, alpha = 1, alphaTest = 0, wave = 0, uvOff = [0, 0], tint = [1, 1, 1], waterMode = 0, fishAnim = null, pbr = null, surfaceMode = null) {
+    return RenderMod.drawMesh(_renderCtx(), m, tImg, mat, alpha, alphaTest, wave, uvOff, tint, waterMode, fishAnim, pbr, surfaceMode);
   }
   function drawFish3D(sp, mat, opts = {}) { return RenderMod.drawFish3D(_renderCtx(), sp, mat, opts); }
   function drawRodLine(hx, hy, hz, tx, ty, tz, bend = 0.25, taut = false, rodTint = [1, 1, 1], lineVib = 0, lineTint = [1, 1, 1], camEye = [0, 2, 5], tNow = 0) {
@@ -5472,7 +5472,7 @@ window.WildApp = window.WildApp || {};
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
       if (!inGrotto) {
         const skyTexR = phaseNow === 'NIGHT' ? tex.skyNight : (phaseNow === 'DAWN' ? tex.skyDawn : (phaseNow === 'DUSK' ? tex.skyDusk : tex.skyDay));
-        drawMesh(meshes.skyDome, skyTexR, M.tr(ex, -ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1]);
+        drawMesh(meshes.skyDome, skyTexR, M.tr(ex, -ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1], 0, null, null, 'sky_scattering');
       }
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
       const idRefl = M.id();
@@ -5507,7 +5507,7 @@ window.WildApp = window.WildApp || {};
       const skyTex = phaseNow === 'NIGHT'
         ? tex.skyNight
         : (phaseNow === 'DAWN' ? tex.skyDawn : (phaseNow === 'DUSK' ? tex.skyDusk : tex.skyDay));
-      drawMesh(meshes.skyDome, skyTex, M.tr(ex, ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1]);
+      drawMesh(meshes.skyDome, skyTex, M.tr(ex, ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1], 0, null, null, 'sky_scattering');
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       const skyR = 26.0;
       if (phaseNow !== 'NIGHT') {
@@ -5632,7 +5632,7 @@ window.WildApp = window.WildApp || {};
       const hSk = (boatSkin && boatSkin.hullTint) ? boatSkin.hullTint : [1, 1, 1];
       const tSk = (boatSkin && boatSkin.trimTint) ? boatSkin.trimTint : [1, 1, 1];
       const hullBase = turbo ? [0.94, 0.96, 1.02] : [1, 1, 1];
-      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * hSk[0] * gShadeMul, hullBase[1] * hSk[1] * gShadeMul, hullBase[2] * hSk[2] * gShadeMul], 0, null, 'wood');
+      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * hSk[0] * gShadeMul, hullBase[1] * hSk[1] * gShadeMul, hullBase[2] * hSk[2] * gShadeMul], 0, null, 'wood', 'peeling_paint');
       drawMesh(meshes.boatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [tSk[0] * gShadeMul, tSk[1] * gShadeMul, tSk[2] * gShadeMul], 0, null, 'brass');
       if (turbo && meshes.turboBoatBody && meshes.turboBoatTrim && meshes.turboBoatGlow) {
         drawMesh(meshes.turboBoatBody, tex.ralineMetal || tex.stone, bMat, 1, 0, 0, [0, 0], [0.92 * gShadeMul, 1.0 * gShadeMul, 1.05 * gShadeMul], 0, null, 'metal');
@@ -5661,7 +5661,7 @@ window.WildApp = window.WildApp || {};
       if (meshes.grottoCeilCrystals) drawMesh(meshes.grottoCeilCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [0.85, 1.48, 1.95]);
       drawMesh(meshes.grottoCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [0.92, 1.48, 1.88]);
       drawMesh(meshes.grottoFactory, tex.ralineMetal || tex.ruinStone, id, 1, 0, 0, [0, 0], [0.98, 1.0, 0.96]);
-      if (meshes.grottoPipes) drawMesh(meshes.grottoPipes, tex.ralinePipe || tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.95, 1.02, 0.98]);
+      if (meshes.grottoPipes) drawMesh(meshes.grottoPipes, tex.ralinePipe || tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.95, 1.02, 0.98], 0, null, 'rust', 'peeling_paint');
       if (meshes.grottoDoorGlow) {
         const doorTint = game.grottoFactoryPowered ? [0.48, 1.65, 1.55] : [1.35, 1.02, 0.52];
         drawMesh(meshes.grottoDoorGlow, tex.lantern, id, 1, 0, 0, [0, 0], doorTint);
@@ -5865,9 +5865,9 @@ window.WildApp = window.WildApp || {};
       gl.depthMask(true); gl.disable(gl.BLEND);
       gl.uniform1f(loc.uFogStart, isRain ? 10.5 : 14.0); gl.uniform1f(loc.uFogEnd, isRain ? 30.0 : 40.0);
 
-      drawMesh(meshes.canyon, tex.sand, id);
-      drawMesh(meshes.ground, tex.ground, id);
-      drawMesh(meshes.mossRocks, tex.mossRock, id);
+      drawMesh(meshes.canyon, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+      drawMesh(meshes.ground, tex.ground, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
+      drawMesh(meshes.mossRocks, tex.mossRock, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.abyssRuins, tex.ruinStone, id);
       drawMesh(meshes.runes, tex.runes, id);
       drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint, 0, null, 'crystal');
@@ -5968,7 +5968,7 @@ window.WildApp = window.WildApp || {};
           : (phaseNow === 'NIGHT'
             ? [1.25, 0.96, 0.48]
             : (game.weather.type === 'ETHER_RAIN' ? [0.65, 0.92, 1.30] : [1.05, 1.0, 0.78]));
-        drawMesh(meshes.houseWindow, tex.lantern, id, 1, 0, 0, [0, 0], winTint);
+        drawMesh(meshes.houseWindow, tex.lantern, id, 1, 0, 0, [0, 0], winTint, 0, null, null, 'interior_mapping');
         drawMesh(meshes.houseChimney, isHouseLv2 ? (tex.ralinePipe || tex.ancientBronze) : tex.rust, id);
         if (isHouseLv2 && meshes.relicCrystal) {
           const cPulse = 0.85 + 0.15 * Math.sin(t * 2.6);
