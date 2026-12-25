@@ -4237,6 +4237,11 @@ window.WildApp = window.WildApp || {};
           triggerImpactFlash('gold', 0.34);
           flashVignette('#fde047', 0.30);
           spawnSplashBurst(game.lure.x, 0.12, game.lure.z, 12, [1.0, 0.90, 0.35], 2.8, 'star');
+          if (RenderMod.spawnVoronoiFracture) {
+            RenderMod.spawnVoronoiFracture(game, [game.lure.x, 0.25, game.lure.z], {
+              count: 12, speed: 3.4, scale: 0.28, tint: [1.0, 0.88, 0.42],
+            });
+          }
           if (game.fight.round < (game.fight.totalRounds || 1) && game.fight.dist <= getRoundTargetDist()) {
             advanceBattleRound(f, false);
           }
@@ -6699,14 +6704,55 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.fishCenter, bodyTex, M.mul(M.tr(0, 3.05 + bBob, -4.2), M.mul(M.ry(bYaw), M.sc(8.2, 7.6, 1))), 1, 1, 0, [0, 0], bTint);
       }
       if (tex.octopusTentacle) {
+        const fabrikFn = window.WildApp.PhysicsMods && window.WildApp.PhysicsMods.solveFabrikChain;
         b.tentacles.forEach(tn => {
           if (tn.cut) return;
           const isHooked = b.hookedIdx === tn.id;
           const isGlow = tn.telegraph > 0 || b.phase === 'TIRED' || isHooked;
           const tTint = tn.telegraph > 0 ? [1.45, 0.65, 1.45] : (isGlow ? [1.28, 1.18, 0.72] : [1, 1, 1]);
-          const tYaw = Math.atan2(ex - tn.x, ez - tn.z);
-          const tRoll = Math.sin(tn.movePhase * 1.1) * 0.18;
-          drawMesh(meshes.fishCenter, tex.octopusTentacle, M.mul(M.tr(tn.x, tn.y, tn.z), M.mul(M.ry(tYaw), M.mul(M.rz(tRoll), M.sc(1.85, 3.2, 1)))), 1, 1, 0, [0, 0], tTint);
+          if (fabrikFn) {
+            const baseP = [tn.x * 0.42, 2.15, -3.55];
+            const tgtP = tn.telegraph > 0
+              ? [game.boat.x + Math.sin(t * 9 + tn.id) * 0.4, 0.85 + Math.sin(t * 14) * 0.25, game.boat.z]
+              : (isHooked
+                ? [game.lure.x, Math.max(0.25, game.lure.y + 0.35), game.lure.z]
+                : [tn.x + Math.sin(tn.movePhase * 1.1) * 0.55, tn.y + 0.95 + Math.cos(tn.movePhase * 1.4) * 0.35, tn.z]);
+            const segLens = [0.68, 0.65, 0.62, 0.58, 0.52, 0.46];
+            if (!tn._ikJoints) {
+              tn._ikJoints = [
+                [baseP[0], baseP[1], baseP[2]],
+                [baseP[0], baseP[1] + 0.4, baseP[2] + 0.5],
+                [baseP[0], baseP[1] + 0.7, baseP[2] + 1.0],
+                [tn.x, tn.y + 0.8, tn.z],
+                [tn.x, tn.y + 0.5, tn.z],
+                [tn.x, tn.y + 0.2, tn.z],
+                [tgtP[0], tgtP[1], tgtP[2]],
+              ];
+            } else {
+              tn._ikJoints[0] = [baseP[0], baseP[1], baseP[2]];
+            }
+            tn._ikJoints = fabrikFn(tn._ikJoints, tgtP, segLens, 6);
+            for (let ji = 0; ji < tn._ikJoints.length - 1; ji++) {
+              const j0 = tn._ikJoints[ji];
+              const j1 = tn._ikJoints[ji + 1];
+              const mx = (j0[0] + j1[0]) * 0.5;
+              const my = (j0[1] + j1[1]) * 0.5;
+              const mz = (j0[2] + j1[2]) * 0.5;
+              const segYaw = Math.atan2(ex - mx, ez - mz);
+              const segRoll = Math.atan2(j1[0] - j0[0], Math.max(0.05, j1[1] - j0[1])) * 0.45;
+              const taper = 1.0 - ji * 0.12;
+              drawMesh(
+                meshes.fishCenter,
+                tex.octopusTentacle,
+                M.mul(M.tr(mx, my, mz), M.mul(M.ry(segYaw), M.mul(M.rz(segRoll), M.sc(0.95 * taper, 1.05 * taper, 1)))),
+                1, 1, 0, [0, 0], tTint,
+              );
+            }
+          } else {
+            const tYaw = Math.atan2(ex - tn.x, ez - tn.z);
+            const tRoll = Math.sin(tn.movePhase * 1.1) * 0.18;
+            drawMesh(meshes.fishCenter, tex.octopusTentacle, M.mul(M.tr(tn.x, tn.y, tn.z), M.mul(M.ry(tYaw), M.mul(M.rz(tRoll), M.sc(1.85, 3.2, 1)))), 1, 1, 0, [0, 0], tTint);
+          }
         });
       }
       if (tex.inkBolt) {
@@ -7202,6 +7248,45 @@ window.WildApp = window.WildApp || {};
         moteAlpha: phaseNow === 'NIGHT' ? 0.0 : 0.62,
         fireflyAlpha: (phaseNow === 'NIGHT' || phaseNow === 'DUSK') ? 0.85 : 0.0,
       });
+    }
+    if (RenderMod.spawnVoronoiFracture) {
+      if (isOctopusArena() && game.boss && Array.isArray(game.boss.tentacles)) {
+        game.boss.tentacles.forEach(tn => {
+          if (tn.cut && !tn._fractured) {
+            tn._fractured = true;
+            RenderMod.spawnVoronoiFracture(game, [tn.x, Math.max(0.5, tn.y), tn.z], {
+              count: 16, speed: 4.2, scale: 0.42, tint: [0.45, 0.72, 0.92],
+            });
+          }
+        });
+      }
+      if (isCanyon() && game.golemEvent && game.golemEvent.phase === 'RISING' && !game.golemEvent._fractured) {
+        game.golemEvent._fractured = true;
+        RenderMod.spawnVoronoiFracture(game, [GOLEM_POS.x, 1.0, GOLEM_POS.z], {
+          count: 18, speed: 4.4, scale: 0.45, tint: [0.58, 0.78, 0.88],
+        });
+      }
+    }
+    if (RenderMod.stepAndDrawVoronoiShards && !game.inHouse) {
+      RenderMod.stepAndDrawVoronoiShards(_renderCtx(), game, meshes.smallPebble || meshes.relicCrystal, tex.stone, rawDt);
+    }
+    if (RenderMod.drawFractalLightning && isRain && !inGrotto && !game.inHouse && meshes.dynLine) {
+      game._skyBoltTimer = (game._skyBoltTimer !== undefined ? game._skyBoltTimer : 4.5) - rawDt;
+      if (game._skyBoltTimer <= 0) {
+        game._skyBoltTimer = 5.5 + Math.random() * 4.5;
+        game._skyBoltActive = 0.24;
+        game._skyBoltX = (Math.random() - 0.5) * 26;
+        game._skyBoltZ = -14 - Math.random() * 14;
+      }
+      if ((game._skyBoltActive || 0) > 0) {
+        game._skyBoltActive -= rawDt;
+        const bx = game._skyBoltX || -4;
+        const bz = game._skyBoltZ || -18;
+        const boltCol = game.weather.type === 'ETHER_RAIN' ? [0.58, 0.82, 1.0] : [0.88, 0.95, 1.0];
+        RenderMod.drawFractalLightning(_renderCtx(), [bx, 18.0, bz], [bx + 1.5, 0.0, bz + 1.0], [ex, ey, ez], {
+          generations: 4, displacement: 1.4, branchChance: 0.45, seed: Math.floor(t * 28), thickness: 0.08, color: boltCol,
+        });
+      }
     }
 
     // 2. PS1 Contact Shadows (Hero, Robot, Tent, Trees/Cacti & Jumping Fish)

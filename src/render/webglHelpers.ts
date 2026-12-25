@@ -1,6 +1,7 @@
 import type { GameState, RewardSkinDef, Species } from '../types';
 import { resolvePbrMaterial, type PbrMaterialName, type PbrMaterialVec } from './pbrMaterials';
 import { resolveSurfaceMode, type SurfaceModeName } from './surfaceEffects';
+import { drawFractalLightning } from './fractalLightning';
 
 export interface GlMesh {
   vboPos: WebGLBuffer;
@@ -528,6 +529,20 @@ export function drawRodLine(
     if (shockZap) {
       gl.uniformMatrix4fv(loc.uModel, false, M.tr(0.025 * Math.sin(tNow * 80), 0.025, 0.025 * Math.cos(tNow * 80)));
       gl.drawArrays(gl.LINES, segs * 6, lineSegs * 2);
+      drawFractalLightning(
+        ctx,
+        [cat.points[0][0], cat.points[0][1], cat.points[0][2]],
+        [tx, ty, tz],
+        [camEye[0], camEye[1], camEye[2]],
+        {
+          generations: 4,
+          displacement: 0.42,
+          branchChance: 0.45,
+          seed: Math.floor(tNow * 24) + 1,
+          thickness: 0.036,
+          color: (artVfx.lineTint as [number, number, number]) || [0.55, 0.96, 1.0],
+        },
+      );
     }
   }
 

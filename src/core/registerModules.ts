@@ -59,6 +59,9 @@ import {
   projectWorldToScreen,
   runBloomAndGodRaysPass,
 } from '../render/postPipeline';
+import { solveFabrikChain } from '../physics/ikFabrik';
+import { drawFractalLightning } from '../render/fractalLightning';
+import { spawnVoronoiFracture, stepAndDrawVoronoiShards } from '../physics/voronoiFracture';
 import {
   flashVignette,
   triggerImpactFlash,
@@ -172,6 +175,9 @@ window.WildApp.Render = {
   drawShadowCaster,
   projectWorldToScreen,
   runBloomAndGodRaysPass,
+  drawFractalLightning,
+  spawnVoronoiFracture,
+  stepAndDrawVoronoiShards,
 };
 
 window.WildApp.UI = {
@@ -222,6 +228,7 @@ window.WildApp.PhysicsMods = {
   sampleWhirlpoolField,
   computeLineCatenary,
   sampleGerstnerWave,
+  solveFabrikChain,
 };
 
 window.WildApp.FishingMods = {
