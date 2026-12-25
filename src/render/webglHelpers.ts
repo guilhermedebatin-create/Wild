@@ -50,6 +50,7 @@ export interface ShaderLocs {
   uCampfireColor?: WebGLUniformLocation | null;
   uExtraLightPos?: WebGLUniformLocation | null;
   uExtraLightColor?: WebGLUniformLocation | null;
+  uCloudParams?: WebGLUniformLocation | null;
   aPos: number;
   aNormal: number;
   aUv: number;
@@ -69,9 +70,11 @@ export interface RenderContext {
   gl: WebGLRenderingContext;
   mainProg: WebGLProgram;
   waterProg: WebGLProgram | null;
+  cloudProg?: WebGLProgram | null;
   instProg?: WebGLProgram | null;
   loc: ShaderLocs;
   waterLoc: ShaderLocs | null;
+  cloudLoc?: ShaderLocs | null;
   instLoc?: ShaderLocs | null;
   instExt?: ANGLE_instanced_arrays | null;
   M: {

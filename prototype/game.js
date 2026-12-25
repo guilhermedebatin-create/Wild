@@ -5,7 +5,7 @@ window.WildApp = window.WildApp || {};
   const gfx = window.WildApp.Gfx.initWebGL(canvas);
   if (!gfx) return;
 
-  const { gl, loc, mainProg, waterProg, waterLoc, instProg, instLoc, instExt, hasVertexTex } = gfx;
+  const { gl, loc, mainProg, waterProg, waterLoc, cloudProg, cloudLoc, instProg, instLoc, instExt, hasVertexTex } = gfx;
   const M = window.WildApp.Gfx.Math3D;
   const Audio = window.WildApp.Audio;
   const tex = window.WildApp.Textures.createTextures(gl);
@@ -2494,7 +2494,7 @@ window.WildApp = window.WildApp || {};
   });
 
   const _renderCtx = () => ({
-    gl, mainProg, waterProg, instProg, loc, waterLoc, instLoc, instExt, M, meshes, tex, game, REWARD_SKINS,
+    gl, mainProg, waterProg, cloudProg, instProg, loc, waterLoc, cloudLoc, instLoc, instExt, M, meshes, tex, game, REWARD_SKINS,
     getFpMode: () => fpMode, isOctopusArena, sampleWaterCurrent, computeLineCatenary,
     getArtifactDef: typeof getArtifactDef === 'function' ? getArtifactDef : undefined,
     getEquippedActiveArtifactSlots: typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots : undefined
@@ -5395,12 +5395,6 @@ window.WildApp = window.WildApp || {};
             drawSkyBill(meshes.skyQuad, tex.star, stX, stY, stZ, s.sz * tw * 0.9, s.sz * tw * 0.9, starK * tw, [0.95, 0.94, 1.0]);
           });
         }
-        game.clouds.forEach(c => {
-          const cx = ex + Math.sin(c.angle) * Math.cos(c.elev) * skyR;
-          const cy = ey + Math.sin(c.elev) * skyR;
-          const cz = ez + Math.cos(c.angle) * Math.cos(c.elev) * skyR;
-          drawSkyBill(meshes.skyQuad, tex.cloud, cx, cy, cz, c.w, c.h, 0.78, lc.cloudTint);
-        });
       } else {
         drawSkyBill(meshes.skyQuad, tex.moon, ex + lc.sunX * skyR, ey + lc.sunY * skyR, ez - 0.83 * skyR, 4.2, 4.2, 0.95);
         game.stars.forEach(s => {
@@ -5410,11 +5404,33 @@ window.WildApp = window.WildApp || {};
           const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * s.spd + s.ph));
           drawSkyBill(meshes.skyQuad, tex.star, stX, stY, stZ, s.sz * tw, s.sz * tw, 0.9 * tw, [0.85, 0.95, 1.0]);
         });
-        game.clouds.slice(0, 5).forEach(c => {
+      }
+      const raymarchedCloudsOk = RenderMod.drawRaymarchedClouds && RenderMod.drawRaymarchedClouds(_renderCtx(), meshes.skyDome, M.tr(ex, ey - 2.0, ez), {
+        viewMat,
+        projMat,
+        camPos: [ex, ey, ez],
+        time: t,
+        ps1Snap: snapVal,
+        dither: ditherVal,
+        watercolor: isPs1 ? 0.0 : 1.0,
+        windParams: [game.wind.strength, game.wind.dirX, game.wind.dirZ],
+        sunDir: wLight.sunDir,
+        sunColor: wLight.sun,
+        ambientColor: wLight.amb,
+        skyBounceColor: wLight.sky,
+        fogColor: wLight.fog,
+        cloudTint: lc.cloudTint,
+        weatherType: (game.weather && game.weather.type) ? game.weather.type : 'CLEAR',
+        phase: phaseNow,
+      });
+      if (!raymarchedCloudsOk) {
+        const fallbackList = phaseNow !== 'NIGHT' ? game.clouds : game.clouds.slice(0, 5);
+        const fallbackAlpha = phaseNow !== 'NIGHT' ? 0.78 : 0.42;
+        fallbackList.forEach(c => {
           const cx = ex + Math.sin(c.angle) * Math.cos(c.elev) * skyR;
           const cy = ey + Math.sin(c.elev) * skyR;
           const cz = ez + Math.cos(c.angle) * Math.cos(c.elev) * skyR;
-          drawSkyBill(meshes.skyQuad, tex.cloud, cx, cy, cz, c.w, c.h, 0.42, lc.cloudTint);
+          drawSkyBill(meshes.skyQuad, tex.cloud, cx, cy, cz, c.w, c.h, fallbackAlpha, lc.cloudTint);
         });
       }
     }

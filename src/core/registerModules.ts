@@ -50,6 +50,7 @@ import {
 } from '../render/webglHelpers';
 import { stepAndDrawCloth } from '../render/clothRenderer';
 import { syncInstancedUniforms, drawInstancedBatch } from '../render/instancedRenderer';
+import { drawRaymarchedClouds, resolveCloudParams } from '../render/cloudRenderer';
 import {
   flashVignette,
   triggerImpactFlash,
@@ -155,6 +156,8 @@ window.WildApp.Render = {
   stepAndDrawCloth,
   syncInstancedUniforms,
   drawInstancedBatch,
+  drawRaymarchedClouds,
+  resolveCloudParams,
 };
 
 window.WildApp.UI = {

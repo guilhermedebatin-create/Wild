@@ -884,6 +884,180 @@ window.WildApp = window.WildApp || {};
     }
   `;
 
+  const FS_CLOUDS = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vWorldPos;
+    varying float vDist;
+    varying float vEmissive;
+    varying float vAo;
+    varying vec3 vColor;
+
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform vec3 uAmbientColor;
+    uniform vec3 uSkyBounceColor;
+    uniform vec3 uFogColor;
+    uniform vec3 uTintColor;
+    uniform vec3 uWindParams;
+    uniform vec4 uCloudParams;
+    uniform float uTime;
+    uniform float uWatercolor;
+    uniform float uDither;
+    uniform float uAlpha;
+
+    float cHash(vec3 p) {
+      p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.23));
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+
+    float cNoise(vec3 x) {
+      vec3 i = floor(x);
+      vec3 f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(
+          mix(cHash(i + vec3(0,0,0)), cHash(i + vec3(1,0,0)), f.x),
+          mix(cHash(i + vec3(0,1,0)), cHash(i + vec3(1,1,0)), f.x),
+          f.y
+        ),
+        mix(
+          mix(cHash(i + vec3(0,0,1)), cHash(i + vec3(1,0,1)), f.x),
+          mix(cHash(i + vec3(0,1,1)), cHash(i + vec3(1,1,1)), f.x),
+          f.y
+        ),
+        f.z
+      );
+    }
+
+    float cloudFbm(vec3 p) {
+      float v = 0.0;
+      float a = 0.52;
+      for (int i = 0; i < 3; i++) {
+        v += a * cNoise(p);
+        p = p * 2.07 + vec3(13.1, 7.7, 5.3);
+        a *= 0.48;
+      }
+      return v;
+    }
+
+    float sampleCloudDensity(vec3 p, float minY, float maxY, float coverage, vec2 windDrift) {
+      float h = clamp((p.y - minY) / (maxY - minY), 0.0, 1.0);
+      float heightProfile = smoothstep(0.0, 0.24, h) * smoothstep(1.0, 0.45, h);
+      if (heightProfile <= 0.001) return 0.0;
+      vec3 q = vec3((p.x + windDrift.x) * 0.022, p.y * 0.045, (p.z + windDrift.y) * 0.022);
+      float n = cloudFbm(q);
+      float detail = cNoise(q * 2.6 + vec3(0.0, uTime * 0.04, 0.0)) * 0.16;
+      float base = n - detail * (1.0 - h);
+      return max(0.0, (base - (1.0 - coverage)) / max(coverage, 0.1)) * heightProfile;
+    }
+
+    float hgPhase(float cosTheta, float g) {
+      float g2 = g * g;
+      return (1.0 - g2) / (4.0 * 3.14159 * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.05), 1.5));
+    }
+
+    float bayer4x4Cloud(vec2 p) {
+      float x = mod(floor(p.x), 4.0);
+      float y = mod(floor(p.y), 4.0);
+      float idx = x + y * 4.0;
+      float m = 0.0;
+      if (idx < 0.5) m = 0.0; else if (idx < 1.5) m = 8.0; else if (idx < 2.5) m = 2.0; else if (idx < 3.5) m = 10.0;
+      else if (idx < 4.5) m = 12.0; else if (idx < 5.5) m = 4.0; else if (idx < 6.5) m = 14.0; else if (idx < 7.5) m = 6.0;
+      else if (idx < 8.5) m = 3.0; else if (idx < 9.5) m = 11.0; else if (idx < 10.5) m = 1.0; else if (idx < 11.5) m = 9.0;
+      else if (idx < 12.5) m = 15.0; else if (idx < 13.5) m = 7.0; else if (idx < 14.5) m = 13.0; else m = 5.0;
+      return m / 16.0;
+    }
+
+    void main() {
+      vec3 rd = normalize(vWorldPos - uCamPos);
+      if (rd.y <= 0.03) discard;
+
+      float minY = 18.0;
+      float maxY = 44.0;
+      float tMin = (minY - uCamPos.y) / rd.y;
+      float tMax = (maxY - uCamPos.y) / rd.y;
+      float tStart = max(0.0, min(tMin, tMax));
+      float tEnd = min(220.0, max(tMin, tMax));
+      if (tEnd <= tStart) discard;
+
+      float coverage = clamp(uCloudParams.x, 0.15, 0.92);
+      float densityMul = clamp(uCloudParams.y, 0.2, 1.8);
+      float windSpd = uCloudParams.z;
+      float nightK = clamp(uCloudParams.w, 0.0, 1.0);
+      vec2 windDir = length(uWindParams.yz) > 0.01 ? normalize(uWindParams.yz) : vec2(-0.8, 0.5);
+      vec2 windDrift = windDir * (uTime * (2.2 + windSpd * 2.4));
+
+      vec3 sunD = normalize(uSunDir);
+      float cosSun = dot(rd, sunD);
+      float phase = mix(0.28, hgPhase(cosSun, 0.52) * 1.65, 0.72);
+
+      const int STEPS = 10;
+      float dt = (tEnd - tStart) / float(STEPS);
+      float jitter = bayer4x4Cloud(gl_FragCoord.xy) * dt * 0.65;
+
+      float transmittance = 1.0;
+      vec3 accumLight = vec3(0.0);
+
+      for (int i = 0; i < STEPS; i++) {
+        float tRay = tStart + (float(i) + 0.25) * dt + jitter;
+        vec3 pos = uCamPos + rd * tRay;
+        float dens = sampleCloudDensity(pos, minY, maxY, coverage, windDrift) * densityMul;
+        if (dens > 0.004) {
+          // 3-step light march toward sun
+          float lightOptical = 0.0;
+          for (int j = 0; j < 3; j++) {
+            vec3 lPos = pos + sunD * (float(j + 1) * 3.8);
+            lightOptical += sampleCloudDensity(lPos, minY, maxY, coverage, windDrift) * 3.8;
+          }
+          float sunTrans = exp(-lightOptical * 0.36);
+          float powder = 1.0 - exp(-dens * dt * 0.22);
+          float energy = mix(sunTrans, sunTrans * (0.45 + 0.95 * powder), 0.55);
+
+          vec3 baseCloud = mix(uSkyBounceColor * 0.72 + uAmbientColor * 0.45, uTintColor, 0.65);
+          vec3 litStep = baseCloud + uSunColor * (energy * phase * 0.95);
+          litStep = mix(litStep, baseCloud * 0.75 + vec3(0.06, 0.10, 0.18), nightK * 0.68);
+
+          float stepAlpha = 1.0 - exp(-dens * dt * 0.085);
+          accumLight += transmittance * litStep * stepAlpha;
+          transmittance *= (1.0 - stepAlpha);
+          if (transmittance < 0.03) break;
+        }
+      }
+
+      float cloudAlpha = clamp((1.0 - transmittance) * smoothstep(0.03, 0.20, rd.y) * uAlpha, 0.0, 0.92);
+      if (cloudAlpha <= 0.01) discard;
+
+      float wcK = clamp(uWatercolor, 0.0, 1.0);
+      vec3 col = accumLight / max(1.0 - transmittance, 0.001);
+      // Soft atmospheric horizon blend
+      float horFade = smoothstep(0.03, 0.28, rd.y);
+      col = mix(uFogColor, col, horFade);
+
+      if (wcK > 0.05) {
+        // Stylized watercolor cel-puff warmth & paper tooth
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        float qLum = mix(lum, floor(lum * 5.0 + 0.5) / 5.0, 0.28 * wcK);
+        col *= qLum / max(lum, 0.001);
+      }
+
+      if (uDither > 0.2) {
+        float d = (bayer4x4Cloud(gl_FragCoord.xy) - 0.5) / 24.0;
+        col = floor((col + d) * 31.0 + 0.5) / 31.0;
+      }
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), cloudAlpha);
+    }
+  `;
+
   function initWebGL(canvas) {
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
     if (!gl) return null;
@@ -920,6 +1094,7 @@ window.WildApp = window.WildApp || {};
     const main = buildProg(FS_SOURCE);
     const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos']);
     water.l.uWaterImpulses = gl.getUniformLocation(water.p, 'uWaterImpulses[0]');
+    const clouds = buildProg(FS_CLOUDS, ['uCloudParams']);
     const instExt = gl.getExtension('ANGLE_instanced_arrays');
     const inst = instExt ? buildProg(FS_SOURCE, [], VS_INSTANCED_SOURCE, ['aInstCol0', 'aInstCol1', 'aInstCol2', 'aInstCol3', 'aInstTint']) : null;
     const hasVertexTex = (gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) || 0) > 0;
@@ -931,6 +1106,8 @@ window.WildApp = window.WildApp || {};
       mainProg: main.p,
       waterProg: water.p,
       waterLoc: water.l,
+      cloudProg: clouds.p,
+      cloudLoc: clouds.l,
       instProg: inst ? inst.p : null,
       instLoc: inst ? inst.l : null,
       instExt: instExt || null,
