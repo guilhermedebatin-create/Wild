@@ -206,7 +206,8 @@ window.WildApp = window.WildApp || {};
     { key:'reelLv', name:'Carretilha a Vapor', max:4, prices:[220, 480, 920, 1600], descFn: lv => `Recolhimento: +${lv*15}% → +${(lv+1)*15}%` },
     { key:'lineLv', name:'Linha Trançada Rúnica', max:4, prices:[240, 540, 1020, 1750], descFn: lv => `Menos tensão & +${((lv+1)*0.15).toFixed(2)}s reação` },
     { key:'lureLv', name:'Isca Luminescente', max:3, prices:[280, 640, 1200], descFn: lv => `Atração: +${(lv+1)*32}% raio e mordida` },
-    { key:'valueLv', name:'Conservador Térmico', max:3, prices:[260, 600, 1150], descFn: lv => `Venda dos peixes: +${lv*20}% → +${(lv+1)*20}% moedas` }
+    { key:'valueLv', name:'Conservador Térmico', max:3, prices:[260, 600, 1150], descFn: lv => `Venda dos peixes: +${lv*20}% → +${(lv+1)*20}% moedas` },
+    { key:'sonarLv', name:'Sonar de Filgaia', max:1, fixedPrice:true, prices:[2000], descFn: () => 'Libera o Radar Search (F) de 3m no estilo Wild Arms' }
   ];
 
   const ARK_MATERIALS = [

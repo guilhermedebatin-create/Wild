@@ -104,7 +104,7 @@ window.WildApp = window.WildApp || {};
       vx: 0, vz: 0, speed: 0, lean: 0, stuckTimer: 0, bestTargetD: Infinity,
       moveTarget: null, pendingInteract: null
     },
-    upgrades: { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0 },
+    upgrades: { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0, sonarLv: 0 },
     materials: { coffee_beans: 0, frontier_herbs: 0, ether_salt: 0 },
     pantry: {},
     campBuff: null,
@@ -201,6 +201,7 @@ window.WildApp = window.WildApp || {};
     techFloatingTexts: [],
     searchMarkers: [],
     searchPulseCd: 0,
+    sonarRadarWave: null,
     areaCardTimer: 0,
     fpAimKind: 'off',
     particles: [],
@@ -1361,6 +1362,8 @@ window.WildApp = window.WildApp || {};
     crtEl.classList.toggle('hidden', game.gfxMode === 'CLEAN_HD');
     crtEl.classList.toggle('crt-classic', game.gfxMode === 'PS1_CLASSIC');
     crtEl.classList.toggle('crt-watercolor', game.gfxMode === 'HD_RETRO');
+    const btnSearchEl = document.getElementById('btnSearch');
+    if (btnSearchEl) btnSearchEl.classList.toggle('hidden', !(game.upgrades && (game.upgrades.sonarLv || 0) >= 1));
     updateAimZoneHUD();
 
     if (expeditionMapBtn) {
@@ -1987,6 +1990,12 @@ window.WildApp = window.WildApp || {};
 
   function triggerSearchPulse() {
     if (game.titleScreen || game.inHouse || isModalOpen()) return;
+    if (!game.upgrades || (game.upgrades.sonarLv || 0) < 1) {
+      initGameAudio();
+      if (Audio.playErrorBeep) Audio.playErrorBeep();
+      showBanner('🔒 Sonar bloqueado! Compre o Sonar de Filgaia no Ark (2000🪙).', 2.2);
+      return;
+    }
     if ((game.searchPulseCd || 0) > 0) return;
     initGameAudio();
     game.searchPulseCd = 0.85;
@@ -2000,7 +2009,8 @@ window.WildApp = window.WildApp || {};
     const oz = isSailingBoat() ? game.boat.z : game.player.z;
     const oy = isSailingBoat() ? 0.35 : (getTerrainY(ox, oz) + 0.15);
 
-    game.extraRings.push({ x: ox, y: Math.max(0.08, oy), z: oz, r: 0.45, maxR: 16.0, spd: 20.0, life: 0.85, maxLife: 0.85, color: [0.32, 0.92, 1.0] });
+    game.sonarRadarWave = { x: ox, y: Math.max(0.07, oy), z: oz, ttl: 1.25, maxTtl: 1.25 };
+    game.extraRings.push({ x: ox, y: Math.max(0.08, oy), z: oz, r: 0.35, maxR: 3.0, spd: 5.5, life: 0.65, maxLife: 0.65, color: [0.32, 0.92, 1.0] });
     if (isSailingBoat() || oy < 0.45) pushWaterImpulse(ox, oz, 0.85, 3.8);
 
     const SONAR_COLORS = {
@@ -2014,7 +2024,7 @@ window.WildApp = window.WildApp || {};
     const hits = [];
     const addHit = (x, y, z, badge, label, kind, ringY = null) => {
       const d = Math.hypot(x - ox, z - oz);
-      if (d <= 16.0) {
+      if (d <= 3.0) {
         hits.push({
           x, y, z, badge, label, kind, d,
           ttl: 3.0, maxTtl: 3.0,
@@ -2092,12 +2102,16 @@ window.WildApp = window.WildApp || {};
     game.searchMarkers = hits.slice(0, 8);
     if (Audio.playSearchPulse) Audio.playSearchPulse(game.searchMarkers.length);
     if (game.searchMarkers.length === 0) {
-      showBanner('🔍 SONAR: Nenhum sinal no alcance (16m).', 1.6);
+      showBanner('🔍 SONAR: Nenhum sinal no alcance (3m).', 1.6);
     }
   }
 
   function updateSearchMarkers(dt, vpMat) {
     if ((game.searchPulseCd || 0) > 0) game.searchPulseCd = Math.max(0, game.searchPulseCd - dt);
+    if (game.sonarRadarWave) {
+      game.sonarRadarWave.ttl -= dt;
+      if (game.sonarRadarWave.ttl <= 0) game.sonarRadarWave = null;
+    }
     const layer = document.getElementById('searchFloatLayer');
     const rightPanel = document.getElementById('sonarRightPanel');
     if (!Array.isArray(game.searchMarkers) || game.searchMarkers.length === 0) {
@@ -8805,6 +8819,20 @@ window.WildApp = window.WildApp || {};
         const bTint = game.boss.phase === 'REELING_TENTACLE' ? [0.35, 0.98, 1.0] : [1.0, 0.88, 0.22];
         drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(targetTn.x, 0.08, targetTn.z + 0.35), M.mul(M.rx(-Math.PI / 2), M.sc(bSc, bSc, 1))), 0.95, 0, 0, [0, 0], bTint);
       }
+    }
+
+    // Efeito 3D de Radar estilo Wild Arms (raio de 3m ao redor do jogador/barco)
+    if (game.sonarRadarWave && game.sonarRadarWave.ttl > 0) {
+      const wv = game.sonarRadarWave;
+      const p = 1.0 - (wv.ttl / wv.maxTtl);
+      const rAlpha = Math.min(1, wv.ttl / 0.42);
+      const perimSc = 4.4 + Math.sin(t * 8.0) * 0.08; // ~3m de raio visual
+      const waveSc = 0.65 + p * 3.85;
+      const innerSc = 2.25 + Math.sin(t * 10.0) * 0.14;
+      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(wv.x, wv.y, wv.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 2.4), M.sc(perimSc, perimSc, 1)))), 0.72 * rAlpha, 0, 0, [0, 0], [0.22, 0.94, 1.0]);
+      drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(wv.x, wv.y + 0.012, wv.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(t * 3.6), M.sc(waveSc, waveSc, 1)))), 0.85 * (1.0 - p * 0.75), 0, 0, [0, 0], [0.65, 0.99, 1.0]);
+      drawMesh(meshes.target, tex.targetRing, M.mul(M.tr(wv.x, wv.y + 0.018, wv.z), M.mul(M.rx(-Math.PI / 2), M.mul(M.rz(-t * 4.2), M.sc(innerSc, innerSc, 1)))), 0.58 * rAlpha, 0, 0, [0, 0], [0.45, 0.96, 1.0]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, wv.x, wv.y + 0.28, wv.z, 2.4 * (1.0 - p * 0.35), 1.4, 0.44 * rAlpha, [0.35, 0.96, 1.0]);
     }
 
     // Demarcações 3D do cenário: exibidas exclusivamente durante os 3s do Sonar (F), na cor da categoria

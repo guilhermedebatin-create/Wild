@@ -1601,7 +1601,7 @@ window.WildApp = window.WildApp || {};
         UPGRADES.forEach(upg => {
           const lv = game.upgrades[upg.key] || 0;
           const isMax = lv >= upg.max;
-          const price = isMax ? 0 : getShopPrice(upg.prices[lv]);
+          const price = isMax ? 0 : (upg.fixedPrice ? upg.prices[lv] : getShopPrice(upg.prices[lv]));
           const card = document.createElement('div');
           card.className = `rod-card ${isMax ? 'rod-card-active' : ''}`;
           const info = document.createElement('div');

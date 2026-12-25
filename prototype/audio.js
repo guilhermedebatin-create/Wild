@@ -2241,30 +2241,60 @@ window.WildApp = window.WildApp || {};
     try {
       const now = audioCtx.currentTime;
       const out = getBus('sfx');
+
+      // 1. Wild Arms crystalline-metallic radar ping + echo repeats
+      [0, 0.14, 0.28].forEach((delay, idx) => {
+        const amp = idx === 0 ? 0.085 : (idx === 1 ? 0.042 : 0.020);
+        const t0 = now + delay;
+        const ping = audioCtx.createOscillator();
+        const pg = audioCtx.createGain();
+        ping.type = idx === 0 ? 'sine' : 'triangle';
+        ping.frequency.setValueAtTime(idx === 0 ? 920 : 1180, t0);
+        ping.frequency.exponentialRampToValueAtTime(idx === 0 ? 1840 : 1480, t0 + 0.16);
+        pg.gain.setValueAtTime(0.001, t0);
+        pg.gain.linearRampToValueAtTime(amp, t0 + 0.014);
+        pg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+        ping.connect(pg); pg.connect(out);
+        ping.start(t0); ping.stop(t0 + 0.23);
+      });
+
+      // 2. Subtle digital sweep hum
       const sweep = audioCtx.createOscillator();
       const sg = audioCtx.createGain();
-      sweep.type = 'sine';
-      sweep.frequency.setValueAtTime(420, now);
-      sweep.frequency.exponentialRampToValueAtTime(1260, now + 0.19);
+      sweep.type = 'triangle';
+      sweep.frequency.setValueAtTime(340, now);
+      sweep.frequency.exponentialRampToValueAtTime(780, now + 0.34);
       sg.gain.setValueAtTime(0.001, now);
-      sg.gain.linearRampToValueAtTime(0.065, now + 0.025);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      sg.gain.linearRampToValueAtTime(0.036, now + 0.04);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
       sweep.connect(sg); sg.connect(out);
-      sweep.start(now); sweep.stop(now + 0.25);
+      sweep.start(now); sweep.stop(now + 0.40);
 
+      // 3. Detection lock-on chime vs empty scan tail
       if (hits > 0) {
-        const notes = hits >= 2 ? [1046.5, 1318.5, 1568.0] : [1046.5, 1318.5];
+        const notes = hits >= 2 ? [1046.5, 1318.5, 1568.0, 1975.5] : [1046.5, 1318.5, 1568.0];
         notes.forEach((fr, idx) => {
-          const t0 = now + 0.11 + idx * 0.055;
+          const t0 = now + 0.16 + idx * 0.06;
           const o = audioCtx.createOscillator();
           const g = audioCtx.createGain();
-          o.type = 'triangle';
+          o.type = 'sine';
           o.frequency.setValueAtTime(fr, t0);
-          g.gain.setValueAtTime(0.042, t0);
-          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+          g.gain.setValueAtTime(0.001, t0);
+          g.gain.linearRampToValueAtTime(0.052, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
           o.connect(g); g.connect(out);
-          o.start(t0); o.stop(t0 + 0.17);
+          o.start(t0); o.stop(t0 + 0.24);
         });
+      } else {
+        const emptyO = audioCtx.createOscillator();
+        const emptyG = audioCtx.createGain();
+        emptyO.type = 'sine';
+        emptyO.frequency.setValueAtTime(520, now + 0.22);
+        emptyO.frequency.exponentialRampToValueAtTime(340, now + 0.42);
+        emptyG.gain.setValueAtTime(0.028, now + 0.22);
+        emptyG.gain.exponentialRampToValueAtTime(0.001, now + 0.43);
+        emptyO.connect(emptyG); emptyG.connect(out);
+        emptyO.start(now + 0.22); emptyO.stop(now + 0.44);
       }
     } catch (e) {}
   }
