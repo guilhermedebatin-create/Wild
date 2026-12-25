@@ -157,6 +157,7 @@ export function initDebugTools(): void {
       <div class="dbg-grid" style="margin-bottom:5px;">
         <button type="button" data-weather="CLEAR">Limpo</button>
         <button type="button" data-weather="RAIN">Chuva</button>
+        <button type="button" data-weather="ETHER_RAIN">Chuva de Éter</button>
         <button type="button" data-weather="STORM">Tempestade</button>
         <button type="button" data-weather="MIST">Neblina</button>
       </div>
@@ -164,6 +165,14 @@ export function initDebugTools(): void {
         <button type="button" data-gfx="HD_RETRO">Aquarela WA3</button>
         <button type="button" data-gfx="PS1_CLASSIC">PS1 Clássico</button>
         <button type="button" data-gfx="CLEAN_HD">Clean HD</button>
+      </div>
+    </div>
+    <div class="dbg-sec">
+      <div class="dbg-lbl">Testar Fases A–D (VFX / Física)</div>
+      <div class="dbg-grid">
+        <button type="button" data-action="bossArena">🐙 Arena Chefe (IK)</button>
+        <button type="button" data-action="testShock">⚡ Choque / Raio</button>
+        <button type="button" data-action="testVoronoi">💎 Fratura Voronoi</button>
       </div>
     </div>
     <div class="dbg-sec">
@@ -285,6 +294,41 @@ export function initDebugTools(): void {
       enter?.();
     } else if (action === 'skipTitle') {
       dbg.startGameFromTitle?.();
+    } else if (action === 'bossArena') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      const isArena = (dbg.isOctopusArena as (() => boolean) | undefined)?.();
+      if (isArena) {
+        (dbg.exitOctopusArena as (() => void) | undefined)?.();
+      } else {
+        (dbg.enterOctopusArena as (() => void) | undefined)?.();
+      }
+    } else if (action === 'testShock') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      if (dbg.game.state === 'FIGHTING' && dbg.game.fight) {
+        const fight = dbg.game.fight as Record<string, unknown>;
+        fight.shockLineTimer = 1.8;
+        fight.stunTimer = 3.2;
+      } else {
+        dbg.setWeather?.('ETHER_RAIN');
+        const gAny = dbg.game as unknown as Record<string, unknown>;
+        gAny._skyBoltActive = 0.65;
+        gAny._skyBoltX = dbg.game.player.x - 2.0;
+        gAny._skyBoltZ = dbg.game.player.z - 12.0;
+      }
+    } else if (action === 'testVoronoi') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      const renderNs = window.WildApp?.Render as {
+        spawnVoronoiFracture?: (
+          key: object,
+          origin: [number, number, number],
+          opts?: Record<string, unknown>,
+        ) => number;
+      } | undefined;
+      renderNs?.spawnVoronoiFracture?.(
+        dbg.game,
+        [dbg.game.player.x, Math.max(0.8, dbg.game.player.y + 0.8), dbg.game.player.z - 1.5],
+        { count: 18, speed: 4.2, scale: 0.38, tint: [0.45, 0.92, 1.0] },
+      );
     } else if (action === 'catchMin' || action === 'catchMax') {
       const sp = dbg.SPECIES.find((s) => s.id === select?.value);
       if (sp && dbg.recordBestiary) {
