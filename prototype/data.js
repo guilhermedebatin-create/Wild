@@ -494,7 +494,9 @@ window.WildApp = window.WildApp || {};
     { x: -20.5, z: -9.5, r: 1.05, label: 'Pilar do Aqueduto Norte' },
     { x: -28.0, z: 11.5, r: 1.05, label: 'Pilar do Aqueduto Sul' },
     { x: -24.0, z: 11.5, r: 1.05, label: 'Pilar do Aqueduto Sul' },
-    { x: -33.0, z: -11.5, r: 1.85, label: 'Barco Encalhado Oeste' }
+    { x: -33.0, z: -11.5, r: 1.85, label: 'Barco Encalhado Oeste' },
+    { x: -5.85, z: 18.65, r: 0.65, label: 'Pilar Portal Sul' },
+    { x: -2.55, z: 18.65, r: 0.65, label: 'Pilar Portal Sul' }
   ];
 
   const BIOMES = {

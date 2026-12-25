@@ -795,13 +795,11 @@ window.WildApp = window.WildApp || {};
       float structFoam = 0.0;
 
       if (uWaterMode < 1.5) {
-        float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-7.1, -3.4)) / 3.8, 0.0, 1.0);
-        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-9.6, -7.8)) / 3.2, 0.0, 1.0);
-        float dWest = clamp((-vWorldPos.x - 1.2) / 7.0, 0.0, 1.0);
+        float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-30.0, 0.5)) / 6.5, 0.0, 1.0);
+        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-18.6, -17.8)) / 4.2, 0.0, 1.0);
+        float dWest = clamp((-vWorldPos.x - 1.2) / 28.0, 0.0, 1.0);
         depthF = clamp(max(dWest * 0.65, max(dAbyss, dGolem)), 0.0, 1.0);
-        float eastFoam = smoothstep(0.68, 0.02, abs(vWorldPos.x - 0.35)) * step(-8.5, vWorldPos.z) * step(vWorldPos.z, 6.8);
-        float westFoam = smoothstep(-8.8, -9.8, vWorldPos.x);
-        float wfFoam = smoothstep(2.7, 0.55, length(vWorldPos.xz - vec2(-2.2, -9.1)));
+        float wfFoam = smoothstep(2.9, 0.65, length(vWorldPos.xz - vec2(-5.2, -19.15)));
         if (vWorldPos.x > -0.8) {
           vec2 cFlow = vec2(-0.18, 0.96);
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(0.65, -2.35), 0.38, cFlow, lapWave, boatPos, boatSpd));
@@ -811,10 +809,14 @@ window.WildApp = window.WildApp || {};
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -5.00), 0.30, cFlow * 0.70, lapWave, boatPos, boatSpd));
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -4.00), 0.30, cFlow * 0.65, lapWave, boatPos, boatSpd));
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.02, 5.72), 0.34, vec2(0.0, 0.25), lapWave, boatPos, boatSpd));
-        } else if (vWorldPos.x < -5.8 && vWorldPos.z < -3.0) {
-          structFoam = waterCollar(vWorldPos.xz, vec2(-9.60, -7.80), 2.10, vec2(0.45, 0.65), lapWave, boatPos, boatSpd) * 0.78;
+        } else if (vWorldPos.x < -14.0 && vWorldPos.z < -13.0) {
+          structFoam = waterCollar(vWorldPos.xz, vec2(-18.60, -17.80), 2.10, vec2(0.45, 0.65), lapWave, boatPos, boatSpd) * 0.78;
         }
-        foamAmt = clamp(max(max(wfFoam, max(eastFoam, westFoam)) * lapWave, structFoam * (0.72 + windAg * 0.35)), 0.0, 1.15);
+        // Soft collar around Moonflow shrine islet (-18.0, 2.0)
+        if (abs(vWorldPos.x + 18.0) < 4.5 && abs(vWorldPos.z - 2.0) < 4.5) {
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-18.0, 2.0), 2.75, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.42);
+        }
+        foamAmt = clamp(max(wfFoam * lapWave, structFoam * (0.72 + windAg * 0.35)), 0.0, 1.15);
       } else if (uWaterMode < 2.5) {
         float dBell = clamp(1.0 - length(vWorldPos.xz - vec2(-9.5, -8.5)) / 5.4, 0.0, 1.0);
         float dCol = clamp(1.0 - length(vWorldPos.xz - vec2(-17.5, -4.0)) / 5.5, 0.0, 1.0);

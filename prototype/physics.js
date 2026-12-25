@@ -137,6 +137,7 @@ window.WildApp = window.WildApp || {};
       BELL_TOWER_POS,
       SANCTUARY_DOCK_POS,
       SANCTUARY_OBSTACLES,
+      CANYON_LAKE_OBSTACLES,
       GROTTO_OBSTACLES,
       CARTOGRAPHER_POS,
       WATERFALL_POS,
@@ -338,9 +339,16 @@ window.WildApp = window.WildApp || {};
             const inv = d > 0.01 ? (1 / d) : 1;
             const ux = d > 0.01 ? dx * inv : -Math.sin(game.boat.yaw);
             const uz = d > 0.01 ? dz * inv : -Math.cos(game.boat.yaw);
-            cx = Math.max(-16.0, Math.min(0.1, game.boat.x + ux * 1.45));
-            cz = Math.max(-9.2, Math.min(9.2, game.boat.z + uz * 1.45));
+            const cCb = BIOMES.canyon.clampBounds;
+            cx = Math.max(cCb.minX, Math.min(cCb.maxX, game.boat.x + ux * 1.45));
+            cz = Math.max(cCb.minZ, Math.min(cCb.maxZ, game.boat.z + uz * 1.45));
           }
+        }
+        if (CANYON_LAKE_OBSTACLES && CANYON_LAKE_OBSTACLES.length) {
+          const cCb = BIOMES.canyon.clampBounds;
+          const resCL = resolveSolidObstacles(cx, cz, CANYON_LAKE_OBSTACLES, 0.42, 2);
+          cx = Math.max(cCb.minX, Math.min(cCb.maxX, resCL.x));
+          cz = Math.max(cCb.minZ, Math.min(cCb.maxZ, resCL.z));
         }
         return { x: cx, z: cz };
       }
@@ -550,8 +558,13 @@ window.WildApp = window.WildApp || {};
           { x: 1.28, z: 3.60, r: 0.32, kind: 'pier_piling' },
           { x: 1.28, z: 4.60, r: 0.32, kind: 'pier_piling' },
           { x: 1.02, z: 5.72, r: 0.36, kind: 'pier_piling' },
-          { x: -9.60, z: -7.80, r: 2.15, kind: 'ruin_rock' },
-          { x: -13.60, z: 0.40, r: 1.35, kind: 'ruin_rock' }
+          { x: -18.60, z: -17.80, r: 2.15, kind: 'ruin_rock' },
+          ...(CANYON_LAKE_OBSTACLES || []).map(o => ({
+            x: o.x,
+            z: o.z,
+            r: o.r || 1.1,
+            kind: o.r && o.r > 2.2 ? 'island' : 'ruin_pillar'
+          }))
         ];
       }
       if (b === 'sunken_bell') {
