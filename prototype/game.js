@@ -5954,7 +5954,7 @@ window.WildApp = window.WildApp || {};
       });
       if (game.woodBoatRepaired) {
         // Boias da Passagem Sul -> Area 1.1 (reagindo à marola local)
-        [[-5.6, 8.65], [-2.8, 8.65]].forEach(([bx, bz], bi) => {
+        [[CANYON_SOUTH_PASSAGE.x - 1.4, CANYON_SOUTH_PASSAGE.z], [CANYON_SOUTH_PASSAGE.x + 1.4, CANYON_SOUTH_PASSAGE.z]].forEach(([bx, bz], bi) => {
           const agB = sampleWaterAgitation('canyon', bx, bz, t, isSailingBoat() ? game.boat : null);
           const wK = 1 + agB.windK + agB.wakeK * 1.8;
           const bBob = Math.sin(t * 2.5 + bi * 1.4) * 0.04 * wK;

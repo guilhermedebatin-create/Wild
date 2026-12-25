@@ -24,7 +24,7 @@ window.WildApp = window.WildApp || {};
 
   const CARTOGRAPHER_POS = { x: 6.45, y: 1.31, z: 2.05 };
 
-  const RUIN_CLUE_POS = { x: -32.0, y: 1.15, z: 20.4 };
+  const RUIN_CLUE_POS = { x: -14.3, y: 1.15, z: 10.4 };
 
   const BELL_CHIME_POS = { x: -18.5, y: 0.85, z: -14.75 };
 

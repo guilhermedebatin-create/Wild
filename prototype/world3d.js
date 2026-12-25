@@ -624,12 +624,12 @@ window.WildApp = window.WildApp || {};
       [5.20, 1.31, 9.10, 0.95],
       [11.40, 1.31, 8.90, 1.05],
       // Cliff ledge cacti
-      [-6.40, 3.41, -11.20, 1.10],
-      [9.50, 4.21, -13.00, 1.15],
+      [-18.40, 3.41, -21.20, 1.10],
+      [9.50, 4.21, -22.50, 1.15],
       [22.40, 4.22, -5.60, 1.15],
       [22.60, 4.15, 6.40, 1.10],
-      [-8.20, 3.55, 13.00, 1.10],
-      [6.40, 3.85, 13.20, 1.05]
+      [-18.20, 3.55, 23.00, 1.10],
+      [6.40, 3.85, 23.20, 1.05]
     ];
     cactusCoords.forEach(([x, y, z, s], ci) => addCactus(x, y, z, s, ci % 3));
     const cacti = createMesh(cactiD.pos, cactiD.norm, cactiD.uv, cactiD.em);
@@ -721,13 +721,13 @@ window.WildApp = window.WildApp || {};
       [6.30, 1.31, 9.30, 1.02],
       [19.00, 1.31, 5.10, 1.00],
       // Cliff ledges (north, east, south)
-      [-9.60, 3.41, -12.00, 1.24],
-      [4.20, 4.21, -13.20, 1.20],
-      [13.60, 4.21, -13.00, 1.26],
+      [-21.60, 3.41, -22.00, 1.24],
+      [4.20, 4.21, -22.80, 1.20],
+      [13.60, 4.21, -22.60, 1.26],
       [22.80, 4.22, -9.40, 1.25],
       [23.20, 4.15, 9.40, 1.22],
-      [-12.50, 3.55, 13.80, 1.24],
-      [12.60, 3.85, 13.60, 1.20]
+      [-22.50, 3.55, 23.80, 1.24],
+      [12.60, 3.85, 23.60, 1.20]
     ];
     acaciaCoords.forEach(([x, y, z, s]) => addAcacia(x, y, z, s));
 
@@ -735,7 +735,7 @@ window.WildApp = window.WildApp || {};
       [5.10, 1.31, -6.20, 1.12],
       [5.20, 1.31, 7.60, 1.08],
       [4.85, 1.31, -2.60, 0.94],
-      [-7.20, 3.55, 12.60, 1.15]
+      [-15.20, 3.55, 23.40, 1.15]
     ];
     palmCoords.forEach(([x, y, z, s]) => addDesertPalm(x, y, z, s));
 
@@ -1250,8 +1250,8 @@ window.WildApp = window.WildApp || {};
     const mesaD = { pos:[], norm:[], uv:[], em:[] };
     [
       // Mid-outer ring (32-44m)
-      [-34, -28, 8.2, 5.2, 11.5], [-18, -34, 9.0, 5.6, 13.0], [10, -35, 9.5, 5.4, 12.2],
-      [30, -28, 8.4, 5.2, 10.8], [-38, -8, 6.8, 8.2, 9.8], [-36, 12, 7.2, 6.8, 9.0],
+      [-34, -32, 8.2, 5.2, 11.5], [-18, -36, 9.0, 5.6, 13.0], [10, -35, 9.5, 5.4, 12.2],
+      [30, -28, 8.4, 5.2, 10.8], [-48, -8, 6.8, 8.2, 9.8], [-46, 12, 7.2, 6.8, 9.0],
       [34, -10, 6.6, 7.6, 9.4], [36, 9, 7.2, 7.8, 10.6], [28, 28, 8.2, 5.8, 11.2],
       [4, 34, 9.4, 5.4, 12.6], [-16, 33, 8.8, 5.6, 11.8], [-34, 26, 7.6, 6.0, 10.2],
       // Far panoramic outer ring (46-58m) for dramatic Wild Arms 2 desert canyon depth
@@ -1371,7 +1371,7 @@ window.WildApp = window.WildApp || {};
     pushRotatedBox(hgD, 35.3, 5.7, -15.8, 0.22, 0.36, 1.35, -0.15, -0.52, 0.18, 1.0);
     pushRotatedBox(hgD, 35.3, 3.0, -15.9, 0.30, 1.15, 1.15, -0.18, -0.58, 0.22, 1.0);
     // Western watchtower beacon crystal & distant obelisk rune bands
-    pushBox(hgD, -33.0, 11.9, 4.0, 0.72, 1.1, 0.72, 1.0);
+    pushBox(hgD, -49.0, 11.9, 4.0, 0.72, 1.1, 0.72, 1.0);
     pushBox(hgD, 36.0, 12.6, 0.4, 1.75, 0.45, 1.75, 1.0);
     pushBox(hgD, -6.0, 13.0, -34.2, 5.2, 0.32, 1.95, 1.0);
     const canyonHorizonGlow = createMesh(hgD.pos, hgD.norm, hgD.uv, hgD.em);
@@ -1399,8 +1399,8 @@ window.WildApp = window.WildApp || {};
     // 2f. Distant Secondary Waterfalls on Northern Gorge Cliffs
     const dwfD = { pos:[], norm:[], uv:[], em:[] };
     [
-      [-14.5, 6.2, -33.2, 2.2, 13.5, 0.22],
-      [10.5, 6.4, -34.6, 2.5, 14.2, -0.25]
+      [-17.5, 6.2, -40.2, 2.2, 13.5, 0.22],
+      [7.5, 6.4, -41.6, 2.5, 14.2, -0.25]
     ].forEach(([wx, wy, wz, wW, wH, ry]) => {
       const hw = wW * 0.5, hh = wH * 0.5;
       const c = Math.cos(ry), s = Math.sin(ry);
@@ -1414,19 +1414,19 @@ window.WildApp = window.WildApp || {};
     });
     const canyonDistWaterfalls = createMesh(dwfD.pos, dwfD.norm, dwfD.uv, dwfD.em);
 
-    // 3. Wet Mossy Rocks around Waterfall & Golem Sanctuary
+    // 3. Wet Mossy Rocks around Waterfall (-5.2, -19.45) & Golem Sanctuary
     const mossD = { pos:[], norm:[], uv:[], em:[] };
     [
-      [-3.85, -1.2, -9.55, 1.05, 2.6], [-0.55, -1.2, -9.45, 1.10, 2.8], [-4.85, -1.0, -9.15, 0.95, 2.1],
-      [-3.45, -0.55, -8.95, 0.62, 0.95], [-1.05, -0.55, -8.85, 0.65, 1.05],
-      [-6.35, -0.7, -7.85, 0.85, 1.35], [-2.10, -0.7, -7.65, 0.72, 1.10],
+      [-6.85, -1.2, -19.55, 1.05, 2.6], [-3.55, -1.2, -19.45, 1.10, 2.8], [-7.85, -1.0, -19.15, 0.95, 2.1],
+      [-6.45, -0.55, -18.95, 0.62, 0.95], [-4.05, -0.55, -18.85, 0.65, 1.05],
+      [-9.35, -0.7, -17.85, 0.85, 1.35], [-5.10, -0.7, -17.65, 0.72, 1.10],
       // Flanking lower pool boulders & mid-ledge wet stones (keeps center boat lane clear)
-      [-5.45, -0.65, -8.45, 1.05, 1.65], [0.85, -0.65, -8.55, 1.08, 1.72],
-      [-5.25, 1.85, -9.75, 1.05, 2.15], [0.88, 1.95, -9.75, 1.08, 2.20],
+      [-8.45, -0.65, -18.45, 1.05, 1.65], [-2.15, -0.65, -18.55, 1.08, 1.72],
+      [-8.25, 1.85, -19.75, 1.05, 2.15], [-2.12, 1.95, -19.75, 1.08, 2.20],
       // Upper river lip & gorge rim mossy boulders
-      [-5.05, 6.75, -10.1, 0.92, 1.25], [-5.55, 6.85, -11.4, 1.15, 1.45],
-      [0.65, 6.75, -10.1, 0.95, 1.30], [1.18, 6.85, -11.5, 1.12, 1.40],
-      [-4.95, 6.88, -13.2, 0.85, 1.05], [0.55, 6.88, -13.6, 0.88, 1.10]
+      [-8.05, 6.75, -20.1, 0.92, 1.25], [-8.55, 6.85, -21.4, 1.15, 1.45],
+      [-2.35, 6.75, -20.1, 0.95, 1.30], [-1.82, 6.85, -21.5, 1.12, 1.40],
+      [-7.95, 6.88, -23.2, 0.85, 1.05], [-2.45, 6.88, -23.6, 0.88, 1.10]
     ].forEach(([rx, ry, rz, rad, h]) => {
       pushPrism(mossD, rx, ry, rz, rad, rad * 0.9, rad * 0.52, rad * 0.48, h, 5, rx * 0.8, 0.55);
     });
@@ -1434,29 +1434,29 @@ window.WildApp = window.WildApp || {};
 
     // 4. Abismo das Ruinas Landmarks (Leaning Pillars, Broken Obelisk & Submerged Ancient Steps framing expanded ruins_abyss)
     const abyssD = { pos:[], norm:[], uv:[], em:[] };
-    // Leaning weathered pillar at NW border of ruins_abyss (-15.5, -3.9)
-    pushBox(abyssD, -15.5, -0.3, -3.9, 1.15, 1.2, 1.15, 0.5);
-    pushRotatedBox(abyssD, -15.4, 1.15, -3.85, 0.68, 2.45, 0.68, 0.09, 0.25, -0.18, 0.5);
-    // Leaning broken obelisk at SW border of ruins_abyss (-15.5, 4.9)
-    pushBox(abyssD, -15.55, -0.35, 4.9, 1.10, 1.1, 1.10, 0.5);
-    pushRotatedBox(abyssD, -15.4, 0.92, 4.85, 0.58, 2.05, 0.58, -0.10, -0.2, -0.16, 0.5);
-    // East boundary column stub & fallen drum segment (-11.4, -4.1)
-    pushBox(abyssD, -11.4, -0.55, -4.1, 0.85, 1.35, 0.85, 0.55);
-    pushRotatedBox(abyssD, -12.15, -0.28, -3.85, 0.55, 1.10, 0.55, 0.35, 0.5, 1.42, 0.55);
+    // Leaning weathered pillar at NW border of ruins_abyss (-35.5, -3.9)
+    pushBox(abyssD, -35.5, -0.3, -3.9, 1.15, 1.2, 1.15, 0.5);
+    pushRotatedBox(abyssD, -35.4, 1.15, -3.85, 0.68, 2.45, 0.68, 0.09, 0.25, -0.18, 0.5);
+    // Leaning broken obelisk at SW border of ruins_abyss (-35.5, 4.9)
+    pushBox(abyssD, -35.55, -0.35, 4.9, 1.10, 1.1, 1.10, 0.5);
+    pushRotatedBox(abyssD, -35.4, 0.92, 4.85, 0.58, 2.05, 0.58, -0.10, -0.2, -0.16, 0.5);
+    // East boundary column stub & fallen drum segment (-31.4, -4.1)
+    pushBox(abyssD, -31.4, -0.55, -4.1, 0.85, 1.35, 0.85, 0.55);
+    pushRotatedBox(abyssD, -32.15, -0.28, -3.85, 0.55, 1.10, 0.55, 0.35, 0.5, 1.42, 0.55);
     // Submerged ancient stone steps descending along western cliff edge into Abismo das Ruinas
-    pushBox(abyssD, -15.2, -0.24, 0.5, 1.05, 0.24, 2.85, 0.6);
-    pushBox(abyssD, -14.5, -0.44, 0.5, 0.95, 0.24, 2.65, 0.6);
-    pushBox(abyssD, -13.8, -0.64, 0.5, 0.85, 0.24, 2.45, 0.6);
-    pushRotatedBox(abyssD, -15.35, 2.25, 0.5, 0.52, 0.48, 8.9, 0.04, 0.05, -0.08, 0.45);
+    pushBox(abyssD, -35.2, -0.24, 0.5, 1.05, 0.24, 2.85, 0.6);
+    pushBox(abyssD, -34.5, -0.44, 0.5, 0.95, 0.24, 2.65, 0.6);
+    pushBox(abyssD, -33.8, -0.64, 0.5, 0.85, 0.24, 2.45, 0.6);
+    pushRotatedBox(abyssD, -35.35, 2.25, 0.5, 0.52, 0.48, 8.9, 0.04, 0.05, -0.08, 0.45);
     const abyssRuins = createMesh(abyssD.pos, abyssD.norm, abyssD.uv, abyssD.em);
 
     // Luminous Ether Crystals scattered along Ruins Abyss & Golem Sanctuary
     const crysD = { pos:[], norm:[], uv:[], em:[] };
     [
-      [-14.2, 0.04, -3.4, 0.22, 0.85, 0.14], [-14.0, 0.04, -3.15, 0.14, 0.55, -0.22],
-      [-14.8, 0.04,  3.8, 0.24, 0.92, -0.16], [-14.5, 0.04,  3.55, 0.15, 0.58,  0.20],
-      [-11.8, -0.10, 1.8, 0.20, 0.72, 0.12],
-      [-10.8, 0.15, -6.4, 0.22, 0.80, -0.15], [-7.5, 0.15, -7.0, 0.20, 0.74, 0.18]
+      [-34.2, 0.04, -3.4, 0.22, 0.85, 0.14], [-34.0, 0.04, -3.15, 0.14, 0.55, -0.22],
+      [-34.8, 0.04,  3.8, 0.24, 0.92, -0.16], [-34.5, 0.04,  3.55, 0.15, 0.58,  0.20],
+      [-31.8, -0.10, 1.8, 0.20, 0.72, 0.12],
+      [-19.8, 0.15, -16.4, 0.22, 0.80, -0.15], [-16.5, 0.15, -17.0, 0.20, 0.74, 0.18]
     ].forEach(([cx, cy, cz, rad, h, tilt]) => {
       pushPrism(crysD, cx, cy, cz, rad, rad * 0.9, 0.03, 0.03, h, 5, cx + cz + tilt, 0.8, 1.0);
     });
