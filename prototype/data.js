@@ -14,9 +14,9 @@ window.WildApp = window.WildApp || {};
 
   const BUCKET_POS = { x: 2.35, y: 0.76, z: 0.55 };
 
-  const LEVER_POS = { x: -6.95, y: 0.86, z: -6.25 };
+  const LEVER_POS = { x: -15.95, y: 0.86, z: -16.25 };
 
-  const GOLEM_POS = { x: -9.6, y: 0.14, z: -7.8 };
+  const GOLEM_POS = { x: -18.6, y: 0.14, z: -17.8 };
 
   const TROPHY_POS = { x: 5.55, y: 1.31, z: 5.20 };
 
@@ -24,11 +24,11 @@ window.WildApp = window.WildApp || {};
 
   const CARTOGRAPHER_POS = { x: 6.45, y: 1.31, z: 2.05 };
 
-  const RUIN_CLUE_POS = { x: -14.3, y: 1.15, z: 10.4 };
+  const RUIN_CLUE_POS = { x: -32.0, y: 1.15, z: 20.4 };
 
-  const BELL_CHIME_POS = { x: -9.5, y: 0.85, z: -4.75 };
+  const BELL_CHIME_POS = { x: -18.5, y: 0.85, z: -14.75 };
 
-  const WATERFALL_POS = { x: -2.2, y: 0.08, z: -9.15 };
+  const WATERFALL_POS = { x: -5.2, y: 0.08, z: -19.15 };
 
   const SHIPYARD_POS = { x: 7.45, y: 1.31, z: -5.25 };
 
@@ -84,7 +84,7 @@ window.WildApp = window.WildApp || {};
 
   const BOAT_DOCK_SIDE = { x: 1.42, y: 0.54, z: 5.35 };
 
-  const CANYON_SOUTH_PASSAGE = { x: -4.2, z: 8.65 };
+  const CANYON_SOUTH_PASSAGE = { x: -4.2, z: 18.65 };
 
   const SANCTUARY_RETURN_PASSAGE = { x: 11.4, z: 13.8 };
 
@@ -104,11 +104,11 @@ window.WildApp = window.WildApp || {};
 
   const SAVE_KEY = 'wild_waters_save_v1';
 
-  const NORMAL_ZONE = { minX: -11.2, maxX: -0.55, minZ: -4.2, maxZ: 8.2 };
+  const NORMAL_ZONE = { minX: -24.0, maxX: -0.55, minZ: -11.0, maxZ: 16.0 };
 
   const LEGEND_ZONES = {
-    ruins_abyss: { name: 'Abismo das Ruínas (Oeste)', minX: -15.6, maxX: -11.6, minZ: -4.0, maxZ: 5.5 },
-    golem_pool:  { name: 'Santuário Noroeste (Golem)', minX: -11.4, maxX: -6.4, minZ: -8.8, maxZ: -5.2 }
+    ruins_abyss: { name: 'Abismo das Ruínas (Oeste)', minX: -34.5, maxX: -25.0, minZ: -11.0, maxZ: 12.0 },
+    golem_pool:  { name: 'Santuário Noroeste (Golem)', minX: -21.0, maxX: -14.5, minZ: -18.8, maxZ: -14.2 }
   };
 
   const RODS = [
@@ -492,9 +492,9 @@ window.WildApp = window.WildApp || {};
       areaCode: '1.0',
       name: 'Área 1.0 • Cânion de Filgaia',
       shortName: '1.0 Cânion',
-      waterBounds: { minX: -16.6, maxX: 0.35, minZ: -9.8, maxZ: 9.8 },
-      clampBounds: { minX: -15.95, maxX: -0.35, minZ: -9.15, maxZ: 9.15 },
-      boatBounds: { minX: -14.8, maxX: -0.55, minZ: -7.8, maxZ: 9.1 },
+      waterBounds: { minX: -36.0, maxX: 0.35, minZ: -20.0, maxZ: 20.0 },
+      clampBounds: { minX: -35.2, maxX: -0.35, minZ: -19.2, maxZ: 19.2 },
+      boatBounds: { minX: -34.0, maxX: -0.55, minZ: -17.8, maxZ: 18.8 },
       normalZone: NORMAL_ZONE,
       legendZones: LEGEND_ZONES
     },

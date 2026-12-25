@@ -5900,16 +5900,16 @@ window.WildApp = window.WildApp || {};
       gl.depthMask(false);
       const mistCol = [lc.fog[0] * 0.75 + 0.25, lc.fog[1] * 0.75 + 0.25, lc.fog[2] * 0.75 + 0.22];
       [
-        [-4.0 + Math.sin(t * 0.09) * 3.5, 4.6, -27.5, 22.0, 5.2, 0.24],
-        [-1.0 + Math.cos(t * 0.07) * 3.0, 4.0, 27.0, 20.0, 4.8, 0.22],
+        [-5.2 + Math.sin(t * 0.09) * 3.5, 4.6, -36.5, 24.0, 5.4, 0.24],
+        [-1.0 + Math.cos(t * 0.07) * 3.0, 4.0, 33.0, 22.0, 5.0, 0.22],
         [33.5, 3.8, -2.0 + Math.sin(t * 0.08) * 3.2, 18.0, 4.4, 0.18],
-        [-30.5, 4.2, 3.0 + Math.cos(t * 0.08) * 3.0, 18.0, 4.5, 0.19]
+        [-46.5, 4.2, 3.0 + Math.cos(t * 0.08) * 3.0, 20.0, 4.8, 0.19]
       ].forEach(([mx, my, mz, mw, mh, ma]) => {
         const mYaw = Math.atan2(ex - mx, ez - mz);
         drawMesh(meshes.skyQuad, tex.cloud, M.mul(M.tr(mx, my, mz), M.mul(M.ry(mYaw), M.sc(mw, mh, 1))), ma * (isRain ? 1.25 : 1.0), 0, 0, [0, 0], mistCol);
       });
       gl.depthMask(true); gl.disable(gl.BLEND);
-      gl.uniform1f(loc.uFogStart, isRain ? 10.5 : 14.0); gl.uniform1f(loc.uFogEnd, isRain ? 30.0 : 40.0);
+      gl.uniform1f(loc.uFogStart, isRain ? 16.0 : 22.0); gl.uniform1f(loc.uFogEnd, isRain ? 46.0 : 66.0);
 
       drawMesh(meshes.canyon, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.ground, tex.ground, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
@@ -7418,8 +7418,8 @@ window.WildApp = window.WildApp || {};
         gl.uniform3fv(wl.uExtraLightPos, extraPosArr);
         gl.uniform4fv(wl.uExtraLightColor, extraColArr);
       }
-      const wFs = isOctopusArena() ? 18.0 : (isCelestialGrotto() ? 18.0 : (isSanctuary() ? (isRain ? 13.0 : 18.0) : (isRain ? 10.5 : 14.0)));
-      const wFe = isOctopusArena() ? 54.0 : (isCelestialGrotto() ? 62.0 : (isSanctuary() ? (isRain ? 36.0 : 52.0) : (isRain ? 30.0 : 40.0)));
+      const wFs = isOctopusArena() ? 18.0 : (isCelestialGrotto() ? 18.0 : (isSanctuary() ? (isRain ? 13.0 : 18.0) : (isRain ? 16.0 : 22.0)));
+      const wFe = isOctopusArena() ? 54.0 : (isCelestialGrotto() ? 62.0 : (isSanctuary() ? (isRain ? 36.0 : 52.0) : (isRain ? 46.0 : 66.0)));
       gl.uniform1f(wl.uFogStart, wFs);
       gl.uniform1f(wl.uFogEnd, wFe);
       const sailNowW = isSailingBoat() && !game.inHouse && !isOctopusArena();
@@ -7860,7 +7860,7 @@ window.WildApp = window.WildApp || {};
     }
 
     const foamSc = 1.0 + Math.sin(t * 6) * 0.12;
-    drawMesh(meshes.foam, tex.foam, M.mul(M.tr(-2.2, 0.08, -9.15), M.mul(M.rx(-Math.PI / 2), M.sc(foamSc, foamSc, 1))), 0.85, 0);
+    drawMesh(meshes.foam, tex.foam, M.mul(M.tr(WATERFALL_POS.x, 0.08, WATERFALL_POS.z), M.mul(M.rx(-Math.PI / 2), M.sc(foamSc, foamSc, 1))), 0.85, 0);
     if (game.lure.splash > 0) {
       const sr = 0.5 + (1 - game.lure.splash) * 1.4;
       drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(game.lure.x, 0.08, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(sr, sr, 1))), game.lure.splash, 0, 0, [0, 0], [0.78, 0.96, 1.0]);

@@ -381,10 +381,14 @@ window.WildApp = window.WildApp || {};
         if (cz >= 4.45 && cz <= 6.20 && x > bb.maxX) {
           cx = Math.min(0.10, x);
         }
-        // Keep boat clear of the Golem pit / waterfall cliff corner
-        if (cx < -7.2 && cz < -6.2) {
-          if (Math.abs(cx + 7.2) < Math.abs(cz + 6.2)) cx = -7.2;
-          else cz = -6.2;
+        // Keep boat clear of the Golem pit / lever pedestal at (-18.6, -17.8) .. (-15.95, -16.25)
+        if (cx > -20.8 && cx < -15.0 && cz < -15.2) {
+          const dLeft = Math.abs(cx + 20.8);
+          const dRight = Math.abs(cx + 15.0);
+          const dFront = Math.abs(cz + 15.2);
+          if (dFront <= dLeft && dFront <= dRight) cz = -15.2;
+          else if (dLeft < dRight) cx = -20.8;
+          else cx = -15.0;
         }
         return { x: cx, z: cz };
       }
