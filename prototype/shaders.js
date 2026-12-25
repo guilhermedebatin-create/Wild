@@ -642,12 +642,30 @@ window.WildApp = window.WildApp || {};
       }
 
       vec2 wfUv = (vWorldPos.xz - uWaterFieldBounds.xy) * uWaterFieldBounds.zw;
-      if (wfUv.x > 0.01 && wfUv.x < 0.99 && wfUv.y > 0.01 && wfUv.y < 0.99) {
+      float jacFoam = 0.0;
+      if (wfUv.x > 0.02 && wfUv.x < 0.98 && wfUv.y > 0.02 && wfUv.y < 0.98) {
         vec4 wf = texture2D(uWaterFieldTex, wfUv);
         wNx += (wf.g - 0.5) * 2.25;
         wNz += (wf.b - 0.5) * 2.25;
         dynFoam = max(dynFoam, wf.a * 0.88);
+
+        // Jacobian determinant of wave surface compression (crest pinching -> foam)
+        float eps = 1.0 / 64.0;
+        vec2 wfR = texture2D(uWaterFieldTex, wfUv + vec2(eps, 0.0)).gb - 0.5;
+        vec2 wfL = texture2D(uWaterFieldTex, wfUv - vec2(eps, 0.0)).gb - 0.5;
+        vec2 wfU = texture2D(uWaterFieldTex, wfUv + vec2(0.0, eps)).gb - 0.5;
+        vec2 wfD = texture2D(uWaterFieldTex, wfUv - vec2(0.0, eps)).gb - 0.5;
+        float jScale = 2.6;
+        float jxx = 1.0 - jScale * (wfR.x - wfL.x);
+        float jzz = 1.0 - jScale * (wfU.y - wfD.y);
+        float jxz = -jScale * 0.5 * ((wfU.x - wfD.x) + (wfR.y - wfL.y));
+        float jacobian = jxx * jzz - jxz * jxz;
+        jacFoam = clamp(smoothstep(0.76, 0.22, jacobian), 0.0, 0.95);
       }
+      // Procedural wave-crest Jacobian compression fallback across open water
+      float slopeSq = wNx * wNx + wNz * wNz;
+      float procJac = clamp(smoothstep(0.16, 0.42, slopeSq) * (0.65 + 0.35 * brushN), 0.0, 0.72);
+      jacFoam = max(jacFoam, procJac);
 
       vec3 wn = normalize(vec3(wNx, 1.0, wNz));
       float NdotV = max(dot(wn, V), 0.03);
@@ -698,7 +716,7 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      float totalFoam = clamp(max(foamAmt, dynFoam), 0.0, 1.15);
+      float totalFoam = clamp(max(foamAmt, max(dynFoam, jacFoam)), 0.0, 1.15);
       float wcFoam = mix(totalFoam, smoothstep(0.24, 0.44, totalFoam + (brushN - 0.5) * 0.12), wcK * 0.78);
       vec3 foamLight = vec3(0.86, 0.98, 1.0) * (uAmbientColor + uSunColor * 0.68 + uSkyBounceColor * 0.24);
       lit = mix(lit, foamLight, clamp(wcFoam * 0.62, 0.0, 0.78));
