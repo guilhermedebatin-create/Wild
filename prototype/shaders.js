@@ -438,6 +438,16 @@ window.WildApp = window.WildApp || {};
         }
       }
 
+      // Beer-Lambert underwater depth absorption for submerged geometry (fish, seafloor, sunken ruins)
+      if (vWorldPos.y < -0.02) {
+        float subDepth = max(0.0, -vWorldPos.y);
+        float subPath = subDepth / max(abs(V.y), 0.28);
+        vec3 subTrans = exp(-vec3(1.10, 0.42, 0.20) * subPath * 0.85);
+        subTrans = mix(subTrans, vec3(1.0), 0.45 * clamp(vEmissive, 0.0, 1.0));
+        vec3 subScatter = vec3(0.03, 0.16, 0.24) * (uAmbientColor + uSunColor * 0.35) * (1.0 - subTrans);
+        lit = lit * subTrans + subScatter;
+      }
+
       float hFog = clamp(1.06 - max(vWorldPos.y, 0.0) * 0.032, 0.78, 1.06);
       float fogFactor = clamp(((vDist - uFogStart) / max(uFogEnd - uFogStart, 0.01)) * hFog, 0.0, 1.0);
       float sunScatter = pow(max(dot(-V, sunD), 0.0), 4.0) * fogFactor * 0.20 * realK;
@@ -660,7 +670,13 @@ window.WildApp = window.WildApp || {};
 
       vec3 abyssCol = (uWaterMode > 2.5 ? vec3(0.03, 0.14, 0.26) : vec3(0.04, 0.16, 0.22)) * (uAmbientColor + uSunColor * 0.45);
       float wcDepth = mix(depthF, smoothstep(0.15, 0.85, floor(depthF * 4.0 + 0.5) / 4.0), wcK * 0.55);
-      vec3 lit = mix(baseLit, abyssCol, wcDepth * 0.52);
+      vec3 sigmaAbs = uWaterMode > 2.5
+        ? vec3(1.45, 0.58, 0.18)
+        : (uWaterMode > 1.5 ? vec3(1.25, 0.42, 0.20) : vec3(1.18, 0.48, 0.28));
+      float waterColDepth = 0.25 + wcDepth * 3.8;
+      float opticalDepth = waterColDepth / max(abs(V.y), 0.24);
+      vec3 beerTrans = exp(-sigmaAbs * opticalDepth * 0.55);
+      vec3 lit = baseLit * beerTrans + abyssCol * (1.0 - beerTrans);
 
       float chopScale = 1.0 + windAg * 0.58 + pulseAg * 0.42;
       float wNx = (sin(vWorldPos.x * 2.5 + uTime * 0.72) * 0.085 + cos(vWorldPos.z * 4.1 - vWorldPos.x * 1.9 + uTime * 0.95) * 0.045) * chopScale;
@@ -862,7 +878,9 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), texColor.a * uAlpha);
+      float absOpacity = 1.0 - dot(beerTrans, vec3(0.333));
+      float depthAlpha = clamp(mix(0.76, 1.18, absOpacity) + wcFoam * 0.35, 0.35, 1.35);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * uAlpha * depthAlpha, 0.0, 0.96));
     }
   `;
 
