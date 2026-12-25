@@ -782,12 +782,58 @@ window.WildApp = window.WildApp || {};
     { id:'leviata_fenda', name:'Leviatã da Fenda', type:'LENDÁRIO', tier:'HARD', val:980, baseCm:265, minCm:198, avgCm:265, maxCm:348, baseKg:118.00, minKg:52.00, maxKg:195.00, texKey:'fishLegendary', caughtTexKey:'caughtLegendary', tint:[0.30,0.92,0.96], big:true, canFightJump:true, biteMin:2.15, biteMax:3.30, scale:[2.12,1.76], y:-1.18, speed:1.22, power:2.36, spawnWeight:0.26, heavyWake:true, reqTech:'QUEDA_FUNDO', techOrder:['QUEDA_FUNDO', 'ONDA_TRIPLA', 'PULO_DUPLO', 'TWITCHING'], reqTechLv:4, time:'BOTH', biomeOnly:'celestial_grotto', zone:'whirlpool', behavior:{ profile:'APEX', approachSpeedMult:0.60, circleRadius:0.98, circleSpeed:1.22, nibbles:[1,3], fakeBites:[2,3], observeDur:[1.90,2.95] }, specialMove:'HEAVY_DIVE', glowTint:[0.20, 0.98, 0.94], lore:'Titã de aço oxidado, turbinas dorsais giratórias e veios de éter ciano que guarda o redemoinho.', zoneHint:'Lendário • Redemoinho • 4 técnicas' }
   ];
 
+  const REWARD_SKINS = [
+    // 3 Chapéus
+    { id:'hat_canyon', slot:'hat', name:'Chapéu Rubi do Cânion', cost:3, palette:{ outline:'#1a090d', main:'#991b1b', dark:'#7f1d1d', hi:'#ef4444', band:'#fbbf24', bandHi:'#fef08a' }, desc:'Feltro escarlate do cânion com fivela dourada.' },
+    { id:'hat_bell', slot:'hat', name:'Chapéu Vigia do Sino', cost:6, palette:{ outline:'#091522', main:'#0e7490', dark:'#155e75', hi:'#22d3ee', band:'#e2e8f0', bandHi:'#ffffff' }, desc:'Chapéu turquesa usado pelos guardiões do santuário.' },
+    { id:'hat_celestial', slot:'hat', name:'Coroa da Fenda', cost:10, palette:{ outline:'#0d0a1a', main:'#312e81', dark:'#1e1b4b', hi:'#818cf8', band:'#facc15', bandHi:'#fef9c3' }, desc:'Aba obsidiana com aro dourado de éter celestial.' },
+    // 3 Camisas / Casacos
+    { id:'shirt_frontier', slot:'shirt', name:'Casaco Carmesim', cost:3, palette:{ coat:'#991b1b', coatMid:'#b91c1c', coatHi:'#ef4444', trim:'#facc15', trimHi:'#fef08a', shirt:'#fffbeb', scarf:'#0f766e', scarfHi:'#2dd4bf' }, desc:'Sobretudo rubi da fronteira com lenço turquesa.' },
+    { id:'shirt_leyline', slot:'shirt', name:'Túnica Leyline', cost:6, palette:{ coat:'#0f766e', coatMid:'#0d9488', coatHi:'#2dd4bf', trim:'#cbd5e1', trimHi:'#f8fafc', shirt:'#ecfeff', scarf:'#d97706', scarfHi:'#fbbf24' }, desc:'Manto das águas antigas com brilho prateado.' },
+    { id:'shirt_aether', slot:'shirt', name:'Sobretudo Celestial', cost:10, palette:{ coat:'#1e1b4b', coatMid:'#312e81', coatHi:'#6366f1', trim:'#facc15', trimHi:'#fef9c3', shirt:'#f5f3ff', scarf:'#0891b2', scarfHi:'#67e8f9' }, desc:'Veste cerimonial da Gruta Celestial.' },
+    // 3 Calças
+    { id:'pants_sand', slot:'pants', name:'Calça Arenito', cost:2, palette:{ main:'#92400e', hi:'#b45309', dark:'#78350f', darkHi:'#92400e' }, desc:'Brim resistente tingido pela areia de Filgaia.' },
+    { id:'pants_abyss', slot:'pants', name:'Calça Abissal', cost:5, palette:{ main:'#164e63', hi:'#0e7490', dark:'#083344', darkHi:'#155e75' }, desc:'Tecido marinho escuro com costura impermeável.' },
+    { id:'pants_royal', slot:'pants', name:'Calça Imperial', cost:8, palette:{ main:'#3b0764', hi:'#581c87', dark:'#2e1065', darkHi:'#4c1d95' }, desc:'Calça escura de gala com friso violeta.' },
+    // 3 Sapatos / Botas
+    { id:'shoes_copper', slot:'shoes', name:'Botas de Cobre', cost:2, palette:{ main:'#9a3412', hi:'#c2410c', dark:'#7c2d12', darkHi:'#9a3412', sole:'#292524', spur:'#fbbf24' }, desc:'Botas curtidas com esporas de cobre polido.' },
+    { id:'shoes_iron', slot:'shoes', name:'Botas de Aço', cost:5, palette:{ main:'#334155', hi:'#475569', dark:'#1e293b', darkHi:'#334155', sole:'#0f172a', spur:'#38bdf8' }, desc:'Grevas reforçadas da oficina do Ark.' },
+    { id:'shoes_gold', slot:'shoes', name:'Botas Solares', cost:8, palette:{ main:'#1c1917', hi:'#44403c', dark:'#0c0a09', darkHi:'#292524', sole:'#000000', spur:'#facc15' }, desc:'Botas negras com esporas de ouro antigo.' },
+    // 3 Skins de Vara
+    { id:'rod_brass', slot:'rod', name:'Vara Latão Real', cost:4, tint:[1.28, 1.02, 0.45], lineTint:[1.0, 0.90, 0.48], desc:'Acabamento dourado-cobre na haste e linha luminosa.' },
+    { id:'rod_abyss', slot:'rod', name:'Vara Abissal Ciano', cost:7, tint:[0.42, 1.15, 1.38], lineTint:[0.38, 0.96, 1.0], desc:'Haste azul-turquesa com brilho das profundezas.' },
+    { id:'rod_crimson', slot:'rod', name:'Vara Carmesim Rubi', cost:11, tint:[1.35, 0.45, 0.48], lineTint:[1.0, 0.55, 0.45], desc:'Haste escarlate forjada com liga rara.' },
+    // 3 Skins de Isca
+    { id:'lure_sun', slot:'lure', name:'Isca Brilho Solar', cost:3, tint:[1.35, 1.12, 0.40], desc:'Reflexo dourado intenso na água.' },
+    { id:'lure_ether', slot:'lure', name:'Isca Brilho Éter', cost:6, tint:[0.42, 1.25, 1.45], desc:'Brilho ciano-violeta da Gruta Celestial.' },
+    { id:'lure_ember', slot:'lure', name:'Isca Brilho Brasa', cost:9, tint:[1.42, 0.52, 0.35], desc:'Centelha rubi visível mesmo à noite.' },
+    // 3 Skins de Barco
+    { id:'boat_crimson', slot:'boat', name:'Casco Fronteira Rubi', cost:5, hullTint:[1.28, 0.56, 0.46], trimTint:[1.35, 1.12, 0.52], desc:'Pintura rubi com ferragens em latão dourado.' },
+    { id:'boat_leyline', slot:'boat', name:'Casco Turquesa Leyline', cost:8, hullTint:[0.48, 1.08, 1.22], trimTint:[0.72, 1.25, 1.35], desc:'Casco azul-petróleo energizado pelas leylines.' },
+    { id:'boat_obsidian', slot:'boat', name:'Casco Soberano', cost:12, hullTint:[0.42, 0.44, 0.56], trimTint:[1.45, 1.18, 0.42], desc:'Casco grafite-escuro com ornamentos de ouro.' }
+  ];
+
+  const HOUSE_COLLECTIBLES = [
+    { id:'col_bell', name:'Sino Afogado em Miniatura', icon:'🔔', cost:4, tint:[0.85, 0.72, 0.35], desc:'Réplica em bronze que ressoa suavemente na estante da cabana.' },
+    { id:'col_compass', name:'Bússola de Filgaia', icon:'🧭', cost:6, tint:[0.38, 0.92, 1.0], desc:'Instrumento antigo que aponta para as correntes subterrâneas.' },
+    { id:'col_amber', name:'Fóssil de Âmbar Rúnico', icon:'🪨', cost:8, tint:[1.0, 0.72, 0.25], desc:'Fragmento pré-cataclismo com escamas preservadas em âmbar.' },
+    { id:'col_golem', name:'Elmo de Golem em Miniatura', icon:'🤖', cost:12, tint:[0.62, 0.85, 1.0], desc:'Peça esculpida em homenagem aos titãs adormecidos no cânion.' }
+  ];
+
   function buildSpecies(tex) {
-    return SPECIES_DEFS.map(def => ({
-      ...def,
-      tex: tex[def.texKey],
-      caughtTex: tex[def.caughtTexKey]
-    }));
+    return SPECIES_DEFS.map(def => {
+      const goalMinCm = def.goalMinCm || Math.max(def.minCm, Math.round(def.minCm + (def.avgCm - def.minCm) * 0.28));
+      const goalMaxCm = def.goalMaxCm || Math.min(def.maxCm, Math.round(def.avgCm + (def.maxCm - def.avgCm) * 0.78));
+      const tokenReward = (def.type === 'LENDÁRIO' || def.type === 'ÚNICO' || def.type === 'RARO') ? 2 : 1;
+      return {
+        ...def,
+        goalMinCm,
+        goalMaxCm,
+        tokenReward,
+        tex: tex[def.texKey],
+        caughtTex: tex[def.caughtTexKey]
+      };
+    });
   }
 
   function getShowcasePoseTier(sp, cm) {
@@ -857,6 +903,8 @@ window.WildApp = window.WildApp || {};
     LEGEND_ZONES,
     RODS,
     ARTIFACTS,
+    REWARD_SKINS,
+    HOUSE_COLLECTIBLES,
     SANCTUARY_SHOCK_ARTIFACT_POS,
     LURES,
     UPGRADES,

@@ -12,7 +12,7 @@ window.WildApp = window.WildApp || {};
       SHIPYARD_POS, ENTRANCE_POS, BOAT_DOCK_SIDE, WOOD_PLANKS_NEEDED,
       HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS, HOUSE_OLD_WOOD_NEEDED,
       HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
-      SAVE_KEY, RODS, ARTIFACTS, SANCTUARY_SHOCK_ARTIFACT_POS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
+      SAVE_KEY, RODS, ARTIFACTS, REWARD_SKINS, HOUSE_COLLECTIBLES, SANCTUARY_SHOCK_ARTIFACT_POS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
       TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, MAX_ACTIVE_FISH, ORDER_POOL, RANKS, STORY_CONTRACTS,
       BESTIARY_MILESTONES, SHOWCASE_POSE_LIMITS, SANCTUARY_DOCK_POS, BELL_TOWER_POS,
       BIOMES, GROTTO_FACTORY_LEVER_POS, GROTTO_CRYSTAL_SPOTS, WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, PLANK_SPOTS,
@@ -192,6 +192,10 @@ window.WildApp = window.WildApp || {};
           equippedLureId: game.equippedLure.id,
           ownedArtifacts: Array.isArray(game.ownedArtifacts) ? [...game.ownedArtifacts] : [],
           rodArtifacts: game.rodArtifacts && typeof game.rodArtifacts === 'object' ? game.rodArtifacts : {},
+          trophyTokens: Math.max(0, Math.floor(game.trophyTokens || 0)),
+          unlockedSkins: Array.isArray(game.unlockedSkins) ? [...game.unlockedSkins] : [],
+          equippedSkins: game.equippedSkins && typeof game.equippedSkins === 'object' ? { ...game.equippedSkins } : {},
+          houseCollectibles: Array.isArray(game.houseCollectibles) ? [...game.houseCollectibles] : [],
           golemAwakened: game.golemEvent.phase === 'AWAKENED',
           campaign: { ...game.campaign },
           pastFragments: {
@@ -298,6 +302,21 @@ window.WildApp = window.WildApp || {};
         }
         if (data.rodArtifacts && typeof data.rodArtifacts === 'object') {
           game.rodArtifacts = data.rodArtifacts;
+        }
+        if (typeof data.trophyTokens === 'number') {
+          game.trophyTokens = Math.max(0, Math.floor(data.trophyTokens));
+        }
+        if (Array.isArray(data.unlockedSkins)) {
+          game.unlockedSkins = data.unlockedSkins.filter(id => REWARD_SKINS.some(s => s.id === id) || HOUSE_COLLECTIBLES.some(c => c.id === id));
+        }
+        if (data.equippedSkins && typeof data.equippedSkins === 'object') {
+          game.equippedSkins = { hat: null, shirt: null, pants: null, shoes: null, rod: null, lure: null, boat: null, ...data.equippedSkins };
+          if (tex.rebuildHeroTextures && (game.equippedSkins.hat || game.equippedSkins.shirt || game.equippedSkins.pants || game.equippedSkins.shoes)) {
+            tex.rebuildHeroTextures(tex, game.equippedSkins);
+          }
+        }
+        if (Array.isArray(data.houseCollectibles)) {
+          game.houseCollectibles = data.houseCollectibles.filter(id => HOUSE_COLLECTIBLES.some(c => c.id === id));
         }
         if (data.golemAwakened) {
           game.golemEvent = {
@@ -1199,19 +1218,43 @@ window.WildApp = window.WildApp || {};
       const prev = game.bestiary[id];
       const isNew = !prev || !prev.count;
       const prevMaxCm = prev && prev.maxCm ? Number(prev.maxCm) : 0;
+      const prevMinCm = prev && prev.minCm ? Number(prev.minCm) : 0;
       const isRecord = !isNew && cd.cm > prevMaxCm;
       const newMaxCm = Math.max(prevMaxCm, cd.cm);
+      const newMinCm = prevMinCm > 0 ? Math.min(prevMinCm, cd.cm) : cd.cm;
+      const prevGoalMin = Boolean(prev && prev.goalMinHit);
+      const prevGoalMax = Boolean(prev && prev.goalMaxHit);
+      const hitGoalMinNow = !prevGoalMin && Boolean(cd.sp.goalMinCm && cd.cm <= cd.sp.goalMinCm);
+      const hitGoalMaxNow = !prevGoalMax && Boolean(cd.sp.goalMaxCm && cd.cm >= cd.sp.goalMaxCm);
+      const rewardPerGoal = cd.sp.tokenReward || 1;
+      let tokensGained = 0;
+      if (hitGoalMinNow) tokensGained += rewardPerGoal;
+      if (hitGoalMaxNow) tokensGained += rewardPerGoal;
+      if (tokensGained > 0) {
+        game.trophyTokens = Math.max(0, Math.floor(game.trophyTokens || 0)) + tokensGained;
+        const gLbl = (hitGoalMinNow && hitGoalMaxNow) ? 'Metas Mín & Máx' : (hitGoalMinNow ? 'Meta Mínima 🔬' : 'Meta Máxima 👑');
+        setTimeout(() => {
+          showBanner(`🏅 ${gLbl} de ${cd.sp.name}! +${tokensGained} Selo(s) de Coleção (Troque na Cabana)!`, 2.8);
+        }, 650);
+      }
       game.bestiary[id] = {
         count: (prev ? prev.count : 0) + 1,
         maxCm: newMaxCm,
+        minCm: newMinCm,
         maxKg: Math.max(prev ? (prev.maxKg || 0) : 0, cd.kg),
-        trophy: (prev ? prev.trophy : false) || cd.grade === 'Troféu 👑'
+        trophy: (prev ? prev.trophy : false) || cd.grade === 'Troféu 👑',
+        goalMinHit: prevGoalMin || hitGoalMinNow,
+        goalMaxHit: prevGoalMax || hitGoalMaxNow
       };
       return {
         isNew,
         isRecord,
         prevMaxCm,
         maxCm: newMaxCm,
+        minCm: newMinCm,
+        hitGoalMinNow,
+        hitGoalMaxNow,
+        tokensGained,
         recordDeltaCm: isRecord ? Math.max(1, cd.cm - prevMaxCm) : 0
       };
     }
@@ -1282,7 +1325,7 @@ window.WildApp = window.WildApp || {};
         return `<span class="milestone-chip ${done ? 'milestone-done' : ''}">${done ? '✓ ' : ''}${m.title} (${Math.min(cur, m.req)}/${m.req}) +🪙${m.coins}</span>`;
       }).join('');
       document.getElementById('modalBody').innerHTML =
-        `<div>Espécies descobertas: <b>${disc}/${SPECIES.length}</b> • Capturas: <b>${totalCatches}</b> • Troféus 👑: <b>${trophies}</b></div>` +
+        `<div>Espécies descobertas: <b>${disc}/${SPECIES.length}</b> • Capturas: <b>${totalCatches}</b> • Troféus 👑: <b>${trophies}</b> • Selos 🏅: <b>${game.trophyTokens || 0}</b></div>` +
         `<div class="milestone-strip">${msChips}</div>`;
 
       const list = document.getElementById('modalList');
@@ -1309,17 +1352,19 @@ window.WildApp = window.WildApp || {};
         const eco = getSpeciesEcology(sp);
         const habInfo = MICRO_HABITATS.canyon[eco.hab] || MICRO_HABITATS.canyon.OPEN;
         const ecoTag = `${habInfo.icon} ${habInfo.short}${eco.peakLabel ? ` • ${eco.peakLabel}` : ''}`;
+        const goalTag = `<div class="rod-meta">🔬 Mín ≤${sp.goalMinCm}cm (${rec && rec.goalMinHit ? '✓' : '○'}) • 👑 Máx ≥${sp.goalMaxCm}cm (${rec && rec.goalMaxHit ? '✓' : '○'}) (+${sp.tokenReward || 1}🏅)</div>`;
         if (found) {
           const loreLine = sp.lore ? `<div class="rod-meta" style="font-style:italic;opacity:0.86">${sp.lore}</div>` : '';
           const szTag = sp.sizeLabel || 'Recorde';
-          info.innerHTML = `<b>${sp.type === 'LENDÁRIO' ? '👑 ' : ''}${sp.name}</b><span class="rod-meta">${sp.type} • ${sp.zoneHint || ''} • ${ecoTag}</span>${loreLine}${formatBestiarySeqHtml(sp.techOrder)}`;
-          right.innerHTML = `<div>${szTag}: <b>${rec.maxCm}cm</b></div><div>${formatFishWeight(rec.maxKg)} • x${rec.count} ${rec.trophy ? '👑' : ''}</div>`;
+          const minTxt = rec.minCm ? ` • Mín: ${rec.minCm}cm` : '';
+          info.innerHTML = `<b>${sp.type === 'LENDÁRIO' ? '👑 ' : ''}${sp.name}</b><span class="rod-meta">${sp.type} • ${sp.zoneHint || ''} • ${ecoTag}</span>${goalTag}${loreLine}${formatBestiarySeqHtml(sp.techOrder)}`;
+          right.innerHTML = `<div>${szTag}: <b>${rec.maxCm}cm</b>${minTxt}</div><div>${formatFishWeight(rec.maxKg)} • x${rec.count} ${rec.trophy ? '👑' : ''}</div>`;
         } else {
           const sealed = sp.golemOnly && game.golemEvent.phase !== 'AWAKENED';
           const hint = sealed
             ? 'Região selada — desperte o mecanismo antigo próximo à cachoeira...'
             : `${sp.zoneHint || ''}${sp.zoneHint ? ' • ' : ''}${ecoTag}`;
-          info.innerHTML = `<b>??? (${sp.type})</b><span class="rod-meta">${hint}</span>${sealed ? '' : formatBestiarySeqHtml(sp.techOrder)}`;
+          info.innerHTML = `<b>??? (${sp.type})</b><span class="rod-meta">${hint}</span>${goalTag}${sealed ? '' : formatBestiarySeqHtml(sp.techOrder)}`;
           right.innerText = sp.time === 'NIGHT' ? '🌙 Noite' : (sp.time === 'DAY' ? '☀️ Dia' : '🕒 Dia/Noite');
         }
         card.appendChild(info); card.appendChild(right); list.appendChild(card);
@@ -3050,11 +3095,214 @@ window.WildApp = window.WildApp || {};
       return true;
     }
 
+    function openHouseWardrobeModal(tab = game.wardrobeTab || 'hat', previewId = null) {
+      game.wardrobeTab = tab;
+      if (!Array.isArray(game.unlockedSkins)) game.unlockedSkins = [];
+      if (!game.equippedSkins || typeof game.equippedSkins !== 'object') {
+        game.equippedSkins = { hat: null, shirt: null, pants: null, shoes: null, rod: null, lure: null, boat: null };
+      }
+      if (!Array.isArray(game.houseCollectibles)) game.houseCollectibles = [];
+
+      document.getElementById('modalCard').classList.add('modal-card-lg');
+      document.getElementById('modalPortrait').classList.add('hidden');
+      document.getElementById('modalTitle').innerText = '🪞 Provador & Estante da Cabana';
+      document.getElementById('modalBadge').innerText = `🏅 ${game.trophyTokens || 0} Selos`;
+
+      const tabsEl = document.getElementById('modalTabs');
+      tabsEl.classList.remove('hidden');
+      tabsEl.innerHTML = '';
+      const tabDefs = [
+        { id: 'hat', label: '🎩 Chapéu' },
+        { id: 'shirt', label: '🧥 Camisa' },
+        { id: 'pants', label: '👖 Calça' },
+        { id: 'shoes', label: '👢 Sapatos' },
+        { id: 'rod', label: '🎣 Vara' },
+        { id: 'lure', label: '🪝 Isca' },
+        { id: 'boat', label: '⛵ Barco' },
+        { id: 'house', label: '🏺 Casa' }
+      ];
+      tabDefs.forEach(tb => {
+        const b = document.createElement('button');
+        b.className = `modal-tab ${tab === tb.id ? 'modal-tab-active' : ''}`;
+        b.innerText = tb.label;
+        b.onclick = () => { Audio.playUiBlip(); openHouseWardrobeModal(tb.id, null); };
+        tabsEl.appendChild(b);
+      });
+
+      const previewOutfit = { ...game.equippedSkins };
+      if (previewId && ['hat', 'shirt', 'pants', 'shoes'].includes(tab)) {
+        previewOutfit[tab] = previewId === '__default__' ? null : previewId;
+      }
+
+      document.getElementById('modalBody').innerHTML =
+        `<div class="wardrobe-top-bar">` +
+          `<span>Troque seus <b>🏅 Selos de Coleção</b> (obtidos ao bater Metas Mínimas 🔬 e Máximas 👑) por skins e relíquias para sua cabana!</span>` +
+        `</div>`;
+
+      const list = document.getElementById('modalList');
+      list.innerHTML = '';
+      list.classList.remove('modal-list-grid');
+
+      const layout = document.createElement('div');
+      layout.className = 'wardrobe-layout';
+
+      // Left: Live Front-Facing Player Preview
+      const prevPane = document.createElement('div');
+      prevPane.className = 'wardrobe-preview-pane';
+      const prevCanvas = document.createElement('canvas');
+      prevCanvas.id = 'wardrobePreviewCanvas';
+      prevCanvas.width = 160;
+      prevCanvas.height = 160;
+      prevCanvas.className = 'pixelated wardrobe-preview-canvas';
+      prevPane.appendChild(prevCanvas);
+      const prevLbl = document.createElement('div');
+      prevLbl.className = 'wardrobe-preview-label';
+      prevLbl.innerHTML = `<b>Prévia do Pescador</b><span class="rod-meta">🏅 Selos: ${game.trophyTokens || 0}</span>`;
+      prevPane.appendChild(prevLbl);
+      if (tex.renderHeroPreview) tex.renderHeroPreview(prevCanvas, previewOutfit);
+      layout.appendChild(prevPane);
+
+      // Right: Items for active tab
+      const itemsPane = document.createElement('div');
+      itemsPane.className = 'wardrobe-items-pane';
+
+      if (tab === 'house') {
+        HOUSE_COLLECTIBLES.forEach(col => {
+          const owned = game.unlockedSkins.includes(col.id);
+          const placed = game.houseCollectibles.includes(col.id);
+          const card = document.createElement('div');
+          card.className = `rod-card ${placed ? 'rod-card-active' : ''} ${!owned ? 'rod-card-locked' : ''}`;
+          const info = document.createElement('div');
+          info.className = 'rod-info';
+          info.innerHTML = `<b>${col.icon} ${col.name}</b><span class="rod-meta">${col.desc}</span>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (!owned) {
+            btn.className = (game.trophyTokens || 0) >= col.cost ? 'btn-primary' : 'btn-tool';
+            btn.innerText = `🏅 ${col.cost}`;
+            btn.onclick = () => {
+              if ((game.trophyTokens || 0) >= col.cost) {
+                game.trophyTokens -= col.cost;
+                game.unlockedSkins.push(col.id);
+                game.houseCollectibles.push(col.id);
+                Audio.playUpgradeBuy();
+                saveProgress(); updateHUD(); renderHouseInterior();
+                openHouseWardrobeModal('house', null);
+              } else {
+                Audio.playErrorBeep();
+                showBanner(`🏅 Precisa de ${col.cost} Selos de Coleção!`, 1.5);
+              }
+            };
+          } else {
+            btn.className = placed ? 'btn-tool' : 'btn-primary';
+            btn.innerText = placed ? '✓ Na Estante' : 'Colocar na Casa';
+            btn.onclick = () => {
+              if (placed) game.houseCollectibles = game.houseCollectibles.filter(id => id !== col.id);
+              else game.houseCollectibles.push(col.id);
+              Audio.playUiBlip(placed ? 620 : 880);
+              saveProgress(); renderHouseInterior();
+              openHouseWardrobeModal('house', null);
+            };
+          }
+          card.appendChild(info); card.appendChild(btn); itemsPane.appendChild(card);
+        });
+      } else {
+        // Default option card
+        const curEquipped = game.equippedSkins[tab] || null;
+        const defCard = document.createElement('div');
+        defCard.className = `rod-card ${!curEquipped ? 'rod-card-active' : ''}`;
+        defCard.innerHTML = `<div class="rod-info"><b>Visual Padrão de Filgaia</b><span class="rod-meta">Aparência clássica original.</span></div>`;
+        const defBtn = document.createElement('button');
+        defBtn.type = 'button';
+        defBtn.className = !curEquipped ? 'btn-tool' : 'btn-primary';
+        defBtn.innerText = !curEquipped ? '✓ Equipada' : 'Equipar';
+        defBtn.disabled = !curEquipped;
+        defBtn.onclick = () => {
+          game.equippedSkins[tab] = null;
+          if (['hat', 'shirt', 'pants', 'shoes'].includes(tab) && tex.rebuildHeroTextures) {
+            tex.rebuildHeroTextures(tex, game.equippedSkins);
+          }
+          Audio.playUiBlip(740);
+          saveProgress(); updateHUD();
+          openHouseWardrobeModal(tab, '__default__');
+        };
+        defCard.appendChild(defBtn);
+        defCard.onclick = () => {
+          if (['hat', 'shirt', 'pants', 'shoes'].includes(tab) && tex.renderHeroPreview) {
+            tex.renderHeroPreview(prevCanvas, { ...game.equippedSkins, [tab]: null });
+          }
+        };
+        itemsPane.appendChild(defCard);
+
+        REWARD_SKINS.filter(s => s.slot === tab).forEach(sk => {
+          const owned = game.unlockedSkins.includes(sk.id);
+          const isEq = curEquipped === sk.id;
+          const card = document.createElement('div');
+          card.className = `rod-card ${isEq ? 'rod-card-active' : ''} ${!owned ? 'rod-card-locked' : ''}`;
+          card.innerHTML = `<div class="rod-info"><b>${sk.name}</b><span class="rod-meta">${sk.desc}</span></div>`;
+          card.onclick = () => {
+            if (['hat', 'shirt', 'pants', 'shoes'].includes(tab) && tex.renderHeroPreview) {
+              tex.renderHeroPreview(prevCanvas, { ...game.equippedSkins, [tab]: sk.id });
+            }
+          };
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (!owned) {
+            btn.className = (game.trophyTokens || 0) >= sk.cost ? 'btn-primary' : 'btn-tool';
+            btn.innerText = `🏅 ${sk.cost}`;
+            btn.onclick = (ev) => {
+              ev.stopPropagation();
+              if ((game.trophyTokens || 0) >= sk.cost) {
+                game.trophyTokens -= sk.cost;
+                game.unlockedSkins.push(sk.id);
+                game.equippedSkins[tab] = sk.id;
+                if (['hat', 'shirt', 'pants', 'shoes'].includes(tab) && tex.rebuildHeroTextures) {
+                  tex.rebuildHeroTextures(tex, game.equippedSkins);
+                }
+                Audio.playUpgradeBuy();
+                saveProgress(); updateHUD();
+                openHouseWardrobeModal(tab, sk.id);
+              } else {
+                Audio.playErrorBeep();
+                showBanner(`🏅 Precisa de ${sk.cost} Selos de Coleção!`, 1.5);
+              }
+            };
+          } else {
+            btn.className = isEq ? 'btn-tool' : 'btn-primary';
+            btn.innerText = isEq ? '✓ Equipada' : 'Equipar';
+            btn.disabled = isEq;
+            btn.onclick = (ev) => {
+              ev.stopPropagation();
+              game.equippedSkins[tab] = sk.id;
+              if (['hat', 'shirt', 'pants', 'shoes'].includes(tab) && tex.rebuildHeroTextures) {
+                tex.rebuildHeroTextures(tex, game.equippedSkins);
+              }
+              Audio.playUiBlip(880);
+              saveProgress(); updateHUD();
+              openHouseWardrobeModal(tab, sk.id);
+            };
+          }
+          card.appendChild(btn);
+          itemsPane.appendChild(card);
+        });
+      }
+
+      layout.appendChild(itemsPane);
+      list.appendChild(layout);
+
+      const act = document.getElementById('modalActions');
+      act.innerHTML = '';
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'btn-primary'; closeBtn.innerText = 'Fechar';
+      closeBtn.onclick = () => { Audio.playUiBlip(); closeModal(); };
+      act.appendChild(closeBtn);
+
+      document.getElementById('modalOverlay').classList.remove('hidden');
+      Audio.playUiBlip(680);
+    }
+
     function interactHouseChest() {
-      const msg = '📦 Baú rústico ainda vazio — reservado para expansão futura.';
-      setHouseFeedback(msg);
-      showBanner(msg, 2.2);
-      Audio.playUiBlip(480);
+      openHouseWardrobeModal(game.wardrobeTab || 'hat', null);
       return true;
     }
 
@@ -3215,6 +3463,7 @@ window.WildApp = window.WildApp || {};
       openHouseFramePicker,
       selectHouseFrameFish,
       interactHouseChest,
+      openHouseWardrobeModal,
       collectGrottoResource,
       toggleGrottoFactoryLever
     };

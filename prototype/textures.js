@@ -152,6 +152,8 @@ window.WildApp = window.WildApp || {};
       return dst;
     }
 
+    let lastPaintedCanvas = null;
+    let skipGlUpload = false;
     function makePaintedSprite(w, h, fn, repeat = false, scale = 2) {
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
@@ -159,6 +161,8 @@ window.WildApp = window.WildApp || {};
       g.imageSmoothingEnabled = false;
       fn(g, w, h);
       const wcCanvas = watercolorizeSpriteCanvas(c, scale);
+      lastPaintedCanvas = wcCanvas;
+      if (skipGlUpload) return null;
       const t = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, wcCanvas);
@@ -757,6 +761,60 @@ window.WildApp = window.WildApp || {};
       };
     }
 
+    let activeHeroOutfit = null;
+    function mapHeroColor(c, inHat = false) {
+      if (!activeHeroOutfit || !c) return c;
+      const skins = (window.WildApp && window.WildApp.Data && window.WildApp.Data.REWARD_SKINS) || [];
+      if (inHat) {
+        const hs = activeHeroOutfit.hat ? skins.find(s => s.id === activeHeroOutfit.hat) : null;
+        if (hs && hs.palette) {
+          const p = hs.palette;
+          if (c === '#5c2c16' || c === '#633018' || c === '#4a2210') return p.main;
+          if (c === '#854222' || c === '#8c4826' || c === '#6e351a' || c === '#75391d') return p.dark;
+          if (c === '#a15832' || c === '#b5663b') return p.hi;
+          if (c === '#dc2626') return p.band;
+          if (c === '#facc15') return p.bandHi;
+        }
+        return c;
+      }
+      if (activeHeroOutfit.shirt) {
+        const ss = skins.find(s => s.id === activeHeroOutfit.shirt);
+        if (ss && ss.palette) {
+          const p = ss.palette;
+          if (c === '#1e3a5f' || c === '#122238' || c === '#1e3a8a') return p.coat;
+          if (c === '#294d7d' || c === '#244570') return p.coatMid;
+          if (c === '#3b6ea5') return p.coatHi;
+          if (c === '#eab308') return p.trim;
+          if (c === '#fef08a') return p.trimHi;
+          if (c === '#f3ead8' || c === '#fffaf0') return p.shirt;
+          if (c === '#dc2626' || c === '#b91c1c' || c === '#991b1b') return p.scarf;
+          if (c === '#ef4444' || c === '#fca5a5') return p.scarfHi;
+        }
+      }
+      if (activeHeroOutfit.pants) {
+        const ps = skins.find(s => s.id === activeHeroOutfit.pants);
+        if (ps && ps.palette) {
+          const p = ps.palette;
+          if (c === '#25334a') return p.main;
+          if (c === '#364969') return p.hi;
+          if (c === '#1c2638') return p.dark;
+          if (c === '#2b3b54') return p.darkHi;
+        }
+      }
+      if (activeHeroOutfit.shoes) {
+        const bs = skins.find(s => s.id === activeHeroOutfit.shoes);
+        if (bs && bs.palette) {
+          const p = bs.palette;
+          if (c === '#5c2c16') return p.main;
+          if (c === '#7d3e20' || c === '#9a512a') return p.hi;
+          if (c === '#4a2311') return p.dark;
+          if (c === '#6b341a' || c === '#824122') return p.darkHi;
+          if (c === '#2a140a') return p.sole;
+        }
+      }
+      return c;
+    }
+
     function makeHeroSprite(pose) {
       return makePaintedSprite(128, 128, (g, s) => {
         g.clearRect(0, 0, s, s);
@@ -770,8 +828,9 @@ window.WildApp = window.WildApp || {};
           bob, lean, fStep, bStep, fLift, bLift
         } = m;
 
-        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
-        const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+        let inHat = false;
+        const px = (x, y, w, h, c) => { g.fillStyle = mapHeroColor(c, inHat); g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+        const pxHi = (x, y, w, h, c) => { g.fillStyle = mapHeroColor(c, inHat); g.fillRect(Math.round(x), Math.round(y), w, h); };
 
         // Startled sweat drop on fish escape / line snap reaction
         if (isReactMiss) {
@@ -960,6 +1019,7 @@ window.WildApp = window.WildApp || {};
         px(31 + lean, 12 + bob, 4, 6, '#9a4012');
 
         // Wide-brim Wild Arms cowboy hat
+        inHat = true;
         px(17 + lean, 7 + bob + hatTilt, 21, 3, '#5c2c16');
         px(18 + lean, 7 + bob + hatTilt, 18, 1, '#854222');
         pxHi((17 + lean) * 2, (7 + bob + hatTilt) * 2, 40, 1, '#a15832');
@@ -1122,8 +1182,9 @@ window.WildApp = window.WildApp || {};
         const rLift = isWalk ? (wIdx === 2 ? -4 : (wIdx === 3 ? -1 : (wIdx === 0 ? 1 : -1))) : 0;
         const lArmY = isWalk ? (wIdx === 0 ? 3 : (wIdx === 1 ? 1 : (wIdx === 2 ? -3 : -1))) : 0;
         const rArmY = isWalk ? (wIdx === 2 ? 3 : (wIdx === 3 ? 1 : (wIdx === 0 ? -3 : -1))) : 0;
-        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
-        const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+        let inHat = false;
+        const px = (x, y, w, h, c) => { g.fillStyle = mapHeroColor(c, inHat); g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+        const pxHi = (x, y, w, h, c) => { g.fillStyle = mapHeroColor(c, inHat); g.fillRect(Math.round(x), Math.round(y), w, h); };
 
         if (!reliefOnly) {
           // Outline silhouette
@@ -1193,6 +1254,7 @@ window.WildApp = window.WildApp || {};
         px(29, 34 + bob, 6, 3, '#facc15');
         px(22, 19 + bob, 20, 3, '#dc2626');
         px(24, 20 + bob, 16, 2, '#ef4444');
+        inHat = true;
         px(16, 6 + bob, 32, 5, '#140b0e');
         px(22, 3 + bob, 20, 5, '#140b0e');
         px(17, 7 + bob, 30, 3, '#633018');
@@ -1218,8 +1280,9 @@ window.WildApp = window.WildApp || {};
         const coatSway = isWalk ? (wIdx === 0 ? -2 : (wIdx === 1 ? -1 : (wIdx === 2 ? 2 : 1))) : 0;
         const lArmY = isWalk ? (wIdx === 0 ? -3 : (wIdx === 1 ? -1 : (wIdx === 2 ? 3 : 1))) : 0;
         const rArmY = isWalk ? (wIdx === 2 ? -3 : (wIdx === 3 ? -1 : (wIdx === 0 ? 3 : 1))) : 0;
-        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
-        const pxHi = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+        let inHat = false;
+        const px = (x, y, w, h, c) => { g.fillStyle = mapHeroColor(c, inHat); g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+        const pxHi = (x, y, w, h, c) => { g.fillStyle = mapHeroColor(c, inHat); g.fillRect(Math.round(x), Math.round(y), w, h); };
 
         if (!reliefOnly) {
           // Outline silhouette
@@ -1268,6 +1331,7 @@ window.WildApp = window.WildApp || {};
         px(22, 19 + bob, 20, 3, '#dc2626');
         px(28, 20 + bob, 8, 4, '#b91c1c');
         px(29, 20 + bob, 6, 2, '#ef4444');
+        inHat = true;
         px(16, 6 + bob, 32, 5, '#140b0e');
         px(22, 3 + bob, 20, 5, '#140b0e');
         px(17, 7 + bob, 30, 3, '#5c2c16');
@@ -3989,6 +4053,87 @@ window.WildApp = window.WildApp || {};
       wcWash(g, s * 0.5, bH * 8 - 10, s * 0.48, 14, '#cfc9c4', 0.25, '#9e97a2', s);
     }, false, false);
 
+    function rebuildHeroTextures(texObj, outfit) {
+      if (!texObj) return;
+      activeHeroOutfit = outfit || null;
+      const swap = (k, fn) => {
+        const old = texObj[k];
+        texObj[k] = fn();
+        if (old && old !== texObj[k] && gl.isTexture(old)) {
+          try { gl.deleteTexture(old); } catch (e) {}
+        }
+      };
+      const poseMap = {
+        heroIdle0: () => makeHeroSprite('IDLE0'),
+        heroIdle1: () => makeHeroSprite('IDLE1'),
+        heroIdle2: () => makeHeroSprite('IDLE2'),
+        heroWalk0: () => makeHeroSprite('WALK0'),
+        heroWalk1: () => makeHeroSprite('WALK1'),
+        heroWalk2: () => makeHeroSprite('WALK2'),
+        heroWalk3: () => makeHeroSprite('WALK3'),
+        heroFrontIdle0: () => makeHeroFrontSprite('FRONT_IDLE0', false),
+        heroFrontIdle1: () => makeHeroFrontSprite('FRONT_IDLE1', false),
+        heroFrontIdle2: () => makeHeroFrontSprite('FRONT_IDLE2', false),
+        heroFrontWalk0: () => makeHeroFrontSprite('FRONT_WALK0', false),
+        heroFrontWalk1: () => makeHeroFrontSprite('FRONT_WALK1', false),
+        heroFrontWalk2: () => makeHeroFrontSprite('FRONT_WALK2', false),
+        heroFrontWalk3: () => makeHeroFrontSprite('FRONT_WALK3', false),
+        heroBackIdle0: () => makeHeroBackSprite('BACK_IDLE0', false),
+        heroBackIdle1: () => makeHeroBackSprite('BACK_IDLE1', false),
+        heroBackWalk0: () => makeHeroBackSprite('BACK_WALK0', false),
+        heroBackWalk1: () => makeHeroBackSprite('BACK_WALK1', false),
+        heroBackWalk2: () => makeHeroBackSprite('BACK_WALK2', false),
+        heroBackWalk3: () => makeHeroBackSprite('BACK_WALK3', false),
+        heroAim: () => makeHeroSprite('AIM'),
+        heroAlertStance: () => makeHeroSprite('ALERT_STANCE'),
+        heroCharge0: () => makeHeroSprite('CHARGE0'),
+        heroCharge1: () => makeHeroSprite('CHARGE1'),
+        heroChargeMax: () => makeHeroSprite('CHARGE_MAX'),
+        heroCastSwing: () => makeHeroSprite('CAST_SWING'),
+        heroCastFollow: () => makeHeroSprite('CAST_FOLLOW'),
+        heroStrike: () => makeHeroSprite('STRIKE'),
+        heroTwitchL: () => makeHeroSprite('TWITCH_L'),
+        heroTwitchR: () => makeHeroSprite('TWITCH_R'),
+        heroTechUp: () => makeHeroSprite('TECH_UP'),
+        heroTechDown: () => makeHeroSprite('TECH_DOWN'),
+        heroReel0: () => makeHeroSprite('REEL0'),
+        heroReel1: () => makeHeroSprite('REEL1'),
+        heroReel2: () => makeHeroSprite('REEL2'),
+        heroPull0: () => makeHeroSprite('PULL0'),
+        heroPull1: () => makeHeroSprite('PULL1'),
+        heroFightLeanL: () => makeHeroSprite('FIGHT_LEAN_L'),
+        heroFightLeanR: () => makeHeroSprite('FIGHT_LEAN_R'),
+        heroFightBrace: () => makeHeroSprite('FIGHT_BRACE'),
+        heroFightJumpCrit: () => makeHeroSprite('FIGHT_JUMP_CRIT'),
+        heroReactMiss: () => makeHeroSprite('REACT_MISS'),
+        heroShowcaseSmall: () => makeHeroSprite('SHOWCASE_SMALL'),
+        heroShowcaseMedium: () => makeHeroSprite('SHOWCASE_MEDIUM'),
+        heroShowcaseGiant: () => makeHeroSprite('SHOWCASE_GIANT')
+      };
+      Object.keys(poseMap).forEach(k => swap(k, poseMap[k]));
+      texObj.heroCharge = texObj.heroCharge1;
+      texObj.heroReel = texObj.heroReel0;
+      texObj.heroPull = texObj.heroPull0;
+      texObj.heroShowcase = texObj.heroShowcaseSmall;
+      activeHeroOutfit = null;
+    }
+
+    function renderHeroPreview(canvasEl, outfit) {
+      if (!canvasEl) return;
+      const g = canvasEl.getContext('2d');
+      if (!g) return;
+      activeHeroOutfit = outfit || null;
+      skipGlUpload = true;
+      makeHeroFrontSprite('FRONT_IDLE1', false);
+      skipGlUpload = false;
+      activeHeroOutfit = null;
+      g.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      if (lastPaintedCanvas) {
+        g.imageSmoothingEnabled = false;
+        g.drawImage(lastPaintedCanvas, 0, 0, canvasEl.width, canvasEl.height);
+      }
+    }
+
     return {
       sand, ground, campPathTex, campDirtTex, runes, wood, plank, water, waterfall, foam, cactus, pine, desertCanopy, windmillSailTex, rust, bucket, lantern,
       fishAtlas, setFilterMode,
@@ -4079,7 +4224,9 @@ window.WildApp = window.WildApp || {};
       robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,
       sun, moon, cloud, star, shadow, glowOrb,
       ruinStone, ancientBronze, vaultAbyss, ralineMetal, ralineGrate, ralinePipe,
-      getHeroPoseMetrics
+      getHeroPoseMetrics,
+      rebuildHeroTextures,
+      renderHeroPreview
     };
   }
 

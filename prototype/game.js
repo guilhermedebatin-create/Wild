@@ -29,7 +29,7 @@ window.WildApp = window.WildApp || {};
     PATH_LANTERNS, BOAT_DOCK_SIDE,
     CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE, WOOD_PLANKS_NEEDED,
     BOF_SPAM_SEC, BOF_SWEET_MIN, BOF_SWEET_MAX, BOF_BAR_MAX, BOF_GRACE_SEC, BOF_DECAY_RATE,
-    SAVE_KEY, NORMAL_ZONE, LEGEND_ZONES, RODS, ARTIFACTS, SANCTUARY_SHOCK_ARTIFACT_POS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
+    SAVE_KEY, NORMAL_ZONE, LEGEND_ZONES, RODS, ARTIFACTS, REWARD_SKINS, HOUSE_COLLECTIBLES, SANCTUARY_SHOCK_ARTIFACT_POS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
     MAX_ACTIVE_FISH, NORMAL_FISH_CAP, TIME_PHASES, TIME_PHASE_INFO, LIGHT_PRESETS,
     MICRO_HABITATS, SPECIES_ECOLOGY, HABITAT_SPAWN_BIAS,
     ORDER_POOL, RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES,
@@ -107,6 +107,10 @@ window.WildApp = window.WildApp || {};
     upgrades: { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0, sonarLv: 0 },
     ownedArtifacts: [],
     rodArtifacts: {},
+    trophyTokens: 0,
+    unlockedSkins: [],
+    equippedSkins: { hat: null, shirt: null, pants: null, shoes: null, rod: null, lure: null, boat: null },
+    houseCollectibles: [],
     materials: { coffee_beans: 0, frontier_herbs: 0, ether_salt: 0 },
     pantry: {},
     campBuff: null,
@@ -393,7 +397,7 @@ window.WildApp = window.WildApp || {};
   } = Physics;
   const {
     getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, hasArtifact, isArtifactEquippedOnCurrentRod, getArtifactDef, getEquippedActiveArtifactSlots, getEquippedArtifactMods, collectSanctuaryShockArtifact, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
-    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest,
+    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest, openHouseWardrobeModal,
     collectGrottoResource, toggleGrottoFactoryLever
   } = Systems;
   const {
@@ -1468,7 +1472,7 @@ window.WildApp = window.WildApp || {};
       interactPrompt.innerText = '🖼️ [E] Quadro de Peixe — Escolher Espécie Exposta';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'hi_chest') {
-      interactPrompt.innerText = '📦 [E] Abrir Baú Rústico';
+      interactPrompt.innerText = '🪞 [E] Provador de Skins & Estante';
       interactPrompt.classList.remove('hidden');
     } else if (near === 'hi_heater') {
       interactPrompt.innerText = (game.houseLv || 0) >= 2 ? '💠 [E] Caldeira de Cristal (Nv.2)' : '🔥 [E] Aquecedor Antigo';
@@ -3515,8 +3519,14 @@ window.WildApp = window.WildApp || {};
     gl.uniform2f(loc.uUvOffset, 0, 0);
     gl.uniform1f(loc.uWaterMode, 0);
     if (loc.uFishAnim !== undefined && loc.uFishAnim !== null) gl.uniform4f(loc.uFishAnim, 0, 0, 0, 0);
-    if (rodAsset) gl.uniform3f(loc.uTintColor, 1, 1, 1);
-    else gl.uniform3f(loc.uTintColor, rodTint[0], rodTint[1], rodTint[2]);
+    const rodSkin = (game.equippedSkins && game.equippedSkins.rod) ? REWARD_SKINS.find(s => s.id === game.equippedSkins.rod) : null;
+    if (rodAsset) {
+      const rt = rodSkin && rodSkin.tint ? rodSkin.tint : [1, 1, 1];
+      gl.uniform3f(loc.uTintColor, rt[0], rt[1], rt[2]);
+    } else {
+      const rt = rodSkin && rodSkin.tint ? rodSkin.tint : [1, 1, 1];
+      gl.uniform3f(loc.uTintColor, rodTint[0] * rt[0], rodTint[1] * rt[1], rodTint[2] * rt[2]);
+    }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, rodAsset ? rodAsset.shaft : tex.lantern);
     const bind = (b, l, s) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 0, 0); };
@@ -3532,9 +3542,10 @@ window.WildApp = window.WildApp || {};
     if ((game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE') || bossReeling) {
       gl.uniform1f(loc.uAlphaTest, 0);
       gl.bindTexture(gl.TEXTURE_2D, shockActive ? tex.robotCore : tex.lantern);
+      const baseLineTint = (rodSkin && rodSkin.lineTint) ? rodSkin.lineTint : lineTint;
       const effLineTint = shockActive
         ? (artVfx.lineTint || [0.35, 0.98, 1.0])
-        : ((game.state === 'FIGHTING' && game.fight.artifactCharging) ? (artVfx.chargeLineTint || [1.0, 0.92, 0.35]) : lineTint);
+        : ((game.state === 'FIGHTING' && game.fight.artifactCharging) ? (artVfx.chargeLineTint || [1.0, 0.92, 0.35]) : baseLineTint);
       gl.uniform3f(loc.uTintColor, effLineTint[0], effLineTint[1], effLineTint[2]);
       gl.drawArrays(gl.LINES, segs * 6, lineSegs * 2);
       if (shockZap) {
@@ -4689,7 +4700,9 @@ window.WildApp = window.WildApp || {};
       game.trailTimer -= dt;
       if (game.trailTimer <= 0) {
         game.trailTimer = 0.025;
-        const lrTint = game.equippedLure.tint || [1.0, 0.88, 0.55];
+        const lureSkinP = (game.equippedSkins && game.equippedSkins.lure) ? REWARD_SKINS.find(s => s.id === game.equippedSkins.lure) : null;
+        const baseLr = game.equippedLure.tint || [1.0, 0.88, 0.55];
+        const lrTint = (lureSkinP && lureSkinP.tint) ? [baseLr[0] * lureSkinP.tint[0], baseLr[1] * lureSkinP.tint[1], baseLr[2] * lureSkinP.tint[2]] : baseLr;
         game.trail.push({
           x: game.lure.x, y: game.lure.y, z: game.lure.z,
           life: 0.36, maxLife: 0.36,
@@ -6920,6 +6933,20 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.hiFrameBack, tex.tentDark, idH, 1, 0, 0, [0, 0], isLv2 ? [0.22, 0.38, 0.52] : [0.28, 0.34, 0.28]);
       drawMesh(meshes.hiFrameTrim, isLv2 ? tex.robotCore : tex.ancientBronze, idH, 1, 0, 0, [0, 0], isLv2 ? [0.45, 0.96, 1.0] : [1.0, 0.86, 0.54]);
       drawMesh(meshes.hiShelf, tex.wood, idH, 1, 0, 0, [0, 0], [0.80, 0.62, 0.46]);
+      if (Array.isArray(game.houseCollectibles) && game.houseCollectibles.length > 0 && meshes.relicCrystal) {
+        game.houseCollectibles.forEach((cid, ci) => {
+          const cDef = HOUSE_COLLECTIBLES.find(x => x.id === cid);
+          if (!cDef) return;
+          const cx = 0.55 + ci * 0.34;
+          const cy = 1.48 + Math.sin(t * 2.4 + ci) * 0.025;
+          const cz = -2.72;
+          const cMat = M.mul(M.tr(cx, cy, cz), M.mul(M.ry(t * 0.8 + ci), M.sc(0.32, 0.32, 0.32)));
+          drawMesh(meshes.relicCrystal, tex.robotCore, cMat, 1, 0, 0, [0, 0], cDef.tint || [1, 1, 1]);
+          if (meshes.relicRing) {
+            drawMesh(meshes.relicRing, tex.ancientBronze, M.mul(M.tr(cx, cy, cz), M.mul(M.ry(-t * 1.1 + ci), M.sc(0.32, 0.32, 0.32))));
+          }
+        });
+      }
       if (game.houseFrameFishId) {
         const spH = SPECIES.find(s => s.id === game.houseFrameFishId);
         const faH = spH ? getFishAsset(spH) : null;
@@ -7177,9 +7204,12 @@ window.WildApp = window.WildApp || {};
 
     const drawActiveBoat = (bMat, lanternTint, oarDip = 0) => {
       const turbo = isTurbineBoatComplete();
+      const boatSkin = (game.equippedSkins && game.equippedSkins.boat) ? REWARD_SKINS.find(s => s.id === game.equippedSkins.boat) : null;
+      const hSk = (boatSkin && boatSkin.hullTint) ? boatSkin.hullTint : [1, 1, 1];
+      const tSk = (boatSkin && boatSkin.trimTint) ? boatSkin.trimTint : [1, 1, 1];
       const hullBase = turbo ? [0.94, 0.96, 1.02] : [1, 1, 1];
-      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * gShadeMul, hullBase[1] * gShadeMul, hullBase[2] * gShadeMul]);
-      drawMesh(meshes.boatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
+      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * hSk[0] * gShadeMul, hullBase[1] * hSk[1] * gShadeMul, hullBase[2] * hSk[2] * gShadeMul]);
+      drawMesh(meshes.boatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [tSk[0] * gShadeMul, tSk[1] * gShadeMul, tSk[2] * gShadeMul]);
       if (turbo && meshes.turboBoatBody && meshes.turboBoatTrim && meshes.turboBoatGlow) {
         drawMesh(meshes.turboBoatBody, tex.ralineMetal || tex.stone, bMat, 1, 0, 0, [0, 0], [0.92 * gShadeMul, 1.0 * gShadeMul, 1.05 * gShadeMul]);
         drawMesh(meshes.turboBoatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
@@ -8567,10 +8597,16 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.lureQuad, tex.bobberFloat, M.mul(M.tr(bobX, surfY, game.lure.z), M.mul(M.ry(bobYaw), M.mul(M.rz(lRoll), M.sc(0.95, 0.95, 1)))), 1, 1, 0, [0, 0], perfBoost);
         const lureDrawY = topwater ? Math.max(0.06, game.lure.y + 0.14) : game.lure.y;
         const lureSc = topwater ? 0.92 : 0.78;
-        const lureDepthTint = topwater ? perfBoost : [0.82 * perfBoost[0], 0.92 * perfBoost[1], 1.0 * perfBoost[2]];
+        const lureSkin = (game.equippedSkins && game.equippedSkins.lure) ? REWARD_SKINS.find(s => s.id === game.equippedSkins.lure) : null;
+        const lSk = (lureSkin && lureSkin.tint) ? lureSkin.tint : [1, 1, 1];
+        const lureDepthTint = topwater
+          ? [perfBoost[0] * lSk[0], perfBoost[1] * lSk[1], perfBoost[2] * lSk[2]]
+          : [0.82 * perfBoost[0] * lSk[0], 0.92 * perfBoost[1] * lSk[1], 1.0 * perfBoost[2] * lSk[2]];
         drawMesh(meshes.lureQuad, lureSprite, M.mul(M.tr(game.lure.x, lureDrawY, game.lure.z), M.mul(M.ry(lYaw), M.mul(M.rz(-lRoll * 0.8), M.sc(lureSc, lureSc, 1)))), 1, 1, 0, [0, 0], lureDepthTint);
       } else {
-        drawMesh(meshes.lureQuad, lureSprite, M.mul(M.tr(lxDraw, lyDraw, lzDraw), M.mul(M.ry(lYaw), M.mul(M.rz(lRoll), M.sc(0.84, 0.84, 1)))), 1, 1, 0, [0, 0], perfBoost);
+        const lureSkin = (game.equippedSkins && game.equippedSkins.lure) ? REWARD_SKINS.find(s => s.id === game.equippedSkins.lure) : null;
+        const lSk = (lureSkin && lureSkin.tint) ? lureSkin.tint : [1, 1, 1];
+        drawMesh(meshes.lureQuad, lureSprite, M.mul(M.tr(lxDraw, lyDraw, lzDraw), M.mul(M.ry(lYaw), M.mul(M.rz(lRoll), M.sc(0.84, 0.84, 1)))), 1, 1, 0, [0, 0], [perfBoost[0] * lSk[0], perfBoost[1] * lSk[1], perfBoost[2] * lSk[2]]);
       }
     }
     if (game.state === 'BITE' || (game.state === 'FISHING' && game.strikeAlertTimer > 0)) {
@@ -9144,7 +9180,7 @@ window.WildApp = window.WildApp || {};
     isOctopusArena, enterOctopusArena, exitOctopusArena, tryHookBossTentacle,
     isCelestialGrotto, GROTTO_DOCK_POS, GROTTO_WHIRLPOOL_POS, GROTTO_FACTORY_LEVER_POS, GROTTO_CRYSTAL_SPOTS, collectGrottoResource, toggleGrottoFactoryLever,
     HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS, HOUSE_OLD_WOOD_NEEDED, HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
-    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest,
+    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest, openHouseWardrobeModal, recordBestiary,
     isSailingBoat, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked,
     shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt,
     awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal,
