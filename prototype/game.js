@@ -5827,9 +5827,23 @@ window.WildApp = window.WildApp || {};
       if (meshes.campPropsMetal) drawMesh(meshes.campPropsMetal, tex.ancientBronze, id);
       if (meshes.campPropsGlow) drawMesh(meshes.campPropsGlow, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.68 - 0.12 * lc.nightK]);
       const windMulF = 0.72 + game.wind.strength * 0.75 + game.wind.gust * 0.45;
-      const flagSway = Math.sin(t * 4.8 * windMulF) * 0.16 * windMulF;
-      const flagMat = M.mul(M.tr(11.71, 2.86, -5.085), M.mul(M.ry(-0.72 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
-      drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
+      if (RenderMod.stepAndDrawCloth) {
+        RenderMod.stepAndDrawCloth(_renderCtx(), 'tentFlag', tex.tentFlagTex, {
+          cols: 5, rows: 3, width: 0.72, height: 0.42,
+          origin: [11.71, 3.07, -5.085],
+          dirX: 0.75, dirZ: 0.66,
+          windX: (game.wind.dirX || -0.8) * 14 * windMulF,
+          windZ: (game.wind.dirZ || 0.5) * 14 * windMulF,
+          turbulence: 2.8 * windMulF,
+          gravity: -3.2,
+          tNow: t,
+          alphaTest: 1
+        });
+      } else {
+        const flagSway = Math.sin(t * 4.8 * windMulF) * 0.16 * windMulF;
+        const flagMat = M.mul(M.tr(11.71, 2.86, -5.085), M.mul(M.ry(-0.72 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
+        drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
+      }
 
       // Etapa B: Mural de Troféus (TROPHY_POS) rotacionado de frente para o lago (-X)
       const trophyYaw = -Math.PI / 2;
@@ -5879,8 +5893,23 @@ window.WildApp = window.WildApp || {};
       }
       if (game.rankLv >= 4) {
         drawMesh(meshes.guildPole, tex.ancientBronze, id);
-        const gMat = M.mul(M.tr(GUILD_POLE_POS.x, 3.02, GUILD_POLE_POS.z), M.mul(M.ry(-0.62 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
-        drawMesh(meshes.tentFlag, tex.guildFlagTex, gMat, 1, 1);
+        if (RenderMod.stepAndDrawCloth) {
+          RenderMod.stepAndDrawCloth(_renderCtx(), 'guildFlag', tex.guildFlagTex, {
+            cols: 5, rows: 3, width: 0.72, height: 0.42,
+            origin: [GUILD_POLE_POS.x, 3.23, GUILD_POLE_POS.z],
+            dirX: 0.81, dirZ: 0.58,
+            windX: (game.wind.dirX || -0.8) * 14 * windMulF,
+            windZ: (game.wind.dirZ || 0.5) * 14 * windMulF,
+            turbulence: 2.8 * windMulF,
+            gravity: -3.2,
+            tNow: t,
+            alphaTest: 1
+          });
+        } else {
+          const flagSway = Math.sin(t * 4.8 * windMulF) * 0.16 * windMulF;
+          const gMat = M.mul(M.tr(GUILD_POLE_POS.x, 3.02, GUILD_POLE_POS.z), M.mul(M.ry(-0.62 + flagSway), M.sc(1.0 + Math.sin(t * 7.4 * windMulF) * 0.08, 1.0, 1.0)));
+          drawMesh(meshes.tentFlag, tex.guildFlagTex, gMat, 1, 1);
+        }
       }
 
       // Estaleiro do Ark: Barco Escalador de Cachoeira (montagem visível 0/10 -> 10/10)
@@ -6364,12 +6393,28 @@ window.WildApp = window.WildApp || {};
         const scX = hDrawPos[0] + rgtX * rotR + fwdX * scOffF;
         const scY = hDrawPos[1] + rotY;
         const scZ = hDrawPos[2] + rgtZ * rotR + fwdZ * scOffF;
-        const scMat = M.mul(
-          M.tr(scX, scY, scZ),
-          M.mul(M.ry(billA), M.mul(M.rz(qRoll + scTilt * scDirS), M.sc(scDirS * scLen, 0.92 + sEnergy * 0.12, 1)))
-        );
         const scTint = game.weather.type === 'ETHER_RAIN' ? [1.14, 0.94, 1.18] : [1, 1, 1];
-        drawMesh(meshes.scarfTail, scTex, scMat, 1, 1, 0, [0, 0], scTint);
+        if (RenderMod.stepAndDrawCloth) {
+          RenderMod.stepAndDrawCloth(_renderCtx(), 'heroScarf', tex.scarfTail0, {
+            cols: 6, rows: 2, width: 0.56 + sEnergy * 0.28, height: 0.16,
+            origin: [scX, scY, scZ],
+            dirX: rgtX * scDirS, dirZ: rgtZ * scDirS,
+            windX: (game.wind.dirX || -0.8) * (8 + sEnergy * 10) - (game.player.vx || 0) * 2.2,
+            windY: 1.4 + sEnergy * 2.4,
+            windZ: (game.wind.dirZ || 0.5) * (8 + sEnergy * 10) - (game.player.vz || 0) * 2.2,
+            turbulence: 2.2 + sEnergy * 3.5,
+            gravity: -4.2,
+            tNow: t,
+            tint: scTint,
+            alphaTest: 1
+          });
+        } else {
+          const scMat = M.mul(
+            M.tr(scX, scY, scZ),
+            M.mul(M.ry(billA), M.mul(M.rz(qRoll + scTilt * scDirS), M.sc(scDirS * scLen, 0.92 + sEnergy * 0.12, 1)))
+          );
+          drawMesh(meshes.scarfTail, scTex, scMat, 1, 1, 0, [0, 0], scTint);
+        }
       }
     }
 
