@@ -5434,14 +5434,16 @@ window.WildApp = window.WildApp || {};
           RenderMod.drawShadowCaster(rCtxSh, meshes.sancBellTower, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.sancRuins, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.sancPier, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.sancIslandTent, idSh, lightVPMat);
         } else {
           RenderMod.drawShadowCaster(rCtxSh, meshes.canyon, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.ground, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.pier, idSh, lightVPMat);
-          RenderMod.drawShadowCaster(rCtxSh, meshes.trees, idSh, lightVPMat, tex.pine, 1);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.desertGrass, idSh, lightVPMat, tex.desertCanopy || tex.pine, 1);
           RenderMod.drawShadowCaster(rCtxSh, meshes.cacti, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.tent, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBody, idSh, lightVPMat);
+          if (meshes.robotBody) RenderMod.drawShadowCaster(rCtxSh, meshes.robotBody, M.tr(ROBOT_POS.x, ROBOT_POS.y, ROBOT_POS.z), lightVPMat);
           if (game.houseLv >= 1) {
             RenderMod.drawShadowCaster(rCtxSh, meshes.houseWalls, idSh, lightVPMat);
             RenderMod.drawShadowCaster(rCtxSh, meshes.houseRoof, idSh, lightVPMat);
@@ -5478,6 +5480,28 @@ window.WildApp = window.WildApp || {};
       if (!inGrotto) {
         const skyTexR = phaseNow === 'NIGHT' ? tex.skyNight : (phaseNow === 'DAWN' ? tex.skyDawn : (phaseNow === 'DUSK' ? tex.skyDusk : tex.skyDay));
         drawMesh(meshes.skyDome, skyTexR, M.tr(ex, -ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1], 0, null, null, 'sky_scattering');
+        if (RenderMod.drawRaymarchedClouds) {
+          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          RenderMod.drawRaymarchedClouds(_renderCtx(), meshes.skyDome, M.tr(ex, -ey - 2.0, ez), {
+            viewMat: reflView,
+            projMat,
+            camPos: [ex, -ey, ez],
+            time: t,
+            ps1Snap: snapVal,
+            dither: ditherVal,
+            watercolor: isPs1 ? 0.0 : 1.0,
+            windParams: [game.wind.strength, game.wind.dirX, game.wind.dirZ],
+            sunDir: wLight.sunDir,
+            sunColor: wLight.sun,
+            ambientColor: wLight.amb,
+            skyBounceColor: wLight.sky,
+            fogColor: wLight.fog,
+            cloudTint: lc.cloudTint,
+            weatherType: (game.weather && game.weather.type) ? game.weather.type : 'CLEAR',
+            phase: phaseNow,
+          });
+          gl.disable(gl.BLEND);
+        }
       }
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
       const idRefl = M.id();
@@ -5492,9 +5516,13 @@ window.WildApp = window.WildApp || {};
         if (meshes.canyon) drawMesh(meshes.canyon, tex.sand, idRefl);
         if (meshes.waterfall) drawMesh(meshes.waterfall, tex.waterfall, idRefl, 1, 0, 0, [0, -t * 1.4]);
         if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.sand, idRefl);
+        if (meshes.desertGrass) drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, idRefl);
         if (meshes.tent) drawMesh(meshes.tent, tex.tent, idRefl);
         if (meshes.windmillBody) drawMesh(meshes.windmillBody, tex.wood, idRefl);
         if (game.houseLv >= 1 && meshes.houseWalls) drawMesh(meshes.houseWalls, tex.wood, idRefl);
+      }
+      if (isSailingBoat() && meshes.boatHull) {
+        drawMesh(meshes.boatHull, tex.wood, M.tr(game.boat.x, 0.14, game.boat.z), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       }
       // Restore main camera & bind sceneFbo for primary pass
       gl.uniformMatrix4fv(loc.uView, false, viewMat);
@@ -5794,19 +5822,19 @@ window.WildApp = window.WildApp || {};
 
       // Bloco 3.2: Nova Ilha Acampamento na Área 1.1 (deck, barraca, fogueira, lanterna alta e quadro de dicas)
       if (meshes.sancIslandBase) {
-        drawMesh(meshes.sancIslandBase, tex.sand, id);
-        drawMesh(meshes.sancIslandGrass, tex.desertCanopy || tex.pine, id);
-        drawMesh(meshes.sancIslandDeck, tex.wood, id);
-        drawMesh(meshes.sancIslandBeaconPost, tex.wood, id);
+        drawMesh(meshes.sancIslandBase, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
+        drawMesh(meshes.sancIslandGrass, tex.desertCanopy || tex.pine, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+        drawMesh(meshes.sancIslandDeck, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        drawMesh(meshes.sancIslandBeaconPost, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
         drawMesh(meshes.sancIslandBeaconOrb, tex.lantern, id, 1, 0, 0, [0, 0], [1.05 + 0.25 * lc.nightK, 0.88 + 0.10 * lc.nightK, 0.46]);
-        drawMesh(meshes.sancIslandTent, tex.tent, id);
-        drawMesh(meshes.sancIslandTentInt, tex.tentDark, id);
-        drawMesh(meshes.sancIslandTentPoles, tex.wood, id);
-        drawMesh(meshes.sancIslandFireStone, tex.stone, id);
-        drawMesh(meshes.sancIslandFireLogs, tex.wood, id);
-        drawMesh(meshes.sancIslandTripod, tex.ancientBronze, id);
-        drawMesh(meshes.sancIslandPot, tex.rust, id);
-        drawMesh(meshes.sancIslandBoard, tex.trophyPlaqueTex || tex.wood, id);
+        drawMesh(meshes.sancIslandTent, tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+        drawMesh(meshes.sancIslandTentInt, tex.tentDark, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+        drawMesh(meshes.sancIslandTentPoles, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        drawMesh(meshes.sancIslandFireStone, tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        drawMesh(meshes.sancIslandFireLogs, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        drawMesh(meshes.sancIslandTripod, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+        drawMesh(meshes.sancIslandPot, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'rust');
+        drawMesh(meshes.sancIslandBoard, tex.trophyPlaqueTex || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
         const sfYaw = Math.atan2(ex - SANCTUARY_CAMPFIRE_POS.x, ez - SANCTUARY_CAMPFIRE_POS.z);
         const sfTex = (Math.floor(t * 8) % 2 === 0) ? tex.flame0 : tex.flame1;
         const sfSc = 0.88 + Math.sin(t * 16) * 0.08;
@@ -5929,13 +5957,13 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id, 1, 1);
       if (meshes.campSoilPatches) drawMesh(meshes.campSoilPatches, tex.campDirtTex || tex.ground, id, 1, 0, 0, [0, 0], [0.86, 0.80, 0.74]);
       if (!(game.houseLv >= 1 && meshes.houseWalls)) {
-        drawMesh(meshes.houseLotMarkers, tex.wood, id);
+        drawMesh(meshes.houseLotMarkers, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       } else {
-        drawMesh(meshes.houseFloor, tex.wood, id);
+        drawMesh(meshes.houseFloor, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       }
       gl.disable(gl.POLYGON_OFFSET_FILL);
-      if (meshes.campMounds) drawMesh(meshes.campMounds, tex.sand, id, 1, 0, 0, [0, 0], [1.08, 0.96, 0.88]);
-      if (meshes.campTrailStones) drawMesh(meshes.campTrailStones, tex.stone, id, 1, 0, 0, [0, 0], [1.04, 0.92, 0.82]);
+      if (meshes.campMounds) drawMesh(meshes.campMounds, tex.sand, id, 1, 0, 0, [0, 0], [1.08, 0.96, 0.88], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
+      if (meshes.campTrailStones) drawMesh(meshes.campTrailStones, tex.stone, id, 1, 0, 0, [0, 0], [1.04, 0.92, 0.82], 0, null, 'stone', 'displacement');
       if (meshes.smallPebble) {
         const pebbles = getTrailPebbles();
         if (RenderMod.drawInstancedBatch && pebbles.length > 0) {
@@ -5962,19 +5990,19 @@ window.WildApp = window.WildApp || {};
           }
         }
       }
-      drawMesh(meshes.campPathTrim, tex.wood, id);
+      drawMesh(meshes.campPathTrim, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       if (game.houseLv >= 1 && meshes.houseWalls) {
         const isHouseLv2 = game.houseLv >= 2;
-        drawMesh(meshes.houseWalls, tex.wood, id, 1, 0, 0, [0, 0], isHouseLv2 ? [0.92, 0.98, 1.05] : [1, 1, 1]);
-        drawMesh(meshes.houseRoof, isHouseLv2 ? (tex.ralineMetal || tex.stone) : tex.stone, id);
-        drawMesh(meshes.houseDoor, tex.tent, id);
+        drawMesh(meshes.houseWalls, tex.wood, id, 1, 0, 0, [0, 0], isHouseLv2 ? [0.92, 0.98, 1.05] : [1, 1, 1], 0, null, 'wood');
+        drawMesh(meshes.houseRoof, isHouseLv2 ? (tex.ralineMetal || tex.stone) : tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, isHouseLv2 ? 'metal' : 'stone');
+        drawMesh(meshes.houseDoor, tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
         const winTint = isHouseLv2
           ? [0.48, 1.18, 1.32]
           : (phaseNow === 'NIGHT'
             ? [1.25, 0.96, 0.48]
             : (game.weather.type === 'ETHER_RAIN' ? [0.65, 0.92, 1.30] : [1.05, 1.0, 0.78]));
         drawMesh(meshes.houseWindow, tex.lantern, id, 1, 0, 0, [0, 0], winTint, 0, null, null, 'interior_mapping');
-        drawMesh(meshes.houseChimney, isHouseLv2 ? (tex.ralinePipe || tex.ancientBronze) : tex.rust, id);
+        drawMesh(meshes.houseChimney, isHouseLv2 ? (tex.ralinePipe || tex.ancientBronze) : tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, isHouseLv2 ? 'metal' : 'rust');
         if (isHouseLv2 && meshes.relicCrystal) {
           const cPulse = 0.85 + 0.15 * Math.sin(t * 2.6);
           const cMatL = M.mul(M.tr(HOUSE_DOOR_POS.x - 1.15, HOUSE_DOOR_POS.y + 0.65, HOUSE_DOOR_POS.z - 0.15), M.mul(M.ry(t * 0.9), M.sc(0.62, 0.72, 0.62)));
@@ -6014,19 +6042,19 @@ window.WildApp = window.WildApp || {};
           drawMesh(meshes.treeBranchPile, tex.wood, M.mul(M.tr(bs[0], bs[1], bs[2]), M.ry(bi * 1.15)));
         });
       }
-      drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, id);
-      drawMesh(meshes.pathLanternPosts, tex.wood, id);
+      drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      drawMesh(meshes.pathLanternPosts, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       drawMesh(meshes.pathLanternOrbs, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.72 - 0.14 * lc.nightK]);
-      drawMesh(meshes.cacti, tex.cactus, id);
-      if (meshes.campFlowers) drawMesh(meshes.campFlowers, tex.windmillSailTex || tex.tent, id, 1, 0, 0, [0, 0], [1.0, 0.56, 0.24]);
-      drawMesh(meshes.trunks, tex.wood, id);
-      drawMesh(meshes.leaves, tex.desertCanopy || tex.pine, id);
-      drawMesh(meshes.tent, tex.tent, id);
-      drawMesh(meshes.tentInterior, tex.tentDark, id);
-      drawMesh(meshes.tentPoles, tex.wood, id);
-      if (meshes.campPropsWood) drawMesh(meshes.campPropsWood, tex.wood, id);
-      if (meshes.campPropsCloth) drawMesh(meshes.campPropsCloth, tex.windmillSailTex || tex.tent, id, 1, 0, 0, [0, 0], [0.92, 0.86, 0.78]);
-      if (meshes.campPropsMetal) drawMesh(meshes.campPropsMetal, tex.ancientBronze, id);
+      drawMesh(meshes.cacti, tex.cactus, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      if (meshes.campFlowers) drawMesh(meshes.campFlowers, tex.windmillSailTex || tex.tent, id, 1, 0, 0, [0, 0], [1.0, 0.56, 0.24], 0, null, 'foliage');
+      drawMesh(meshes.trunks, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      drawMesh(meshes.leaves, tex.desertCanopy || tex.pine, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      drawMesh(meshes.tent, tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+      drawMesh(meshes.tentInterior, tex.tentDark, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+      drawMesh(meshes.tentPoles, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.campPropsWood) drawMesh(meshes.campPropsWood, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.campPropsCloth) drawMesh(meshes.campPropsCloth, tex.windmillSailTex || tex.tent, id, 1, 0, 0, [0, 0], [0.92, 0.86, 0.78], 0, null, 'cloth');
+      if (meshes.campPropsMetal) drawMesh(meshes.campPropsMetal, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       if (meshes.campPropsGlow) drawMesh(meshes.campPropsGlow, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.68 - 0.12 * lc.nightK]);
       const windMulF = 0.72 + game.wind.strength * 0.75 + game.wind.gust * 0.45;
       if (RenderMod.stepAndDrawCloth) {
@@ -7455,7 +7483,7 @@ window.WildApp = window.WildApp || {};
       }
     } else {
       drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.52 : 0.56, 0, 0.05 * windWaterMul, [t * 0.015, -t * 0.055], lc.waterTint, 1);
-      drawMesh(meshes.shoreFoam, tex.foam, id, 0.34 + 0.12 * Math.sin(t * 2.4), 0, 0.02 * windWaterMul);
+      drawMesh(meshes.shoreFoam, tex.foam, id, 0.26 + 0.08 * Math.sin(t * 2.4), 0, 0.05 * windWaterMul);
       if (lc.nightK > 0.2) {
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.24 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);

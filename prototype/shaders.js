@@ -406,10 +406,13 @@ window.WildApp = window.WildApp || {};
     void main() {
       vec4 texColor;
       if (uWaterMode > 3.5) {
-        // Dual-phase Flow Map for waterfall & upper river (curves around rocks & accelerates at lip)
-        float lipAccel = 1.0 + smoothstep(2.6, 0.2, vWorldPos.y) * 0.85;
-        vec2 rockSwirl = vec2(sin(vWorldPos.z * 2.3 + vWorldPos.y * 1.5), cos(vWorldPos.x * 2.5 - vWorldPos.y * 1.2)) * 0.28;
-        vec2 flowVec = normalize(vec2(rockSwirl.x, -0.88 * lipAccel + rockSwirl.y * 0.35)) * (0.24 * lipAccel);
+        // Dual-phase Flow Map: horizontal upperRiver (+Z toward lip) vs vertical waterfall (-Y drop)
+        float isHoriz = step(0.55, abs(vNormal.y));
+        float lipAccel = mix(1.0 + smoothstep(2.6, 0.2, vWorldPos.y) * 0.85, 1.0 + smoothstep(-14.0, -9.2, vWorldPos.z) * 0.75, isHoriz);
+        vec2 rockSwirl = vec2(sin(vWorldPos.z * 2.3 + vWorldPos.y * 1.5), cos(vWorldPos.x * 2.5 - vWorldPos.y * 1.2)) * 0.26;
+        vec2 dropFlow = normalize(vec2(rockSwirl.x, -0.88 * lipAccel + rockSwirl.y * 0.35)) * (0.24 * lipAccel);
+        vec2 riverFlow = normalize(vec2(rockSwirl.x * 0.45, 0.90 * lipAccel)) * (0.18 * lipAccel);
+        vec2 flowVec = mix(dropFlow, riverFlow, isHoriz);
         float ph0 = fract(uTime * 0.78);
         float ph1 = fract(uTime * 0.78 + 0.5);
         float wBlend = abs(ph0 * 2.0 - 1.0);
@@ -561,11 +564,13 @@ window.WildApp = window.WildApp || {};
       vec3 wetSheen = mix(uSkyBounceColor, vec3(0.55, 0.92, 1.0), 0.45) * pow(1.0 - NdotV, 3.0) * matWet * 0.28;
 
       vec3 lit = texColor.rgb * kD * ((ambientLight + uSunColor * sunTerm * shadowVis * mix(0.76, 1.0, aoFactor)) * aoFactor + pointSum);
-      if (vEmissive < 0.5) {
+      if (uSurfaceMode > 4.5) {
+        lit = texColor.rgb;
+      } else if (vEmissive < 0.5) {
         lit += specTerm + wetSheen;
       }
 
-      if (wcK > 0.01 && vEmissive < 0.5) {
+      if (wcK > 0.01 && vEmissive < 0.5 && uSurfaceMode < 4.5) {
         // Cool indigo/violet watercolor shadows & warm sunlit pigment balance
         float shadowBand = clamp((1.0 - celMid) * (1.0 - clamp(length(pointSum) * 0.65, 0.0, 0.85)), 0.0, 1.0);
         float poolLine = exp(-pow((celFactor - 0.41) * 11.0, 2.0)) * (1.0 - clamp(length(pointSum) * 0.6, 0.0, 0.8));
@@ -593,7 +598,7 @@ window.WildApp = window.WildApp || {};
         float bioWave = 0.78 + 0.34 * sin(uTime * 2.8 + vWorldPos.x * 1.4 + vWorldPos.z * 1.1);
         float pulse = (0.85 + 0.15 * sin(uTime * 3.0)) * mix(1.0, bioWave, clamp(nightBoost * 2.0, 0.0, 1.0));
         lit = mix(lit, texColor.rgb * (1.3 + nightBoost) * pulse, 0.85);
-      } else if (uAlpha > 0.98) {
+      } else if (uAlpha > 0.98 && uSurfaceMode < 4.5) {
         float fresRim = pow(1.0 - max(dot(n, V), 0.0), 3.4);
         float slopeMask = smoothstep(0.98, 0.32, abs(n.y)) * 0.72 + 0.28;
         vec3 rimTone = mix(uSkyBounceColor, uSunColor, 0.55 * ndotl);
