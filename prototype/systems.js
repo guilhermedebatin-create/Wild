@@ -95,14 +95,19 @@ window.WildApp = window.WildApp || {};
     }
     function getTensionMult() {
       const buffMult = game.campBuff === 'frontier_stew' ? 0.80 : 1.0;
-      return game.equippedRod.tensionMult * Math.pow(0.88, game.upgrades.lineLv) * buffMult;
+      const artMods = typeof getEquippedArtifactMods === 'function' ? getEquippedArtifactMods() : null;
+      return game.equippedRod.tensionMult * Math.pow(0.88, game.upgrades.lineLv) * buffMult * (artMods ? artMods.tensionMult : 1.0);
     }
-    function getGraceDur() { return 0.75 + game.upgrades.lineLv * 0.15; }
+    function getGraceDur() {
+      const artMods = typeof getEquippedArtifactMods === 'function' ? getEquippedArtifactMods() : null;
+      return 0.75 + game.upgrades.lineLv * 0.15 + (artMods ? artMods.graceBonus : 0);
+    }
     function getAttractRadius() {
       const rankBonus = game.rankLv >= 2 ? 1.10 : 1.0;
       const weatherBonus = game.weather.type === 'ETHER_RAIN' ? 1.25 : 1.0;
       const pulseBonus = (game.attractPulseTimer || 0) > 0 ? 1.18 : 1.0;
-      return (2.6 + game.upgrades.lureLv * 0.85) * rankBonus * weatherBonus * pulseBonus;
+      const artMods = typeof getEquippedArtifactMods === 'function' ? getEquippedArtifactMods() : null;
+      return (2.6 + game.upgrades.lureLv * 0.85) * rankBonus * weatherBonus * pulseBonus * (artMods ? artMods.attractMult : 1.0);
     }
     function getBiteMult() { return 1 + game.upgrades.lureLv * 0.20; }
     function getValueMult() {
@@ -1421,6 +1426,37 @@ window.WildApp = window.WildApp || {};
     function isArtifactEquippedOnCurrentRod(id) {
       if (!game.equippedRod) return false;
       return getRodEquippedArtifacts(game.equippedRod.id).includes(id);
+    }
+    function getArtifactDef(id) {
+      return id ? (ARTIFACTS.find(a => a.id === id) || null) : null;
+    }
+    function getEquippedActiveArtifactSlots() {
+      if (!game.equippedRod) return [];
+      const keys = ['E', 'R', 'T'];
+      const eq = getRodEquippedArtifacts(game.equippedRod.id);
+      const out = [];
+      eq.forEach((artId, slotIdx) => {
+        const art = getArtifactDef(artId);
+        if (art && art.kind !== 'passive') {
+          out.push({ slotIdx, keyLabel: keys[slotIdx] || `${slotIdx + 1}`, art });
+        }
+      });
+      return out;
+    }
+    function getEquippedArtifactMods() {
+      const mods = { tensionMult: 1.0, graceBonus: 0, attractMult: 1.0, sonarRadiusBonus: 0 };
+      if (!game.equippedRod) return mods;
+      const eq = getRodEquippedArtifacts(game.equippedRod.id);
+      eq.forEach(artId => {
+        const art = getArtifactDef(artId);
+        const pm = art && art.passiveMods;
+        if (!pm) return;
+        if (typeof pm.tensionMult === 'number') mods.tensionMult *= pm.tensionMult;
+        if (typeof pm.graceBonus === 'number') mods.graceBonus += pm.graceBonus;
+        if (typeof pm.attractMult === 'number') mods.attractMult *= pm.attractMult;
+        if (typeof pm.sonarRadiusBonus === 'number') mods.sonarRadiusBonus += pm.sonarRadiusBonus;
+      });
+      return mods;
     }
     function cycleRodArtifactSlot(rodId, slotIdx) {
       const owned = Array.isArray(game.ownedArtifacts) ? game.ownedArtifacts : [];
@@ -3154,6 +3190,9 @@ window.WildApp = window.WildApp || {};
       getRodArtifactSlots,
       getRodEquippedArtifacts,
       isArtifactEquippedOnCurrentRod,
+      getArtifactDef,
+      getEquippedActiveArtifactSlots,
+      getEquippedArtifactMods,
       cycleRodArtifactSlot,
       collectSanctuaryShockArtifact,
       renderLureCards,

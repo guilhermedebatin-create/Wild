@@ -188,7 +188,8 @@ window.WildApp = window.WildApp || {};
       specialCooldown: 4.5, runicShock: false, shockTimer: 0,
       armorBrace: false, braceTimer: 0, braceDir: 1,
       artifactCharging: false, artifactCharge: 0, artifactLastKey: null,
-      artifactCd: 0, stunTimer: 0, shockLineTimer: 0
+      artifactSlotCds: [0, 0, 0], activeArtifactSlot: -1, activeArtifactId: null,
+      stunTimer: 0, shockLineTimer: 0
     },
     showcase: { active: false, sp: null, catchData: null, rec: null, timer: 0, elapsed: 0, camYaw: 0, wasFpMode: false, poseTier: 'SMALL' },
     hookStar: { x: 0, y: 0, z: 0, timer: 0 },
@@ -391,7 +392,7 @@ window.WildApp = window.WildApp || {};
     getTerrainY, getWaterRegion, getMicroHabitat, getLureAnchor, isSanctuarySpotBlocked, isCanyonGolemBlocked, castPowerToDist, distToCastPower, getCastTol, updateAimReqPower, getCastZone, clampToRiver, clampBoatPos, walkRegionOf, projectToWalkable, isWalkable, clampPlayerPos, getSteerTarget, sampleWaterCurrent, LURE_PHYSICS_PROFILES, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics, getWaterStructures, sampleWaterAgitation, stepFishWaterPhysics, stepFloatingBodyPhysics, waterField, injectWaterFieldImpulse, stepWaterHeightfield, sampleWaterField
   } = Physics;
   const {
-    getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, hasArtifact, isArtifactEquippedOnCurrentRod, collectSanctuaryShockArtifact, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
+    getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, hasArtifact, isArtifactEquippedOnCurrentRod, getArtifactDef, getEquippedActiveArtifactSlots, getEquippedArtifactMods, collectSanctuaryShockArtifact, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
     collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest,
     collectGrottoResource, toggleGrottoFactoryLever
   } = Systems;
@@ -2034,10 +2035,13 @@ window.WildApp = window.WildApp || {};
       camp: [1.0, 0.58, 0.22]
     };
 
+    const artMods = typeof getEquippedArtifactMods === 'function' ? getEquippedArtifactMods() : null;
+    const sonarRange = 3.0 + (artMods ? (artMods.sonarRadiusBonus || 0) : 0);
+
     const hits = [];
     const addHit = (x, y, z, badge, label, kind, ringY = null) => {
       const d = Math.hypot(x - ox, z - oz);
-      if (d <= 3.0) {
+      if (d <= sonarRange) {
         hits.push({
           x, y, z, badge, label, kind, d,
           ttl: 3.0, maxTtl: 3.0,
@@ -2174,12 +2178,16 @@ window.WildApp = window.WildApp || {};
     }
   }
 
-  function activateBattleArtifact() {
+  function activateBattleArtifactSlot(slotIdx = 0) {
     if (game.state !== 'FIGHTING') return;
-    if (!isArtifactEquippedOnCurrentRod('voltaic_coil')) return;
-    if (game.fight.artifactCd > 0) {
+    const activeSlots = typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots() : [];
+    const entry = activeSlots.find(s => s.slotIdx === slotIdx);
+    if (!entry || !entry.art) return;
+    const art = entry.art;
+    const cds = Array.isArray(game.fight.artifactSlotCds) ? game.fight.artifactSlotCds : [0, 0, 0];
+    if ((cds[slotIdx] || 0) > 0) {
       if (Audio.playErrorBeep) Audio.playErrorBeep();
-      showBanner(`⚡ Bobina Voltaica em recarga (${Math.ceil(game.fight.artifactCd)}s)!`, 1.1);
+      showBanner(`${art.icon} ${art.name} em recarga (${Math.ceil(cds[slotIdx])}s)!`, 1.1);
       return;
     }
     if (game.fight.stunTimer > 0 || game.fight.artifactCharging) return;
@@ -2187,53 +2195,86 @@ window.WildApp = window.WildApp || {};
     game.fight.artifactCharging = true;
     game.fight.artifactCharge = 0;
     game.fight.artifactLastKey = null;
-    if (Audio.playArtifactChargeTick) Audio.playArtifactChargeTick(0.1);
-    showBanner('⚡ BOBINA ATIVA! Alterne A ↔ D rápido para disparar o choque!', 1.8);
+    game.fight.activeArtifactSlot = slotIdx;
+    game.fight.activeArtifactId = art.id;
+    if (Audio.playArtifactChargeTick) Audio.playArtifactChargeTick(0.1, art.sfx);
+    showBanner(`${art.icon} ${art.name.toUpperCase()} ATIVA! Alterne A ↔ D rápido!`, 1.8);
+    updateBattleArtifactHUD();
   }
 
   function stepBattleArtifactInput(code) {
     if (game.state !== 'FIGHTING' || !game.fight.artifactCharging) return;
     const k = (code === 'KeyA' || code === 'ArrowLeft') ? 'A' : ((code === 'KeyD' || code === 'ArrowRight') ? 'D' : null);
     if (!k || k === game.fight.artifactLastKey) return;
+    const art = (typeof getArtifactDef === 'function' ? getArtifactDef(game.fight.activeArtifactId) : null) || ARTIFACTS[0];
+    const vfx = (art && art.vfx) || {};
+    const sfx = (art && art.sfx) || {};
     game.fight.artifactLastKey = k;
-    game.fight.artifactCharge = Math.min(100, (game.fight.artifactCharge || 0) + 18);
-    if (Audio.playArtifactChargeTick) Audio.playArtifactChargeTick(game.fight.artifactCharge / 100);
-    spawnSplashBurst(game.player.x, game.player.y + 1.0, game.player.z, 4, [0.35, 0.96, 1.0], 1.6, 'star');
+    game.fight.artifactCharge = Math.min(100, (game.fight.artifactCharge || 0) + (art ? (art.chargeStep || 18) : 18));
+    if (Audio.playArtifactChargeTick) Audio.playArtifactChargeTick(game.fight.artifactCharge / 100, sfx);
+    spawnSplashBurst(game.player.x, game.player.y + 1.0, game.player.z, 4, vfx.burstColor || [0.35, 0.96, 1.0], 1.6, 'star');
     if (game.fight.artifactCharge >= 100) {
+      const usedSlot = game.fight.activeArtifactSlot >= 0 ? game.fight.activeArtifactSlot : 0;
       game.fight.artifactCharging = false;
       game.fight.artifactCharge = 0;
       game.fight.artifactLastKey = null;
-      game.fight.artifactCd = 14.0;
-      game.fight.stunTimer = 3.5;
+      if (!Array.isArray(game.fight.artifactSlotCds)) game.fight.artifactSlotCds = [0, 0, 0];
+      game.fight.artifactSlotCds[usedSlot] = art ? (art.cooldown || 14.0) : 14.0;
+      game.fight.stunTimer = art ? (art.stunDur || 3.5) : 3.5;
       game.fight.shockLineTimer = 1.25;
       game.fight.fishDir = 0;
       game.fight.heavyDive = false;
       game.fight.runicShock = false;
       game.fight.armorBrace = false;
-      game.fight.tension = Math.max(4, game.fight.tension - 28);
-      if (Audio.playArtifactShockDischarge) Audio.playArtifactShockDischarge();
-      triggerImpactFlash('rgba(56, 189, 248, 0.42)', 0.25);
-      spawnSplashBurst(game.lure.x, 0.45, game.lure.z, 20, [0.35, 0.98, 1.0], 3.4, 'star');
+      const tDrop = art ? (art.tensionDrop || 28) : 28;
+      game.fight.tension = Math.max(4, game.fight.tension - tDrop);
+      if (Audio.playArtifactShockDischarge) Audio.playArtifactShockDischarge(sfx);
+      triggerImpactFlash(vfx.flashColor || 'rgba(56, 189, 248, 0.42)', 0.25);
+      spawnSplashBurst(game.lure.x, 0.45, game.lure.z, 20, vfx.burstColor || [0.35, 0.98, 1.0], 3.4, 'star');
       pushWaterImpulse(game.lure.x, game.lure.z, 0.95, 4.2);
-      showBanner('⚡ CHOQUE VOLTAICO! Peixe atordoado por 3.5s (-28% tensão)!', 2.2);
+      showBanner(`${art.icon} ${art.name.toUpperCase()}! Peixe atordoado por ${game.fight.stunTimer.toFixed(1)}s (-${tDrop}% tensão)!`, 2.2);
     }
+    updateBattleArtifactHUD();
   }
 
   function updateBattleArtifactHUD() {
     const artBox = document.getElementById('fightArtifactBox');
     if (!artBox) return;
-    const showArt = game.state === 'FIGHTING' && isArtifactEquippedOnCurrentRod('voltaic_coil');
+    const activeSlots = (game.state === 'FIGHTING' && typeof getEquippedActiveArtifactSlots === 'function')
+      ? getEquippedActiveArtifactSlots()
+      : [];
+    const showArt = game.state === 'FIGHTING' && activeSlots.length > 0;
     artBox.classList.toggle('hidden', !showArt);
     if (!showArt) return;
-    const artBtn = document.getElementById('btnFightArtifact');
+    const slotsEl = document.getElementById('fightArtifactSlots');
     const artTrack = document.getElementById('fightArtifactTrack');
     const artFill = document.getElementById('fightArtifactFill');
-    if (artBtn) {
-      artBtn.classList.toggle('is-charging', Boolean(game.fight.artifactCharging));
-      artBtn.classList.toggle('is-cd', game.fight.artifactCd > 0);
-      if (game.fight.artifactCharging) artBtn.innerText = `⚡ Alterne A ↔ D! (${Math.round(game.fight.artifactCharge)}%)`;
-      else if (game.fight.artifactCd > 0) artBtn.innerText = `⚡ Bobina (${Math.ceil(game.fight.artifactCd)}s)`;
-      else artBtn.innerText = '⚡ [E] Choque Voltaico';
+    const cds = Array.isArray(game.fight.artifactSlotCds) ? game.fight.artifactSlotCds : [0, 0, 0];
+    if (slotsEl) {
+      const sig = activeSlots.map(s => `${s.slotIdx}:${s.art.id}`).join('|');
+      if (slotsEl.dataset.sig !== sig) {
+        slotsEl.dataset.sig = sig;
+        slotsEl.innerHTML = '';
+        activeSlots.forEach(s => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'fight-artifact-btn';
+          btn.dataset.slot = String(s.slotIdx);
+          btn.onclick = (ev) => { ev.stopPropagation(); initGameAudio(); activateBattleArtifactSlot(s.slotIdx); };
+          slotsEl.appendChild(btn);
+        });
+      }
+      activeSlots.forEach(s => {
+        const btn = slotsEl.querySelector(`button[data-slot="${s.slotIdx}"]`);
+        if (!btn) return;
+        const isChargingThis = Boolean(game.fight.artifactCharging && game.fight.activeArtifactSlot === s.slotIdx);
+        const cd = cds[s.slotIdx] || 0;
+        btn.classList.toggle('is-charging', isChargingThis);
+        btn.classList.toggle('is-cd', cd > 0);
+        if (isChargingThis) btn.innerText = `${s.art.icon} Alterne A ↔ D! (${Math.round(game.fight.artifactCharge)}%)`;
+        else if (cd > 0) btn.innerText = `${s.art.icon} ${s.art.short} (${Math.ceil(cd)}s)`;
+        else btn.innerText = `${s.art.icon} [${s.keyLabel}] ${s.art.short}`;
+      });
     }
     if (artTrack) artTrack.classList.toggle('hidden', !game.fight.artifactCharging);
     if (artFill) artFill.style.width = `${Math.min(100, Math.max(0, game.fight.artifactCharge || 0))}%`;
@@ -2916,7 +2957,15 @@ window.WildApp = window.WildApp || {};
     if (e.code === 'KeyF') { triggerSearchPulse(); return; }
     if (e.code === 'KeyG') { initGameAudio(); openExpeditionMap(); return; }
     if (e.code === 'KeyV') { initGameAudio(); toggleFirstPerson(); return; }
-    if (e.code === 'KeyR') { initGameAudio(); quickRecast(); return; }
+    if (e.code === 'KeyR') {
+      initGameAudio();
+      if (game.state === 'FIGHTING') { activateBattleArtifactSlot(1); return; }
+      quickRecast();
+      return;
+    }
+    if (e.code === 'KeyT') {
+      if (game.state === 'FIGHTING') { initGameAudio(); activateBattleArtifactSlot(2); return; }
+    }
     if (e.code === 'KeyB') {
       initGameAudio();
       if (game.state === 'IDLE') openBestiaryModal();
@@ -2937,7 +2986,7 @@ window.WildApp = window.WildApp || {};
     }
     if (e.code === 'KeyE') {
       initGameAudio();
-      if (game.state === 'FIGHTING') { activateBattleArtifact(); return; }
+      if (game.state === 'FIGHTING') { activateBattleArtifactSlot(0); return; }
       const near = getActiveInteract();
       if (near) triggerInteraction(near);
       return;
@@ -3234,10 +3283,6 @@ window.WildApp = window.WildApp || {};
     if (game.state === 'IDLE') openStatusModal();
     else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para abrir o Menu!', 1.2); }
   });
-  document.getElementById('btnFightArtifact')?.addEventListener('click', e => {
-    e.stopPropagation(); initGameAudio();
-    activateBattleArtifact();
-  });
   const rankBadgeEl = document.getElementById('rankBadge');
   if (rankBadgeEl) {
     rankBadgeEl.addEventListener('click', e => {
@@ -3430,20 +3475,25 @@ window.WildApp = window.WildApp || {};
       tNow,
       segs: lineSegs
     });
+    const activeArt = (typeof getArtifactDef === 'function' && game.fight.activeArtifactId)
+      ? getArtifactDef(game.fight.activeArtifactId)
+      : ((typeof getEquippedActiveArtifactSlots === 'function' && getEquippedActiveArtifactSlots()[0]) ? getEquippedActiveArtifactSlots()[0].art : null);
+    const artVfx = (activeArt && activeArt.vfx) || {};
     const shockActive = game.state === 'FIGHTING' && (game.fight.shockLineTimer > 0 || game.fight.stunTimer > 0);
     const shockZap = game.state === 'FIGHTING' && game.fight.shockLineTimer > 0;
+    const jAmp = shockZap ? (artVfx.jitter || 0.055) : 0;
     for (let i = 0; i < lineSegs; i++) {
       const p0 = [...cat.points[i]], p1 = [...cat.points[i + 1]];
       if (shockZap) {
         if (i > 0) {
-          p0[0] += Math.sin(tNow * 68 + i * 2.7) * 0.055;
-          p0[1] += Math.cos(tNow * 74 + i * 3.1) * 0.045;
-          p0[2] += Math.sin(tNow * 61 + i * 1.9) * 0.055;
+          p0[0] += Math.sin(tNow * 68 + i * 2.7) * jAmp;
+          p0[1] += Math.cos(tNow * 74 + i * 3.1) * (jAmp * 0.82);
+          p0[2] += Math.sin(tNow * 61 + i * 1.9) * jAmp;
         }
         if (i + 1 < lineSegs) {
-          p1[0] += Math.sin(tNow * 68 + (i + 1) * 2.7) * 0.055;
-          p1[1] += Math.cos(tNow * 74 + (i + 1) * 3.1) * 0.045;
-          p1[2] += Math.sin(tNow * 61 + (i + 1) * 1.9) * 0.055;
+          p1[0] += Math.sin(tNow * 68 + (i + 1) * 2.7) * jAmp;
+          p1[1] += Math.cos(tNow * 74 + (i + 1) * 3.1) * (jAmp * 0.82);
+          p1[2] += Math.sin(tNow * 61 + (i + 1) * 1.9) * jAmp;
         }
       }
       verts.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
@@ -3483,8 +3533,8 @@ window.WildApp = window.WildApp || {};
       gl.uniform1f(loc.uAlphaTest, 0);
       gl.bindTexture(gl.TEXTURE_2D, shockActive ? tex.robotCore : tex.lantern);
       const effLineTint = shockActive
-        ? [0.35, 0.98, 1.0]
-        : ((game.state === 'FIGHTING' && game.fight.artifactCharging) ? [1.0, 0.92, 0.35] : lineTint);
+        ? (artVfx.lineTint || [0.35, 0.98, 1.0])
+        : ((game.state === 'FIGHTING' && game.fight.artifactCharging) ? (artVfx.chargeLineTint || [1.0, 0.92, 0.35]) : lineTint);
       gl.uniform3f(loc.uTintColor, effLineTint[0], effLineTint[1], effLineTint[2]);
       gl.drawArrays(gl.LINES, segs * 6, lineSegs * 2);
       if (shockZap) {
@@ -3502,6 +3552,22 @@ window.WildApp = window.WildApp || {};
       const rSc = fpMode ? 0.56 : 0.72;
       const rMat = M.mul(M.tr(hiltP[0], hiltP[1], hiltP[2]), M.mul(M.ry(rYaw), M.sc(rSc, rSc, 1)));
       drawMesh(meshes.rodReelQuad, reelTex, rMat, 1, 1, 0, [0, 0], [1, 1, 1]);
+
+      // 3D Artifact Coil Glow on the rod reel when ready, charging (A/D), or discharging
+      const eqActives = typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots() : [];
+      if (eqActives.length > 0 && meshes.skyQuad) {
+        const cds = Array.isArray(game.fight.artifactSlotCds) ? game.fight.artifactSlotCds : [0, 0, 0];
+        const anyReady = eqActives.some(s => (cds[s.slotIdx] || 0) <= 0);
+        const glowCol = (game.state === 'FIGHTING' && game.fight.artifactCharging)
+          ? (artVfx.chargeLineTint || [1.0, 0.92, 0.35])
+          : (artVfx.reelGlow || [0.35, 0.96, 1.0]);
+        const gAlpha = (game.state === 'FIGHTING' && (game.fight.artifactCharging || game.fight.shockLineTimer > 0))
+          ? (0.68 + 0.28 * Math.sin(tNow * 24.0))
+          : (anyReady ? (0.28 + 0.14 * Math.sin(tNow * 4.5)) : 0.08);
+        const gSc = (game.state === 'FIGHTING' && game.fight.artifactCharging) ? 0.42 : 0.28;
+        const orbMat = M.mul(M.tr(hiltP[0], hiltP[1] + 0.04, hiltP[2]), M.mul(M.ry(rYaw), M.sc(gSc, gSc, 1)));
+        drawMesh(meshes.skyQuad, tex.glowOrb, orbMat, gAlpha, 1, 0, [0, 0], glowCol);
+      }
 
       // Subtle green ring on the reel when fish is calm (fishDir === 0) and player is not pulling sideways
       if (game.state === 'FIGHTING' && game.fight.fishDir === 0 && !game.fight.heavyDive && !game.fight.runicShock && !game.fight.armorBrace && Math.abs(game.rodTilt) <= 0.36 && meshes.splashRing) {
@@ -4697,6 +4763,12 @@ window.WildApp = window.WildApp || {};
       rc.treeBumpCooldown = Math.max(0, rc.treeBumpCooldown - dt);
       rc.pierRippleTimer = Math.max(0, rc.pierRippleTimer - dt);
       rc.shoreRippleTimer = Math.max(0, rc.shoreRippleTimer - dt);
+      if (game.state !== 'FIGHTING' && (game.fight.artifactCharging || !document.getElementById('fightArtifactBox')?.classList.contains('hidden'))) {
+        game.fight.artifactCharging = false;
+        game.fight.artifactCharge = 0;
+        game.fight.activeArtifactSlot = -1;
+        updateBattleArtifactHUD();
+      }
 
       for (let fi = game.footprints.length - 1; fi >= 0; fi--) {
         game.footprints[fi].life -= dt;
@@ -5689,7 +5761,11 @@ window.WildApp = window.WildApp || {};
       const reelMult = getReelMult(), tensMult = getTensionMult();
 
       if (game.fight.hookSlowTimer > 0) game.fight.hookSlowTimer = Math.max(0, game.fight.hookSlowTimer - dt);
-      if (game.fight.artifactCd > 0) game.fight.artifactCd = Math.max(0, game.fight.artifactCd - dt);
+      if (Array.isArray(game.fight.artifactSlotCds)) {
+        for (let ci = 0; ci < game.fight.artifactSlotCds.length; ci++) {
+          if (game.fight.artifactSlotCds[ci] > 0) game.fight.artifactSlotCds[ci] = Math.max(0, game.fight.artifactSlotCds[ci] - dt);
+        }
+      }
       if (game.fight.shockLineTimer > 0) game.fight.shockLineTimer = Math.max(0, game.fight.shockLineTimer - dt);
       updateBattleArtifactHUD();
       if (game.fight.stunTimer > 0) {

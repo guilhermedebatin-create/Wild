@@ -2299,15 +2299,17 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
-  function playArtifactChargeTick(pct = 0.5) {
+  function playArtifactChargeTick(pct = 0.5, sfxCfg = null) {
     if (!audioOn || !audioCtx) return;
     try {
       const now = audioCtx.currentTime;
       const out = getBus('sfx');
-      const baseF = 440 + Math.min(1, Math.max(0, pct)) * 780;
+      const cfg = sfxCfg || {};
+      const startF = cfg.chargeBaseFreq || 440;
+      const baseF = startF + Math.min(1, Math.max(0, pct)) * (startF * 1.75);
       const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
-      o.type = 'sawtooth';
+      o.type = cfg.chargeWave || 'sawtooth';
       o.frequency.setValueAtTime(baseF, now);
       o.frequency.exponentialRampToValueAtTime(baseF * 1.35, now + 0.06);
       g.gain.setValueAtTime(0.001, now);
@@ -2318,19 +2320,23 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
-  function playArtifactShockDischarge() {
+  function playArtifactShockDischarge(sfxCfg = null) {
     if (!audioOn || !audioCtx) return;
     try {
       const now = audioCtx.currentTime;
       const out = getBus('sfx');
+      const cfg = sfxCfg || {};
+      const f0 = cfg.dischargeStartFreq || 1680;
+      const f1 = cfg.dischargeEndFreq || 220;
+      const wave = cfg.dischargeWave || 'sawtooth';
       // Crisp electric arc snap + descending discharge
       [0, 0.05, 0.11].forEach((d, i) => {
         const t0 = now + d;
         const o = audioCtx.createOscillator();
         const g = audioCtx.createGain();
-        o.type = i === 0 ? 'sawtooth' : 'square';
-        o.frequency.setValueAtTime(1680 - i * 320, t0);
-        o.frequency.exponentialRampToValueAtTime(220 + i * 60, t0 + 0.18);
+        o.type = i === 0 ? wave : 'square';
+        o.frequency.setValueAtTime(Math.max(80, f0 - i * 320), t0);
+        o.frequency.exponentialRampToValueAtTime(Math.max(60, f1 + i * 60), t0 + 0.18);
         g.gain.setValueAtTime(0.001, t0);
         g.gain.linearRampToValueAtTime(0.085 - i * 0.018, t0 + 0.01);
         g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.21);

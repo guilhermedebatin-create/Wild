@@ -124,10 +124,35 @@ window.WildApp = window.WildApp || {};
       name: 'Bobina Voltaica',
       short: 'Choque',
       icon: '⚡',
+      kind: 'active',
       cooldown: 14.0,
+      chargeStep: 18,
       stunDur: 3.5,
       tensionDrop: 28,
-      desc: 'Ative [E] na batalha e alterne A ↔ D para carregar um choque pela linha: atordoa o peixe por 3.5s e reduz a tensão.'
+      passiveMods: null,
+      vfx: {
+        color: '#38bdf8',
+        lineTint: [0.35, 0.98, 1.0],
+        chargeLineTint: [1.0, 0.92, 0.35],
+        reelGlow: [0.35, 0.96, 1.0],
+        stunTint: [0.55, 1.25, 1.48],
+        burstColor: [0.35, 0.98, 1.0],
+        flashColor: 'rgba(56, 189, 248, 0.42)',
+        jitter: 0.055
+      },
+      sfx: {
+        chargeBaseFreq: 440,
+        chargeWave: 'sawtooth',
+        dischargeStartFreq: 1680,
+        dischargeEndFreq: 220,
+        dischargeWave: 'sawtooth'
+      },
+      spawn: {
+        biome: 'sunken_bell',
+        pos: { x: 5.5, y: 0.48, z: -11.0 },
+        sonarLabel: 'Bobina Voltaica (Artefato)'
+      },
+      desc: 'Ative na batalha e alterne A ↔ D para carregar um choque pela linha: atordoa o peixe por 3.5s e reduz a tensão.'
     }
   ];
 

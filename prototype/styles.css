@@ -3958,6 +3958,13 @@ body.boss-arena-active #aimZoneLine {
   display: none;
 }
 
+.fight-artifact-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
 .fight-artifact-btn {
   padding: 5px 12px;
   border-radius: 6px;
