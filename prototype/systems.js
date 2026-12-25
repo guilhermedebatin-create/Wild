@@ -1440,6 +1440,197 @@ window.WildApp = window.WildApp || {};
       saveProgress();
       updateHUD();
     }
+    function setRodArtifactSlot(rodId, slotIdx, artifactId) {
+      const arr = getRodEquippedArtifacts(rodId);
+      if (slotIdx < 0 || slotIdx >= arr.length) return false;
+      if (artifactId) {
+        if (!hasArtifact(artifactId)) return false;
+        // Remove duplicate if already in another slot of the same rod
+        for (let i = 0; i < arr.length; i++) {
+          if (i !== slotIdx && arr[i] === artifactId) arr[i] = null;
+        }
+      }
+      arr[slotIdx] = artifactId || null;
+      Audio.playUiBlip(artifactId ? 980 : 600);
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+    function renderArkRodManager(list, onRefresh) {
+      if (!game.arkRodSelectedId || !game.rods.some(r => r.id === game.arkRodSelectedId)) {
+        game.arkRodSelectedId = (game.equippedRod && game.equippedRod.id) || game.rods[0].id;
+      }
+      const selRod = game.rods.find(r => r.id === game.arkRodSelectedId) || game.equippedRod;
+      const slotsCount = getRodArtifactSlots(selRod);
+      const eqArr = getRodEquippedArtifacts(selRod.id);
+      if (typeof game.arkRodSelectedSlot !== 'number' || game.arkRodSelectedSlot >= slotsCount) {
+        const firstEmpty = eqArr.findIndex(x => !x);
+        game.arkRodSelectedSlot = firstEmpty >= 0 ? firstEmpty : 0;
+      }
+
+      const wrap = document.createElement('div');
+      wrap.className = 'ark-rod-manager';
+
+      // 1. Selected Rod Header + Artifact Slots
+      const tensPct = Math.round((1 - selRod.tensionMult) * 100);
+      const isEqSel = game.equippedRod && game.equippedRod.id === selRod.id;
+      const rodIconHtml = (tex.rods && tex.rods[selRod.id])
+        ? `<img src="${tex.rods[selRod.id].iconUrl}" class="rod-card-icon pixelated" alt="${selRod.short}" />`
+        : '';
+
+      const heroCard = document.createElement('div');
+      heroCard.className = 'ark-rod-hero';
+      heroCard.innerHTML =
+        `<div class="ark-rod-hero-top">` +
+          `${rodIconHtml}` +
+          `<div class="rod-info">` +
+            `<b>🎣 ${selRod.name} ${isEqSel ? '<span class="ark-eq-pill">EQUIPADA</span>' : ''}</b>` +
+            `<span class="rod-meta">${selRod.desc}</span>` +
+            `<span class="rod-meta">Alcance: ${selRod.maxDist}m • Alívio Tensão: +${tensPct}% • Carretilha: ${Math.round(selRod.reelMult * 100)}% • Slots de Relíquia: ${slotsCount}</span>` +
+          `</div>` +
+        `</div>`;
+
+      // Rod selector pills
+      const selRow = document.createElement('div');
+      selRow.className = 'ark-rod-selector';
+      game.rods.forEach(r => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `ark-rod-pill ${r.id === selRod.id ? 'is-active' : ''} ${!r.owned ? 'is-locked' : ''}`;
+        const rSlots = getRodArtifactSlots(r);
+        const eqCount = getRodEquippedArtifacts(r.id).filter(Boolean).length;
+        b.innerText = `${r.short}${r.owned ? (rSlots > 0 ? ` (${eqCount}/${rSlots})` : '') : ' 🔒'}`;
+        b.onclick = () => {
+          Audio.playUiBlip(740);
+          game.arkRodSelectedId = r.id;
+          game.arkRodSelectedSlot = 0;
+          onRefresh();
+        };
+        selRow.appendChild(b);
+      });
+      heroCard.appendChild(selRow);
+
+      // Slots detail for selected rod
+      const slotsSection = document.createElement('div');
+      slotsSection.className = 'ark-slots-section';
+      if (!selRod.owned) {
+        slotsSection.innerHTML = `<div class="ark-empty-note">🔒 Compre esta vara abaixo para desbloquear e gerenciar seus ${slotsCount} slot(s) de relíquia.</div>`;
+      } else if (slotsCount <= 0) {
+        slotsSection.innerHTML = `<div class="ark-empty-note">ℹ️ Varas comuns (Bambu) não possuem slots de relíquia. Adquira varas superiores (Filgaia, Vapor ou Runas) para equipar relíquias!</div>`;
+      } else {
+        eqArr.forEach((artId, sIdx) => {
+          const art = artId ? ARTIFACTS.find(a => a.id === artId) : null;
+          const isSelSlot = game.arkRodSelectedSlot === sIdx;
+          const sCard = document.createElement('div');
+          sCard.className = `ark-slot-detail ${art ? 'is-filled' : ''} ${isSelSlot ? 'is-selected' : ''}`;
+          sCard.onclick = () => {
+            Audio.playUiBlip(700);
+            game.arkRodSelectedSlot = sIdx;
+            onRefresh();
+          };
+          const sInfo = document.createElement('div');
+          sInfo.className = 'rod-info';
+          if (art) {
+            sInfo.innerHTML = `<b>Slot ${sIdx + 1}: ${art.icon} ${art.name}</b><span class="rod-meta">${art.desc}</span><span class="rod-meta">Recarga: ${art.cooldown}s • Atordoamento: ${art.stunDur}s • Alívio Tensão: -${art.tensionDrop}%</span>`;
+          } else {
+            sInfo.innerHTML = `<b>Slot ${sIdx + 1}: Vazio</b><span class="rod-meta">${isSelSlot ? 'Selecione uma relíquia abaixo para equipar neste slot.' : 'Clique para selecionar este slot.'}</span>`;
+          }
+          sCard.appendChild(sInfo);
+          if (art) {
+            const unBtn = document.createElement('button');
+            unBtn.type = 'button';
+            unBtn.className = 'btn-tool';
+            unBtn.innerText = 'Desequipar';
+            unBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              setRodArtifactSlot(selRod.id, sIdx, null);
+              onRefresh();
+            };
+            sCard.appendChild(unBtn);
+          }
+          slotsSection.appendChild(sCard);
+        });
+      }
+      heroCard.appendChild(slotsSection);
+      wrap.appendChild(heroCard);
+
+      // 2. Relics / Artifacts Inventory & Effect Inspector
+      const relTitle = document.createElement('div');
+      relTitle.className = 'ark-section-title';
+      relTitle.innerText = '⚡ Relíquias & Artefatos Descobertos';
+      wrap.appendChild(relTitle);
+
+      const relGrid = document.createElement('div');
+      relGrid.className = 'ark-relic-list';
+      ARTIFACTS.forEach(art => {
+        const owned = hasArtifact(art.id);
+        const eqIdx = selRod.owned ? eqArr.indexOf(art.id) : -1;
+        const eqElsewhere = game.rods
+          .filter(r => r.owned && r.id !== selRod.id && getRodEquippedArtifacts(r.id).includes(art.id))
+          .map(r => r.short);
+
+        const rCard = document.createElement('div');
+        rCard.className = `rod-card ${eqIdx >= 0 ? 'rod-card-active' : ''} ${!owned ? 'rod-card-locked' : ''}`;
+        const rInfo = document.createElement('div');
+        rInfo.className = 'rod-info';
+        if (owned) {
+          const whereNote = eqIdx >= 0
+            ? `<span class="rod-meta" style="color:#38bdf8">✓ Equipada em ${selRod.short} (Slot ${eqIdx + 1})</span>`
+            : (eqElsewhere.length > 0 ? `<span class="rod-meta">Também equipada em: ${eqElsewhere.join(', ')}</span>` : '');
+          rInfo.innerHTML =
+            `<b>${art.icon} ${art.name}</b>` +
+            `<span class="rod-meta">${art.desc}</span>` +
+            `<span class="rod-meta">Efeito: Ativa [E] + alterna A ↔ D • Choque ${art.stunDur}s • -${art.tensionDrop}% tensão • Recarga ${art.cooldown}s</span>` +
+            whereNote;
+        } else {
+          rInfo.innerHTML =
+            `<b>🔒 ${art.name}</b>` +
+            `<span class="rod-meta">Relíquia perdida nas ruínas submersas da Área 1.1 (Santuário do Sino Afogado).</span>` +
+            `<span class="rod-lock-note">Use o Sonar (F) na Área 1.1 para localizar e coletar.</span>`;
+        }
+        rCard.appendChild(rInfo);
+
+        if (owned && selRod.owned && slotsCount > 0) {
+          const actBtn = document.createElement('button');
+          actBtn.type = 'button';
+          if (eqIdx >= 0) {
+            actBtn.className = 'btn-tool';
+            actBtn.innerText = 'Desequipar';
+            actBtn.onclick = () => {
+              setRodArtifactSlot(selRod.id, eqIdx, null);
+              onRefresh();
+            };
+          } else {
+            const targetSlot = (typeof game.arkRodSelectedSlot === 'number' && game.arkRodSelectedSlot < slotsCount)
+              ? game.arkRodSelectedSlot
+              : 0;
+            actBtn.className = 'btn-primary';
+            actBtn.innerText = `Equipar (Slot ${targetSlot + 1})`;
+            actBtn.onclick = () => {
+              setRodArtifactSlot(selRod.id, targetSlot, art.id);
+              onRefresh();
+            };
+          }
+          rCard.appendChild(actBtn);
+        }
+        relGrid.appendChild(rCard);
+      });
+      wrap.appendChild(relGrid);
+
+      // 3. All Rods Catalog (buy / equip / manage)
+      const rodsTitle = document.createElement('div');
+      rodsTitle.className = 'ark-section-title';
+      rodsTitle.innerText = '🎣 Catálogo & Troca de Varas';
+      wrap.appendChild(rodsTitle);
+
+      const rodsGrid = document.createElement('div');
+      rodsGrid.className = 'modal-list-grid';
+      renderRodCards(rodsGrid, onRefresh);
+      wrap.appendChild(rodsGrid);
+
+      list.classList.remove('modal-list-grid');
+      list.appendChild(wrap);
+    }
     function collectSanctuaryShockArtifact() {
       if (hasArtifact('voltaic_coil')) return false;
       if (!Array.isArray(game.ownedArtifacts)) game.ownedArtifacts = [];
@@ -1673,7 +1864,7 @@ window.WildApp = window.WildApp || {};
       [
         { id: 'upgrades', label: '⚙️ Upgrades' },
         { id: 'lures', label: '🪝 Iscas' },
-        { id: 'rods', label: '🎣 Varas' },
+        { id: 'rods', label: '🎣 Varas & Relíquias' },
         { id: 'materials', label: '🧂 Suprimentos' },
         { id: 'boat', label: boatTabLbl },
         { id: 'camp', label: '🏠 Acampamento' }
@@ -1935,7 +2126,7 @@ window.WildApp = window.WildApp || {};
 
         list.appendChild(wrap);
       } else {
-        renderRodCards(list, () => openRobotShop('rods', true));
+        renderArkRodManager(list, () => openRobotShop('rods', true));
       }
 
       const act = document.getElementById('modalActions');
