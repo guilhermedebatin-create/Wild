@@ -152,7 +152,7 @@ export function drawMesh(
   pbr?: PbrMaterialName | PbrMaterialVec | null,
 ): void {
   const { gl, mainProg, waterProg, loc, waterLoc } = ctx;
-  const useW = waterMode > 0.5 && Boolean(waterProg) && Boolean(waterLoc);
+  const useW = waterMode > 0.5 && waterMode < 3.5 && Boolean(waterProg) && Boolean(waterLoc);
   const L = useW && waterLoc ? waterLoc : loc;
   if (useW && waterProg) gl.useProgram(waterProg);
   gl.uniformMatrix4fv(L.uModel, false, mat);

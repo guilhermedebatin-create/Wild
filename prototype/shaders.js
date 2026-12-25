@@ -51,7 +51,30 @@ window.WildApp = window.WildApp || {};
         pos.y += cos(wPhase * 0.5) * uFishAnim.w * aFishFlex;
       }
       if (uWaveAmp > 0.0) {
-        pos.y += sin(pos.x * 1.4 + uTime * 2.5) * cos(pos.z * 1.3 + uTime * 2.0) * uWaveAmp;
+        vec4 wBase = uModel * vec4(pos, 1.0);
+        float wWind = 0.55 + clamp(uWindParams.x, 0.0, 2.0) * 0.65;
+        float ps1Damp = uPs1Snap > 1.5 ? 0.42 : 1.0;
+        float gScale = clamp(uWaveAmp / 0.05, 0.35, 1.6) * wWind * ps1Damp;
+        vec2 gDirs[4];
+        gDirs[0] = vec2(0.82, 0.57);
+        gDirs[1] = vec2(-0.60, 0.80);
+        gDirs[2] = vec2(0.35, -0.94);
+        gDirs[3] = vec2(-0.91, -0.41);
+        float gSteep[4];
+        gSteep[0] = 0.16; gSteep[1] = 0.13; gSteep[2] = 0.10; gSteep[3] = 0.08;
+        float gLen[4];
+        gLen[0] = 5.4; gLen[1] = 3.6; gLen[2] = 2.3; gLen[3] = 1.5;
+        float gSpd[4];
+        gSpd[0] = 1.05; gSpd[1] = 1.25; gSpd[2] = 1.45; gSpd[3] = 1.70;
+        for (int gi = 0; gi < 4; gi++) {
+          float k = 6.283185 / gLen[gi];
+          float c = sqrt(9.8 / k) * gSpd[gi];
+          float f = k * (dot(gDirs[gi], wBase.xz) - c * uTime * 0.55);
+          float a = (gSteep[gi] / k) * 0.28 * gScale;
+          pos.x += gDirs[gi].x * (a * cos(f));
+          pos.z += gDirs[gi].y * (a * cos(f));
+          pos.y += a * sin(f);
+        }
         if (uUseVertexWater > 0.5) {
           vec4 wTmp = uModel * vec4(pos, 1.0);
           vec2 wfUv = (wTmp.xz - uWaterFieldBounds.xy) * uWaterFieldBounds.zw;
@@ -315,6 +338,22 @@ window.WildApp = window.WildApp || {};
       return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
     }
 
+    float voronoiCaustic(vec2 p, float t) {
+      vec2 n = floor(p);
+      vec2 f = fract(p);
+      float md = 8.0;
+      for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+          vec2 g = vec2(float(i), float(j));
+          vec2 o = vec2(hash21(n + g), hash21(n + g + vec2(17.3, 31.7)));
+          o = 0.5 + 0.42 * sin(t * 1.45 + 6.2831 * o);
+          vec2 r = g + o - f;
+          md = min(md, dot(r, r));
+        }
+      }
+      return pow(clamp(1.0 - sqrt(md), 0.0, 1.0), 3.0);
+    }
+
     vec3 calcPointLight(vec3 n, vec3 pos, vec3 lPos, vec3 lCol, float radius, float boost) {
       if (radius <= 0.01) return vec3(0.0);
       vec3 toL = lPos - pos;
@@ -327,7 +366,21 @@ window.WildApp = window.WildApp || {};
     }
 
     void main() {
-      vec4 texColor = texture2D(uTex, vUv);
+      vec4 texColor;
+      if (uWaterMode > 3.5) {
+        // Dual-phase Flow Map for waterfall & upper river (curves around rocks & accelerates at lip)
+        float lipAccel = 1.0 + smoothstep(2.6, 0.2, vWorldPos.y) * 0.85;
+        vec2 rockSwirl = vec2(sin(vWorldPos.z * 2.3 + vWorldPos.y * 1.5), cos(vWorldPos.x * 2.5 - vWorldPos.y * 1.2)) * 0.28;
+        vec2 flowVec = normalize(vec2(rockSwirl.x, -0.88 * lipAccel + rockSwirl.y * 0.35)) * (0.24 * lipAccel);
+        float ph0 = fract(uTime * 0.78);
+        float ph1 = fract(uTime * 0.78 + 0.5);
+        float wBlend = abs(ph0 * 2.0 - 1.0);
+        vec4 c0 = texture2D(uTex, vUv + flowVec * ph0);
+        vec4 c1 = texture2D(uTex, vUv + flowVec * ph1);
+        texColor = mix(c0, c1, wBlend);
+      } else {
+        texColor = texture2D(uTex, vUv);
+      }
       if (uAlphaTest > 0.5 && texColor.a < 0.4) discard;
       texColor.rgb *= uTintColor * vColor;
 
@@ -423,8 +476,10 @@ window.WildApp = window.WildApp || {};
       }
 
       if (vEmissive > 0.5) {
-        float pulse = 0.85 + 0.15 * sin(uTime * 3.0);
-        lit = mix(lit, texColor.rgb * 1.3 * pulse, 0.85);
+        float nightBoost = smoothstep(0.35, -0.15, sunD.y) * 0.28 + (vWorldPos.y < 0.05 ? 0.22 : 0.0);
+        float bioWave = 0.78 + 0.34 * sin(uTime * 2.8 + vWorldPos.x * 1.4 + vWorldPos.z * 1.1);
+        float pulse = (0.85 + 0.15 * sin(uTime * 3.0)) * mix(1.0, bioWave, clamp(nightBoost * 2.0, 0.0, 1.0));
+        lit = mix(lit, texColor.rgb * (1.3 + nightBoost) * pulse, 0.85);
       } else if (uAlpha > 0.98) {
         float fresRim = pow(1.0 - max(dot(n, V), 0.0), 3.4);
         float slopeMask = smoothstep(0.98, 0.32, abs(n.y)) * 0.72 + 0.28;
@@ -438,9 +493,15 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      // Beer-Lambert underwater depth absorption for submerged geometry (fish, seafloor, sunken ruins)
+      // Beer-Lambert underwater depth absorption + animated Voronoi caustics for submerged geometry
       if (vWorldPos.y < -0.02) {
         float subDepth = max(0.0, -vWorldPos.y);
+        float cFade = exp(-subDepth * 0.52) * smoothstep(0.0, 0.12, subDepth);
+        float cPattern = voronoiCaustic(vWorldPos.xz * 0.82 + vec2(uTime * 0.12, -uTime * 0.09), uTime);
+        float sunVis = clamp(sunD.y * 1.6 + 0.25, 0.18, 1.0);
+        vec3 cColor = mix(vec3(0.22, 0.82, 1.0), uSunColor * 1.15, clamp(sunD.y * 1.4, 0.0, 0.85));
+        lit += cColor * cPattern * cFade * sunVis * 0.42 * max(0.15, n.y * 0.5 + 0.5);
+
         float subPath = subDepth / max(abs(V.y), 0.28);
         vec3 subTrans = exp(-vec3(1.10, 0.42, 0.20) * subPath * 0.85);
         subTrans = mix(subTrans, vec3(1.0), 0.45 * clamp(vEmissive, 0.0, 1.0));
@@ -493,6 +554,7 @@ window.WildApp = window.WildApp || {};
     varying vec3 vColor;
 
     uniform sampler2D uTex;
+    uniform float uPs1Snap;
     uniform vec3 uSunDir;
     uniform vec3 uSunColor;
     uniform vec3 uAmbientColor;
@@ -681,6 +743,26 @@ window.WildApp = window.WildApp || {};
       float chopScale = 1.0 + windAg * 0.58 + pulseAg * 0.42;
       float wNx = (sin(vWorldPos.x * 2.5 + uTime * 0.72) * 0.085 + cos(vWorldPos.z * 4.1 - vWorldPos.x * 1.9 + uTime * 0.95) * 0.045) * chopScale;
       float wNz = (cos(vWorldPos.z * 2.3 - uTime * 0.62) * 0.085 + sin(vWorldPos.x * 3.8 + vWorldPos.z * 2.2 - uTime * 0.82) * 0.045) * chopScale;
+      {
+        float gScaleN = (0.55 + clamp(windAg, 0.0, 1.5) * 0.65) * (uPs1Snap > 1.5 ? 0.42 : 1.0);
+        vec2 gDirs[4];
+        gDirs[0] = vec2(0.82, 0.57); gDirs[1] = vec2(-0.60, 0.80);
+        gDirs[2] = vec2(0.35, -0.94); gDirs[3] = vec2(-0.91, -0.41);
+        float gSteep[4];
+        gSteep[0] = 0.16; gSteep[1] = 0.13; gSteep[2] = 0.10; gSteep[3] = 0.08;
+        float gLen[4];
+        gLen[0] = 5.4; gLen[1] = 3.6; gLen[2] = 2.3; gLen[3] = 1.5;
+        float gSpd[4];
+        gSpd[0] = 1.05; gSpd[1] = 1.25; gSpd[2] = 1.45; gSpd[3] = 1.70;
+        for (int gi = 0; gi < 4; gi++) {
+          float k = 6.283185 / gLen[gi];
+          float c = sqrt(9.8 / k) * gSpd[gi];
+          float f = k * (dot(gDirs[gi], vWorldPos.xz) - c * uTime * 0.55);
+          float wa = gSteep[gi] * 0.35 * gScaleN * cos(f);
+          wNx -= gDirs[gi].x * wa;
+          wNz -= gDirs[gi].y * wa;
+        }
+      }
 
       if (uWaterMode > 2.5) {
         vec2 dw = vWorldPos.xz - vec2(-10.5, -7.2);
@@ -838,6 +920,16 @@ window.WildApp = window.WildApp || {};
       float wcFoam = mix(totalFoam, smoothstep(0.24, 0.44, totalFoam + (brushN - 0.5) * 0.12), wcK * 0.78);
       vec3 foamLight = vec3(0.86, 0.98, 1.0) * (uAmbientColor + uSunColor * 0.68 + uSkyBounceColor * 0.24);
       lit = mix(lit, foamLight, clamp(wcFoam * 0.62, 0.0, 0.78));
+      // Bioluminescent plankton triggered by boat wake, impulses & deep currents at night or in Celestial Grotto
+      float nightBio = smoothstep(0.30, -0.10, sunD.y);
+      float grottoBio = uWaterMode > 2.5 ? 0.85 : 0.0;
+      float bioMask = clamp(max(nightBio, grottoBio), 0.0, 1.0);
+      if (bioMask > 0.02) {
+        float bioSpark = 0.55 + 0.45 * sin(vWorldPos.x * 5.2 + vWorldPos.z * 4.7 - uTime * 3.8);
+        float bioEnergy = clamp(dynFoam * 1.15 + jacFoam * 0.45 + wcDepth * 0.18, 0.0, 1.0);
+        vec3 bioCol = uWaterMode > 2.5 ? vec3(0.24, 0.86, 1.0) : vec3(0.16, 0.96, 0.78);
+        lit += bioCol * (bioEnergy * bioSpark * bioMask * 0.58);
+      }
       if (wcK > 0.01) {
         lit *= 1.0 + (paperG - 0.5) * 0.045 * wcK;
       }

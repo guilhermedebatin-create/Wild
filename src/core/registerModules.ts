@@ -1,4 +1,5 @@
 import { wrapAngleRad, lerpAngle, resolveHeroViewDir } from './mathUtils';
+import { sampleGerstnerWave } from '../physics/gerstnerWaves';
 import { getCameraPose, getCamRay, raySphere, raycastWater } from './camera';
 import { openBestiaryModal, formatBestiarySeqHtml } from '../ui/bestiaryModal';
 import {
@@ -210,6 +211,7 @@ window.WildApp.PhysicsMods = {
   LURE_PHYSICS_PROFILES,
   sampleWhirlpoolField,
   computeLineCatenary,
+  sampleGerstnerWave,
 };
 
 window.WildApp.FishingMods = {

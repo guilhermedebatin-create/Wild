@@ -5488,7 +5488,11 @@ window.WildApp = window.WildApp || {};
     }
 
     const id = M.id();
-    const boatBob = Math.sin(t * 2.1) * 0.026;
+    const _gerstnerFn = window.WildApp.PhysicsMods && window.WildApp.PhysicsMods.sampleGerstnerWave;
+    const gBoat = _gerstnerFn
+      ? _gerstnerFn(game.boat.x || 0, game.boat.z || 0, t, game.wind.strength || 0.4, isPs1)
+      : { dx: 0, dy: 0, dz: 0 };
+    const boatBob = Math.sin(t * 2.1) * 0.018 + gBoat.dy * 0.72;
     const boatRoll = Math.sin(t * 1.7 + 0.6) * 0.025;
     const boatPitch = Math.cos(t * 1.9) * 0.018;
     const crystalTint = game.weather.type === 'ETHER_RAIN'
@@ -6095,9 +6099,27 @@ window.WildApp = window.WildApp || {};
         const rg = game.golemEvent.runeGlow;
         drawMesh(meshes.ancientGolemRunes, tex.robotCore, gMat, 1, 0, 0, [0, 0], [0.22 * rg + 0.15, 0.98 * rg + 0.15, 0.95 * rg + 0.15]);
       }
-      drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4]);
+      drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4], [1, 1, 1], 4);
       if (meshes.upperRiver) {
-        drawMesh(meshes.upperRiver, tex.water, id, 0.92, 0, 0.04, [0, -t * 0.55], lc.waterTint);
+        drawMesh(meshes.upperRiver, tex.water, id, 0.92, 0, 0.04, [0, -t * 0.55], lc.waterTint, 4);
+      }
+      if (RenderMod.emitGpuParticleBurst && gpuParticleProg) {
+        game._wfMistTimer = (game._wfMistTimer || 0) - rawDt;
+        if (game._wfMistTimer <= 0) {
+          game._wfMistTimer = 0.16;
+          RenderMod.emitGpuParticleBurst(gl, {
+            x: WATERFALL_POS.x + (Math.random() - 0.5) * 2.1,
+            y: 0.18,
+            z: WATERFALL_POS.z + 0.35 + (Math.random() - 0.5) * 0.65,
+            vy: 1.55,
+            spread: 1.25,
+            count: 5,
+            life: 0.85,
+            size: 0.36,
+            time: t,
+            color: [0.84, 0.96, 1.0],
+          });
+        }
       }
 
       // Campfire billboarded animated flame
@@ -6950,11 +6972,14 @@ window.WildApp = window.WildApp || {};
       const lRoll = Math.sin(t * 4.2) * 0.08 + (game.state === 'CASTING' ? Math.sin(t * 16) * 0.22 : 0) + (game.lure.bobberWobble || 0) * Math.sin(t * 26) * 0.42;
       const perfBoost = game.perfectCast ? [1.15, 1.15, 1.15] : [1, 1, 1];
       if (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE') {
+        const gLure = _gerstnerFn
+          ? _gerstnerFn(game.lure.x, game.lure.z, t, game.wind.strength || 0.4, isPs1)
+          : { dx: 0, dy: 0, dz: 0 };
         const surfY = game.state === 'BITE'
           ? -0.14 + Math.sin(t * 26) * 0.06
           : (game.state === 'FAKE_BITE'
-            ? 0.01 + Math.sin(t * 22) * 0.05
-            : 0.08 + Math.sin(t * 4) * 0.025 + (game.lure.bobberDip || 0) + Math.sin(t * 24) * (game.lure.bobberRecoil || 0) * 0.18);
+            ? 0.01 + Math.sin(t * 22) * 0.05 + gLure.dy * 0.5
+            : 0.08 + Math.sin(t * 4) * 0.016 + gLure.dy * 0.72 + (game.lure.bobberDip || 0) + Math.sin(t * 24) * (game.lure.bobberRecoil || 0) * 0.18);
         const topwater = game.lure.y > -0.18;
         const bobX = topwater ? Math.min(game.player.x - 0.8, game.lure.x + 0.24) : game.lure.x;
         const bobYaw = Math.atan2(ex - bobX, ez - game.lure.z);
