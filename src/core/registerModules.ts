@@ -51,6 +51,7 @@ import {
 import { stepAndDrawCloth } from '../render/clothRenderer';
 import { syncInstancedUniforms, drawInstancedBatch } from '../render/instancedRenderer';
 import { drawRaymarchedClouds, resolveCloudParams } from '../render/cloudRenderer';
+import { emitGpuParticleBurst, drawGpuParticles } from '../render/gpuParticles';
 import {
   flashVignette,
   triggerImpactFlash,
@@ -158,6 +159,8 @@ window.WildApp.Render = {
   drawInstancedBatch,
   drawRaymarchedClouds,
   resolveCloudParams,
+  emitGpuParticleBurst,
+  drawGpuParticles,
 };
 
 window.WildApp.UI = {

@@ -1058,6 +1058,195 @@ window.WildApp = window.WildApp || {};
     }
   `;
 
+  const VS_GPU_PARTICLES = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+
+    attribute vec3 aPos;
+    attribute vec2 aUv;
+
+    attribute vec3 aPOrigin;
+    attribute vec3 aPVel;
+    attribute vec4 aPMeta;
+    attribute vec3 aPColor;
+
+    uniform mat4 uView;
+    uniform mat4 uProj;
+    uniform vec3 uCamPos;
+    uniform float uTime;
+    uniform vec3 uWindParams;
+    uniform float uPlanetCurve;
+    uniform vec2 uCurveCenter;
+    uniform float uPs1Snap;
+    uniform vec4 uGpuPWeather;
+
+    varying vec2 vUv;
+    varying vec3 vColor;
+    varying float vAlpha;
+    varying float vDist;
+    varying float vKind;
+
+    void main() {
+      float kind = aPMeta.w;
+      float size = aPMeta.z;
+      float life = max(aPMeta.y, 0.01);
+      float spawnT = aPMeta.x;
+      vec3 centerPos = aPOrigin;
+      float pAlpha = 1.0;
+      float sx = size;
+      float sy = size;
+
+      vec2 windDir = length(uWindParams.yz) > 0.01 ? normalize(uWindParams.yz) : vec2(-0.8, 0.5);
+      float windSpd = 0.6 + uWindParams.x * 1.4;
+
+      if (kind < 0.5) {
+        // Kind 0: Ambient canyon wind motes / pollen wrapping around focus
+        pAlpha = uGpuPWeather.y;
+        if (pAlpha <= 0.01) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+        vec3 box = vec3(28.0, 5.5, 28.0);
+        vec3 drift = vec3(windDir.x * windSpd * 1.15, 0.14, windDir.y * windSpd * 1.15) * uTime;
+        vec3 rel = mod(aPOrigin + drift - vec3(uCurveCenter.x, 0.6, uCurveCenter.y) + box * 0.5, box) - box * 0.5;
+        centerPos = vec3(uCurveCenter.x, 2.4, uCurveCenter.y) + rel;
+        centerPos.y += sin(uTime * 1.8 + aPVel.x * 6.28) * 0.32;
+        centerPos.x += cos(uTime * 1.3 + aPVel.y * 6.28) * 0.22;
+        pAlpha *= 0.45 + 0.55 * abs(sin(uTime * 1.4 + aPVel.z * 6.28));
+      } else if (kind < 1.5) {
+        // Kind 1: GPU Rain / Ether-Rain streaks wrapping around camera
+        pAlpha = uGpuPWeather.x;
+        if (pAlpha <= 0.01) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+        vec3 box = vec3(26.0, 14.0, 26.0);
+        vec3 fall = vec3(windDir.x * windSpd * 2.2, -13.5, windDir.y * windSpd * 2.2) * uTime;
+        vec3 camCenter = vec3(uCamPos.x, max(4.0, uCamPos.y + 1.5), uCamPos.z);
+        vec3 rel = mod(aPOrigin + fall - camCenter + box * 0.5, box) - box * 0.5;
+        centerPos = camCenter + rel;
+        sx = size * 0.22;
+        sy = size * 4.2;
+      } else if (kind < 2.5) {
+        // Kind 2: Night / Dusk fireflies & ether wisps
+        pAlpha = uGpuPWeather.z;
+        if (pAlpha <= 0.01) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+        centerPos.x += sin(uTime * 1.2 + aPVel.x * 6.28) * 0.85;
+        centerPos.y += sin(uTime * 1.9 + aPVel.y * 6.28) * 0.35;
+        centerPos.z += cos(uTime * 1.1 + aPVel.z * 6.28) * 0.85;
+        float blink = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * 3.4 + spawnT * 6.28), 2.0);
+        pAlpha *= blink;
+      } else {
+        // Kind 3: Ballistic GPU burst particles (splashes, sparks, smoke)
+        float age = uTime - spawnT;
+        if (age < 0.0 || age >= life) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+        float u = age / life;
+        float grav = aPVel.y > 0.0 ? -4.8 : -2.6;
+        centerPos = aPOrigin + aPVel * age + vec3(0.0, 0.5 * grav * age * age, 0.0);
+        float scFade = mix(1.0, 0.22, u);
+        sx = size * scFade;
+        sy = size * scFade;
+        pAlpha = 1.0 - u * u;
+      }
+
+      if (uPlanetCurve > 0.0001) {
+        vec2 dC = centerPos.xz - uCurveCenter;
+        float r2 = dot(dC, dC);
+        float outerR = max(0.0, length(dC) - 6.2);
+        centerPos.y -= uPlanetCurve * (0.28 * r2 + 1.15 * outerR * outerR);
+      }
+
+      vec3 camRight = vec3(uView[0][0], uView[1][0], uView[2][0]);
+      vec3 camUp = kind > 0.5 && kind < 1.5
+        ? normalize(vec3(-windDir.x * windSpd * 0.16, 1.0, -windDir.y * windSpd * 0.16))
+        : vec3(uView[0][1], uView[1][1], uView[2][1]);
+      vec3 worldPos = centerPos + camRight * (aPos.x * sx) + camUp * (aPos.y * sy);
+
+      vec4 viewPos = uView * vec4(worldPos, 1.0);
+      vec4 clipPos = uProj * viewPos;
+
+      if (uPs1Snap > 0.5 && clipPos.w > 0.1) {
+        float snapX = uPs1Snap > 1.5 ? 160.0 : 480.0;
+        float snapY = uPs1Snap > 1.5 ? 90.0 : 270.0;
+        vec4 snapped = clipPos;
+        snapped.xyz = clipPos.xyz / clipPos.w;
+        snapped.x = floor(snapX * snapped.x + 0.5) / snapX;
+        snapped.y = floor(snapY * snapped.y + 0.5) / snapY;
+        snapped.xyz *= clipPos.w;
+        gl_Position = snapped;
+      } else {
+        gl_Position = clipPos;
+      }
+
+      vUv = aUv;
+      vColor = aPColor;
+      vAlpha = pAlpha;
+      vDist = length(viewPos.xyz);
+      vKind = kind;
+    }
+  `;
+
+  const FS_GPU_PARTICLES = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+
+    varying vec2 vUv;
+    varying vec3 vColor;
+    varying float vAlpha;
+    varying float vDist;
+    varying float vKind;
+
+    uniform vec3 uFogColor;
+    uniform float uFogStart;
+    uniform float uFogEnd;
+    uniform float uAlpha;
+    uniform float uDither;
+
+    void main() {
+      vec2 p = vUv * 2.0 - 1.0;
+      float shapeA = 1.0;
+      if (vKind > 0.5 && vKind < 1.5) {
+        // Vertical rain streak
+        float core = 1.0 - smoothstep(0.15, 0.85, abs(p.x));
+        float tip = 1.0 - smoothstep(0.35, 1.0, abs(p.y));
+        shapeA = core * tip;
+      } else if (vKind > 1.5 && vKind < 2.5) {
+        // Soft glowing firefly orb
+        float r = length(p);
+        shapeA = exp(-r * r * 3.6);
+      } else {
+        // Soft diamond/circle mote or spark
+        float r = length(p);
+        shapeA = 1.0 - smoothstep(0.25, 0.98, r);
+      }
+
+      float a = shapeA * vAlpha * uAlpha;
+      if (a <= 0.02) discard;
+
+      float fogFactor = clamp((vDist - uFogStart) / max(uFogEnd - uFogStart, 0.01), 0.0, 1.0);
+      vec3 col = mix(vColor, uFogColor, fogFactor * 0.72);
+
+      if (uDither > 0.8) {
+        float lum = floor((dot(col, vec3(0.333))) * 31.0 + 0.5) / 31.0;
+        col *= lum / max(dot(col, vec3(0.333)), 0.001);
+      }
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(a, 0.0, 1.0));
+    }
+  `;
+
   function initWebGL(canvas) {
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
     if (!gl) return null;
@@ -1097,6 +1286,7 @@ window.WildApp = window.WildApp || {};
     const clouds = buildProg(FS_CLOUDS, ['uCloudParams']);
     const instExt = gl.getExtension('ANGLE_instanced_arrays');
     const inst = instExt ? buildProg(FS_SOURCE, [], VS_INSTANCED_SOURCE, ['aInstCol0', 'aInstCol1', 'aInstCol2', 'aInstCol3', 'aInstTint']) : null;
+    const gpuParticles = instExt ? buildProg(FS_GPU_PARTICLES, ['uGpuPWeather'], VS_GPU_PARTICLES, ['aPOrigin', 'aPVel', 'aPMeta', 'aPColor']) : null;
     const hasVertexTex = (gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) || 0) > 0;
 
     gl.useProgram(main.p);
@@ -1110,6 +1300,8 @@ window.WildApp = window.WildApp || {};
       cloudLoc: clouds.l,
       instProg: inst ? inst.p : null,
       instLoc: inst ? inst.l : null,
+      gpuParticleProg: gpuParticles ? gpuParticles.p : null,
+      gpuParticleLoc: gpuParticles ? gpuParticles.l : null,
       instExt: instExt || null,
       hasVertexTex
     };

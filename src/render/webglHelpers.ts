@@ -51,6 +51,7 @@ export interface ShaderLocs {
   uExtraLightPos?: WebGLUniformLocation | null;
   uExtraLightColor?: WebGLUniformLocation | null;
   uCloudParams?: WebGLUniformLocation | null;
+  uGpuPWeather?: WebGLUniformLocation | null;
   aPos: number;
   aNormal: number;
   aUv: number;
@@ -64,6 +65,10 @@ export interface ShaderLocs {
   aInstCol2?: number;
   aInstCol3?: number;
   aInstTint?: number;
+  aPOrigin?: number;
+  aPVel?: number;
+  aPMeta?: number;
+  aPColor?: number;
 }
 
 export interface RenderContext {
@@ -72,10 +77,12 @@ export interface RenderContext {
   waterProg: WebGLProgram | null;
   cloudProg?: WebGLProgram | null;
   instProg?: WebGLProgram | null;
+  gpuParticleProg?: WebGLProgram | null;
   loc: ShaderLocs;
   waterLoc: ShaderLocs | null;
   cloudLoc?: ShaderLocs | null;
   instLoc?: ShaderLocs | null;
+  gpuParticleLoc?: ShaderLocs | null;
   instExt?: ANGLE_instanced_arrays | null;
   M: {
     id: () => number[];

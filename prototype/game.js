@@ -5,7 +5,7 @@ window.WildApp = window.WildApp || {};
   const gfx = window.WildApp.Gfx.initWebGL(canvas);
   if (!gfx) return;
 
-  const { gl, loc, mainProg, waterProg, waterLoc, cloudProg, cloudLoc, instProg, instLoc, instExt, hasVertexTex } = gfx;
+  const { gl, loc, mainProg, waterProg, waterLoc, cloudProg, cloudLoc, instProg, instLoc, gpuParticleProg, gpuParticleLoc, instExt, hasVertexTex } = gfx;
   const M = window.WildApp.Gfx.Math3D;
   const Audio = window.WildApp.Audio;
   const tex = window.WildApp.Textures.createTextures(gl);
@@ -672,6 +672,19 @@ window.WildApp = window.WildApp || {};
   function spawnSplashBurst(x, y, z, count = 10, tint = [0.85, 0.96, 1.0], vyBase = 2.2, kind = 'drop') {
     if (kind === 'drop' && y <= 0.35 && count >= 3) {
       pushWaterImpulse(x, z, Math.min(1.2, 0.35 + count * 0.06), 1.05);
+    }
+    if (RenderMod.emitGpuParticleBurst && gpuParticleProg) {
+      const tGpu = game._renderTime !== undefined ? game._renderTime : ((performance.now() % 628318) * 0.001);
+      RenderMod.emitGpuParticleBurst(gl, {
+        x, y: y + 0.08, z,
+        vy: vyBase,
+        spread: 1.85,
+        count: Math.min(24, count * 2),
+        life: 0.72,
+        size: kind === 'star' ? 0.28 : 0.22,
+        time: tGpu,
+        color: tint,
+      });
     }
     for (let i = 0; i < count; i++) {
       const ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
@@ -2494,7 +2507,7 @@ window.WildApp = window.WildApp || {};
   });
 
   const _renderCtx = () => ({
-    gl, mainProg, waterProg, cloudProg, instProg, loc, waterLoc, cloudLoc, instLoc, instExt, M, meshes, tex, game, REWARD_SKINS,
+    gl, mainProg, waterProg, cloudProg, instProg, gpuParticleProg, loc, waterLoc, cloudLoc, instLoc, gpuParticleLoc, instExt, M, meshes, tex, game, REWARD_SKINS,
     getFpMode: () => fpMode, isOctopusArena, sampleWaterCurrent, computeLineCatenary,
     getArtifactDef: typeof getArtifactDef === 'function' ? getArtifactDef : undefined,
     getEquippedActiveArtifactSlots: typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots : undefined
@@ -2818,6 +2831,7 @@ window.WildApp = window.WildApp || {};
       dt = rawDt * 0.08;
     }
     const t = (now % 628318) * 0.001;
+    game._renderTime = t;
 
     if (keys['KeyA'] || keys['ArrowLeft']) game.rodTilt = -1;
     else if (keys['KeyD'] || keys['ArrowRight']) game.rodTilt = 1;
@@ -7027,6 +7041,27 @@ window.WildApp = window.WildApp || {};
     }
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    if (RenderMod.drawGpuParticles && gpuParticleProg && !game.inHouse && meshes.particle) {
+      const gpFogS = isOctopusArena() ? 18.0 : (inGrotto ? 18.0 : (isSanctuary() ? (isRain ? 13.0 : 18.0) : (isRain ? 13.0 : 22.0)));
+      const gpFogE = isOctopusArena() ? 54.0 : (inGrotto ? 62.0 : (isSanctuary() ? (isRain ? 36.0 : 52.0) : (isRain ? 44.0 : 82.0)));
+      RenderMod.drawGpuParticles(_renderCtx(), meshes.particle, {
+        viewMat,
+        projMat,
+        camPos: [ex, ey, ez],
+        time: t,
+        windParams: [game.wind.strength, game.wind.dirX, game.wind.dirZ],
+        planetCurve: game.planetCurve,
+        curveCenter: [curveCx, curveCz],
+        ps1Snap: snapVal,
+        dither: ditherVal,
+        fogColor: wLight.fog,
+        fogStart: gpFogS,
+        fogEnd: gpFogE,
+        rainAlpha: isRain ? 0.72 : 0.0,
+        moteAlpha: phaseNow === 'NIGHT' ? 0.0 : 0.62,
+        fireflyAlpha: (phaseNow === 'NIGHT' || phaseNow === 'DUSK') ? 0.85 : 0.0,
+      });
+    }
 
     // 2. PS1 Contact Shadows (Hero, Robot, Tent, Trees/Cacti & Jumping Fish)
     gl.enable(gl.POLYGON_OFFSET_FILL);
