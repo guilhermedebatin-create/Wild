@@ -5439,6 +5439,11 @@ window.WildApp = window.WildApp || {};
           const wmShMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBlades, wmShMat, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillSailCloth, wmShMat, lightVPMat);
+          if (meshes.canyonMoonIsletStone) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletStone, idSh, lightVPMat);
+          if (meshes.canyonMoonIsletTrunk) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletTrunk, idSh, lightVPMat);
+          if (meshes.canyonMoonIsletLeaves) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletLeaves, idSh, lightVPMat);
+          if (meshes.canyonMoonArches) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonArches, idSh, lightVPMat);
+          if (meshes.canyonMoonWreckWood) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonWreckWood, idSh, lightVPMat);
           if (meshes.robotBody) RenderMod.drawShadowCaster(rCtxSh, meshes.robotBody, M.tr(ROBOT_POS.x, ROBOT_POS.y, ROBOT_POS.z), lightVPMat);
           if (game.houseLv >= 1) {
             RenderMod.drawShadowCaster(rCtxSh, meshes.houseWalls, idSh, lightVPMat);
@@ -5523,6 +5528,11 @@ window.WildApp = window.WildApp || {};
           drawMesh(meshes.windmillBlades, tex.wood, wmReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
           if (meshes.windmillSailCloth) drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
         }
+        if (meshes.canyonMoonIsletStone) drawMesh(meshes.canyonMoonIsletStone, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.canyonMoonIsletTrunk) drawMesh(meshes.canyonMoonIsletTrunk, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        if (meshes.canyonMoonIsletLeaves) drawMesh(meshes.canyonMoonIsletLeaves, tex.desertCanopy || tex.pine, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+        if (meshes.canyonMoonArches) drawMesh(meshes.canyonMoonArches, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.canyonMoonWreckWood) drawMesh(meshes.canyonMoonWreckWood, tex.wood, idRefl, 1, 0, 0, [0, 0], [0.85, 0.80, 0.75], 0, null, 'wood');
         if (game.houseLv >= 1 && meshes.houseWalls) drawMesh(meshes.houseWalls, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       }
       if (isSailingBoat() && meshes.boatHull) {
@@ -5973,6 +5983,53 @@ window.WildApp = window.WildApp || {};
           const gPulse = 0.88 + 0.24 * Math.sin(t * 4.2 + bi);
           drawMesh(meshes.passageBuoyGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.38 * gPulse, 1.15 * gPulse, 1.25 * gPulse]);
         });
+      }
+      // Moonflow-inspired Area 1.0 Landmarks (Shrine Islet, Cloth Banner, Arches, West Wreck, Lotus & Pyreflies)
+      if (meshes.canyonMoonIsletStone) {
+        drawMesh(meshes.canyonMoonIsletStone, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+        drawMesh(meshes.canyonMoonIsletGround, tex.ground, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
+        drawMesh(meshes.canyonMoonIsletTrunk, tex.wood, id, 1, 0, 0, [0, 0], [0.92, 0.86, 0.78], 0, null, 'wood');
+        drawMesh(meshes.canyonMoonIsletLeaves, tex.desertCanopy || tex.pine, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+        if (RenderMod.stepAndDrawCloth) {
+          const wMulM = Math.max(0.6, game.wind.strength || 1.0);
+          RenderMod.stepAndDrawCloth(_renderCtx(), 'moonIsletFlag', tex.tentFlagTex || tex.guildFlagTex, {
+            cols: 5, rows: 3, width: 0.92, height: 0.54,
+            origin: [-16.8, 3.60, 1.60],
+            dirX: 0.85, dirZ: 0.52,
+            windX: (game.wind.dirX || -0.8) * 15 * wMulM,
+            windZ: (game.wind.dirZ || 0.5) * 15 * wMulM,
+            turbulence: 3.0 * wMulM,
+            gravity: -3.0,
+            tNow: t,
+            alphaTest: 1
+          });
+        }
+      }
+      if (meshes.canyonMoonArches) drawMesh(meshes.canyonMoonArches, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+      if (meshes.canyonMoonWreckWood) drawMesh(meshes.canyonMoonWreckWood, tex.wood, id, 1, 0, 0, [0, 0], [0.84, 0.78, 0.72], 0, null, 'wood', 'peeling_paint');
+      if (meshes.canyonMoonWreckProps) drawMesh(meshes.canyonMoonWreckProps, tex.plank || tex.wood, id, 1, 0, 0, [0, 0], [0.90, 0.84, 0.76], 0, null, 'wood');
+      if (meshes.canyonMoonLotusPads) drawMesh(meshes.canyonMoonLotusPads, tex.desertCanopy || tex.pine, id, 1, 0, 0, [0, 0], [0.85, 1.05, 0.78], 0, null, 'foliage');
+      if (meshes.canyonMoonLotusGlow) {
+        const lotusBoost = (0.55 + 0.85 * lc.nightK) * (0.85 + 0.15 * Math.sin(t * 2.6));
+        drawMesh(meshes.canyonMoonLotusGlow, tex.robotCore, id, 1, 0, 0, [0, 0], [0.35 * lotusBoost, 1.15 * lotusBoost, 1.05 * lotusBoost]);
+      }
+      // Drifting Moonflow Pyrefly motes around the islet & arches
+      const pfAlpha = (0.24 + 0.52 * lc.nightK) * (isRain ? 0.65 : 1.0);
+      if (pfAlpha > 0.05) {
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
+        [
+          [-16.8, 1.4, 2.2], [-19.4, 1.8, 1.2], [-15.5, 0.9, 4.2], [-20.8, 1.2, 3.6],
+          [-22.5, 1.6, -8.8], [-23.2, 2.2, -10.2], [-19.6, 1.1, -8.9],
+          [-26.0, 1.4, 10.6], [-25.2, 1.9, 12.2], [-31.8, 1.1, -10.8]
+        ].forEach(([px0, py0, pz0], pfi) => {
+          const px = px0 + Math.sin(t * 0.85 + pfi * 1.7) * 0.65;
+          const py = py0 + Math.sin(t * 1.35 + pfi * 2.3) * 0.35;
+          const pz = pz0 + Math.cos(t * 0.75 + pfi * 1.3) * 0.65;
+          const pSc = 0.24 + 0.10 * Math.sin(t * 3.8 + pfi);
+          const pTint = (pfi % 2 === 0) ? [0.38, 0.98, 0.92] : [1.0, 0.88, 0.42];
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, px, py, pz, pSc, pSc, pfAlpha * (0.65 + 0.35 * Math.sin(t * 2.9 + pfi)), pTint);
+        });
+        gl.depthMask(true); gl.disable(gl.BLEND);
       }
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(-2.0, -2.0);

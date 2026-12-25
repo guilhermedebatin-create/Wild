@@ -390,6 +390,12 @@ window.WildApp = window.WildApp || {};
           else if (dLeft < dRight) cx = -20.8;
           else cx = -15.0;
         }
+        const cObs = (typeof CANYON_LAKE_OBSTACLES !== 'undefined') ? CANYON_LAKE_OBSTACLES : [];
+        if (cObs.length) {
+          const resC = resolveSolidObstacles(cx, cz, cObs, 0.92, 2);
+          cx = Math.max(bb.minX, Math.min(bb.maxX, resC.x));
+          cz = Math.max(bb.minZ, Math.min(bb.maxZ, resC.z));
+        }
         return { x: cx, z: cz };
       }
       const bb = BIOMES.sunken_bell.boatBounds;

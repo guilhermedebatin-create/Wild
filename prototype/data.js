@@ -486,6 +486,17 @@ window.WildApp = window.WildApp || {};
     { x: 13.9, z: 10.6, hx: 3.05, hz: 1.75, label: 'Ancoradouro Sudeste' }
   ];
 
+  const CANYON_MOON_ISLET = { x: -18.0, y: 0.42, z: 2.0, r: 2.85 };
+
+  const CANYON_LAKE_OBSTACLES = [
+    { x: -18.0, z: 2.0, r: 2.85, label: 'Ilhota do Santuário Lunar' },
+    { x: -24.5, z: -9.5, r: 1.05, label: 'Pilar do Aqueduto Norte' },
+    { x: -20.5, z: -9.5, r: 1.05, label: 'Pilar do Aqueduto Norte' },
+    { x: -28.0, z: 11.5, r: 1.05, label: 'Pilar do Aqueduto Sul' },
+    { x: -24.0, z: 11.5, r: 1.05, label: 'Pilar do Aqueduto Sul' },
+    { x: -33.0, z: -11.5, r: 1.85, label: 'Barco Encalhado Oeste' }
+  ];
+
   const BIOMES = {
     canyon: {
       id: 'canyon',
@@ -891,6 +902,8 @@ window.WildApp = window.WildApp || {};
     BOAT_DOCK_SIDE,
     CANYON_SOUTH_PASSAGE,
     SANCTUARY_RETURN_PASSAGE,
+    CANYON_MOON_ISLET,
+    CANYON_LAKE_OBSTACLES,
     WOOD_PLANKS_NEEDED,
     BOF_SPAM_SEC,
     BOF_SWEET_MIN,

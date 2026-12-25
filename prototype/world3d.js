@@ -2174,6 +2174,96 @@ window.WildApp = window.WildApp || {};
     const passagePillarStone = createMesh(pPillarStoneD.pos, pPillarStoneD.norm, pPillarStoneD.uv, pPillarStoneD.em);
     const passagePillarGlow = createMesh(pPillarGlowD.pos, pPillarGlowD.norm, pPillarGlowD.uv, pPillarGlowD.em);
 
+    // Moonflow-inspired Area 1.0 Landmarks (Central-West Shrine Islet, Submerged Arches, West Wreck, Lotus)
+    const moonIsletStoneD = mkMeshAcc();
+    const moonIsletGndD = mkMeshAcc();
+    const moonIsletTrunkD = mkMeshAcc();
+    const moonIsletLeafD = mkMeshAcc();
+    const moonArchD = mkMeshAcc();
+    const moonWreckWoodD = mkMeshAcc();
+    const moonWreckPropD = mkMeshAcc();
+    const moonLotusPadD = mkMeshAcc();
+    const moonLotusGlowD = mkMeshAcc();
+
+    // 1. Central-West Moonflow Shrine Islet at (-18.0, 2.0)
+    pushPrism(moonIsletStoneD, -18.0, -1.20, 2.0, 3.15, 3.05, 2.55, 2.45, 1.55, 8, 0.25, 0.48);
+    // Submerged stepped stone pier descending into water (highlights Depth Absorption + Caustics)
+    pushBox(moonIsletStoneD, -15.45, -0.10, 2.0, 1.15, 0.22, 1.85, 0.58);
+    pushBox(moonIsletStoneD, -14.70, -0.32, 2.0, 1.05, 0.22, 1.65, 0.58);
+    pushBox(moonIsletStoneD, -13.95, -0.54, 2.0, 0.95, 0.22, 1.45, 0.58);
+    // Stone shrine pedestal, dock lantern post, and flagpole at (-16.8, 1.6)
+    pushBox(moonIsletStoneD, -17.9, 0.62, 0.85, 1.25, 0.42, 0.95, 0.55);
+    pushBox(moonIsletStoneD, -16.8, 2.02, 1.60, 0.14, 3.25, 0.14, 0.72);
+    pushBox(moonIsletStoneD, -16.8, 0.58, 1.60, 0.48, 0.34, 0.48, 0.62);
+    pushBox(moonIsletStoneD, -16.1, 0.92, 2.75, 0.24, 1.05, 0.24, 0.62);
+    pushPrism(moonLotusGlowD, -16.1, 1.50, 2.75, 0.22, 0.22, 0.08, 0.08, 0.32, 6, 0.3, 1.0, 1.0);
+    // Top ground terrace
+    pushPlane(moonIsletGndD, -18.0, 0.42, 2.0, 4.10, 4.00, 1.5, 3, 3, 2.0);
+    // Ancient gnarled lakeside tree on the islet (-19.1, 0.42, 2.45)
+    pushRotatedBox(moonIsletTrunkD, -19.10, 1.28, 2.45, 0.42, 1.85, 0.42, 0.08, 0.2, -0.10, 0.62);
+    pushRotatedBox(moonIsletTrunkD, -18.75, 2.28, 2.25, 0.28, 1.25, 0.28, -0.15, 0.3, -0.35, 0.65);
+    pushRotatedBox(moonIsletTrunkD, -19.42, 2.15, 2.65, 0.24, 1.05, 0.24, 0.22, -0.2, 0.32, 0.65);
+    [
+      [-18.6, 2.95, 2.15, 1.35, 0.68, 1.25],
+      [-19.5, 2.78, 2.65, 1.15, 0.62, 1.10],
+      [-19.0, 3.25, 2.40, 1.05, 0.56, 1.00]
+    ].forEach(([lx, ly, lz, sx, sy, sz]) => {
+      pushPrism(moonIsletLeafD, lx, ly, lz, sx, sz, sx * 0.68, sz * 0.68, sy, 7, lx * 0.4, 0.82);
+    });
+
+    // 2. Two Moonflow Broken Aqueduct / Bridge Arch Sets + Submerged Stepped Piers
+    // NW Arch (-24.5..-20.5, z = -9.5)
+    pushBox(moonArchD, -24.5, 0.70, -9.5, 1.25, 4.60, 1.25, 0.55);
+    pushBox(moonArchD, -20.5, 0.70, -9.5, 1.25, 4.60, 1.25, 0.55);
+    pushBox(moonArchD, -24.5, -0.55, -9.5, 1.75, 1.80, 1.75, 0.50);
+    pushBox(moonArchD, -20.5, -0.55, -9.5, 1.75, 1.80, 1.75, 0.50);
+    pushRotatedBox(moonArchD, -23.75, 2.65, -9.5, 1.45, 0.48, 0.96, 0.0, 0.0, 0.46, 0.60);
+    pushRotatedBox(moonArchD, -21.25, 2.65, -9.5, 1.45, 0.48, 0.96, 0.0, 0.0, -0.46, 0.60);
+    pushBox(moonArchD, -22.5, 2.98, -9.5, 1.65, 0.44, 0.98, 0.64);
+    // Submerged NW stepped blocks descending into water
+    pushBox(moonArchD, -18.8, -0.28, -9.5, 1.15, 0.52, 1.15, 0.52);
+    pushBox(moonArchD, -17.3, -0.56, -9.5, 1.05, 0.48, 1.05, 0.50);
+
+    // SW Arch (-28.0..-24.0, z = 11.5) — half-collapsed romantic ruin span
+    pushBox(moonArchD, -28.0, 0.55, 11.5, 1.25, 4.30, 1.25, 0.55);
+    pushBox(moonArchD, -24.0, 0.10, 11.5, 1.20, 3.40, 1.20, 0.52);
+    pushBox(moonArchD, -28.0, -0.55, 11.5, 1.75, 1.80, 1.75, 0.50);
+    pushBox(moonArchD, -24.0, -0.55, 11.5, 1.70, 1.80, 1.70, 0.50);
+    pushRotatedBox(moonArchD, -27.15, 2.45, 11.5, 1.55, 0.48, 0.94, 0.0, 0.0, 0.44, 0.60);
+    pushRotatedBox(moonArchD, -24.85, 1.88, 11.5, 1.10, 0.46, 0.92, 0.06, 0.12, -0.58, 0.58);
+    pushBox(moonArchD, -22.2, -0.40, 11.5, 1.10, 0.50, 1.10, 0.50);
+
+    // 3. Weathered Half-Sunken Wooden Skiff & Crates along West Bank (-33.0, -11.5)
+    pushRotatedBox(moonWreckWoodD, -33.0, 0.02, -11.5, 1.25, 0.34, 3.10, 0.18, 0.48, 0.24, 0.58);
+    pushRotatedBox(moonWreckWoodD, -33.55, 0.28, -11.2, 0.14, 0.48, 2.80, 0.18, 0.48, 0.34, 0.62);
+    pushRotatedBox(moonWreckWoodD, -32.45, 0.06, -11.8, 0.14, 0.42, 2.80, 0.18, 0.48, 0.14, 0.54);
+    // Crates & barrel partially submerged nearby
+    pushRotatedBox(moonWreckPropD, -31.8, 0.02, -10.2, 0.64, 0.64, 0.64, 0.12, 0.42, -0.14, 0.62);
+    pushRotatedBox(moonWreckPropD, -34.2, 0.12, -12.6, 0.58, 0.58, 0.58, -0.08, -0.35, 0.16, 0.64);
+    pushPrism(moonWreckPropD, -32.2, -0.12, -12.8, 0.34, 0.34, 0.30, 0.30, 0.72, 8, 0.2, 0.60);
+
+    // 4. Bioluminescent Moonflow Lotus Pads & Blossoms around Islet, Arches & Wreck
+    [
+      [-15.2, 4.1, 0.55], [-15.8, 4.7, 0.42], [-20.6, 3.8, 0.50], [-21.1, 0.3, 0.46],
+      [-16.4, -0.6, 0.44], [-22.4, -8.1, 0.52], [-23.1, -10.9, 0.48], [-19.4, -8.8, 0.44],
+      [-26.2, 10.1, 0.50], [-25.5, 12.8, 0.46], [-31.2, -11.0, 0.48], [-32.0, -9.4, 0.42]
+    ].forEach(([lx, lz, lr], li) => {
+      pushPrism(moonLotusPadD, lx, 0.025, lz, lr, lr * 0.92, lr, lr * 0.92, 0.03, 7, li * 0.9, 0.85);
+      if (li % 2 === 0) {
+        pushPrism(moonLotusGlowD, lx, 0.055, lz, 0.14, 0.14, 0.04, 0.04, 0.18, 5, li * 0.7, 1.0, 1.0);
+      }
+    });
+
+    const canyonMoonIsletStone = createMesh(moonIsletStoneD.pos, moonIsletStoneD.norm, moonIsletStoneD.uv, moonIsletStoneD.em);
+    const canyonMoonIsletGround = createMesh(moonIsletGndD.pos, moonIsletGndD.norm, moonIsletGndD.uv, moonIsletGndD.em);
+    const canyonMoonIsletTrunk = createMesh(moonIsletTrunkD.pos, moonIsletTrunkD.norm, moonIsletTrunkD.uv, moonIsletTrunkD.em);
+    const canyonMoonIsletLeaves = createMesh(moonIsletLeafD.pos, moonIsletLeafD.norm, moonIsletLeafD.uv, moonIsletLeafD.em);
+    const canyonMoonArches = createMesh(moonArchD.pos, moonArchD.norm, moonArchD.uv, moonArchD.em);
+    const canyonMoonWreckWood = createMesh(moonWreckWoodD.pos, moonWreckWoodD.norm, moonWreckWoodD.uv, moonWreckWoodD.em);
+    const canyonMoonWreckProps = createMesh(moonWreckPropD.pos, moonWreckPropD.norm, moonWreckPropD.uv, moonWreckPropD.em);
+    const canyonMoonLotusPads = createMesh(moonLotusPadD.pos, moonLotusPadD.norm, moonLotusPadD.uv, moonLotusPadD.em);
+    const canyonMoonLotusGlow = createMesh(moonLotusGlowD.pos, moonLotusGlowD.norm, moonLotusGlowD.uv, moonLotusGlowD.em);
+
     const relicCrystal = createMesh(relicCrystD.pos, relicCrystD.norm, relicCrystD.uv, relicCrystD.em);
     const relicRing = createMesh(relicRingD.pos, relicRingD.norm, relicRingD.uv, relicRingD.em);
 
@@ -2938,6 +3028,8 @@ window.WildApp = window.WildApp || {};
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
       floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarGlow,
+      canyonMoonIsletStone, canyonMoonIsletGround, canyonMoonIsletTrunk, canyonMoonIsletLeaves,
+      canyonMoonArches, canyonMoonWreckWood, canyonMoonWreckProps, canyonMoonLotusPads, canyonMoonLotusGlow,
       oldWoodPile,
       houseFloor, houseWalls, houseRoof, houseDoor, houseWindow, houseChimney,
       hiFloor, hiRug, hiWalls, hiBeams, hiWinFrame, hiWinPane, hiLightShaft, hiFloorLight,
