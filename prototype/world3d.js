@@ -2164,6 +2164,16 @@ window.WildApp = window.WildApp || {};
     const passageBuoyWood = createMesh(pBuoyWoodD.pos, pBuoyWoodD.norm, pBuoyWoodD.uv, pBuoyWoodD.em);
     const passageBuoyGlow = createMesh(pBuoyGlowD.pos, pBuoyGlowD.norm, pBuoyGlowD.uv, pBuoyGlowD.em);
 
+    // Ancient stone portal pillar + glowing rune beacon for area transitions
+    const pPillarStoneD = mkMeshAcc();
+    const pPillarGlowD = mkMeshAcc();
+    pushBox(pPillarStoneD, 0, -0.35, 0, 1.05, 1.15, 1.05, 0.55);
+    pushBox(pPillarStoneD, 0, 1.15, 0, 0.68, 2.20, 0.68, 0.65);
+    pushBox(pPillarStoneD, 0, 2.32, 0, 0.88, 0.24, 0.88, 0.72);
+    pushPrism(pPillarGlowD, 0, 2.46, 0, 0.26, 0.26, 0.04, 0.04, 0.72, 6, 0.2, 1.0, 1.0);
+    const passagePillarStone = createMesh(pPillarStoneD.pos, pPillarStoneD.norm, pPillarStoneD.uv, pPillarStoneD.em);
+    const passagePillarGlow = createMesh(pPillarGlowD.pos, pPillarGlowD.norm, pPillarGlowD.uv, pPillarGlowD.em);
+
     const relicCrystal = createMesh(relicCrystD.pos, relicCrystD.norm, relicCrystD.uv, relicCrystD.em);
     const relicRing = createMesh(relicRingD.pos, relicRingD.norm, relicRingD.uv, relicRingD.em);
 
@@ -2927,7 +2937,7 @@ window.WildApp = window.WildApp || {};
       canyon, ground, waterfall, upperRiver, foam, runes, pier, bucket, rust, lantern,
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
-      floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow,
+      floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarGlow,
       oldWoodPile,
       houseFloor, houseWalls, houseRoof, houseDoor, houseWindow, houseChimney,
       hiFloor, hiRug, hiWalls, hiBeams, hiWinFrame, hiWinPane, hiLightShaft, hiFloorLight,

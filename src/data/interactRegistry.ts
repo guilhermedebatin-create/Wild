@@ -64,16 +64,16 @@ const STATIC_INTERACT_PROMPTS: Record<string, PromptResolver> = {
       ? `🪵 [E] Barco Danificado (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} Tábuas p/ Ark)`
       : '⛵ [E] Embarcar e Navegar (Área 1.0 → Sul p/ 1.1)',
   canyon_dock: () => '🪵 [E] Atracamento — Desembarcar ao lado do Barco',
-  canyon_south_passage: () => '⛵ [E] Passagem Sul → Área 1.1 (Sino Afogado)',
+  canyon_south_passage: () => '⛵ Mudança de Área → Área 1.1 (Sino Afogado) • Clique nos pilares ou pressione [E]',
   waterfall_ascent: ({ game }) =>
     game.octopusBossDefeated
-      ? '🚀 [E] Subir Cachoeira (Barco Turbo) → Gruta Celestial (2.0)'
-      : '🚀 [E] Subir Cachoeira (Barco Turbo) → Enfrentar o Guardião',
-  sanctuary_return_passage: () => '⛵ [E] Passagem de Retorno → Área 1.0 (Cânion)',
+      ? '🚀 Mudança de Área → Área 2.0 (Gruta Celestial) • Clique ou pressione [E]'
+      : '🚀 Passagem da Cachoeira → Enfrentar Guardião • Clique ou pressione [E]',
+  sanctuary_return_passage: () => '⛵ Mudança de Área → Área 1.0 (Cânion de Filgaia) • Clique nos pilares ou pressione [E]',
   expedition_dock: ({ isCelestialGrotto }) =>
     isCelestialGrotto
-      ? '🌊 [E] Passagem da Caverna (Descer p/ Área 1.0)'
-      : '⛵ [E] Ancoradouro (Mapa / Voltar à Área 1.0)',
+      ? '🌊 Mudança de Área → Área 1.0 (Cânion de Filgaia) • Clique ou pressione [E]'
+      : '⛵ Ancoradouro (Mudança de Área / Mapa) • Clique ou pressione [E]',
   bell_chime: () => '🔔 [E] Tocar Sino Afogado (Invocar Soberano)',
   ruin_stele: () => '🪨 [E] Inspecionar Estela das Ruínas',
   shock_artifact_1_1: () => '⚡ [E] Recolher Artefato Antigo (Bobina Voltaica)',

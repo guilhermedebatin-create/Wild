@@ -1023,7 +1023,10 @@ window.WildApp = window.WildApp || {};
     }
     if (isSanctuary()) {
       const tDock = raySphere(ray, SANCTUARY_DOCK_POS.x, 1.0, SANCTUARY_DOCK_POS.z, 2.75);
-      const tRet = raySphere(ray, SANCTUARY_RETURN_PASSAGE.x, 0.9, SANCTUARY_RETURN_PASSAGE.z, 2.65);
+      const tRetC = raySphere(ray, SANCTUARY_RETURN_PASSAGE.x, 1.15, SANCTUARY_RETURN_PASSAGE.z, 2.2);
+      const tRetL = raySphere(ray, SANCTUARY_RETURN_PASSAGE.x - 1.65, 1.35, SANCTUARY_RETURN_PASSAGE.z, 1.45);
+      const tRetR = raySphere(ray, SANCTUARY_RETURN_PASSAGE.x + 1.65, 1.35, SANCTUARY_RETURN_PASSAGE.z, 1.45);
+      const tRet = [tRetC, tRetL, tRetR].filter(v => v !== null).sort((a, b) => a - b)[0] ?? null;
       const tChime = raySphere(ray, BELL_CHIME_POS.x, 1.0, BELL_CHIME_POS.z, 1.55);
       const tTower = raySphere(ray, BELL_TOWER_POS.x, 2.2, BELL_TOWER_POS.z, 2.8);
       const tBell = (tChime !== null && (tTower === null || tChime <= tTower)) ? tChime : tTower;
@@ -1088,7 +1091,10 @@ window.WildApp = window.WildApp || {};
     }
     if (isCanyon() && game.canyonBoatMode) {
       const tDockC = raySphere(ray, BOAT_DOCK_SIDE.x, 0.75, BOAT_DOCK_SIDE.z, 1.65);
-      const tSouthP = raySphere(ray, CANYON_SOUTH_PASSAGE.x, 0.85, CANYON_SOUTH_PASSAGE.z, 2.65);
+      const tSouthC = raySphere(ray, CANYON_SOUTH_PASSAGE.x, 1.15, CANYON_SOUTH_PASSAGE.z, 2.2);
+      const tSouthL = raySphere(ray, CANYON_SOUTH_PASSAGE.x - 1.65, 1.35, CANYON_SOUTH_PASSAGE.z, 1.45);
+      const tSouthR = raySphere(ray, CANYON_SOUTH_PASSAGE.x + 1.65, 1.35, CANYON_SOUTH_PASSAGE.z, 1.45);
+      const tSouthP = [tSouthC, tSouthL, tSouthR].filter(v => v !== null).sort((a, b) => a - b)[0] ?? null;
       const boatHits = [];
       if (tDockC !== null && tDockC < 65) boatHits.push({ t: tDockC, res: { hitType: 'canyon_dock', x: -0.35, z: BOAT_POS.z } });
       if (tSouthP !== null && tSouthP < 65) boatHits.push({ t: tSouthP, res: { hitType: 'canyon_south_passage', x: CANYON_SOUTH_PASSAGE.x, z: CANYON_SOUTH_PASSAGE.z } });
@@ -2629,21 +2635,7 @@ window.WildApp = window.WildApp || {};
       pl.dirX = -Math.sin(boat.yaw); pl.dirZ = -Math.cos(boat.yaw);
       pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
 
-      if (game.passageCooldown <= 0 && !game.biomeTravel.active && !modalOpen) {
-        if (isCanyon() && game.canyonBoatMode && game.woodBoatRepaired) {
-          if (boat.z >= 8.15 && boat.x >= -7.4 && boat.x <= -0.9) {
-            game.passageCooldown = 2.0;
-            travelToBiome('sunken_bell', false);
-            return;
-          }
-        } else if (isSanctuary()) {
-          if (Math.hypot(boat.x - SANCTUARY_RETURN_PASSAGE.x, boat.z - SANCTUARY_RETURN_PASSAGE.z) <= 2.35) {
-            game.passageCooldown = 2.0;
-            travelToBiome('canyon', false);
-            return;
-          }
-        }
-      }
+      // Area transitions require explicit player click on the portal pillars/buoys or [E] interact.
 
       const nowNear = getActiveInteract();
       if (nowNear !== prevNear) updateHUD();
@@ -5821,8 +5813,16 @@ window.WildApp = window.WildApp || {};
         drawMesh(fl.kind === 'plank' ? meshes.floatingPlank : (meshes.driftwoodFloat || meshes.floatingPlank), tex.plank || tex.wood, fMat, 1, 0, 0, [0, 0], [0.92, 0.90, 0.82]);
       });
 
-      // Boias da Passagem de Retorno -> Area 1.0 (reagindo à marola local)
-      [[9.8, 13.8], [13.0, 13.8]].forEach(([bx, bz], bi) => {
+      // Boias e Pilares da Passagem de Retorno -> Area 1.0
+      [[SANCTUARY_RETURN_PASSAGE.x - 1.65, SANCTUARY_RETURN_PASSAGE.z], [SANCTUARY_RETURN_PASSAGE.x + 1.65, SANCTUARY_RETURN_PASSAGE.z]].forEach(([px, pz], pi) => {
+        if (meshes.passagePillarStone) {
+          const pMat = M.tr(px, 0.0, pz);
+          drawMesh(meshes.passagePillarStone, tex.ruinStone, pMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+          const gPulseP = 0.86 + 0.24 * Math.sin(t * 3.4 + pi);
+          drawMesh(meshes.passagePillarGlow, tex.lantern, pMat, 1, 0, 0, [0, 0], [1.15 * gPulseP, 0.92 * gPulseP, 0.42]);
+        }
+      });
+      [[SANCTUARY_RETURN_PASSAGE.x - 1.35, SANCTUARY_RETURN_PASSAGE.z], [SANCTUARY_RETURN_PASSAGE.x + 1.35, SANCTUARY_RETURN_PASSAGE.z]].forEach(([bx, bz], bi) => {
         const agB = sampleWaterAgitation('sunken_bell', bx, bz, t, game.boat);
         const wK = 1 + agB.windK + agB.wakeK * 1.8;
         const bBob = Math.sin(t * 2.5 + bi * 1.4) * 0.04 * wK;
@@ -5952,9 +5952,18 @@ window.WildApp = window.WildApp || {};
         const fMat = M.mul(M.tr(fl.x, 0.04 + (fl.bob || 0), fl.z), M.mul(M.ry(fl.rot || 0), M.mul(M.rx(fl.pitch || 0), M.rz(fl.roll || 0))));
         drawMesh(fl.kind === 'plank' ? meshes.floatingPlank : (meshes.driftwoodFloat || meshes.floatingPlank), tex.plank || tex.wood, fMat, 1, 0, 0, [0, 0], [1.02, 0.92, 0.76]);
       });
+      // Pilares da Passagem Sul -> Area 1.1 (sempre visíveis na garganta sul)
+      [[CANYON_SOUTH_PASSAGE.x - 1.65, CANYON_SOUTH_PASSAGE.z], [CANYON_SOUTH_PASSAGE.x + 1.65, CANYON_SOUTH_PASSAGE.z]].forEach(([px, pz], pi) => {
+        if (meshes.passagePillarStone) {
+          const pMat = M.tr(px, 0.0, pz);
+          drawMesh(meshes.passagePillarStone, tex.ruinStone, pMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+          const gPulseP = game.woodBoatRepaired ? (0.88 + 0.24 * Math.sin(t * 3.4 + pi)) : 0.42;
+          drawMesh(meshes.passagePillarGlow, tex.robotCore, pMat, 1, 0, 0, [0, 0], [0.38 * gPulseP, 1.15 * gPulseP, 1.25 * gPulseP]);
+        }
+      });
       if (game.woodBoatRepaired) {
         // Boias da Passagem Sul -> Area 1.1 (reagindo à marola local)
-        [[CANYON_SOUTH_PASSAGE.x - 1.4, CANYON_SOUTH_PASSAGE.z], [CANYON_SOUTH_PASSAGE.x + 1.4, CANYON_SOUTH_PASSAGE.z]].forEach(([bx, bz], bi) => {
+        [[CANYON_SOUTH_PASSAGE.x - 1.35, CANYON_SOUTH_PASSAGE.z], [CANYON_SOUTH_PASSAGE.x + 1.35, CANYON_SOUTH_PASSAGE.z]].forEach(([bx, bz], bi) => {
           const agB = sampleWaterAgitation('canyon', bx, bz, t, isSailingBoat() ? game.boat : null);
           const wK = 1 + agB.windK + agB.wakeK * 1.8;
           const bBob = Math.sin(t * 2.5 + bi * 1.4) * 0.04 * wK;
@@ -7744,11 +7753,12 @@ window.WildApp = window.WildApp || {};
           }
         }
       } else {
+        const cbP = getBiomeCfg().clampBounds;
         for (let ai = 0; ai <= 15; ai++) {
           const ang = Math.PI * 0.56 + (ai / 15) * (Math.PI * 0.88);
           const ax = game.player.x + Math.cos(ang) * reachR;
           const az = game.player.z + Math.sin(ang) * reachR;
-          if (ax <= 0.05 && ax >= -15.95 && az >= -9.15 && az <= 9.15) {
+          if (ax <= 0.05 && ax >= cbP.minX && az >= cbP.minZ && az <= cbP.maxZ) {
             drawMesh(meshes.particle, tex.particle, M.mul(M.tr(ax, 0.06, az), M.mul(M.rx(-Math.PI / 2), M.sc(0.75, 0.75, 1))), 0.62, 0, 0, [0, 0], arcTint);
           }
         }
