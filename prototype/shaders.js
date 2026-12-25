@@ -298,6 +298,35 @@ window.WildApp = window.WildApp || {};
     uniform float uWaterMode;
     uniform float uWatercolor;
     uniform vec4 uMatPbr;
+    uniform sampler2D uShadowTex;
+    uniform mat4 uLightVP;
+    uniform float uShadowStrength;
+    uniform float uClipY;
+
+    float unpackDepthRGBA(vec4 v) {
+      return dot(v, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));
+    }
+
+    float sampleSoftShadow(vec3 worldPos, float ndotl) {
+      if (uShadowStrength <= 0.01) return 1.0;
+      vec4 lp = uLightVP * vec4(worldPos, 1.0);
+      vec3 proj = lp.xyz / max(lp.w, 0.0001);
+      proj = proj * 0.5 + 0.5;
+      if (proj.x < 0.01 || proj.x > 0.99 || proj.y < 0.01 || proj.y > 0.99 || proj.z > 0.995 || proj.z < 0.0) {
+        return 1.0;
+      }
+      float bias = max(0.0045 * (1.0 - ndotl), 0.0018);
+      float texel = 1.0 / 512.0;
+      float occ = 0.0;
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+          float sd = unpackDepthRGBA(texture2D(uShadowTex, proj.xy + vec2(float(x), float(y)) * texel));
+          occ += (proj.z - bias > sd) ? 0.0 : 1.0;
+        }
+      }
+      float pcf = occ / 9.0;
+      return mix(1.0, pcf, clamp(uShadowStrength, 0.0, 0.85));
+    }
 
     float bayer4x4(vec2 p) {
       float x = floor(mod(p.x, 4.0));
@@ -382,6 +411,7 @@ window.WildApp = window.WildApp || {};
         texColor = texture2D(uTex, vUv);
       }
       if (uAlphaTest > 0.5 && texColor.a < 0.4) discard;
+      if (uClipY > -100.0 && vWorldPos.y < uClipY) discard;
       texColor.rgb *= uTintColor * vColor;
 
       vec3 n = normalize(vNormal);
@@ -444,10 +474,11 @@ window.WildApp = window.WildApp || {};
       float specScalar = clamp(D * ndotl * 0.14 * matSpecK, 0.0, 2.2);
       float wcSpec = smoothstep(0.16, 0.36, specScalar + (brushN - 0.5) * 0.14) * 0.68 + specScalar * 0.32;
       float finalSpec = mix(specScalar, wcSpec, wcK * 0.75);
-      vec3 specTerm = F * uSunColor * finalSpec * mix(0.65, 1.0, aoFactor);
+      float shadowVis = vEmissive > 0.5 ? 1.0 : sampleSoftShadow(vWorldPos, ndotl);
+      vec3 specTerm = F * uSunColor * finalSpec * mix(0.65, 1.0, aoFactor) * shadowVis;
       vec3 wetSheen = mix(uSkyBounceColor, vec3(0.55, 0.92, 1.0), 0.45) * pow(1.0 - NdotV, 3.0) * matWet * 0.28;
 
-      vec3 lit = texColor.rgb * kD * ((ambientLight + uSunColor * sunTerm * mix(0.76, 1.0, aoFactor)) * aoFactor + pointSum);
+      vec3 lit = texColor.rgb * kD * ((ambientLight + uSunColor * sunTerm * shadowVis * mix(0.76, 1.0, aoFactor)) * aoFactor + pointSum);
       if (vEmissive < 0.5) {
         lit += specTerm + wetSheen;
       }
@@ -583,6 +614,9 @@ window.WildApp = window.WildApp || {};
     uniform vec4 uLeylinePos;
     uniform sampler2D uWaterFieldTex;
     uniform vec4 uWaterFieldBounds;
+    uniform sampler2D uReflTex;
+    uniform float uReflStrength;
+    uniform vec2 uResolution;
 
     float bayer4x4(vec2 p) {
       float x = floor(mod(p.x, 4.0));
@@ -874,6 +908,12 @@ window.WildApp = window.WildApp || {};
       float fresnel = clamp(0.05 + 0.76 * omnv2 * omnv2, 0.0, 0.85);
       vec3 R = reflect(-V, wn);
       vec3 skyRefl = mix(uFogColor * 0.96, uSkyBounceColor * 1.18, clamp(R.y * 1.45, 0.0, 1.0));
+      if (uReflStrength > 0.01 && uResolution.x > 1.0 && uResolution.y > 1.0) {
+        vec2 screenUv = gl_FragCoord.xy / uResolution;
+        vec2 reflUv = clamp(vec2(screenUv.x, 1.0 - screenUv.y) + vec2(wNx, wNz) * 0.055, 0.005, 0.995);
+        vec3 planarCol = texture2D(uReflTex, reflUv).rgb;
+        skyRefl = mix(skyRefl, planarCol, clamp(uReflStrength, 0.0, 0.9));
+      }
       lit = mix(lit, skyRefl, fresnel * (0.28 + 0.44 * realK));
 
       float caustic = sin(vWorldPos.x * 4.2 + wNx * 2.2 + uTime * 0.28) * cos(vWorldPos.z * 4.0 + wNz * 2.2 - uTime * 0.24);
@@ -1339,6 +1379,143 @@ window.WildApp = window.WildApp || {};
     }
   `;
 
+  const VS_SHADOW = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    attribute vec3 aPos;
+    attribute vec2 aUv;
+    uniform mat4 uModel;
+    uniform mat4 uLightVP;
+    varying vec2 vUv;
+    void main() {
+      vUv = aUv;
+      gl_Position = uLightVP * uModel * vec4(aPos, 1.0);
+    }
+  `;
+
+  const FS_SHADOW = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec2 vUv;
+    uniform sampler2D uTex;
+    uniform float uAlphaTest;
+    vec4 packDepthRGBA(float depth) {
+      const vec4 bitShift = vec4(1.0, 255.0, 65025.0, 16581375.0);
+      const vec4 bitMask = vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);
+      vec4 res = fract(depth * bitShift);
+      res -= res.yzww * bitMask;
+      return res;
+    }
+    void main() {
+      if (uAlphaTest > 0.5 && texture2D(uTex, vUv).a < 0.4) discard;
+      gl_FragColor = packDepthRGBA(gl_FragCoord.z);
+    }
+  `;
+
+  const VS_POST = `
+    attribute vec2 aPos;
+    varying vec2 vUv;
+    void main() {
+      vUv = aPos * 0.5 + 0.5;
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }
+  `;
+
+  const FS_BRIGHT_GODRAYS = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec2 vUv;
+    uniform sampler2D uSceneTex;
+    uniform vec4 uPostParams; // x: threshold, y: godRayStrength, z: wfShaftStrength, w: nightK
+    uniform vec2 uSunScreenPos;
+    uniform vec2 uWfScreenPos;
+    uniform vec3 uSunColor;
+    void main() {
+      vec3 col = texture2D(uSceneTex, vUv).rgb;
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      float thr = max(uPostParams.x, 0.35);
+      float soft = clamp((lum - thr) / max(1.0 - thr, 0.05), 0.0, 1.0);
+      vec3 bright = col * (soft * soft * 1.35);
+
+      // Radial Volumetric God Rays from Sun/Moon
+      vec3 rays = vec3(0.0);
+      if (uPostParams.y > 0.005) {
+        vec2 delta = (vUv - uSunScreenPos) * (1.0 / 8.0) * 0.88;
+        vec2 uvR = vUv;
+        float decay = 1.0;
+        for (int i = 0; i < 8; i++) {
+          uvR -= delta;
+          vec3 s = texture2D(uSceneTex, clamp(uvR, 0.002, 0.998)).rgb;
+          float sLum = dot(s, vec3(0.299, 0.587, 0.114));
+          float skyMask = smoothstep(0.55, 0.88, sLum);
+          rays += s * skyMask * decay * 0.125;
+          decay *= 0.84;
+        }
+        float sunDist = length(vUv - uSunScreenPos);
+        rays *= uSunColor * uPostParams.y * smoothstep(1.35, 0.05, sunDist);
+      }
+
+      // Waterfall Mist Volumetric Shaft
+      vec3 wfRay = vec3(0.0);
+      if (uPostParams.z > 0.005) {
+        vec2 dWf = vUv - uWfScreenPos;
+        dWf.x *= 1.8;
+        float wfMask = exp(-dot(dWf, dWf) * 14.0);
+        wfRay = mix(vec3(0.42, 0.86, 1.0), uSunColor, 0.45) * wfMask * uPostParams.z;
+      }
+
+      gl_FragColor = vec4(clamp(bright + rays + wfRay, 0.0, 1.0), 1.0);
+    }
+  `;
+
+  const FS_BLUR = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec2 vUv;
+    uniform sampler2D uTex;
+    uniform vec2 uBlurDir;
+    void main() {
+      vec3 sum = texture2D(uTex, vUv).rgb * 0.227027;
+      sum += texture2D(uTex, clamp(vUv + uBlurDir * 1.3846, 0.002, 0.998)).rgb * 0.316216;
+      sum += texture2D(uTex, clamp(vUv - uBlurDir * 1.3846, 0.002, 0.998)).rgb * 0.316216;
+      sum += texture2D(uTex, clamp(vUv + uBlurDir * 3.2307, 0.002, 0.998)).rgb * 0.070270;
+      sum += texture2D(uTex, clamp(vUv - uBlurDir * 3.2307, 0.002, 0.998)).rgb * 0.070270;
+      gl_FragColor = vec4(sum, 1.0);
+    }
+  `;
+
+  const FS_COMPOSITE = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec2 vUv;
+    uniform sampler2D uSceneTex;
+    uniform sampler2D uBloomTex;
+    uniform float uBloomStrength;
+    void main() {
+      vec3 base = texture2D(uSceneTex, vUv).rgb;
+      vec3 bloom = texture2D(uBloomTex, vUv).rgb;
+      vec3 col = base + bloom * uBloomStrength;
+      vec3 over = max(col - vec3(0.92), vec3(0.0));
+      col = col - over * (0.45 / (vec3(1.0) + over));
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `;
+
   function initWebGL(canvas) {
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
     if (!gl) return null;
@@ -1365,20 +1542,37 @@ window.WildApp = window.WildApp || {};
         'uTex','uSunDir','uSunColor','uAmbientColor','uSkyBounceColor','uGroundBounceColor','uRealismLevel',
         'uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor',
         'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor','uMatPbr',
-        'uWaterFieldTex','uWaterFieldBounds','uUseVertexWater'
+        'uWaterFieldTex','uWaterFieldBounds','uUseVertexWater',
+        'uShadowTex','uLightVP','uShadowStrength','uClipY'
       ].concat(extraUniNames).forEach(k => l[k] = gl.getUniformLocation(p, k));
       l.uExtraLightPos = gl.getUniformLocation(p, 'uExtraLightPos[0]');
       l.uExtraLightColor = gl.getUniformLocation(p, 'uExtraLightColor[0]');
       return { p, l };
     }
 
+    function buildSimpleProg(vsSrc, fsSrc, attribNames, uniNames) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+      const l = {};
+      attribNames.forEach(k => l[k] = gl.getAttribLocation(p, k));
+      uniNames.forEach(k => l[k] = gl.getUniformLocation(p, k));
+      return { p, l };
+    }
+
     const main = buildProg(FS_SOURCE);
-    const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos']);
+    const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos', 'uReflTex', 'uReflStrength', 'uResolution']);
     water.l.uWaterImpulses = gl.getUniformLocation(water.p, 'uWaterImpulses[0]');
     const clouds = buildProg(FS_CLOUDS, ['uCloudParams']);
     const instExt = gl.getExtension('ANGLE_instanced_arrays');
     const inst = instExt ? buildProg(FS_SOURCE, [], VS_INSTANCED_SOURCE, ['aInstCol0', 'aInstCol1', 'aInstCol2', 'aInstCol3', 'aInstTint']) : null;
     const gpuParticles = instExt ? buildProg(FS_GPU_PARTICLES, ['uGpuPWeather'], VS_GPU_PARTICLES, ['aPOrigin', 'aPVel', 'aPMeta', 'aPColor']) : null;
+    const shadow = buildSimpleProg(VS_SHADOW, FS_SHADOW, ['aPos', 'aUv'], ['uModel', 'uLightVP', 'uTex', 'uAlphaTest']);
+    const bright = buildSimpleProg(VS_POST, FS_BRIGHT_GODRAYS, ['aPos'], ['uSceneTex', 'uPostParams', 'uSunScreenPos', 'uWfScreenPos', 'uSunColor']);
+    const blur = buildSimpleProg(VS_POST, FS_BLUR, ['aPos'], ['uTex', 'uBlurDir']);
+    const composite = buildSimpleProg(VS_POST, FS_COMPOSITE, ['aPos'], ['uSceneTex', 'uBloomTex', 'uBloomStrength']);
     const hasVertexTex = (gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) || 0) > 0;
 
     gl.useProgram(main.p);
@@ -1394,6 +1588,14 @@ window.WildApp = window.WildApp || {};
       instLoc: inst ? inst.l : null,
       gpuParticleProg: gpuParticles ? gpuParticles.p : null,
       gpuParticleLoc: gpuParticles ? gpuParticles.l : null,
+      shadowProg: shadow.p,
+      shadowLoc: shadow.l,
+      brightProg: bright.p,
+      brightLoc: bright.l,
+      blurProg: blur.p,
+      blurLoc: blur.l,
+      compositeProg: composite.p,
+      compositeLoc: composite.l,
       instExt: instExt || null,
       hasVertexTex
     };
@@ -1412,6 +1614,10 @@ window.WildApp = window.WildApp || {};
       return o;
     },
     persp: (fov,asp,n,f) => { const k=1/Math.tan(fov*Math.PI/360),nf=1/(n-f); return new Float32Array([k/asp,0,0,0,0,k,0,0,0,0,(f+n)*nf,-1,0,0,2*f*n*nf,0]); },
+    ortho: (l,r,b,t,n,f) => {
+      const rl=1/(r-l), tb=1/(t-b), fn=1/(f-n);
+      return new Float32Array([2*rl,0,0,0, 0,2*tb,0,0, 0,0,-2*fn,0, -(r+l)*rl,-(t+b)*tb,-(f+n)*fn,1]);
+    },
     look: (e,t,u) => {
       let zx=e[0]-t[0],zy=e[1]-t[1],zz=e[2]-t[2],zl=Math.hypot(zx,zy,zz)||1; zx/=zl;zy/=zl;zz/=zl;
       let xx=u[1]*zz-u[2]*zy,xy=u[2]*zx-u[0]*zz,xz=u[0]*zy-u[1]*zx,xl=Math.hypot(xx,xy,xz)||1; xx/=xl;xy/=xl;xz/=xl;

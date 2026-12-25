@@ -5,7 +5,7 @@ window.WildApp = window.WildApp || {};
   const gfx = window.WildApp.Gfx.initWebGL(canvas);
   if (!gfx) return;
 
-  const { gl, loc, mainProg, waterProg, waterLoc, cloudProg, cloudLoc, instProg, instLoc, gpuParticleProg, gpuParticleLoc, instExt, hasVertexTex } = gfx;
+  const { gl, loc, mainProg, waterProg, waterLoc, cloudProg, cloudLoc, instProg, instLoc, gpuParticleProg, gpuParticleLoc, shadowProg, shadowLoc, brightProg, brightLoc, blurProg, blurLoc, compositeProg, compositeLoc, instExt, hasVertexTex } = gfx;
   const M = window.WildApp.Gfx.Math3D;
   const Audio = window.WildApp.Audio;
   const tex = window.WildApp.Textures.createTextures(gl);
@@ -2507,7 +2507,8 @@ window.WildApp = window.WildApp || {};
   });
 
   const _renderCtx = () => ({
-    gl, mainProg, waterProg, cloudProg, instProg, gpuParticleProg, loc, waterLoc, cloudLoc, instLoc, gpuParticleLoc, instExt, M, meshes, tex, game, REWARD_SKINS,
+    gl, mainProg, waterProg, cloudProg, instProg, gpuParticleProg, shadowProg, brightProg, blurProg, compositeProg,
+    loc, waterLoc, cloudLoc, instLoc, gpuParticleLoc, shadowLoc, brightLoc, blurLoc, compositeLoc, instExt, M, meshes, tex, game, REWARD_SKINS,
     getFpMode: () => fpMode, isOctopusArena, sampleWaterCurrent, computeLineCatenary,
     getArtifactDef: typeof getArtifactDef === 'function' ? getArtifactDef : undefined,
     getEquippedActiveArtifactSlots: typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots : undefined
@@ -5117,6 +5118,14 @@ window.WildApp = window.WildApp || {};
       gl.uniform4f(loc.uTreeImpulse, game.react.treeShakeX, 0.0, game.react.treeShakeZ, game.react.treeShakeAmp);
     }
 
+    const postPipe = (RenderMod.ensurePostPipeline && shadowProg && compositeProg)
+      ? RenderMod.ensurePostPipeline(gl, canvas.width, canvas.height)
+      : null;
+    if (loc.uShadowStrength) gl.uniform1f(loc.uShadowStrength, 0.0);
+    if (loc.uClipY) gl.uniform1f(loc.uClipY, -999.0);
+    if (postPipe) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, postPipe.sceneFbo.fbo);
+    }
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -5300,6 +5309,18 @@ window.WildApp = window.WildApp || {};
         drawHouseGlow(-1.02, 0.96, -1.32, 1.05, 1.05, (isNightH ? 0.38 : 0.20) * flicker, [1.0, 0.78, 0.38]);
       }
       gl.depthMask(true); gl.disable(gl.BLEND);
+      if (postPipe && RenderMod.runBloomAndGodRaysPass) {
+        RenderMod.runBloomAndGodRaysPass(_renderCtx(), postPipe, {
+          sunScreenPos: [0.5, 0.5],
+          wfScreenPos: [0.5, 0.5],
+          sunColor: [1.0, 0.85, 0.65],
+          threshold: 0.72,
+          godRayStrength: 0.0,
+          wfShaftStrength: 0.0,
+          bloomStrength: isPs1 ? 0.16 : 0.42,
+          nightK: isNightH ? 1.0 : 0.0,
+        });
+      }
       requestAnimationFrame(loop);
       return;
     }
@@ -5382,6 +5403,101 @@ window.WildApp = window.WildApp || {};
       const pitch = -Math.atan2(dy, dh);
       drawMesh(m, tImg, M.mul(M.tr(bx, by, bz), M.mul(M.ry(yaw), M.mul(M.rx(pitch), M.sc(sxS, syS, 1)))), alpha, 0, 0, [0, 0], tint);
     };
+
+    let shadowStrengthNow = 0.0;
+    let lightVPMat = null;
+    if (postPipe && RenderMod.drawShadowCaster && shadowProg && !inGrotto && phaseNow !== 'NIGHT') {
+      const sDir = wLight.sunDir || [0.4, 0.75, -0.5];
+      if (sDir[1] > 0.08) {
+        const focusX = camTarget[0] * 0.45;
+        const focusZ = camTarget[2] * 0.45;
+        const lProj = M.ortho(-24, 24, -24, 24, 1.0, 72.0);
+        const lView = M.look([focusX + sDir[0] * 32, Math.max(8, sDir[1] * 32), focusZ + sDir[2] * 32], [focusX, 0, focusZ], [0, 1, 0]);
+        lightVPMat = M.mul(lProj, lView);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, postPipe.shadowFbo.fbo);
+        gl.viewport(0, 0, postPipe.shadowFbo.width, postPipe.shadowFbo.height);
+        gl.clearColor(1, 1, 1, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+        gl.useProgram(shadowProg);
+
+        const rCtxSh = _renderCtx();
+        const idSh = M.id();
+        if (isSanctuary()) {
+          RenderMod.drawShadowCaster(rCtxSh, meshes.sancIsland, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.sancBellTower, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.sancRuins, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.sancPier, idSh, lightVPMat);
+        } else {
+          RenderMod.drawShadowCaster(rCtxSh, meshes.canyon, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.ground, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.pier, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.trees, idSh, lightVPMat, tex.pine, 1);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.cacti, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.tent, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBody, idSh, lightVPMat);
+          if (game.houseLv >= 1) {
+            RenderMod.drawShadowCaster(rCtxSh, meshes.houseWalls, idSh, lightVPMat);
+            RenderMod.drawShadowCaster(rCtxSh, meshes.houseRoof, idSh, lightVPMat);
+          }
+        }
+        if (isSailingBoat()) {
+          RenderMod.drawShadowCaster(rCtxSh, meshes.boatHull, M.tr(game.boat.x, 0.14, game.boat.z), lightVPMat);
+        }
+        RenderMod.drawShadowCaster(rCtxSh, meshes.hero, M.tr(game.player.x, game.player.y, game.player.z), lightVPMat);
+
+        shadowStrengthNow = isRain ? 0.28 : (phaseNow === 'DAY' ? 0.56 : 0.42);
+        gl.useProgram(mainProg);
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, postPipe.shadowFbo.tex);
+        if (loc.uShadowTex) gl.uniform1i(loc.uShadowTex, 3);
+        if (loc.uLightVP) gl.uniformMatrix4fv(loc.uLightVP, false, lightVPMat);
+        if (loc.uShadowStrength) gl.uniform1f(loc.uShadowStrength, shadowStrengthNow);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+    }
+
+    // Pass B: Planar Reflection FBO (half-res mirrored across y = 0)
+    if (postPipe && !isOctopusArena()) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, postPipe.reflFbo.fbo);
+      gl.viewport(0, 0, postPipe.reflFbo.width, postPipe.reflFbo.height);
+      gl.clearColor(wLight.fog[0], wLight.fog[1], wLight.fog[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const reflView = M.look([ex, -ey, ez], [cp.tx, -cp.ty, cp.tz], [0, 1, 0]);
+      gl.uniformMatrix4fv(loc.uView, false, reflView);
+      gl.uniform3f(loc.uCamPos, ex, -ey, ez);
+      if (loc.uClipY) gl.uniform1f(loc.uClipY, -0.04);
+      gl.uniform1f(loc.uPlanetCurve, 0.0);
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+      if (!inGrotto) {
+        const skyTexR = phaseNow === 'NIGHT' ? tex.skyNight : (phaseNow === 'DAWN' ? tex.skyDawn : (phaseNow === 'DUSK' ? tex.skyDusk : tex.skyDay));
+        drawMesh(meshes.skyDome, skyTexR, M.tr(ex, -ey - 2.0, ez), 1, 0, 0, [0, 0], isRain ? [0.72, 0.76, 0.82] : [1, 1, 1]);
+      }
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+      const idRefl = M.id();
+      if (inGrotto) {
+        if (meshes.grottoWalls) drawMesh(meshes.grottoWalls, tex.ruinStone, idRefl);
+        if (meshes.grottoArch) drawMesh(meshes.grottoArch, tex.ancientBronze, idRefl);
+      } else if (isSanctuary()) {
+        if (meshes.sancIsland) drawMesh(meshes.sancIsland, tex.sand, idRefl);
+        if (meshes.sancBellTower) drawMesh(meshes.sancBellTower, tex.stone, idRefl);
+        if (meshes.sancRuins) drawMesh(meshes.sancRuins, tex.ruinStone, idRefl);
+      } else {
+        if (meshes.canyon) drawMesh(meshes.canyon, tex.sand, idRefl);
+        if (meshes.waterfall) drawMesh(meshes.waterfall, tex.waterfall, idRefl, 1, 0, 0, [0, -t * 1.4]);
+        if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.sand, idRefl);
+        if (meshes.tent) drawMesh(meshes.tent, tex.tent, idRefl);
+        if (meshes.windmillBody) drawMesh(meshes.windmillBody, tex.wood, idRefl);
+        if (game.houseLv >= 1 && meshes.houseWalls) drawMesh(meshes.houseWalls, tex.wood, idRefl);
+      }
+      // Restore main camera & bind sceneFbo for primary pass
+      gl.uniformMatrix4fv(loc.uView, false, viewMat);
+      gl.uniform3f(loc.uCamPos, ex, ey, ez);
+      if (loc.uClipY) gl.uniform1f(loc.uClipY, -999.0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, postPipe.sceneFbo.fbo);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
 
     // 1. Living Sky Pass (Gradient Sky Dome + Sun / Moon / Stars / Drifting Clouds)
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
@@ -7150,6 +7266,18 @@ window.WildApp = window.WildApp || {};
       gl.uniform1f(wl.uDither, ditherVal);
       if (wl.uWatercolor) gl.uniform1f(wl.uWatercolor, isPs1 ? 0.0 : 1.0);
       gl.uniform1f(wl.uTime, t);
+      if (wl.uReflTex && wl.uReflStrength && wl.uResolution) {
+        if (postPipe && !isOctopusArena()) {
+          gl.activeTexture(gl.TEXTURE2);
+          gl.bindTexture(gl.TEXTURE_2D, postPipe.reflFbo.tex);
+          gl.uniform1i(wl.uReflTex, 2);
+          gl.uniform1f(wl.uReflStrength, isPs1 ? 0.22 : (isRain ? 0.34 : 0.62));
+          gl.uniform2f(wl.uResolution, canvas.width, canvas.height);
+          gl.activeTexture(gl.TEXTURE0);
+        } else {
+          gl.uniform1f(wl.uReflStrength, 0.0);
+        }
+      }
       gl.uniform3f(wl.uFogColor, wLight.fog[0], wLight.fog[1], wLight.fog[2]);
       gl.uniform3f(wl.uSunDir, wLight.sunDir[0], wLight.sunDir[1], wLight.sunDir[2]);
       gl.uniform3f(wl.uSunColor, wLight.sun[0], wLight.sun[1], wLight.sun[2]);
@@ -7625,6 +7753,29 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(r.x, 0.08, r.z), M.mul(M.rx(-Math.PI / 2), M.sc(rr, rr, 1))), Math.min(1, Math.max(0, r.life)) * (r.alpha || 0.85), 0, 0, [0, 0], r.tint || [1, 1, 1]);
     });
     gl.depthMask(true); gl.disable(gl.BLEND);
+    if (postPipe && RenderMod.runBloomAndGodRaysPass && RenderMod.projectWorldToScreen) {
+      const sunScreenPos = RenderMod.projectWorldToScreen(
+        [ex + lc.sunX * 26.0, ey + lc.sunY * 26.0, ez - 0.83 * 26.0],
+        vpMatFrame,
+      );
+      const wfScreenPos = RenderMod.projectWorldToScreen(
+        [WATERFALL_POS.x, 1.8, WATERFALL_POS.z],
+        vpMatFrame,
+      );
+      const isDawnDusk = phaseNow === 'DAWN' || phaseNow === 'DUSK';
+      const godRayStr = inGrotto ? 0.0 : (isRain ? 0.08 : (isDawnDusk ? 0.42 : (phaseNow === 'NIGHT' ? 0.16 : 0.24)));
+      const wfShaftStr = (!inGrotto && !isSanctuary() && !isOctopusArena()) ? (isRain ? 0.10 : 0.26) : 0.0;
+      RenderMod.runBloomAndGodRaysPass(_renderCtx(), postPipe, {
+        sunScreenPos,
+        wfScreenPos,
+        sunColor: wLight.sun || [1.0, 0.92, 0.78],
+        threshold: isPs1 ? 0.78 : 0.66,
+        godRayStrength: isPs1 ? godRayStr * 0.28 : godRayStr,
+        wfShaftStrength: isPs1 ? wfShaftStr * 0.35 : wfShaftStr,
+        bloomStrength: isPs1 ? 0.15 : (phaseNow === 'NIGHT' || inGrotto ? 0.52 : 0.40),
+        nightK: phaseNow === 'NIGHT' ? 1.0 : 0.0,
+      });
+    }
 
     requestAnimationFrame(loop);
   }

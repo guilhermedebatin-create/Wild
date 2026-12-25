@@ -54,6 +54,12 @@ import { syncInstancedUniforms, drawInstancedBatch } from '../render/instancedRe
 import { drawRaymarchedClouds, resolveCloudParams } from '../render/cloudRenderer';
 import { emitGpuParticleBurst, drawGpuParticles } from '../render/gpuParticles';
 import {
+  ensurePostPipeline,
+  drawShadowCaster,
+  projectWorldToScreen,
+  runBloomAndGodRaysPass,
+} from '../render/postPipeline';
+import {
   flashVignette,
   triggerImpactFlash,
   hideBanner,
@@ -162,6 +168,10 @@ window.WildApp.Render = {
   resolveCloudParams,
   emitGpuParticleBurst,
   drawGpuParticles,
+  ensurePostPipeline,
+  drawShadowCaster,
+  projectWorldToScreen,
+  runBloomAndGodRaysPass,
 };
 
 window.WildApp.UI = {
