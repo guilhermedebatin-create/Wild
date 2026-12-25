@@ -66,6 +66,20 @@ import {
   updateBattleArtifactHUD,
   updateHUD,
 } from '../ui/hudController';
+import {
+  setOctopusBossMusic,
+  playInkLaunch,
+  playInkHit,
+  playBossTired,
+  playTentacleCut,
+  playBossVictory,
+} from '../audio/bossAudio';
+import {
+  FISH_SOUND_CFG,
+  playFishSignature,
+  playFishThrash,
+} from '../audio/fishSignatures';
+import { mapHeroColor } from '../render/textures/heroSkins';
 
 window.WildApp = window.WildApp || {};
 
@@ -131,4 +145,20 @@ window.WildApp.UI = {
   updateAimZoneHUD,
   updateBattleArtifactHUD,
   updateHUD,
+};
+
+window.WildApp.AudioMods = {
+  setOctopusBossMusic,
+  playInkLaunch,
+  playInkHit,
+  playBossTired,
+  playTentacleCut,
+  playBossVictory,
+  FISH_SOUND_CFG,
+  playFishSignature,
+  playFishThrash,
+};
+
+window.WildApp.TextureMods = {
+  mapHeroColor,
 };
