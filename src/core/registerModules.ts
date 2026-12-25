@@ -49,6 +49,7 @@ import {
   drawRodLine,
 } from '../render/webglHelpers';
 import { stepAndDrawCloth } from '../render/clothRenderer';
+import { syncInstancedUniforms, drawInstancedBatch } from '../render/instancedRenderer';
 import {
   flashVignette,
   triggerImpactFlash,
@@ -152,6 +153,8 @@ window.WildApp.Render = {
   drawFish3D,
   drawRodLine,
   stepAndDrawCloth,
+  syncInstancedUniforms,
+  drawInstancedBatch,
 };
 
 window.WildApp.UI = {

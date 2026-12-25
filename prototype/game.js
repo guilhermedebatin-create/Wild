@@ -5,7 +5,7 @@ window.WildApp = window.WildApp || {};
   const gfx = window.WildApp.Gfx.initWebGL(canvas);
   if (!gfx) return;
 
-  const { gl, loc, mainProg, waterProg, waterLoc, hasVertexTex } = gfx;
+  const { gl, loc, mainProg, waterProg, waterLoc, instProg, instLoc, instExt, hasVertexTex } = gfx;
   const M = window.WildApp.Gfx.Math3D;
   const Audio = window.WildApp.Audio;
   const tex = window.WildApp.Textures.createTextures(gl);
@@ -2494,7 +2494,7 @@ window.WildApp = window.WildApp || {};
   });
 
   const _renderCtx = () => ({
-    gl, mainProg, waterProg, loc, waterLoc, M, meshes, tex, game, REWARD_SKINS,
+    gl, mainProg, waterProg, instProg, loc, waterLoc, instLoc, instExt, M, meshes, tex, game, REWARD_SKINS,
     getFpMode: () => fpMode, isOctopusArena, sampleWaterCurrent, computeLineCatenary,
     getArtifactDef: typeof getArtifactDef === 'function' ? getArtifactDef : undefined,
     getEquippedActiveArtifactSlots: typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots : undefined
@@ -5424,6 +5424,38 @@ window.WildApp = window.WildApp || {};
     game.planetCurve = inGrotto ? 0.0 : 0.00825;
     gl.uniform1f(loc.uPlanetCurve, game.planetCurve);
     gl.uniform2f(loc.uCurveCenter, curveCx, curveCz);
+    if (RenderMod.syncInstancedUniforms && instProg) {
+      const instFogStart = isOctopusArena() ? 18.0 : (inGrotto ? 18.0 : (isSanctuary() ? (isRain ? 13.0 : 18.0) : (isRain ? 13.0 : 22.0)));
+      const instFogEnd = isOctopusArena() ? 54.0 : (inGrotto ? 62.0 : (isSanctuary() ? (isRain ? 36.0 : 52.0) : (isRain ? 44.0 : 82.0)));
+      RenderMod.syncInstancedUniforms(_renderCtx(), {
+        viewMat,
+        projMat,
+        camPos: [ex, ey, ez],
+        time: t,
+        ps1Snap: snapVal,
+        dither: ditherVal,
+        watercolor: isPs1 ? 0.0 : 1.0,
+        realismLevel,
+        planetCurve: game.planetCurve,
+        curveCenter: [curveCx, curveCz],
+        windParams: [game.wind.strength, game.wind.dirX, game.wind.dirZ],
+        windGust: game.wind.gust,
+        sunDir: wLight.sunDir,
+        sunColor: wLight.sun,
+        ambientColor: wLight.amb,
+        skyBounceColor: wLight.sky,
+        groundBounceColor: wLight.gnd,
+        fogColor: wLight.fog,
+        fogStart: instFogStart,
+        fogEnd: instFogEnd,
+        lanternPos: wLight.lanPos,
+        lanternColor: wLight.lanCol,
+        campfirePos: wLight.firePos,
+        campfireColor: wLight.fireCol,
+        extraLightPos: extraPosArr,
+        extraLightColor: extraColArr,
+      });
+    }
 
     const id = M.id();
     const boatBob = Math.sin(t * 2.1) * 0.026;
@@ -5751,13 +5783,28 @@ window.WildApp = window.WildApp || {};
       if (meshes.campTrailStones) drawMesh(meshes.campTrailStones, tex.stone, id, 1, 0, 0, [0, 0], [1.04, 0.92, 0.82]);
       if (meshes.smallPebble) {
         const pebbles = getTrailPebbles();
-        for (let pi = 0; pi < pebbles.length; pi++) {
-          const p = pebbles[pi];
-          const pMat = M.mul(
-            M.tr(p.x, p.y + (p.hopY || 0), p.z),
-            M.mul(M.ry(p.rot), M.mul(M.rx(p.tiltX || 0), M.mul(M.rz(p.tiltZ || 0), M.sc(p.rx, p.ry, p.rz))))
-          );
-          drawMesh(meshes.smallPebble, tex.stone, pMat, 1, 0, 0, [0, 0], p.tint);
+        if (RenderMod.drawInstancedBatch && pebbles.length > 0) {
+          const pebbleInst = new Array(pebbles.length);
+          for (let pi = 0; pi < pebbles.length; pi++) {
+            const p = pebbles[pi];
+            pebbleInst[pi] = {
+              mat: M.mul(
+                M.tr(p.x, p.y + (p.hopY || 0), p.z),
+                M.mul(M.ry(p.rot), M.mul(M.rx(p.tiltX || 0), M.mul(M.rz(p.tiltZ || 0), M.sc(p.rx, p.ry, p.rz))))
+              ),
+              tint: p.tint
+            };
+          }
+          RenderMod.drawInstancedBatch(_renderCtx(), 'trailPebbles', meshes.smallPebble, tex.stone, pebbleInst, { pbr: 'stone' });
+        } else {
+          for (let pi = 0; pi < pebbles.length; pi++) {
+            const p = pebbles[pi];
+            const pMat = M.mul(
+              M.tr(p.x, p.y + (p.hopY || 0), p.z),
+              M.mul(M.ry(p.rot), M.mul(M.rx(p.tiltX || 0), M.mul(M.rz(p.tiltZ || 0), M.sc(p.rx, p.ry, p.rz))))
+            );
+            drawMesh(meshes.smallPebble, tex.stone, pMat, 1, 0, 0, [0, 0], p.tint);
+          }
         }
       }
       drawMesh(meshes.campPathTrim, tex.wood, id);
@@ -6913,19 +6960,54 @@ window.WildApp = window.WildApp || {};
     }
     // Sem indicativos flutuantes sobre o peixe durante FIGHTING: leitura 100% natural pelo nado, orientação, rastro em V, linha e som.
 
-    game.particles.forEach(p => {
-      const pTex = p.star ? tex.starSpark : (p.drop ? tex.dropTex : tex.particle);
-      const baseSc = p.star ? 1.35 : (p.drop ? 1.25 : (p.mist ? 1.65 : 1.0));
-      const sc = baseSc * Math.max(0.24, p.life / p.maxLife);
-      drawMesh(meshes.particle, pTex, M.mul(M.tr(p.x, p.y, p.z), M.mul(M.ry(Math.atan2(ex - p.x, ez - p.z)), M.sc(sc, sc, 1))), 1, 1, 0, [0, 0], p.tint || [1, 1, 1]);
-    });
-
-    if (phaseNow !== 'NIGHT') {
-      const moteTint = phaseNow === 'DUSK' ? [1.0, 0.68, 0.30] : (phaseNow === 'DAWN' ? [1.0, 0.76, 0.80] : [1.0, 0.85, 0.62]);
-      game.windMotes.forEach(m => {
-        const my = m.y + Math.sin(t * 2.2 + m.ph) * 0.25;
-        drawMesh(meshes.particle, tex.particle, M.mul(M.tr(m.x, my, m.z), M.mul(M.ry(Math.atan2(ex - m.x, ez - m.z)), M.sc(0.42, 0.42, 1))), 0.65, 1, 0, [0, 0], moteTint);
+    if (RenderMod.drawInstancedBatch) {
+      if (game.particles.length > 0) {
+        const starInst = [], dropInst = [], defInst = [];
+        for (let i = 0; i < game.particles.length; i++) {
+          const p = game.particles[i];
+          const baseSc = p.star ? 1.35 : (p.drop ? 1.25 : (p.mist ? 1.65 : 1.0));
+          const sc = baseSc * Math.max(0.24, p.life / p.maxLife);
+          const item = {
+            mat: M.mul(M.tr(p.x, p.y, p.z), M.mul(M.ry(Math.atan2(ex - p.x, ez - p.z)), M.sc(sc, sc, 1))),
+            tint: p.tint || [1, 1, 1]
+          };
+          if (p.star) starInst.push(item);
+          else if (p.drop) dropInst.push(item);
+          else defInst.push(item);
+        }
+        const rCtx = _renderCtx();
+        if (starInst.length) RenderMod.drawInstancedBatch(rCtx, 'particles_star', meshes.particle, tex.starSpark, starInst, { alphaTest: 1 });
+        if (dropInst.length) RenderMod.drawInstancedBatch(rCtx, 'particles_drop', meshes.particle, tex.dropTex, dropInst, { alphaTest: 1 });
+        if (defInst.length) RenderMod.drawInstancedBatch(rCtx, 'particles_default', meshes.particle, tex.particle, defInst, { alphaTest: 1 });
+      }
+      if (phaseNow !== 'NIGHT' && game.windMotes.length > 0) {
+        const moteTint = phaseNow === 'DUSK' ? [1.0, 0.68, 0.30] : (phaseNow === 'DAWN' ? [1.0, 0.76, 0.80] : [1.0, 0.85, 0.62]);
+        const moteInst = new Array(game.windMotes.length);
+        for (let i = 0; i < game.windMotes.length; i++) {
+          const m = game.windMotes[i];
+          const my = m.y + Math.sin(t * 2.2 + m.ph) * 0.25;
+          moteInst[i] = {
+            mat: M.mul(M.tr(m.x, my, m.z), M.mul(M.ry(Math.atan2(ex - m.x, ez - m.z)), M.sc(0.42, 0.42, 1))),
+            tint: moteTint
+          };
+        }
+        RenderMod.drawInstancedBatch(_renderCtx(), 'windMotes', meshes.particle, tex.particle, moteInst, { alpha: 0.65, alphaTest: 1 });
+      }
+    } else {
+      game.particles.forEach(p => {
+        const pTex = p.star ? tex.starSpark : (p.drop ? tex.dropTex : tex.particle);
+        const baseSc = p.star ? 1.35 : (p.drop ? 1.25 : (p.mist ? 1.65 : 1.0));
+        const sc = baseSc * Math.max(0.24, p.life / p.maxLife);
+        drawMesh(meshes.particle, pTex, M.mul(M.tr(p.x, p.y, p.z), M.mul(M.ry(Math.atan2(ex - p.x, ez - p.z)), M.sc(sc, sc, 1))), 1, 1, 0, [0, 0], p.tint || [1, 1, 1]);
       });
+
+      if (phaseNow !== 'NIGHT') {
+        const moteTint = phaseNow === 'DUSK' ? [1.0, 0.68, 0.30] : (phaseNow === 'DAWN' ? [1.0, 0.76, 0.80] : [1.0, 0.85, 0.62]);
+        game.windMotes.forEach(m => {
+          const my = m.y + Math.sin(t * 2.2 + m.ph) * 0.25;
+          drawMesh(meshes.particle, tex.particle, M.mul(M.tr(m.x, my, m.z), M.mul(M.ry(Math.atan2(ex - m.x, ez - m.z)), M.sc(0.42, 0.42, 1))), 0.65, 1, 0, [0, 0], moteTint);
+        });
+      }
     }
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -7093,13 +7175,32 @@ window.WildApp = window.WildApp || {};
       if (phaseNow !== 'NIGHT' && !isRain && lc.shaftAlpha > 0.01) {
         drawMesh(meshes.lightShaft, tex.lightShaft, id, lc.shaftAlpha + 0.04 * Math.sin(t * 0.9), 0, 0, [0, 0], lc.shaftTint);
       }
-      game.waterGlints.forEach(g => {
-        const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
-        if (tw > 0.45) {
-          const gs = g.sz * (tw - 0.45) * 2.2;
-          drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))), tw * 0.85, 0, 0, [0, 0], lc.glintTint);
+      if (RenderMod.drawInstancedBatch && game.waterGlints.length > 0) {
+        const glintInst = [];
+        for (let i = 0; i < game.waterGlints.length; i++) {
+          const g = game.waterGlints[i];
+          const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
+          if (tw > 0.45) {
+            const gs = g.sz * (tw - 0.45) * 2.2;
+            const k = tw * 0.85;
+            glintInst.push({
+              mat: M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))),
+              tint: [lc.glintTint[0] * k, lc.glintTint[1] * k, lc.glintTint[2] * k]
+            });
+          }
         }
-      });
+        if (glintInst.length > 0) {
+          RenderMod.drawInstancedBatch(_renderCtx(), 'waterGlints', meshes.skyQuad, tex.star, glintInst, { alpha: 1 });
+        }
+      } else {
+        game.waterGlints.forEach(g => {
+          const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
+          if (tw > 0.45) {
+            const gs = g.sz * (tw - 0.45) * 2.2;
+            drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))), tw * 0.85, 0, 0, [0, 0], lc.glintTint);
+          }
+        });
+      }
     }
     game.waterSigns.forEach(s => {
       const u = Math.max(0, Math.min(1, s.life / s.maxLife));

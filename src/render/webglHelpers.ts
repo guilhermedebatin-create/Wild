@@ -15,6 +15,9 @@ export interface GlMesh {
 
 export interface ShaderLocs {
   uModel: WebGLUniformLocation | null;
+  uView?: WebGLUniformLocation | null;
+  uProj?: WebGLUniformLocation | null;
+  uCamPos?: WebGLUniformLocation | null;
   uAlpha: WebGLUniformLocation | null;
   uAlphaTest?: WebGLUniformLocation | null;
   uWaveAmp: WebGLUniformLocation | null;
@@ -24,6 +27,29 @@ export interface ShaderLocs {
   uFishAnim?: WebGLUniformLocation | null;
   uMatPbr?: WebGLUniformLocation | null;
   uTex: WebGLUniformLocation | null;
+  uTime?: WebGLUniformLocation | null;
+  uPs1Snap?: WebGLUniformLocation | null;
+  uDither?: WebGLUniformLocation | null;
+  uWatercolor?: WebGLUniformLocation | null;
+  uRealismLevel?: WebGLUniformLocation | null;
+  uPlanetCurve?: WebGLUniformLocation | null;
+  uCurveCenter?: WebGLUniformLocation | null;
+  uWindParams?: WebGLUniformLocation | null;
+  uWindGust?: WebGLUniformLocation | null;
+  uSunDir?: WebGLUniformLocation | null;
+  uSunColor?: WebGLUniformLocation | null;
+  uAmbientColor?: WebGLUniformLocation | null;
+  uSkyBounceColor?: WebGLUniformLocation | null;
+  uGroundBounceColor?: WebGLUniformLocation | null;
+  uFogColor?: WebGLUniformLocation | null;
+  uFogStart?: WebGLUniformLocation | null;
+  uFogEnd?: WebGLUniformLocation | null;
+  uLanternPos?: WebGLUniformLocation | null;
+  uLanternColor?: WebGLUniformLocation | null;
+  uCampfirePos?: WebGLUniformLocation | null;
+  uCampfireColor?: WebGLUniformLocation | null;
+  uExtraLightPos?: WebGLUniformLocation | null;
+  uExtraLightColor?: WebGLUniformLocation | null;
   aPos: number;
   aNormal: number;
   aUv: number;
@@ -32,14 +58,22 @@ export interface ShaderLocs {
   aAo?: number;
   aColor?: number;
   aFishFlex?: number;
+  aInstCol0?: number;
+  aInstCol1?: number;
+  aInstCol2?: number;
+  aInstCol3?: number;
+  aInstTint?: number;
 }
 
 export interface RenderContext {
   gl: WebGLRenderingContext;
   mainProg: WebGLProgram;
   waterProg: WebGLProgram | null;
+  instProg?: WebGLProgram | null;
   loc: ShaderLocs;
   waterLoc: ShaderLocs | null;
+  instLoc?: ShaderLocs | null;
+  instExt?: ANGLE_instanced_arrays | null;
   M: {
     id: () => number[];
     mul: (a: number[], b: number[]) => number[];

@@ -133,6 +133,108 @@ window.WildApp = window.WildApp || {};
     }
   `;
 
+  const VS_INSTANCED_SOURCE = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+
+    attribute vec3 aPos;
+    attribute vec3 aNormal;
+    attribute vec2 aUv;
+    attribute float aEmissive;
+    attribute float aWind;
+    attribute float aAo;
+    attribute vec3 aColor;
+    attribute float aFishFlex;
+
+    attribute vec4 aInstCol0;
+    attribute vec4 aInstCol1;
+    attribute vec4 aInstCol2;
+    attribute vec4 aInstCol3;
+    attribute vec3 aInstTint;
+
+    uniform mat4 uView;
+    uniform mat4 uProj;
+    uniform float uPs1Snap;
+    uniform float uTime;
+    uniform float uWaveAmp;
+    uniform vec2 uUvOffset;
+    uniform float uPlanetCurve;
+    uniform vec2 uCurveCenter;
+    uniform vec3 uWindParams;
+    uniform float uWindGust;
+    uniform vec4 uPlayerPush;
+    uniform vec4 uTreeImpulse;
+
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vWorldPos;
+    varying float vDist;
+    varying float vEmissive;
+    varying float vAo;
+    varying vec3 vColor;
+
+    void main() {
+      mat4 instModel = mat4(aInstCol0, aInstCol1, aInstCol2, aInstCol3);
+      vec3 pos = aPos;
+      if (uWaveAmp > 0.0) {
+        pos.y += sin(pos.x * 1.4 + uTime * 2.5) * cos(pos.z * 1.3 + uTime * 2.0) * uWaveAmp;
+      }
+      vec4 worldPos = instModel * vec4(pos, 1.0);
+      vec3 normW = (instModel * vec4(aNormal, 0.0)).xyz;
+      if (aWind > 0.001) {
+        if (uWindParams.x > 0.001) {
+          float wStr = uWindParams.x;
+          vec2 wDir = uWindParams.yz;
+          float ph = worldPos.x * 0.52 + worldPos.z * 0.44;
+          float gustWave = sin(uTime * 1.35 + ph) * 0.45 + 0.55 + uWindGust * 0.85;
+          float bend = (0.04 + 0.075 * wStr) * gustWave * aWind;
+          float leafK = smoothstep(0.24, 0.92, aWind);
+          float flutter = sin(uTime * (4.6 + wStr * 1.4) + worldPos.x * 2.3 + worldPos.z * 2.9) * (0.014 + 0.022 * wStr) * leafK;
+          vec2 perp = vec2(-wDir.y, wDir.x);
+          worldPos.xz += wDir * bend + perp * flutter;
+          worldPos.y -= min(0.18, abs(bend) * 0.16 * aWind);
+        }
+      }
+      if (uPlanetCurve > 0.0001) {
+        vec2 dC = worldPos.xz - uCurveCenter;
+        float r2 = dot(dC, dC);
+        float outerR = max(0.0, length(dC) - 6.2);
+        worldPos.y -= uPlanetCurve * (0.28 * r2 + 1.15 * outerR * outerR);
+        normW = normalize(normW + vec3(dC.x, 0.0, dC.y) * (uPlanetCurve * 1.35));
+      }
+      vec4 viewPos = uView * worldPos;
+      vec4 clipPos = uProj * viewPos;
+
+      if (uPs1Snap > 0.5 && clipPos.w > 0.1) {
+        float snapX = 480.0;
+        float snapY = 270.0;
+        if (uPs1Snap > 1.5) {
+          snapX = 160.0;
+          snapY = 90.0;
+        }
+        vec4 snapped = clipPos;
+        snapped.xyz = clipPos.xyz / clipPos.w;
+        snapped.x = floor(snapX * snapped.x + 0.5) / snapX;
+        snapped.y = floor(snapY * snapped.y + 0.5) / snapY;
+        snapped.xyz *= clipPos.w;
+        gl_Position = snapped;
+      } else {
+        gl_Position = clipPos;
+      }
+
+      vUv = aUv + uUvOffset;
+      vNormal = normW;
+      vWorldPos = worldPos.xyz;
+      vDist = length(viewPos.xyz);
+      vEmissive = aEmissive;
+      vAo = aAo;
+      vColor = aColor * aInstTint;
+    }
+  `;
+
   const FS_SOURCE = `
     #ifdef GL_FRAGMENT_PRECISION_HIGH
     precision highp float;
@@ -776,14 +878,14 @@ window.WildApp = window.WildApp || {};
       return s;
     }
 
-    function buildProg(fsSrc, extraUniNames = []) {
+    function buildProg(fsSrc, extraUniNames = [], vsSrc = VS_SOURCE, extraAttribNames = []) {
       const p = gl.createProgram();
-      gl.attachShader(p, compile(gl.VERTEX_SHADER, VS_SOURCE));
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
       gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
       const l = {};
-      ['aPos','aNormal','aUv','aEmissive','aWind','aAo','aColor','aFishFlex'].forEach(k => l[k] = gl.getAttribLocation(p, k));
+      ['aPos','aNormal','aUv','aEmissive','aWind','aAo','aColor','aFishFlex'].concat(extraAttribNames).forEach(k => l[k] = gl.getAttribLocation(p, k));
       [
         'uModel','uView','uProj','uPs1Snap','uTime','uWaveAmp','uUvOffset','uPlanetCurve','uCurveCenter',
         'uWindParams','uWindGust','uPlayerPush','uTreeImpulse','uFishAnim',
@@ -800,10 +902,22 @@ window.WildApp = window.WildApp || {};
     const main = buildProg(FS_SOURCE);
     const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos']);
     water.l.uWaterImpulses = gl.getUniformLocation(water.p, 'uWaterImpulses[0]');
+    const instExt = gl.getExtension('ANGLE_instanced_arrays');
+    const inst = instExt ? buildProg(FS_SOURCE, [], VS_INSTANCED_SOURCE, ['aInstCol0', 'aInstCol1', 'aInstCol2', 'aInstCol3', 'aInstTint']) : null;
     const hasVertexTex = (gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) || 0) > 0;
 
     gl.useProgram(main.p);
-    return { gl, loc: main.l, mainProg: main.p, waterProg: water.p, waterLoc: water.l, hasVertexTex };
+    return {
+      gl,
+      loc: main.l,
+      mainProg: main.p,
+      waterProg: water.p,
+      waterLoc: water.l,
+      instProg: inst ? inst.p : null,
+      instLoc: inst ? inst.l : null,
+      instExt: instExt || null,
+      hasVertexTex
+    };
   }
 
   const Math3D = {
