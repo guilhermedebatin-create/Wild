@@ -80,6 +80,9 @@ import {
   playFishThrash,
 } from '../audio/fishSignatures';
 import { mapHeroColor } from '../render/textures/heroSkins';
+import { BIOME_REGISTRY, getBiomeDef, isBoatNavigationBiome } from '../data/biomeRegistry';
+import { resolveInteractPrompt } from '../data/interactRegistry';
+import { gameEvents } from '../data/eventBus';
 
 window.WildApp = window.WildApp || {};
 
@@ -161,4 +164,12 @@ window.WildApp.AudioMods = {
 
 window.WildApp.TextureMods = {
   mapHeroColor,
+};
+
+window.WildApp.Registries = {
+  BIOME_REGISTRY,
+  getBiomeDef,
+  isBoatNavigationBiome,
+  resolveInteractPrompt,
+  gameEvents,
 };

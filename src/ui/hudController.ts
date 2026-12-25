@@ -1,4 +1,5 @@
 import type { GameState, Species } from '../types';
+import { resolveInteractPrompt } from '../data/interactRegistry';
 
 export interface HudContext {
   game: GameState;
@@ -179,117 +180,17 @@ export function updateHUD(ctx: HudContext): void {
   const carryCnt = ctx.getCarriedFragments().length;
   const boatStageNow = ctx.getInstalledBoatStage();
   const ip = ctx.interactPrompt;
-  if (near === 'robot') {
-    if (!game.arkIntroDone) {
-      ip.innerText = '❗ [E] Falar com Ark (Introdução!)';
-    } else if (!game.woodBoatRepaired && (game.woodPlanks as number) >= ctx.WOOD_PLANKS_NEEDED) {
-      ip.innerText = `🔨 [E] Ark — Entregar ${ctx.WOOD_PLANKS_NEEDED} Tábuas (Reparar Barco!)`;
-    } else if (carryCnt > 0) {
-      ip.innerText = `🤖 [E] Ark — Entregar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''}! (${boatStageNow}/10)`;
-    } else {
-      ip.innerText = '🤖 [E] Ark (Oficina & Barco)';
-    }
-    ip.classList.remove('hidden');
-  } else if (near === 'shipyard') {
-    if (carryCnt > 0) {
-      ip.innerText = `🔧 [E] Estaleiro — Montar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''} (${boatStageNow}/10)`;
-    } else if (boatStageNow >= ctx.PAST_FRAGMENTS.length) {
-      ip.innerText = game.octopusBossDefeated
-        ? '🚀 [E] Barco Turbo 10/10 (Zarpar para Gruta Celestial 2.0)'
-        : '🐙 [E] Barco Turbo 10/10 (Enfrentar Oráculo da Fenda → 2.0)';
-    } else {
-      ip.innerText = `⛵ [E] Estaleiro do Ark (Barco Turbina ${boatStageNow}/10)`;
-    }
-    ip.classList.remove('hidden');
-  } else if (near === 'relic_canyon' || near === 'relic_sanctuary') {
-    const rFrag = ctx.PAST_FRAGMENTS.find((f) => f.id === (near === 'relic_canyon' ? 'frag_turb_l' : 'frag_boiler'));
-    ip.innerText = `🏺 [E] Coletar Fragmento: ${rFrag ? rFrag.name : 'Relíquia'}`;
-    ip.classList.remove('hidden');
-  } else if (near === 'cartographer') {
-    ip.innerText = '🧭 [E] Vesper (Cartógrafo & Pistas)';
-    ip.classList.remove('hidden');
-  } else if (near === 'campfire') {
-    ip.innerText = '🔥 [E] Fogueira (Vender & Horário)';
-    ip.classList.remove('hidden');
-  } else if (near === 'sanc_campfire') {
-    ip.innerText = '🔥 [E] Fogueira da Ilha (Descansar & Cozinhar)';
-    ip.classList.remove('hidden');
-  } else if (near === 'sanc_tipboard') {
-    ip.innerText = '📖 [E] Diário de Dicas (Espécies Raras)';
-    ip.classList.remove('hidden');
-  } else if (near === 'trophy') {
-    ip.innerText = '🏆 [E] Mural de Troféus (Bestiário)';
-    ip.classList.remove('hidden');
-  } else if (near === 'grotto_lever') {
-    ip.innerText = game.grottoFactoryPowered
-      ? '⚙️ [E] Fábrica Ligada (Holofotes Ativos)'
-      : '🔌 [E] Puxar Alavanca da Fábrica Abandonada';
-    ip.classList.remove('hidden');
-  } else if (near === 'grotto_terminal') {
-    ip.innerText = '📟 [E] Ler Terminal do Observatório';
-    ip.classList.remove('hidden');
-  } else if (near && near.startsWith('grotto_res:')) {
-    ip.innerText = '💎 [E] Coletar Cristal & Ferro Antigo';
-    ip.classList.remove('hidden');
-  } else if (near === 'house_door') {
-    ip.innerText = '🏠 [E] Entrar na Cabana do Pescador';
-    ip.classList.remove('hidden');
-  } else if (near === 'hi_bed') {
-    ip.innerText = '💤 [E] Cama de Palha — Dormir / Salvar Jogo';
-    ip.classList.remove('hidden');
-  } else if (near === 'hi_frame') {
-    ip.innerText = '🖼️ [E] Quadro de Peixe — Escolher Espécie Exposta';
-    ip.classList.remove('hidden');
-  } else if (near === 'hi_chest') {
-    ip.innerText = '🪞 [E] Provador de Skins & Estante';
-    ip.classList.remove('hidden');
-  } else if (near === 'hi_heater') {
-    ip.innerText = ((game.houseLv as number) || 0) >= 2 ? '💠 [E] Caldeira de Cristal (Nv.2)' : '🔥 [E] Aquecedor Antigo';
-    ip.classList.remove('hidden');
-  } else if (near === 'hi_window') {
-    ip.innerText = '🪟 [E] Observar Janela (Luz & Clima)';
-    ip.classList.remove('hidden');
-  } else if (near === 'hi_door') {
-    ip.innerText = '🚪 [E] Sair da Casa para o Acampamento';
-    ip.classList.remove('hidden');
-  } else if (near && near.startsWith('old_wood:')) {
-    ip.innerText = `🪵 [E] Coletar Madeira Velha (${(game.oldWood as number) || 0}/${ctx.HOUSE_OLD_WOOD_NEEDED})`;
-    ip.classList.remove('hidden');
-  } else if (near && near.startsWith('tree_branch:')) {
-    ip.innerText = `🌿 [E] Coletar Galhos Caídos (+1 Madeira • ${(game.oldWood as number) || 0}/${ctx.HOUSE_OLD_WOOD_NEEDED})`;
-    ip.classList.remove('hidden');
-  } else if (near === 'boat') {
-    ip.innerText = !game.woodBoatRepaired
-      ? `🪵 [E] Barco Danificado (${game.woodPlanks}/${ctx.WOOD_PLANKS_NEEDED} Tábuas p/ Ark)`
-      : '⛵ [E] Embarcar e Navegar (Área 1.0 → Sul p/ 1.1)';
-    ip.classList.remove('hidden');
-  } else if (near === 'canyon_dock') {
-    ip.innerText = '🪵 [E] Atracamento — Desembarcar ao lado do Barco';
-    ip.classList.remove('hidden');
-  } else if (near === 'canyon_south_passage') {
-    ip.innerText = '⛵ [E] Passagem Sul → Área 1.1 (Sino Afogado)';
-    ip.classList.remove('hidden');
-  } else if (near === 'waterfall_ascent') {
-    ip.innerText = game.octopusBossDefeated
-      ? '🚀 [E] Subir Cachoeira (Barco Turbo) → Gruta Celestial (2.0)'
-      : '🚀 [E] Subir Cachoeira (Barco Turbo) → Enfrentar o Guardião';
-    ip.classList.remove('hidden');
-  } else if (near === 'sanctuary_return_passage') {
-    ip.innerText = '⛵ [E] Passagem de Retorno → Área 1.0 (Cânion)';
-    ip.classList.remove('hidden');
-  } else if (near === 'expedition_dock') {
-    ip.innerText = ctx.isCelestialGrotto()
-      ? '🌊 [E] Passagem da Caverna (Descer p/ Área 1.0)'
-      : '⛵ [E] Ancoradouro (Mapa / Voltar à Área 1.0)';
-    ip.classList.remove('hidden');
-  } else if (near === 'bell_chime') {
-    ip.innerText = '🔔 [E] Tocar Sino Afogado (Invocar Soberano)';
-    ip.classList.remove('hidden');
-  } else if (near === 'ruin_stele') {
-    ip.innerText = '🪨 [E] Inspecionar Estela das Ruínas';
-    ip.classList.remove('hidden');
-  } else if (near === 'shock_artifact_1_1') {
-    ip.innerText = '⚡ [E] Recolher Artefato Antigo (Bobina Voltaica)';
+  const promptText = resolveInteractPrompt(near, {
+    game,
+    PAST_FRAGMENTS: ctx.PAST_FRAGMENTS,
+    WOOD_PLANKS_NEEDED: ctx.WOOD_PLANKS_NEEDED,
+    HOUSE_OLD_WOOD_NEEDED: ctx.HOUSE_OLD_WOOD_NEEDED,
+    carryCnt,
+    boatStageNow,
+    isCelestialGrotto: ctx.isCelestialGrotto(),
+  });
+  if (promptText) {
+    ip.innerText = promptText;
     ip.classList.remove('hidden');
   } else {
     ip.classList.add('hidden');
