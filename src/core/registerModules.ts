@@ -26,6 +26,26 @@ import {
   tryHookBossTentacle,
   updateOctopusBoss,
 } from '../world/bossOctopus';
+import {
+  spawnWaterSign,
+  calcWaterPan,
+  pushWaterImpulse,
+  stepWaterImpulses,
+  getAmbientFloaters,
+  updateTrailPebbles,
+  updateAmbientFloaters,
+  updateWaterStructures,
+  updateWaterSigns,
+} from '../world/waterFieldFx';
+import {
+  updateLegendarySystem,
+  updateHotspotSystem,
+} from '../world/hotspotLegendary';
+import {
+  drawMesh,
+  drawFish3D,
+  drawRodLine,
+} from '../render/webglHelpers';
 
 window.WildApp = window.WildApp || {};
 
@@ -57,4 +77,21 @@ window.WildApp.WorldSystems = {
   getBossTargetTentacle,
   tryHookBossTentacle,
   updateOctopusBoss,
+  spawnWaterSign,
+  calcWaterPan,
+  pushWaterImpulse,
+  stepWaterImpulses,
+  getAmbientFloaters,
+  updateTrailPebbles,
+  updateAmbientFloaters,
+  updateWaterStructures,
+  updateWaterSigns,
+  updateLegendarySystem,
+  updateHotspotSystem,
+};
+
+window.WildApp.Render = {
+  drawMesh,
+  drawFish3D,
+  drawRodLine,
 };
