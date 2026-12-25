@@ -29,7 +29,7 @@ window.WildApp = window.WildApp || {};
     PATH_LANTERNS, BOAT_DOCK_SIDE,
     CANYON_SOUTH_PASSAGE, SANCTUARY_RETURN_PASSAGE, WOOD_PLANKS_NEEDED,
     BOF_SPAM_SEC, BOF_SWEET_MIN, BOF_SWEET_MAX, BOF_BAR_MAX, BOF_GRACE_SEC, BOF_DECAY_RATE,
-    SAVE_KEY, NORMAL_ZONE, LEGEND_ZONES, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
+    SAVE_KEY, NORMAL_ZONE, LEGEND_ZONES, RODS, ARTIFACTS, SANCTUARY_SHOCK_ARTIFACT_POS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
     MAX_ACTIVE_FISH, NORMAL_FISH_CAP, TIME_PHASES, TIME_PHASE_INFO, LIGHT_PRESETS,
     MICRO_HABITATS, SPECIES_ECOLOGY, HABITAT_SPAWN_BIAS,
     ORDER_POOL, RANKS, STORY_CONTRACTS, BESTIARY_MILESTONES,
@@ -105,6 +105,8 @@ window.WildApp = window.WildApp || {};
       moveTarget: null, pendingInteract: null
     },
     upgrades: { bucketLv: 0, reelLv: 0, lineLv: 0, lureLv: 0, valueLv: 0, sonarLv: 0 },
+    ownedArtifacts: [],
+    rodArtifacts: {},
     materials: { coffee_beans: 0, frontier_herbs: 0, ether_salt: 0 },
     pantry: {},
     campBuff: null,
@@ -184,7 +186,9 @@ window.WildApp = window.WildApp || {};
       jumpCritUsed: false, calmBonus: 0, hookSlowTimer: 0,
       jumpsLeft: 0, chainJumpTimer: 0, heavyDive: false, diveTimer: 0, diveCooldown: 4.5,
       specialCooldown: 4.5, runicShock: false, shockTimer: 0,
-      armorBrace: false, braceTimer: 0, braceDir: 1
+      armorBrace: false, braceTimer: 0, braceDir: 1,
+      artifactCharging: false, artifactCharge: 0, artifactLastKey: null,
+      artifactCd: 0, stunTimer: 0, shockLineTimer: 0
     },
     showcase: { active: false, sp: null, catchData: null, rec: null, timer: 0, elapsed: 0, camYaw: 0, wasFpMode: false, poseTier: 'SMALL' },
     hookStar: { x: 0, y: 0, z: 0, timer: 0 },
@@ -387,7 +391,7 @@ window.WildApp = window.WildApp || {};
     getTerrainY, getWaterRegion, getMicroHabitat, getLureAnchor, isSanctuarySpotBlocked, isCanyonGolemBlocked, castPowerToDist, distToCastPower, getCastTol, updateAimReqPower, getCastZone, clampToRiver, clampBoatPos, walkRegionOf, projectToWalkable, isWalkable, clampPlayerPos, getSteerTarget, sampleWaterCurrent, LURE_PHYSICS_PROFILES, sampleWhirlpoolField, stepLurePhysics, computeLineCatenary, stepBoatHydrodynamics, getWaterStructures, sampleWaterAgitation, stepFishWaterPhysics, stepFloatingBodyPhysics, waterField, injectWaterFieldImpulse, stepWaterHeightfield, sampleWaterField
   } = Physics;
   const {
-    getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
+    getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, hasArtifact, isArtifactEquippedOnCurrentRod, collectSanctuaryShockArtifact, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
     collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest,
     collectGrottoResource, toggleGrottoFactoryLever
   } = Systems;
@@ -1197,6 +1201,10 @@ window.WildApp = window.WildApp || {};
         const dRelS = Math.hypot(game.boat.x - sancRelic.spot.x, game.boat.z - sancRelic.spot.z);
         if (dRelS <= 4.6) candsS.push({ id: 'relic_sanctuary', score: dRelS - 0.85 });
       }
+      if (!hasArtifact('voltaic_coil')) {
+        const dArt = Math.hypot(game.boat.x - SANCTUARY_SHOCK_ARTIFACT_POS.x, game.boat.z - SANCTUARY_SHOCK_ARTIFACT_POS.z);
+        if (dArt <= 4.4) candsS.push({ id: 'shock_artifact_1_1', score: dArt - 0.9 });
+      }
       if (!candsS.length) return null;
       candsS.sort((a, b) => a.score - b.score);
       return candsS[0].id;
@@ -1508,9 +1516,14 @@ window.WildApp = window.WildApp || {};
     } else if (near === 'ruin_stele') {
       interactPrompt.innerText = '🪨 [E] Inspecionar Estela das Ruínas';
       interactPrompt.classList.remove('hidden');
+    } else if (near === 'shock_artifact_1_1') {
+      interactPrompt.innerText = '⚡ [E] Recolher Artefato Antigo (Bobina Voltaica)';
+      interactPrompt.classList.remove('hidden');
     } else {
       interactPrompt.classList.add('hidden');
     }
+
+    updateBattleArtifactHUD();
 
     const fbox = document.getElementById('hudFightBox');
     const cwrap = document.getElementById('castBarWrap');
@@ -2050,6 +2063,7 @@ window.WildApp = window.WildApp || {};
     } else if (isSanctuary()) {
       addHit(-10.6, 2.0, 7.2, '!', 'Estela Antiga', 'relic', getTerrainY(-10.6, 7.2) + 0.06);
       if (typeof BELL_CHIME_POS !== 'undefined') addHit(BELL_CHIME_POS.x, 2.2, BELL_CHIME_POS.z, '★', 'Sino Afogado', 'relic', 0.072);
+      if (!hasArtifact('voltaic_coil')) addHit(SANCTUARY_SHOCK_ARTIFACT_POS.x, 1.0, SANCTUARY_SHOCK_ARTIFACT_POS.z, '⚡', 'Bobina Voltaica (Artefato)', 'relic', 0.072);
       if (typeof SANCTUARY_RETURN_PASSAGE !== 'undefined') addHit(SANCTUARY_RETURN_PASSAGE.x, 0.85, SANCTUARY_RETURN_PASSAGE.z, '⛵', 'Retorno ao Cânion', 'route', 0.068);
     } else if (isCelestialGrotto()) {
       addHit(0.0, 2.2, -16.5, '★', 'Reator Raline', 'legend', 0.072);
@@ -2158,6 +2172,71 @@ window.WildApp = window.WildApp || {};
         rightPanel.innerHTML = '';
       }
     }
+  }
+
+  function activateBattleArtifact() {
+    if (game.state !== 'FIGHTING') return;
+    if (!isArtifactEquippedOnCurrentRod('voltaic_coil')) return;
+    if (game.fight.artifactCd > 0) {
+      if (Audio.playErrorBeep) Audio.playErrorBeep();
+      showBanner(`⚡ Bobina Voltaica em recarga (${Math.ceil(game.fight.artifactCd)}s)!`, 1.1);
+      return;
+    }
+    if (game.fight.stunTimer > 0 || game.fight.artifactCharging) return;
+    initGameAudio();
+    game.fight.artifactCharging = true;
+    game.fight.artifactCharge = 0;
+    game.fight.artifactLastKey = null;
+    if (Audio.playArtifactChargeTick) Audio.playArtifactChargeTick(0.1);
+    showBanner('⚡ BOBINA ATIVA! Alterne A ↔ D rápido para disparar o choque!', 1.8);
+  }
+
+  function stepBattleArtifactInput(code) {
+    if (game.state !== 'FIGHTING' || !game.fight.artifactCharging) return;
+    const k = (code === 'KeyA' || code === 'ArrowLeft') ? 'A' : ((code === 'KeyD' || code === 'ArrowRight') ? 'D' : null);
+    if (!k || k === game.fight.artifactLastKey) return;
+    game.fight.artifactLastKey = k;
+    game.fight.artifactCharge = Math.min(100, (game.fight.artifactCharge || 0) + 18);
+    if (Audio.playArtifactChargeTick) Audio.playArtifactChargeTick(game.fight.artifactCharge / 100);
+    spawnSplashBurst(game.player.x, game.player.y + 1.0, game.player.z, 4, [0.35, 0.96, 1.0], 1.6, 'star');
+    if (game.fight.artifactCharge >= 100) {
+      game.fight.artifactCharging = false;
+      game.fight.artifactCharge = 0;
+      game.fight.artifactLastKey = null;
+      game.fight.artifactCd = 14.0;
+      game.fight.stunTimer = 3.5;
+      game.fight.shockLineTimer = 1.25;
+      game.fight.fishDir = 0;
+      game.fight.heavyDive = false;
+      game.fight.runicShock = false;
+      game.fight.armorBrace = false;
+      game.fight.tension = Math.max(4, game.fight.tension - 28);
+      if (Audio.playArtifactShockDischarge) Audio.playArtifactShockDischarge();
+      triggerImpactFlash('rgba(56, 189, 248, 0.42)', 0.25);
+      spawnSplashBurst(game.lure.x, 0.45, game.lure.z, 20, [0.35, 0.98, 1.0], 3.4, 'star');
+      pushWaterImpulse(game.lure.x, game.lure.z, 0.95, 4.2);
+      showBanner('⚡ CHOQUE VOLTAICO! Peixe atordoado por 3.5s (-28% tensão)!', 2.2);
+    }
+  }
+
+  function updateBattleArtifactHUD() {
+    const artBox = document.getElementById('fightArtifactBox');
+    if (!artBox) return;
+    const showArt = game.state === 'FIGHTING' && isArtifactEquippedOnCurrentRod('voltaic_coil');
+    artBox.classList.toggle('hidden', !showArt);
+    if (!showArt) return;
+    const artBtn = document.getElementById('btnFightArtifact');
+    const artTrack = document.getElementById('fightArtifactTrack');
+    const artFill = document.getElementById('fightArtifactFill');
+    if (artBtn) {
+      artBtn.classList.toggle('is-charging', Boolean(game.fight.artifactCharging));
+      artBtn.classList.toggle('is-cd', game.fight.artifactCd > 0);
+      if (game.fight.artifactCharging) artBtn.innerText = `⚡ Alterne A ↔ D! (${Math.round(game.fight.artifactCharge)}%)`;
+      else if (game.fight.artifactCd > 0) artBtn.innerText = `⚡ Bobina (${Math.ceil(game.fight.artifactCd)}s)`;
+      else artBtn.innerText = '⚡ [E] Choque Voltaico';
+    }
+    if (artTrack) artTrack.classList.toggle('hidden', !game.fight.artifactCharging);
+    if (artFill) artFill.style.width = `${Math.min(100, Math.max(0, game.fight.artifactCharge || 0))}%`;
   }
 
   function startGameFromTitle(silent = false) {
@@ -2490,6 +2569,8 @@ window.WildApp = window.WildApp || {};
       collectPastFragment('frag_turb_l', 'explore');
     } else if (target === 'relic_sanctuary') {
       collectPastFragment('frag_boiler', 'explore');
+    } else if (target === 'shock_artifact_1_1') {
+      collectSanctuaryShockArtifact();
     } else if (target === 'cartographer') openCartographerModal();
     else if (target === 'ruin_stele') inspectRuinStele();
     else if (target === 'bell_chime') ringSunkenBell('interact');
@@ -2856,9 +2937,13 @@ window.WildApp = window.WildApp || {};
     }
     if (e.code === 'KeyE') {
       initGameAudio();
+      if (game.state === 'FIGHTING') { activateBattleArtifact(); return; }
       const near = getActiveInteract();
       if (near) triggerInteraction(near);
       return;
+    }
+    if (game.state === 'FIGHTING' && game.fight.artifactCharging && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(e.code)) {
+      stepBattleArtifactInput(e.code);
     }
     if (e.code === 'Space') pressAction();
     if (game.rodEquipped && game.state === 'FIGHTING' && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
@@ -3149,6 +3234,10 @@ window.WildApp = window.WildApp || {};
     if (game.state === 'IDLE') openStatusModal();
     else { Audio.playErrorBeep(); showBanner('⚠️ Termine a ação atual para abrir o Menu!', 1.2); }
   });
+  document.getElementById('btnFightArtifact')?.addEventListener('click', e => {
+    e.stopPropagation(); initGameAudio();
+    activateBattleArtifact();
+  });
   const rankBadgeEl = document.getElementById('rankBadge');
   if (rankBadgeEl) {
     rankBadgeEl.addEventListener('click', e => {
@@ -3341,11 +3430,25 @@ window.WildApp = window.WildApp || {};
       tNow,
       segs: lineSegs
     });
+    const shockActive = game.state === 'FIGHTING' && (game.fight.shockLineTimer > 0 || game.fight.stunTimer > 0);
+    const shockZap = game.state === 'FIGHTING' && game.fight.shockLineTimer > 0;
     for (let i = 0; i < lineSegs; i++) {
-      const p0 = cat.points[i], p1 = cat.points[i + 1];
+      const p0 = [...cat.points[i]], p1 = [...cat.points[i + 1]];
+      if (shockZap) {
+        if (i > 0) {
+          p0[0] += Math.sin(tNow * 68 + i * 2.7) * 0.055;
+          p0[1] += Math.cos(tNow * 74 + i * 3.1) * 0.045;
+          p0[2] += Math.sin(tNow * 61 + i * 1.9) * 0.055;
+        }
+        if (i + 1 < lineSegs) {
+          p1[0] += Math.sin(tNow * 68 + (i + 1) * 2.7) * 0.055;
+          p1[1] += Math.cos(tNow * 74 + (i + 1) * 3.1) * 0.045;
+          p1[2] += Math.sin(tNow * 61 + (i + 1) * 1.9) * 0.055;
+        }
+      }
       verts.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
       uvs.push(0.5, 0.5, 0.5, 0.5);
-      ems.push(0, 0);
+      ems.push(shockActive ? 1.0 : 0, shockActive ? 1.0 : 0);
     }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, meshes.dynLine.vboPos);
@@ -3378,9 +3481,16 @@ window.WildApp = window.WildApp || {};
     const bossReeling = isOctopusArena() && game.boss.phase === 'REELING_TENTACLE';
     if ((game.state !== 'IDLE' && game.state !== 'CHARGING' && game.state !== 'SHOWCASE') || bossReeling) {
       gl.uniform1f(loc.uAlphaTest, 0);
-      gl.bindTexture(gl.TEXTURE_2D, tex.lantern);
-      gl.uniform3f(loc.uTintColor, lineTint[0], lineTint[1], lineTint[2]);
+      gl.bindTexture(gl.TEXTURE_2D, shockActive ? tex.robotCore : tex.lantern);
+      const effLineTint = shockActive
+        ? [0.35, 0.98, 1.0]
+        : ((game.state === 'FIGHTING' && game.fight.artifactCharging) ? [1.0, 0.92, 0.35] : lineTint);
+      gl.uniform3f(loc.uTintColor, effLineTint[0], effLineTint[1], effLineTint[2]);
       gl.drawArrays(gl.LINES, segs * 6, lineSegs * 2);
+      if (shockZap) {
+        gl.uniformMatrix4fv(loc.uModel, false, M.tr(0.025 * Math.sin(tNow * 80), 0.025, 0.025 * Math.cos(tNow * 80)));
+        gl.drawArrays(gl.LINES, segs * 6, lineSegs * 2);
+      }
     }
 
     // 2D-in-3D hilt & spinning reel billboard quad
@@ -5579,6 +5689,20 @@ window.WildApp = window.WildApp || {};
       const reelMult = getReelMult(), tensMult = getTensionMult();
 
       if (game.fight.hookSlowTimer > 0) game.fight.hookSlowTimer = Math.max(0, game.fight.hookSlowTimer - dt);
+      if (game.fight.artifactCd > 0) game.fight.artifactCd = Math.max(0, game.fight.artifactCd - dt);
+      if (game.fight.shockLineTimer > 0) game.fight.shockLineTimer = Math.max(0, game.fight.shockLineTimer - dt);
+      updateBattleArtifactHUD();
+      if (game.fight.stunTimer > 0) {
+        game.fight.stunTimer = Math.max(0, game.fight.stunTimer - dt);
+        game.fight.fishDir = 0;
+        game.fight.heavyDive = false;
+        game.fight.runicShock = false;
+        game.fight.armorBrace = false;
+        game.fight.tension = Math.max(4, game.fight.tension - 8.5 * dt);
+        if (Math.random() < dt * 9.0) {
+          spawnSplashBurst(game.lure.x + (Math.random() - 0.5) * 0.35, 0.22, game.lure.z + (Math.random() - 0.5) * 0.35, 2, [0.42, 0.98, 1.0], 1.4, 'star');
+        }
+      }
       const isHookSlow = game.fight.hookSlowTimer > 0;
       const fdt = isHookSlow ? dt * 0.36 : dt;
 
@@ -5592,7 +5716,7 @@ window.WildApp = window.WildApp || {};
 
       if (game.fight.graceTimer > 0) game.fight.graceTimer = Math.max(0, game.fight.graceTimer - fdt);
 
-      if (!game.fight.heavyDive && !game.fight.runicShock && !game.fight.armorBrace) {
+      if (!(game.fight.stunTimer > 0) && !game.fight.heavyDive && !game.fight.runicShock && !game.fight.armorBrace) {
         game.fight.dirTimer -= fdt;
         if (game.fight.dirTimer <= 0) {
           const prevDir = game.fight.fishDir;
@@ -7096,6 +7220,12 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.relicCrystal, tex.robotCore, rMat, 1, 0, 0, [0, 0], [1.18, 0.78, 1.35]);
         drawMesh(meshes.relicRing, tex.ancientBronze, M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(-t * 1.9)));
       });
+      if (!hasArtifact('voltaic_coil')) {
+        const ay = SANCTUARY_SHOCK_ARTIFACT_POS.y + 0.36 + Math.sin(t * 3.4) * 0.10;
+        const aMat = M.mul(M.tr(SANCTUARY_SHOCK_ARTIFACT_POS.x, ay, SANCTUARY_SHOCK_ARTIFACT_POS.z), M.ry(t * 2.1));
+        drawMesh(meshes.relicCrystal, tex.robotCore, aMat, 1, 0, 0, [0, 0], [0.42, 1.25, 1.55]);
+        drawMesh(meshes.relicRing, tex.ancientBronze, M.mul(M.tr(SANCTUARY_SHOCK_ARTIFACT_POS.x, ay, SANCTUARY_SHOCK_ARTIFACT_POS.z), M.ry(-t * 2.6)));
+      }
       if (!game.campaign.ruinSteleRead && sonarHitsNow.some(m => Math.hypot(m.x - RUIN_CLUE_POS.x, m.z - RUIN_CLUE_POS.z) < 2.2)) {
         const steleIconY = RUIN_CLUE_POS.y + 1.35 + Math.sin(t * 2.8) * 0.07;
         const steleIconYaw = Math.atan2(ex - RUIN_CLUE_POS.x, ez - RUIN_CLUE_POS.z);
@@ -8058,22 +8188,25 @@ window.WildApp = window.WildApp || {};
             drawMesh(meshes.fishCenter, cTex, dMat, 0.88, 1, 0, [0, 0], [0.52, 0.82, 1.0]);
           }
         } else {
-          const jx = game.fight.runicShock ? Math.sin(t * 48) * 0.05 : 0;
-          const jz = game.fight.runicShock ? Math.cos(t * 53) * 0.05 : 0;
+          const isStunned = (game.fight.stunTimer || 0) > 0;
+          const jx = (game.fight.runicShock || isStunned) ? Math.sin(t * 58) * (isStunned ? 0.065 : 0.05) : 0;
+          const jz = (game.fight.runicShock || isStunned) ? Math.cos(t * 63) * (isStunned ? 0.065 : 0.05) : 0;
           const isReelingIn = pullDir === 0 && game.reeling;
           const fYaw = isReelingIn
             ? Math.atan2(-(hPos[2] - (f.z + jz)), hPos[0] - (f.x + jx)) + Math.sin(t * 15) * 0.14
             : Math.atan2(ex - (f.x + jx), ez - (f.z + jz)) + (f.dir >= 0 ? 0.42 : Math.PI - 0.42);
-          const thrashFreq = pullDir !== 0 ? 22 : (isReelingIn ? 20 : 13);
-          const bankAngle = pullDir !== 0 ? (-pullDir * 0.24) : (isReelingIn ? 0.22 : 0);
+          const thrashFreq = isStunned ? 34 : (pullDir !== 0 ? 22 : (isReelingIn ? 20 : 13));
+          const bankAngle = pullDir !== 0 ? (-pullDir * 0.24) : (isReelingIn ? 0.22 : (isStunned ? 0.35 : 0));
           const thrashRoll = bankAngle + Math.sin(t * thrashFreq) * (pullDir !== 0 ? 0.22 : (isReelingIn ? 0.18 : 0.14));
           const surfPitch = isReelingIn ? (0.22 + Math.sin(t * 14) * 0.06) : 0;
           const fy = isReelingIn
             ? -0.02 + Math.abs(Math.sin(t * 14)) * 0.06
             : Math.max(-0.22, game.lure.y - 0.04);
-          const fightTint = game.fight.runicShock
-            ? [0.65, 1.35, 1.50]
-            : (game.fight.armorBrace ? [1.35, 1.15, 0.55] : [1, 1, 1]);
+          const fightTint = isStunned
+            ? [0.55 + 0.35 * Math.sin(t * 42), 1.25, 1.48]
+            : (game.fight.runicShock
+              ? [0.65, 1.35, 1.50]
+              : (game.fight.armorBrace ? [1.35, 1.15, 0.55] : [1, 1, 1]));
           const jMat3 = M.mul(M.tr(f.x + jx, fy, f.z + jz), M.mul(M.ry(fYaw), M.mul(M.rz(surfPitch), M.mul(M.rx(thrashRoll), M.sc(sx * 0.96, sy * 0.96, sx * 0.96)))));
           setFightMouthFromMat(jMat3);
           if (!drawFish3D(f.sp, jMat3, { tint: fightTint, t, flexAmp: isReelingIn ? 0.14 : 0.12, flexPhase: t * thrashFreq, thrashK: 1.0 })) {

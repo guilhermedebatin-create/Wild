@@ -112,11 +112,26 @@ window.WildApp = window.WildApp || {};
   };
 
   const RODS = [
-    { id:'bamboo', name:'Vara de Bambu', short:'Bambu', price:0, owned:true, maxDist:8.0, tensionMult:1.0, reelMult:1.0, tol:0.14, tint:[0.92,0.76,0.42], desc:'Leve para começar na margem do píer.' },
-    { id:'filgaia', name:'Vara Flexível Filgaia', short:'Filgaia', price:240, owned:false, maxDist:11.0, tensionMult:0.85, reelMult:1.15, tol:0.15, tint:[0.45,0.78,0.95], desc:'Mais alcance pelo canal central e controle suave.' },
-    { id:'steam', name:'Vara Reforçada a Vapor', short:'Vapor', price:650, owned:false, maxDist:15.5, tensionMult:0.72, reelMult:1.30, tol:0.16, tint:[0.95,0.45,0.25], desc:'Alcança as águas fundas e a borda das ruínas.' },
-    { id:'rune', name:'Vara Ancestral das Runas', short:'Runas', price:1650, owned:false, maxDist:21.0, tensionMult:0.58, reelMult:1.45, tol:0.18, tint:[0.22,0.98,0.92], desc:'Relíquia de Filgaia. Alcança todo o lago e os lendários.' }
+    { id:'bamboo', name:'Vara de Bambu', short:'Bambu', price:0, owned:true, artifactSlots:0, maxDist:8.0, tensionMult:1.0, reelMult:1.0, tol:0.14, tint:[0.92,0.76,0.42], desc:'Leve para começar na margem do píer.' },
+    { id:'filgaia', name:'Vara Flexível Filgaia', short:'Filgaia', price:240, owned:false, artifactSlots:1, maxDist:11.0, tensionMult:0.85, reelMult:1.15, tol:0.15, tint:[0.45,0.78,0.95], desc:'Mais alcance pelo canal central e controle suave.' },
+    { id:'steam', name:'Vara Reforçada a Vapor', short:'Vapor', price:650, owned:false, artifactSlots:2, maxDist:15.5, tensionMult:0.72, reelMult:1.30, tol:0.16, tint:[0.95,0.45,0.25], desc:'Alcança as águas fundas e a borda das ruínas.' },
+    { id:'rune', name:'Vara Ancestral das Runas', short:'Runas', price:1650, owned:false, artifactSlots:3, maxDist:21.0, tensionMult:0.58, reelMult:1.45, tol:0.18, tint:[0.22,0.98,0.92], desc:'Relíquia de Filgaia. Alcança todo o lago e os lendários.' }
   ];
+
+  const ARTIFACTS = [
+    {
+      id: 'voltaic_coil',
+      name: 'Bobina Voltaica',
+      short: 'Choque',
+      icon: '⚡',
+      cooldown: 14.0,
+      stunDur: 3.5,
+      tensionDrop: 28,
+      desc: 'Ative [E] na batalha e alterne A ↔ D para carregar um choque pela linha: atordoa o peixe por 3.5s e reduz a tensão.'
+    }
+  ];
+
+  const SANCTUARY_SHOCK_ARTIFACT_POS = { x: 5.5, y: 0.48, z: -11.0 };
 
   const LURES = [
     {
@@ -816,6 +831,8 @@ window.WildApp = window.WildApp || {};
     NORMAL_ZONE,
     LEGEND_ZONES,
     RODS,
+    ARTIFACTS,
+    SANCTUARY_SHOCK_ARTIFACT_POS,
     LURES,
     UPGRADES,
     ARK_MATERIALS,

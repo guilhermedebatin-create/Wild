@@ -12,7 +12,7 @@ window.WildApp = window.WildApp || {};
       SHIPYARD_POS, ENTRANCE_POS, BOAT_DOCK_SIDE, WOOD_PLANKS_NEEDED,
       HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS, HOUSE_OLD_WOOD_NEEDED,
       HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
-      SAVE_KEY, RODS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
+      SAVE_KEY, RODS, ARTIFACTS, SANCTUARY_SHOCK_ARTIFACT_POS, LURES, UPGRADES, ARK_MATERIALS, CAMPFIRE_RECIPES,
       TIME_PHASES, TIME_PHASE_INFO, MICRO_HABITATS, MAX_ACTIVE_FISH, ORDER_POOL, RANKS, STORY_CONTRACTS,
       BESTIARY_MILESTONES, SHOWCASE_POSE_LIMITS, SANCTUARY_DOCK_POS, BELL_TOWER_POS,
       BIOMES, GROTTO_FACTORY_LEVER_POS, GROTTO_CRYSTAL_SPOTS, WORLD_ROADMAP, PAST_FRAGMENTS, FRAGMENT_CLUE_PACKS, PLANK_SPOTS,
@@ -185,6 +185,8 @@ window.WildApp = window.WildApp || {};
           equippedRodId: game.equippedRod.id,
           ownedLures: game.lures.filter(l => l.owned).map(l => l.id),
           equippedLureId: game.equippedLure.id,
+          ownedArtifacts: Array.isArray(game.ownedArtifacts) ? [...game.ownedArtifacts] : [],
+          rodArtifacts: game.rodArtifacts && typeof game.rodArtifacts === 'object' ? game.rodArtifacts : {},
           golemAwakened: game.golemEvent.phase === 'AWAKENED',
           campaign: { ...game.campaign },
           pastFragments: {
@@ -285,6 +287,12 @@ window.WildApp = window.WildApp || {};
         if (data.equippedLureId) {
           const el = game.lures.find(l => l.id === data.equippedLureId && l.owned);
           if (el) game.equippedLure = el;
+        }
+        if (Array.isArray(data.ownedArtifacts)) {
+          game.ownedArtifacts = data.ownedArtifacts.filter(id => ARTIFACTS.some(a => a.id === id));
+        }
+        if (data.rodArtifacts && typeof data.rodArtifacts === 'object') {
+          game.rodArtifacts = data.rodArtifacts;
         }
         if (data.golemAwakened) {
           game.golemEvent = {
@@ -1393,11 +1401,73 @@ window.WildApp = window.WildApp || {};
       document.getElementById('modalList').classList.remove('modal-list-grid');
       document.getElementById('modalOverlay').classList.add('hidden');
     }
+    function hasArtifact(id) {
+      return Array.isArray(game.ownedArtifacts) && game.ownedArtifacts.includes(id);
+    }
+    function getRodArtifactSlots(rod) {
+      return rod && typeof rod.artifactSlots === 'number' ? rod.artifactSlots : 0;
+    }
+    function getRodEquippedArtifacts(rodId) {
+      const rod = game.rods.find(r => r.id === rodId);
+      const count = getRodArtifactSlots(rod);
+      if (count <= 0) return [];
+      if (!game.rodArtifacts || typeof game.rodArtifacts !== 'object') game.rodArtifacts = {};
+      const cur = Array.isArray(game.rodArtifacts[rodId]) ? game.rodArtifacts[rodId] : [];
+      const arr = [];
+      for (let i = 0; i < count; i++) arr.push(cur[i] || null);
+      game.rodArtifacts[rodId] = arr;
+      return arr;
+    }
+    function isArtifactEquippedOnCurrentRod(id) {
+      if (!game.equippedRod) return false;
+      return getRodEquippedArtifacts(game.equippedRod.id).includes(id);
+    }
+    function cycleRodArtifactSlot(rodId, slotIdx) {
+      const owned = Array.isArray(game.ownedArtifacts) ? game.ownedArtifacts : [];
+      const arr = getRodEquippedArtifacts(rodId);
+      if (slotIdx < 0 || slotIdx >= arr.length) return;
+      if (owned.length === 0) {
+        Audio.playErrorBeep();
+        showBanner('⚡ Nenhum Artefato encontrado! Explore a Área 1.1 com o Sonar (F).', 2.0);
+        return;
+      }
+      const curId = arr[slotIdx];
+      const candidates = [null, ...owned.filter(id => id === curId || !arr.includes(id))];
+      const curPos = candidates.indexOf(curId);
+      const nextId = candidates[(curPos + 1) % candidates.length] || null;
+      arr[slotIdx] = nextId;
+      Audio.playUiBlip(nextId ? 960 : 620);
+      saveProgress();
+      updateHUD();
+    }
+    function collectSanctuaryShockArtifact() {
+      if (hasArtifact('voltaic_coil')) return false;
+      if (!Array.isArray(game.ownedArtifacts)) game.ownedArtifacts = [];
+      game.ownedArtifacts.push('voltaic_coil');
+      Audio.playUpgradeBuy();
+      if (Audio.playDiscovery) Audio.playDiscovery();
+      flashVignette('#38bdf8', 0.45);
+      spawnSplashBurst(SANCTUARY_SHOCK_ARTIFACT_POS.x, 0.85, SANCTUARY_SHOCK_ARTIFACT_POS.z, 18, [0.35, 0.96, 1.0], 3.2, 'star');
+      saveProgress();
+      updateHUD();
+      showSimpleModal(
+        '⚡ Artefato Antigo: Bobina Voltaica!',
+        'Relíquia recuperada das ruínas da Área 1.1',
+        'Você encontrou a Bobina Voltaica! Equipe-a em um Slot de Artefato de uma vara superior (Filgaia, Vapor ou Runas) no menu Varas. Na batalha, aperte [E] e alterne A ↔ D para eletrizar a linha e atordoar o peixe!',
+        [
+          { label: '⚡ Abrir Varas (Equipar)', primary: true, fn: () => { closeModal(); openRodModal(); } },
+          { label: 'Continuar', fn: () => closeModal() }
+        ]
+      );
+      return true;
+    }
+
     function renderRodCards(list, onRefresh) {
       game.rods.forEach((rod, idx) => {
         const isEq = game.equippedRod.id === rod.id;
         const unlocked = rod.owned || isRodUnlocked(idx);
         const prevRod = idx > 0 ? game.rods[idx - 1] : null;
+        const slotsCount = getRodArtifactSlots(rod);
         const card = document.createElement('div');
         card.className = `rod-card ${isEq ? 'rod-card-active' : ''} ${!unlocked ? 'rod-card-locked' : ''}`;
         if (tex.rods && tex.rods[rod.id]) {
@@ -1413,7 +1483,29 @@ window.WildApp = window.WildApp || {};
         const lockHtml = !unlocked && prevRod
           ? `<span class="rod-lock-note">🔒 Compre antes: ${prevRod.name}</span>`
           : '';
-        info.innerHTML = `<b>${rod.name}</b><span class="rod-meta">${rod.desc}</span><span class="rod-meta">Alcance: ${rod.maxDist}m • Alívio Tensão: +${tensPct}% • Carretilha: ${Math.round(rod.reelMult * 100)}%</span>${lockHtml}`;
+        const slotMeta = slotsCount > 0 ? ` • Slots: ${slotsCount}` : ' • Sem slots';
+        info.innerHTML = `<b>${rod.name}</b><span class="rod-meta">${rod.desc}</span><span class="rod-meta">Alcance: ${rod.maxDist}m • Alívio Tensão: +${tensPct}% • Carretilha: ${Math.round(rod.reelMult * 100)}%${slotMeta}</span>${lockHtml}`;
+
+        if (rod.owned && slotsCount > 0) {
+          const slotRow = document.createElement('div');
+          slotRow.className = 'rod-artifact-slots';
+          const eqArr = getRodEquippedArtifacts(rod.id);
+          eqArr.forEach((artId, sIdx) => {
+            const art = artId ? ARTIFACTS.find(a => a.id === artId) : null;
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = `rod-slot-chip ${art ? 'is-filled' : ''}`;
+            chip.title = art ? `${art.name}: ${art.desc} (clique p/ trocar/remover)` : `Slot ${sIdx + 1} vazio (clique p/ equipar artefato)`;
+            chip.innerText = art ? `${art.icon} ${art.short}` : `+ Slot ${sIdx + 1}`;
+            chip.onclick = (ev) => {
+              ev.stopPropagation();
+              cycleRodArtifactSlot(rod.id, sIdx);
+              onRefresh();
+            };
+            slotRow.appendChild(chip);
+          });
+          info.appendChild(slotRow);
+        }
 
         const btn = document.createElement('button');
         if (isEq) {
@@ -2867,6 +2959,12 @@ window.WildApp = window.WildApp || {};
       showSimpleModal,
       closeModal,
       renderRodCards,
+      hasArtifact,
+      getRodArtifactSlots,
+      getRodEquippedArtifacts,
+      isArtifactEquippedOnCurrentRod,
+      cycleRodArtifactSlot,
+      collectSanctuaryShockArtifact,
       renderLureCards,
       getOrderSubgoalsHtml,
       openRobotShop,
