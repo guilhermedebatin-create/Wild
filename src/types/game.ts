@@ -9,7 +9,7 @@ export type BiomeId =
 
 export type GfxMode = 'HD_RETRO' | 'PS1_CLASSIC' | 'CLEAN_HD';
 export type TimePhase = 'DAWN' | 'DAY' | 'DUSK' | 'NIGHT';
-export type WeatherType = 'CLEAR' | 'RAIN' | 'STORM' | 'MIST';
+export type WeatherType = 'CLEAR' | 'WIND' | 'RAIN' | 'ETHER_RAIN';
 
 export type GamePlayState =
   | 'IDLE'
