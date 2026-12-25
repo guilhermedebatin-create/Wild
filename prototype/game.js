@@ -5442,7 +5442,11 @@ window.WildApp = window.WildApp || {};
           RenderMod.drawShadowCaster(rCtxSh, meshes.desertGrass, idSh, lightVPMat, tex.desertCanopy || tex.pine, 1);
           RenderMod.drawShadowCaster(rCtxSh, meshes.cacti, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.tent, idSh, lightVPMat);
-          RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBody, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.windmillStone, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.windmillTower, idSh, lightVPMat);
+          const wmShMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
+          RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBlades, wmShMat, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.windmillSailCloth, wmShMat, lightVPMat);
           if (meshes.robotBody) RenderMod.drawShadowCaster(rCtxSh, meshes.robotBody, M.tr(ROBOT_POS.x, ROBOT_POS.y, ROBOT_POS.z), lightVPMat);
           if (game.houseLv >= 1) {
             RenderMod.drawShadowCaster(rCtxSh, meshes.houseWalls, idSh, lightVPMat);
@@ -5450,9 +5454,11 @@ window.WildApp = window.WildApp || {};
           }
         }
         if (isSailingBoat()) {
-          RenderMod.drawShadowCaster(rCtxSh, meshes.boatHull, M.tr(game.boat.x, 0.14, game.boat.z), lightVPMat);
+          const shBoatMat = M.mul(M.tr(game.boat.x, 0.14 + (game.boat.physBob || 0), game.boat.z), M.ry(game.boat.yaw || 0));
+          RenderMod.drawShadowCaster(rCtxSh, meshes.boatHull, shBoatMat, lightVPMat);
         }
-        RenderMod.drawShadowCaster(rCtxSh, meshes.hero, M.tr(game.player.x, game.player.y, game.player.z), lightVPMat);
+        const shHeroMat = M.mul(M.tr(game.player.x, game.player.y, game.player.z), M.ry(game.player.yaw || 0));
+        RenderMod.drawShadowCaster(rCtxSh, meshes.hero, shHeroMat, lightVPMat);
 
         shadowStrengthNow = isRain ? 0.28 : (phaseNow === 'DAY' ? 0.56 : 0.42);
         gl.useProgram(mainProg);
@@ -5506,23 +5512,30 @@ window.WildApp = window.WildApp || {};
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
       const idRefl = M.id();
       if (inGrotto) {
-        if (meshes.grottoWalls) drawMesh(meshes.grottoWalls, tex.ruinStone, idRefl);
-        if (meshes.grottoArch) drawMesh(meshes.grottoArch, tex.ancientBronze, idRefl);
+        if (meshes.grottoWalls) drawMesh(meshes.grottoWalls, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.grottoArch) drawMesh(meshes.grottoArch, tex.ancientBronze, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       } else if (isSanctuary()) {
-        if (meshes.sancIsland) drawMesh(meshes.sancIsland, tex.sand, idRefl);
-        if (meshes.sancBellTower) drawMesh(meshes.sancBellTower, tex.stone, idRefl);
-        if (meshes.sancRuins) drawMesh(meshes.sancRuins, tex.ruinStone, idRefl);
+        if (meshes.sancIsland) drawMesh(meshes.sancIsland, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'terrain_splat');
+        if (meshes.sancBellTower) drawMesh(meshes.sancBellTower, tex.stone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.sancRuins) drawMesh(meshes.sancRuins, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
       } else {
-        if (meshes.canyon) drawMesh(meshes.canyon, tex.sand, idRefl);
-        if (meshes.waterfall) drawMesh(meshes.waterfall, tex.waterfall, idRefl, 1, 0, 0, [0, -t * 1.4]);
-        if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.sand, idRefl);
-        if (meshes.desertGrass) drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, idRefl);
-        if (meshes.tent) drawMesh(meshes.tent, tex.tent, idRefl);
-        if (meshes.windmillBody) drawMesh(meshes.windmillBody, tex.wood, idRefl);
-        if (game.houseLv >= 1 && meshes.houseWalls) drawMesh(meshes.houseWalls, tex.wood, idRefl);
+        if (meshes.canyon) drawMesh(meshes.canyon, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'terrain_splat');
+        if (meshes.waterfall) drawMesh(meshes.waterfall, tex.waterfall, idRefl, 0.94, 0, 0, [0, -t * 1.4], [1, 1, 1], 4);
+        if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'sand');
+        if (meshes.desertGrass) drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, idRefl, 1, 1, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+        if (meshes.tent) drawMesh(meshes.tent, tex.tent, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+        if (meshes.windmillStone) drawMesh(meshes.windmillStone, tex.stone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.windmillTower) drawMesh(meshes.windmillTower, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        if (meshes.windmillBlades) {
+          const wmReflMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
+          drawMesh(meshes.windmillBlades, tex.wood, wmReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          if (meshes.windmillSailCloth) drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+        }
+        if (game.houseLv >= 1 && meshes.houseWalls) drawMesh(meshes.houseWalls, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       }
       if (isSailingBoat() && meshes.boatHull) {
-        drawMesh(meshes.boatHull, tex.wood, M.tr(game.boat.x, 0.14, game.boat.z), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        const reflBoatMat = M.mul(M.tr(game.boat.x, 0.14 + (game.boat.physBob || 0), game.boat.z), M.ry(game.boat.yaw || 0));
+        drawMesh(meshes.boatHull, tex.wood, reflBoatMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       }
       // Restore main camera & bind sceneFbo for primary pass
       gl.uniformMatrix4fv(loc.uView, false, viewMat);
