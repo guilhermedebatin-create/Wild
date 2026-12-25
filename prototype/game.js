@@ -699,16 +699,9 @@ window.WildApp = window.WildApp || {};
     updateHUD();
   }
 
-  function flashVignette(color, sec = 0.28) {
-    game.vignetteFlash = { color, timer: sec };
-  }
-
-  function triggerImpactFlash(kind = 'gold', dur = 0.36) {
-    const el = document.getElementById('impactFlash');
-    el.className = `impact-flash impact-flash-${kind}`;
-    el.style.opacity = '0.92';
-    game.impactFlashTimer = dur;
-  }
+  const UIMod = window.WildApp.UI;
+  function flashVignette(color, sec = 0.28) { return UIMod.flashVignette(game, color, sec); }
+  function triggerImpactFlash(kind = 'gold', dur = 0.36) { return UIMod.triggerImpactFlash(game, kind, dur); }
 
   // --- Progressão Sequencial, Tábuas de Madeira, Pistas (3+3+3+1) & Barco Navegável 1.0 ---
 
@@ -730,19 +723,8 @@ window.WildApp = window.WildApp || {};
     }
   }
 
-  function hideBanner() {
-    const b = document.getElementById('centerBanner');
-    if (b) b.classList.add('hidden');
-    game.bannerTimer = 0;
-  }
-
-  function showBanner(txt) {
-    if (game.state === 'FIGHTING') return;
-    const b = document.getElementById('centerBanner');
-    b.innerText = txt;
-    b.classList.remove('hidden', 'hud-toast-fading');
-    game.bannerTimer = 3.0;
-  }
+  function hideBanner() { return UIMod.hideBanner(game); }
+  function showBanner(txt) { return UIMod.showBanner(game, txt); }
 
 
   function applyGfxMode(mode) {
@@ -1010,347 +992,19 @@ window.WildApp = window.WildApp || {};
     return { text: '🏞️ Canal Central (Águas Abertas • Lúcio & Carpas)', cls: '' };
   }
 
-  function updateAimZoneHUD() {
-    const el = document.getElementById('aimZoneLine');
-    updateHabitatBadge();
-    const show = game.rodEquipped && (game.state === 'IDLE' || game.state === 'CHARGING');
-    if (!show) {
-      el.classList.add('hidden');
-      el.classList.remove('hud-toast-fading');
-      game.aimZoneState.lastText = '';
-      game.aimZoneState.timer = 0;
-      return;
-    }
-    const z = getAimZoneInfo(game.aim.x, game.aim.z);
-    if (z.text !== game.aimZoneState.lastText) {
-      game.aimZoneState.lastText = z.text;
-      game.aimZoneState.timer = 3.0;
-      el.innerText = z.text;
-      el.className = `aim-zone-line aim-zone-pill hud-toast ${z.cls}`;
-    }
-  }
-
-  function updateHUD() {
-    syncTimeBadge();
-    updateHabitatBadge();
-    const wMap = { CLEAR: '🌤️ Limpo', WIND: '🍃 Vento', RAIN: '🌧️ Chuva', ETHER_RAIN: '✨ Chuva de Éter' };
-    document.getElementById('weatherBadge').innerText = wMap[game.weather.type] || '🌤️ Limpo';
-    const rk = getRankInfo(game.xp);
-    const rankEl = document.getElementById('rankBadge');
-    if (rankEl) {
-      rankEl.innerText = `⭐ Nv.${rk.cur.lv} • ${rk.cur.short}${rk.next ? ` (${game.xp}/${rk.next.xp} XP)` : ' ★MÁX'}`;
-    }
-    const menuAlert = game.order.done || game.bucket.length >= getBucketMax();
-    const statusMenuBtn = document.getElementById('btnStatusMenu');
-    statusMenuBtn.className = `hud-menu-btn ${menuAlert ? 'hud-menu-btn-alert' : ''}`;
-    document.getElementById('statusMenuLbl').innerText = menuAlert ? 'MENU !' : 'MENU';
-    const crtEl = document.getElementById('crtOverlay');
-    crtEl.classList.toggle('hidden', game.gfxMode === 'CLEAN_HD');
-    crtEl.classList.toggle('crt-classic', game.gfxMode === 'PS1_CLASSIC');
-    crtEl.classList.toggle('crt-watercolor', game.gfxMode === 'HD_RETRO');
-    const btnSearchEl = document.getElementById('btnSearch');
-    if (btnSearchEl) btnSearchEl.classList.toggle('hidden', !(game.upgrades && (game.upgrades.sonarLv || 0) >= 1));
-    updateAimZoneHUD();
-
-    if (expeditionMapBtn) {
-      const bMeta = BIOMES[game.biome] || BIOMES.canyon;
-      const bIcon = game.biome === 'celestial_grotto' ? '💎' : (game.biome === 'octopus_arena' ? '🐙' : '⛵');
-      expeditionMapBtn.innerText = `${bIcon} ${bMeta.shortName}`;
-      expeditionMapBtn.classList.toggle('badge-map-sanctuary', isSanctuary());
-    }
-
-    const isWalk = !game.rodEquipped;
-    if (isSailingBoat()) {
-      toggleBtn.innerText = isWalk ? '🎣 Ancorar e Pescar (Q)' : '🚣 Navegar Barco (Q)';
-      hudToggleBtn.innerText = isWalk ? '🎣 Ancorar' : '🚣 Navegar';
-    } else {
-      toggleBtn.innerText = isWalk ? '🎣 Equipar Vara (Q)' : '🎒 Guardar Vara (Q)';
-      hudToggleBtn.innerText = isWalk ? '🎣 Equipar Vara' : '🎒 Guardar Vara';
-    }
-    toggleBtn.className = `btn-tool ${isWalk ? 'btn-mode-walk' : 'btn-mode-fish'}`;
-    hudToggleBtn.className = `hud-mode-btn ${isWalk ? 'walk-active' : ''}`;
-
-    const padLbl = document.getElementById('padLabel');
-    const rodKnob = document.getElementById('rodKnob');
-    if (isWalk) {
-      padLbl.innerText = isSailingBoat() ? 'NAVEGAR' : 'ANDAR';
-      rodKnob.innerText = isSailingBoat() ? '⛵' : '🚶';
-    } else {
-      padLbl.innerText = 'SWIPE/VARA';
-      rodKnob.innerText = '🎣';
-    }
-
-    const near = getActiveInteract();
-    const carryCnt = getCarriedFragments().length;
-    const boatStageNow = getInstalledBoatStage();
-    if (near === 'robot') {
-      if (!game.arkIntroDone) {
-        interactPrompt.innerText = '❗ [E] Falar com Ark (Introdução!)';
-      } else if (!game.woodBoatRepaired && game.woodPlanks >= WOOD_PLANKS_NEEDED) {
-        interactPrompt.innerText = `🔨 [E] Ark — Entregar ${WOOD_PLANKS_NEEDED} Tábuas (Reparar Barco!)`;
-      } else if (carryCnt > 0) {
-        interactPrompt.innerText = `🤖 [E] Ark — Entregar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''}! (${boatStageNow}/10)`;
-      } else {
-        interactPrompt.innerText = '🤖 [E] Ark (Oficina & Barco)';
-      }
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'shipyard') {
-      if (carryCnt > 0) {
-        interactPrompt.innerText = `🔧 [E] Estaleiro — Montar ${carryCnt} Fragmento${carryCnt > 1 ? 's' : ''} (${boatStageNow}/10)`;
-      } else if (boatStageNow >= PAST_FRAGMENTS.length) {
-        interactPrompt.innerText = game.octopusBossDefeated
-          ? '🚀 [E] Barco Turbo 10/10 (Zarpar para Gruta Celestial 2.0)'
-          : '🐙 [E] Barco Turbo 10/10 (Enfrentar Oráculo da Fenda → 2.0)';
-      } else {
-        interactPrompt.innerText = `⛵ [E] Estaleiro do Ark (Barco Turbina ${boatStageNow}/10)`;
-      }
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'relic_canyon' || near === 'relic_sanctuary') {
-      const rFrag = PAST_FRAGMENTS.find(f => f.id === (near === 'relic_canyon' ? 'frag_turb_l' : 'frag_boiler'));
-      interactPrompt.innerText = `🏺 [E] Coletar Fragmento: ${rFrag ? rFrag.name : 'Relíquia'}`;
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'cartographer') {
-      interactPrompt.innerText = '🧭 [E] Vesper (Cartógrafo & Pistas)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'campfire') {
-      interactPrompt.innerText = '🔥 [E] Fogueira (Vender & Horário)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'sanc_campfire') {
-      interactPrompt.innerText = '🔥 [E] Fogueira da Ilha (Descansar & Cozinhar)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'sanc_tipboard') {
-      interactPrompt.innerText = '📖 [E] Diário de Dicas (Espécies Raras)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'trophy') {
-      interactPrompt.innerText = '🏆 [E] Mural de Troféus (Bestiário)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'grotto_lever') {
-      interactPrompt.innerText = game.grottoFactoryPowered
-        ? '⚙️ [E] Fábrica Ligada (Holofotes Ativos)'
-        : '🔌 [E] Puxar Alavanca da Fábrica Abandonada';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'grotto_terminal') {
-      interactPrompt.innerText = '📟 [E] Ler Terminal do Observatório';
-      interactPrompt.classList.remove('hidden');
-    } else if (near && near.startsWith('grotto_res:')) {
-      interactPrompt.innerText = '💎 [E] Coletar Cristal & Ferro Antigo';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'house_door') {
-      interactPrompt.innerText = '🏠 [E] Entrar na Cabana do Pescador';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'hi_bed') {
-      interactPrompt.innerText = '💤 [E] Cama de Palha — Dormir / Salvar Jogo';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'hi_frame') {
-      interactPrompt.innerText = '🖼️ [E] Quadro de Peixe — Escolher Espécie Exposta';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'hi_chest') {
-      interactPrompt.innerText = '🪞 [E] Provador de Skins & Estante';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'hi_heater') {
-      interactPrompt.innerText = (game.houseLv || 0) >= 2 ? '💠 [E] Caldeira de Cristal (Nv.2)' : '🔥 [E] Aquecedor Antigo';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'hi_window') {
-      interactPrompt.innerText = '🪟 [E] Observar Janela (Luz & Clima)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'hi_door') {
-      interactPrompt.innerText = '🚪 [E] Sair da Casa para o Acampamento';
-      interactPrompt.classList.remove('hidden');
-    } else if (near && near.startsWith('old_wood:')) {
-      interactPrompt.innerText = `🪵 [E] Coletar Madeira Velha (${game.oldWood || 0}/${HOUSE_OLD_WOOD_NEEDED})`;
-      interactPrompt.classList.remove('hidden');
-    } else if (near && near.startsWith('tree_branch:')) {
-      interactPrompt.innerText = `🌿 [E] Coletar Galhos Caídos (+1 Madeira • ${game.oldWood || 0}/${HOUSE_OLD_WOOD_NEEDED})`;
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'boat') {
-      if (!game.woodBoatRepaired) {
-        interactPrompt.innerText = `🪵 [E] Barco Danificado (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} Tábuas p/ Ark)`;
-      } else {
-        interactPrompt.innerText = '⛵ [E] Embarcar e Navegar (Área 1.0 → Sul p/ 1.1)';
-      }
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'canyon_dock') {
-      interactPrompt.innerText = '🪵 [E] Atracamento — Desembarcar ao lado do Barco';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'canyon_south_passage') {
-      interactPrompt.innerText = '⛵ [E] Passagem Sul → Área 1.1 (Sino Afogado)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'waterfall_ascent') {
-      interactPrompt.innerText = game.octopusBossDefeated
-        ? '🚀 [E] Subir Cachoeira (Barco Turbo) → Gruta Celestial (2.0)'
-        : '🚀 [E] Subir Cachoeira (Barco Turbo) → Enfrentar o Guardião';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'sanctuary_return_passage') {
-      interactPrompt.innerText = '⛵ [E] Passagem de Retorno → Área 1.0 (Cânion)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'expedition_dock') {
-      interactPrompt.innerText = isCelestialGrotto()
-        ? '🌊 [E] Passagem da Caverna (Descer p/ Área 1.0)'
-        : '⛵ [E] Ancoradouro (Mapa / Voltar à Área 1.0)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'bell_chime') {
-      interactPrompt.innerText = '🔔 [E] Tocar Sino Afogado (Invocar Soberano)';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'ruin_stele') {
-      interactPrompt.innerText = '🪨 [E] Inspecionar Estela das Ruínas';
-      interactPrompt.classList.remove('hidden');
-    } else if (near === 'shock_artifact_1_1') {
-      interactPrompt.innerText = '⚡ [E] Recolher Artefato Antigo (Bobina Voltaica)';
-      interactPrompt.classList.remove('hidden');
-    } else {
-      interactPrompt.classList.add('hidden');
-    }
-
-    updateBattleArtifactHUD();
-
-    const fbox = document.getElementById('hudFightBox');
-    const cwrap = document.getElementById('castBarWrap');
-    const bwrap = document.getElementById('biteBarWrap');
-    const ccard = document.getElementById('catchSideCard');
-    const rIcon = document.getElementById('reelIcon');
-    const rLbl = document.getElementById('reelLabel');
-    const isShowcase = game.state === 'SHOWCASE';
-
-    cwrap.classList.toggle('hidden', game.state !== 'CHARGING');
-    bwrap.classList.toggle('hidden', game.state !== 'BITE');
-    fbox.classList.toggle('hidden', game.state !== 'FIGHTING');
-    const fpCh = document.getElementById('fpCrosshair');
-    const showFpCh = fpMode && (game.state === 'IDLE' || game.state === 'CHARGING');
-    fpCh.classList.toggle('hidden', !showFpCh);
-    if (showFpCh) {
-      const kCls = (game.fpAimKind && game.fpAimKind !== 'water') ? `fp-crosshair-${game.fpAimKind}` : '';
-      fpCh.className = `fp-crosshair ${kCls}`;
-    }
-
-    const catchIcon = document.getElementById('catchFishIcon');
-    if (isShowcase && game.showcase.sp && game.showcase.catchData) {
-      const spS = game.showcase.sp;
-      const cdS = game.showcase.catchData;
-      const recS = game.showcase.rec || {};
-      const rarityCls = {
-        COMUM: 'catch-rarity-comum',
-        RARO: 'catch-rarity-raro',
-        'ÚNICO': 'catch-rarity-unico',
-        'LENDÁRIO': 'catch-rarity-lendario'
-      }[spS.type] || 'catch-rarity-comum';
-      ccard.className = `catch-side-card ${rarityCls}`;
-
-      const recBanner = document.getElementById('catchRecordBanner');
-      if (recBanner) {
-        if (recS.isRecord) {
-          recBanner.innerText = '🏆 NOVO RECORDE DA ESPÉCIE!';
-          recBanner.className = 'catch-record-banner is-record';
-        } else if (recS.isNew) {
-          recBanner.innerText = '✨ NOVA ESPÉCIE CATALOGADA!';
-          recBanner.className = 'catch-record-banner is-new';
-        } else {
-          recBanner.className = 'catch-record-banner hidden';
-        }
-      }
-
-      const rarBadge = document.getElementById('catchRarityBadge');
-      if (rarBadge) rarBadge.innerText = spS.type;
-
-      const gradeBadge = document.getElementById('catchGradeBadge');
-      if (gradeBadge) {
-        if (cdS.grade && cdS.grade !== 'Normal') {
-          gradeBadge.innerText = cdS.badge || cdS.grade;
-          gradeBadge.classList.remove('hidden');
-        } else {
-          gradeBadge.classList.add('hidden');
-        }
-      }
-
-      const fa = getFishAsset(spS);
-      if (catchIcon) {
-        if (fa) { catchIcon.src = fa.iconUrl; catchIcon.classList.remove('hidden'); }
-        else catchIcon.classList.add('hidden');
-      }
-      document.getElementById('catchFishName').innerText = spS.name;
-
-      const loreEl = document.getElementById('catchFishLore');
-      if (loreEl) {
-        if (cdS.foundFragment) {
-          loreEl.innerText = `🏺 Fragmento resgatado: ${cdS.foundFragment.icon} ${cdS.foundFragment.name} — leve ao Ark!`;
-          loreEl.classList.remove('hidden');
-        } else if (spS.lore) {
-          loreEl.innerText = spS.lore;
-          loreEl.classList.remove('hidden');
-        } else {
-          loreEl.classList.add('hidden');
-        }
-      }
-
-      const sizeLbl = document.getElementById('catchSizeLabel');
-      if (sizeLbl) sizeLbl.innerText = (spS.sizeLabel || 'Tamanho').toUpperCase();
-      document.getElementById('catchFishSize').innerText = `${cdS.cm} cm`;
-
-      const weightEl = document.getElementById('catchFishWeight');
-      if (weightEl) weightEl.innerText = formatFishWeight(cdS.kg);
-
-      const recMeta = document.getElementById('catchRecordMeta');
-      if (recMeta) {
-        if (recS.isRecord) {
-          recMeta.innerText = `Anterior: ${recS.prevMaxCm} cm (+${recS.recordDeltaCm} cm)`;
-        } else if (recS.isNew) {
-          recMeta.innerText = `Primeiro registro • ${cdS.cm} cm`;
-        } else {
-          const bestCm = recS.maxCm || (game.bestiary[spS.id] && game.bestiary[spS.id].maxCm) || cdS.cm;
-          recMeta.innerText = `Recorde: ${bestCm} cm`;
-        }
-      }
-
-      const xpLine = document.getElementById('catchXpLine');
-      if (xpLine) {
-        const xpV = game.showcase.xpGain || 0;
-        xpLine.innerText = xpV ? `+${xpV} XP • +🪙${cdS.val}` : `+🪙${cdS.val}`;
-      }
-    } else {
-      ccard.classList.add('hidden');
-      if (catchIcon) catchIcon.classList.add('hidden');
-    }
-
-    const showFishHud = (game.state === 'FISHING' || game.state === 'FAKE_BITE' || game.state === 'BITE');
-    document.getElementById('leftMetersDock').classList.toggle('hidden', game.state !== 'FIGHTING');
-    document.getElementById('tensionCol').classList.toggle('vmeter-dim', game.state !== 'FIGHTING');
-    if (game.state !== 'FIGHTING') {
-      const tf = document.getElementById('tensionFill');
-      tf.style.height = '0%';
-      tf.className = 'vmeter-fill bg-emerald';
-    }
-    const rodPadEl = document.getElementById('rodPad');
-    if (rodPadEl) rodPadEl.classList.toggle('hidden', isShowcase);
-    if (hudToggleBtn) hudToggleBtn.classList.toggle('hidden', isShowcase);
-    if (statusMenuBtn) statusMenuBtn.classList.toggle('hidden', isShowcase);
-    if (reelBtn) reelBtn.classList.toggle('hidden', isShowcase);
-    document.getElementById('sonarDock').classList.toggle('hidden', !(showFishHud && game.showSonar));
-    document.getElementById('btnQuickRecast').classList.toggle('hidden', !(game.rodEquipped && (game.state === 'FISHING' || game.state === 'FAKE_BITE')));
-    updateSincBarHUD();
-    if (showFishHud) updateDepthHUD();
-
-    if (game.state !== 'FIGHTING') reelBtn.className = isShowcase ? 'reel-btn hidden' : 'reel-btn';
-
-    if (isOctopusArena()) {
-      const bp = game.boss.phase;
-      if (bp === 'TIRED') { rIcon.innerText = '🎣'; rLbl.innerText = 'FISGAR!'; }
-      else if (bp === 'REELING_TENTACLE') { rIcon.innerText = '⚡'; rLbl.innerText = 'PUXAR!'; }
-      else if (bp === 'VICTORY') { rIcon.innerText = '🏆'; rLbl.innerText = 'VITÓRIA!'; }
-      else if (bp === 'DEFEAT') { rIcon.innerText = '💦'; rLbl.innerText = 'DERROTA'; }
-      else { rIcon.innerText = '💨'; rLbl.innerText = 'DESVIE!'; }
-    } else if (isWalk) {
-      if (near === 'robot') { rIcon.innerText = '🤖'; rLbl.innerText = 'LOJA'; }
-      else if (near === 'campfire') { rIcon.innerText = '🔥'; rLbl.innerText = 'FOGUEIRA'; }
-      else if (near === 'trophy') { rIcon.innerText = '🏆'; rLbl.innerText = 'MURAL'; }
-      else { rIcon.innerText = '🚶'; rLbl.innerText = 'EXPLORAR'; }
-    } else if (game.state === 'IDLE') { rIcon.innerText = '🎯'; rLbl.innerText = 'ARREMESSAR'; }
-    else if (game.state === 'CHARGING') { rIcon.innerText = '⚡'; rLbl.innerText = 'SOLTE!'; }
-    else if (game.state === 'CASTING') { rIcon.innerText = '⏳'; rLbl.innerText = 'VOANDO'; }
-    else if (game.state === 'FISHING') { rIcon.innerText = '⚙️'; rLbl.innerText = 'RECOLHER'; }
-    else if (game.state === 'FAKE_BITE') { rIcon.innerText = '❓'; rLbl.innerText = 'AGUARDE!'; }
-    else if (game.state === 'BITE') { rIcon.innerText = '❗'; rLbl.innerText = 'FISGAR!'; }
-    else if (game.state === 'FIGHTING') { rIcon.innerText = '⚙️'; rLbl.innerText = 'RECOLHER'; }
-    else if (isShowcase) { rIcon.innerText = '🏆'; rLbl.innerText = 'CAPTURADO!'; }
-  }
+  const _hudCtx = () => ({
+    game, BIOMES, PAST_FRAGMENTS, WOOD_PLANKS_NEEDED, HOUSE_OLD_WOOD_NEEDED,
+    expeditionMapBtn, toggleBtn, hudToggleBtn, interactPrompt, reelBtn,
+    syncTimeBadge, updateHabitatBadge, getRankInfo, getBucketMax, getAimZoneInfo,
+    isSanctuary, isSailingBoat, isCelestialGrotto, isOctopusArena,
+    getActiveInteract, getCarriedFragments, getInstalledBoatStage, getFishAsset,
+    formatFishWeight, updateSincBarHUD, updateDepthHUD,
+    getFpMode: () => fpMode,
+    getEquippedActiveArtifactSlots: typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots : undefined,
+    initGameAudio, activateBattleArtifactSlot
+  });
+  function updateAimZoneHUD() { return UIMod.updateAimZoneHUD(_hudCtx()); }
+  function updateHUD() { return UIMod.updateHUD(_hudCtx()); }
 
   // Walkable areas: T-pier head, coastal boardwalks, South boat, lookouts, camp plateau, and Frontier Trail.
 
@@ -1659,24 +1313,7 @@ window.WildApp = window.WildApp || {};
   let areaCardHideTimer = null;
 
   function triggerAreaTitleCard(biome = game.biome, playChime = true) {
-    const card = document.getElementById('areaTitleCard');
-    if (!card) return;
-    const info = AREA_CARDS[biome] || AREA_CARDS.canyon;
-    const eb = document.getElementById('areaEyebrow');
-    const nm = document.getElementById('areaName');
-    const sb = document.getElementById('areaSub');
-    if (eb) eb.textContent = info.eyebrow;
-    if (nm) nm.textContent = info.name;
-    if (sb) sb.textContent = info.sub;
-    card.classList.remove('hidden');
-    void card.offsetWidth;
-    card.classList.add('is-visible');
-    if (playChime && Audio.playAreaChime) Audio.playAreaChime(biome);
-    if (areaCardHideTimer) clearTimeout(areaCardHideTimer);
-    areaCardHideTimer = setTimeout(() => {
-      card.classList.remove('is-visible');
-      setTimeout(() => { if (!card.classList.contains('is-visible')) card.classList.add('hidden'); }, 420);
-    }, 3400);
+    return UIMod.triggerAreaTitleCard(biome, AREA_CARDS, Audio.playAreaChime, playChime);
   }
 
   function triggerSearchPulse() {
@@ -1914,48 +1551,7 @@ window.WildApp = window.WildApp || {};
     updateBattleArtifactHUD();
   }
 
-  function updateBattleArtifactHUD() {
-    const artBox = document.getElementById('fightArtifactBox');
-    if (!artBox) return;
-    const activeSlots = (game.state === 'FIGHTING' && typeof getEquippedActiveArtifactSlots === 'function')
-      ? getEquippedActiveArtifactSlots()
-      : [];
-    const showArt = game.state === 'FIGHTING' && activeSlots.length > 0;
-    artBox.classList.toggle('hidden', !showArt);
-    if (!showArt) return;
-    const slotsEl = document.getElementById('fightArtifactSlots');
-    const artTrack = document.getElementById('fightArtifactTrack');
-    const artFill = document.getElementById('fightArtifactFill');
-    const cds = Array.isArray(game.fight.artifactSlotCds) ? game.fight.artifactSlotCds : [0, 0, 0];
-    if (slotsEl) {
-      const sig = activeSlots.map(s => `${s.slotIdx}:${s.art.id}`).join('|');
-      if (slotsEl.dataset.sig !== sig) {
-        slotsEl.dataset.sig = sig;
-        slotsEl.innerHTML = '';
-        activeSlots.forEach(s => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'fight-artifact-btn';
-          btn.dataset.slot = String(s.slotIdx);
-          btn.onclick = (ev) => { ev.stopPropagation(); initGameAudio(); activateBattleArtifactSlot(s.slotIdx); };
-          slotsEl.appendChild(btn);
-        });
-      }
-      activeSlots.forEach(s => {
-        const btn = slotsEl.querySelector(`button[data-slot="${s.slotIdx}"]`);
-        if (!btn) return;
-        const isChargingThis = Boolean(game.fight.artifactCharging && game.fight.activeArtifactSlot === s.slotIdx);
-        const cd = cds[s.slotIdx] || 0;
-        btn.classList.toggle('is-charging', isChargingThis);
-        btn.classList.toggle('is-cd', cd > 0);
-        if (isChargingThis) btn.innerText = `${s.art.icon} Alterne A ↔ D! (${Math.round(game.fight.artifactCharge)}%)`;
-        else if (cd > 0) btn.innerText = `${s.art.icon} ${s.art.short} (${Math.ceil(cd)}s)`;
-        else btn.innerText = `${s.art.icon} [${s.keyLabel}] ${s.art.short}`;
-      });
-    }
-    if (artTrack) artTrack.classList.toggle('hidden', !game.fight.artifactCharging);
-    if (artFill) artFill.style.width = `${Math.min(100, Math.max(0, game.fight.artifactCharge || 0))}%`;
-  }
+  function updateBattleArtifactHUD() { return UIMod.updateBattleArtifactHUD(_hudCtx()); }
 
   function startGameFromTitle(silent = false) {
     if (!game.titleScreen) return;
@@ -2382,34 +1978,8 @@ window.WildApp = window.WildApp || {};
     return true;
   }
 
-  function openGrottoTerminalModal() {
-    const statusLine = game.grottoFactoryPowered
-      ? '<span style="color:#5eead4;font-weight:700">STATUS: CALDEIRA ATIVA • TURBINAS EM PRESSÃO MÍNIMA</span>'
-      : '<span style="color:#fbbf24;font-weight:700">STATUS: ENERGIA AUXILIAR • CHAMINÉS EM EXAUSTÃO PASSIVA</span>';
-    const html =
-      `<div style="padding:8px 10px;border:1px solid rgba(94,234,212,0.35);border-radius:8px;margin-bottom:8px;background:rgba(12,24,26,0.72);font-size:12px;color:#cbd5e1;line-height:1.45">` +
-      `${statusLine}<br><br>` +
-      `<b style="color:#e2e8f0">REGISTRO #42 — OBSERVATÓRIO DA FENDA</b><br>` +
-      `Os rebites da estrutura externa ainda seguram a pressão subterrânea. Os cristais de ciano continuam emanando pó para o lago, e a fauna mudou: ` +
-      `peixes com placas metálicas (<b>Rebitado da Usina</b> e <b>Carapaça-Válvula</b>) vivem sob a ponte, enquanto o <b>Lascazul</b> brilha junto às margens.` +
-      `<br><br><i style="color:#7dd3fc">“Algo imenso gira no fundo do redemoinho a oeste... o Leviatã da Fenda responde à vibração da usina.”</i></div>`;
-    showSimpleModal('📟 TERMINAL DO OBSERVATÓRIO', 'ÁREA 2.0 • REGISTRO DE MINERAÇÃO', html, [{ label: 'FECHAR', primary: true, fn: closeModal }]);
-  }
-
-  function openSanctuaryTipBoardModal() {
-    const entries = [
-      { name: 'Lúcio de Vidralume', badge: 'RARO', tip: 'Perto de águas frias e da cachoeira/arcos. Procure reflexos prismáticos na superfície.' },
-      { name: 'Raia do Véu Cinzento', badge: 'RARO', tip: 'Extremamente cautelosa! Prefere a Isca Sutil de Seda e apresentações lentas junto às ruínas.' },
-      { name: 'Coroa de Âmbar', badge: 'ÚNICO', tip: 'Mais ativa no Entardecer (Golden Hour) e sob Chuva de Éter perto do Arco de Pedra Leste.' },
-      { name: 'Soberano do Sino Afogado', badge: 'LENDÁRIO', tip: 'Toque o Sino Antigo no abismo a oeste e use a Isca Sino de Bronze para despertar o colosso.' }
-    ];
-    const html = entries.map(e =>
-      `<div style="padding:8px 10px;border:1px solid rgba(250,204,21,0.28);border-radius:8px;margin-bottom:6px;background:rgba(15,23,42,0.55)">` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#fde68a;font-size:13px">${e.name}<span style="font-size:10px;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,0.22);color:#bae6fd">${e.badge}</span></div>` +
-      `<div style="color:#e2e8f0;font-size:12px;margin-top:3px;line-height:1.35">${e.tip}</div></div>`
-    ).join('');
-    showSimpleModal('📖 DIÁRIO DO SANTUÁRIO', 'ÁREA 1.1 • NOTAS DE CAMPO', html, [{ label: 'FECHAR', primary: true, fn: closeModal }]);
-  }
+  function openGrottoTerminalModal() { return UIMod.openGrottoTerminalModal(game, showSimpleModal, closeModal); }
+  function openSanctuaryTipBoardModal() { return UIMod.openSanctuaryTipBoardModal(showSimpleModal, closeModal); }
 
   function pressAction(fromPointer = false, clickX = null, clickY = null) {
     initGameAudio();

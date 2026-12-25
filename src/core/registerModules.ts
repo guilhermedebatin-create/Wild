@@ -46,6 +46,26 @@ import {
   drawFish3D,
   drawRodLine,
 } from '../render/webglHelpers';
+import {
+  flashVignette,
+  triggerImpactFlash,
+  hideBanner,
+  showBanner,
+  triggerAreaTitleCard,
+  openGrottoTerminalModal,
+  openSanctuaryTipBoardModal,
+} from '../ui/overlays';
+import {
+  isModalOpen,
+  drawRobotPortrait,
+  showSimpleModal,
+  closeModal,
+} from '../ui/modalShell';
+import {
+  updateAimZoneHUD,
+  updateBattleArtifactHUD,
+  updateHUD,
+} from '../ui/hudController';
 
 window.WildApp = window.WildApp || {};
 
@@ -94,4 +114,21 @@ window.WildApp.Render = {
   drawMesh,
   drawFish3D,
   drawRodLine,
+};
+
+window.WildApp.UI = {
+  flashVignette,
+  triggerImpactFlash,
+  hideBanner,
+  showBanner,
+  triggerAreaTitleCard,
+  openGrottoTerminalModal,
+  openSanctuaryTipBoardModal,
+  isModalOpen,
+  drawRobotPortrait,
+  showSimpleModal,
+  closeModal,
+  updateAimZoneHUD,
+  updateBattleArtifactHUD,
+  updateHUD,
 };
