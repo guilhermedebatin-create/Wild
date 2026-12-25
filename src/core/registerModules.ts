@@ -1,4 +1,6 @@
 import { wrapAngleRad, lerpAngle, resolveHeroViewDir } from './mathUtils';
+import { getCameraPose, getCamRay, raySphere, raycastWater } from './camera';
+import { openBestiaryModal, formatBestiarySeqHtml } from '../ui/bestiaryModal';
 import {
   getTimePhase,
   getTimePhaseInfo,
@@ -83,6 +85,19 @@ import { mapHeroColor } from '../render/textures/heroSkins';
 import { BIOME_REGISTRY, getBiomeDef, isBoatNavigationBiome } from '../data/biomeRegistry';
 import { resolveInteractPrompt } from '../data/interactRegistry';
 import { gameEvents } from '../data/eventBus';
+import {
+  LURE_PHYSICS_PROFILES,
+  sampleWhirlpoolField,
+  computeLineCatenary,
+} from '../physics/waterSim';
+import {
+  getRarityIndex,
+  getFishSizeFactor,
+  computeBattleRounds,
+  getReactionWindow,
+  getDirChangeInterval,
+  getRoundTargetDist,
+} from '../fishing/battleMath';
 
 window.WildApp = window.WildApp || {};
 
@@ -99,6 +114,10 @@ window.WildApp.Core = {
   advanceTimePhase,
   setWeather,
   updateWeatherSystem,
+  getCameraPose,
+  getCamRay,
+  raySphere,
+  raycastWater,
 };
 
 window.WildApp.WorldSystems = {
@@ -148,6 +167,8 @@ window.WildApp.UI = {
   updateAimZoneHUD,
   updateBattleArtifactHUD,
   updateHUD,
+  openBestiaryModal,
+  formatBestiarySeqHtml,
 };
 
 window.WildApp.AudioMods = {
@@ -172,4 +193,19 @@ window.WildApp.Registries = {
   isBoatNavigationBiome,
   resolveInteractPrompt,
   gameEvents,
+};
+
+window.WildApp.PhysicsMods = {
+  LURE_PHYSICS_PROFILES,
+  sampleWhirlpoolField,
+  computeLineCatenary,
+};
+
+window.WildApp.FishingMods = {
+  getRarityIndex,
+  getFishSizeFactor,
+  computeBattleRounds,
+  getReactionWindow,
+  getDirChangeInterval,
+  getRoundTargetDist,
 };

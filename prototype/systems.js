@@ -1301,98 +1301,13 @@ window.WildApp = window.WildApp || {};
       return unlockedNow;
     }
     function formatBestiarySeqHtml(seq) {
-      if (!Array.isArray(seq) || !seq.length) return '';
-      return `<div class="bestiary-seq">${seq.map((k, idx) => {
-        const cfg = TECH_PILLS.find(p => p.key === k) || TECH_PILLS[0];
-        return `<span class="bestiary-seq-step">${idx + 1}.${cfg.icon} ${cfg.label}</span>`;
-      }).join('')}</div>`;
+      return window.WildApp?.UI?.formatBestiarySeqHtml(seq, TECH_PILLS) || '';
     }
     function openBestiaryModal() {
-      Audio.playUiBlip();
-      document.getElementById('modalCard').classList.add('modal-card-lg');
-      const counts = getBestiaryCounts();
-      const disc = counts.species;
-      const totalCatches = counts.totalCatches;
-      const trophies = counts.trophies;
-
-      document.getElementById('modalPortrait').classList.add('hidden');
-      document.getElementById('modalTabs').classList.add('hidden');
-      document.getElementById('modalTitle').innerText = '📖 Bestiário de Filgaia';
-      document.getElementById('modalBadge').innerText = `${disc}/${SPECIES.length}`;
-      const msChips = BESTIARY_MILESTONES.map(m => {
-        const done = game.claimedMilestones.includes(m.id);
-        const cur = m.kind === 'trophies' ? trophies : disc;
-        return `<span class="milestone-chip ${done ? 'milestone-done' : ''}">${done ? '✓ ' : ''}${m.title} (${Math.min(cur, m.req)}/${m.req}) +🪙${m.coins}</span>`;
-      }).join('');
-      document.getElementById('modalBody').innerHTML =
-        `<div>Espécies descobertas: <b>${disc}/${SPECIES.length}</b> • Capturas: <b>${totalCatches}</b> • Troféus 👑: <b>${trophies}</b> • Selos 🏅: <b>${game.trophyTokens || 0}</b></div>` +
-        `<div class="milestone-strip">${msChips}</div>`;
-
-      const list = document.getElementById('modalList');
-      list.innerHTML = '';
-      list.classList.add('modal-list-grid');
-      SPECIES.forEach(sp => {
-        const rec = game.bestiary[sp.id];
-        const found = rec && rec.count > 0;
-        const card = document.createElement('div');
-        card.className = `rod-card ${!found ? 'bestiary-locked' : (sp.type === 'LENDÁRIO' ? 'bestiary-legend' : '')}`;
-        const fa = getFishAsset(sp);
-        if (fa) {
-          const ic = document.createElement('img');
-          ic.className = 'fish-list-icon pixelated';
-          ic.src = found ? fa.iconUrl : fa.silUrl;
-          ic.alt = found ? sp.name : '???';
-          card.appendChild(ic);
-        }
-        const info = document.createElement('div');
-        info.className = 'rod-info';
-        const right = document.createElement('div');
-        right.className = 'bestiary-stats';
-
-        const eco = getSpeciesEcology(sp);
-        const habInfo = MICRO_HABITATS.canyon[eco.hab] || MICRO_HABITATS.canyon.OPEN;
-        const ecoTag = `${habInfo.icon} ${habInfo.short}${eco.peakLabel ? ` • ${eco.peakLabel}` : ''}`;
-        const goalTag = `<div class="rod-meta">🔬 Mín ≤${sp.goalMinCm}cm (${rec && rec.goalMinHit ? '✓' : '○'}) • 👑 Máx ≥${sp.goalMaxCm}cm (${rec && rec.goalMaxHit ? '✓' : '○'}) (+${sp.tokenReward || 1}🏅)</div>`;
-        if (found) {
-          const loreLine = sp.lore ? `<div class="rod-meta" style="font-style:italic;opacity:0.86">${sp.lore}</div>` : '';
-          const szTag = sp.sizeLabel || 'Recorde';
-          const minTxt = rec.minCm ? ` • Mín: ${rec.minCm}cm` : '';
-          info.innerHTML = `<b>${sp.type === 'LENDÁRIO' ? '👑 ' : ''}${sp.name}</b><span class="rod-meta">${sp.type} • ${sp.zoneHint || ''} • ${ecoTag}</span>${goalTag}${loreLine}${formatBestiarySeqHtml(sp.techOrder)}`;
-          right.innerHTML = `<div>${szTag}: <b>${rec.maxCm}cm</b>${minTxt}</div><div>${formatFishWeight(rec.maxKg)} • x${rec.count} ${rec.trophy ? '👑' : ''}</div>`;
-        } else {
-          const sealed = sp.golemOnly && game.golemEvent.phase !== 'AWAKENED';
-          const hint = sealed
-            ? 'Região selada — desperte o mecanismo antigo próximo à cachoeira...'
-            : `${sp.zoneHint || ''}${sp.zoneHint ? ' • ' : ''}${ecoTag}`;
-          info.innerHTML = `<b>??? (${sp.type})</b><span class="rod-meta">${hint}</span>${goalTag}${sealed ? '' : formatBestiarySeqHtml(sp.techOrder)}`;
-          right.innerText = sp.time === 'NIGHT' ? '🌙 Noite' : (sp.time === 'DAY' ? '☀️ Dia' : '🕒 Dia/Noite');
-        }
-        card.appendChild(info); card.appendChild(right); list.appendChild(card);
+      return window.WildApp?.UI?.openBestiaryModal({
+        game, SPECIES, TECH_PILLS, BESTIARY_MILESTONES, MICRO_HABITATS, Audio,
+        getBestiaryCounts, getFishAsset, getSpeciesEcology, formatFishWeight, resetSaveProgress, closeModal
       });
-
-      const act = document.getElementById('modalActions');
-      act.innerHTML = '';
-      const resetBtn = document.createElement('button');
-      resetBtn.className = 'btn-tool';
-      resetBtn.innerText = '🗑️ Resetar Save';
-      let armed = false;
-      resetBtn.onclick = () => {
-        if (!armed) {
-          armed = true;
-          Audio.playUiBlip(420);
-          resetBtn.innerText = '⚠️ Confirmar Reset?';
-        } else {
-          Audio.playErrorBeep();
-          resetSaveProgress();
-        }
-      };
-      const closeBtn = document.createElement('button');
-      closeBtn.className = 'btn-primary';
-      closeBtn.innerText = 'Fechar';
-      closeBtn.onclick = () => { Audio.playUiBlip(540); closeModal(); };
-      act.appendChild(resetBtn);
-      act.appendChild(closeBtn);
-      document.getElementById('modalOverlay').classList.remove('hidden');
     }
     const _uiMod = () => window.WildApp && window.WildApp.UI;
     function isModalOpen() { return _uiMod() ? _uiMod().isModalOpen() : !document.getElementById('modalOverlay').classList.contains('hidden'); }

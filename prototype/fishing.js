@@ -45,48 +45,13 @@ window.WildApp = window.WildApp || {};
     const getActiveWaterEchoes = () => ctx.Systems.getActiveWaterEchoes();
     const getRankInfo = (...a) => ctx.Systems.getRankInfo(...a);
 
-    function getRarityIndex(sp) {
-      if (!sp) return 0;
-      if (sp.type === 'LENDÁRIO') return 3;
-      if (sp.type === 'ÚNICO') return 2;
-      if (sp.type === 'RARO') return 1;
-      return 0;
-    }
-    function getFishSizeFactor(sp, catchRoll) {
-      const gradeScale = catchRoll ? (catchRoll.scaleMult || 1.0) : 1.0;
-      const bodyScale = Math.pow(Math.max(0.6, ((sp && sp.baseCm) || 35) / 40), 0.22);
-      return gradeScale * bodyScale;
-    }
-    function computeBattleRounds(sp, wDist, catchRoll) {
-      const rIdx = getRarityIndex(sp);
-      const rarityBase = [1.0, 1.45, 1.95, 2.45][rIdx] || 1.0;
-      const distScale = Math.pow(Math.max(0.45, (wDist || 4.0) / 4.2), 0.72);
-      const sizeScale = getFishSizeFactor(sp, catchRoll);
-      return Math.max(2, Math.round(rarityBase * (0.65 + 0.55 * distScale) * sizeScale));
-    }
-    function getReactionWindow(sp, catchRoll) {
-      const rIdx = getRarityIndex(sp);
-      const base = [0.58, 0.45, 0.35, 0.27][rIdx] || 0.50;
-      const spd = (sp && sp.speed) || 1.0;
-      const sizeScale = getFishSizeFactor(sp, catchRoll);
-      const raw = base / ((0.85 + 0.15 * spd) * Math.pow(sizeScale, 0.35)) + game.upgrades.lineLv * 0.04;
-      return Math.max(0.22, Math.min(0.68, raw));
-    }
-    function getDirChangeInterval(sp, catchRoll, round = 1) {
-      const rIdx = getRarityIndex(sp);
-      const spd = (sp && sp.speed) || 1.0;
-      const sizeScale = getFishSizeFactor(sp, catchRoll);
-      const roundHeat = 1 + Math.max(0, round - 1) * 0.10;
-      const agi = spd * (1 + rIdx * 0.22) * (0.90 + 0.12 * sizeScale) * roundHeat;
-      return Math.max(0.62, (1.35 + Math.random() * 0.90) / agi);
-    }
-    function getRoundTargetDist() {
-      const tot = Math.max(1, game.fight.totalRounds || 1);
-      const r = Math.min(tot, game.fight.round || 1);
-      if (r >= tot) return 0.4;
-      const startD = Math.max(3.6, game.fight.startDist || game.fight.dist || 8.0);
-      return Math.max(0.55, +(startD * (1 - r / tot)).toFixed(2));
-    }
+    const _fishMod = window.WildApp.FishingMods;
+    function getRarityIndex(sp) { return _fishMod.getRarityIndex(sp); }
+    function getFishSizeFactor(sp, catchRoll) { return _fishMod.getFishSizeFactor(sp, catchRoll); }
+    function computeBattleRounds(sp, wDist, catchRoll) { return _fishMod.computeBattleRounds(sp, wDist, catchRoll); }
+    function getReactionWindow(sp, catchRoll) { return _fishMod.getReactionWindow(sp, catchRoll, game.upgrades.lineLv || 0); }
+    function getDirChangeInterval(sp, catchRoll, round = 1) { return _fishMod.getDirChangeInterval(sp, catchRoll, round); }
+    function getRoundTargetDist() { return _fishMod.getRoundTargetDist(game.fight.totalRounds, game.fight.round, game.fight.startDist || game.fight.dist); }
     function advanceBattleRound(f, clampToTarget = true) {
       const tot = Math.max(1, game.fight.totalRounds || 1);
       if (game.fight.round >= tot) return false;

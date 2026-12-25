@@ -120,109 +120,12 @@ window.WildApp = window.WildApp || {};
     })
   });
 
-  // Campo vetorial puro de vórtice (tangencial + puxão radial) com decaimento suave até a borda
-  // e perfil Rankine no núcleo (sem singularidade em dist = 0). Pronto para Mundo 2 (Gruta Celestial).
+  const _physMod = window.WildApp.PhysicsMods;
   function sampleWhirlpoolField(cx, cz, radius, swirlSpd, pullSpd, x, z) {
-    const rMax = safeNum(radius, 0);
-    if (rMax <= 1e-4) {
-      return { vx: 0, vz: 0, strength: 0, inCore: false };
-    }
-    const dx = safeNum(x, 0) - safeNum(cx, 0);
-    const dz = safeNum(z, 0) - safeNum(cz, 0);
-    const dist = Math.hypot(dx, dz);
-    if (!Number.isFinite(dist) || dist >= rMax) {
-      return { vx: 0, vz: 0, strength: 0, inCore: false };
-    }
-    const rNorm = dist / rMax;
-    const inCore = dist < rMax * 0.24;
-    const edgeFade = 1 - smoothstep(0.0, 1.0, rNorm);
-    if (dist < 1e-4) {
-      return { vx: 0, vz: 0, strength: clamp(edgeFade, 0, 1), inCore: true };
-    }
-    const invD = 1 / dist;
-    const rx = dx * invD;
-    const rz = dz * invD;
-    const tx = -rz;
-    const tz = rx;
-    const swirlRamp = smoothstep(0.0, 0.22, rNorm);
-    const pullRamp = Math.min(1, rNorm / 0.14);
-    const vSwirl = safeNum(swirlSpd, 0) * edgeFade * swirlRamp;
-    const vPull = safeNum(pullSpd, 0) * edgeFade * pullRamp;
-    const vx = tx * vSwirl - rx * vPull;
-    const vz = tz * vSwirl - rz * vPull;
-    return {
-      vx: safeNum(vx, 0),
-      vz: safeNum(vz, 0),
-      strength: clamp(edgeFade, 0, 1),
-      inCore
-    };
+    return _physMod.sampleWhirlpoolField(cx, cz, radius, swirlSpd, pullSpd, x, z);
   }
-
-  // Curva de catenária dinâmica da linha com folga física, encurvamento lateral pela correnteza
-  // e vibração harmônica estacionária sob tensão ou estímulo de fisgada/combate.
   function computeLineCatenary(tip, lure, opts = {}) {
-    const tx = safeNum(tip && tip[0], 0);
-    const ty = safeNum(tip && tip[1], 0);
-    const tz = safeNum(tip && tip[2], 0);
-    const lx = safeNum(lure && lure[0], 0);
-    const ly = safeNum(lure && lure[1], 0);
-    const lz = safeNum(lure && lure[2], 0);
-
-    const {
-      taut = false,
-      tension = 0,
-      lineVib = 0,
-      current = null,
-      tNow = 0,
-      segs = 8
-    } = opts || {};
-
-    const nSegs = Math.max(2, Math.min(32, Math.round(safeNum(segs, 8))));
-    const tensVal = clamp(safeNum(tension, 0), 0, 100);
-    const tensNorm = tensVal / 100;
-    const vibIn = Math.max(0, safeNum(lineVib, 0));
-    const timeNow = safeNum(tNow, 0);
-
-    const dx = lx - tx;
-    const dy = ly - ty;
-    const dz = lz - tz;
-    const span = Math.hypot(dx, dz);
-
-    const maxLooseSag = -Math.min(0.56, 0.14 + span * 0.040);
-    const tensionTightness = Math.pow(1 - tensNorm, 1.7);
-    const slackFactor = taut ? (0.16 * tensionTightness) : tensionTightness;
-    const sag = maxLooseSag * slackFactor;
-
-    const curVx = current && Number.isFinite(current.vx) ? current.vx : 0;
-    const curVz = current && Number.isFinite(current.vz) ? current.vz : 0;
-    const bowX = slackFactor * curVx * 0.22;
-    const bowZ = slackFactor * curVz * 0.22;
-
-    let vibAmp = 0;
-    if (vibIn > 0 || tensVal >= 50) {
-      const tensVib = tensVal >= 50 ? ((tensVal - 50) / 50) * 0.024 : 0;
-      vibAmp = Math.min(0.065, tensVib + Math.min(0.055, vibIn * 0.032));
-    }
-    const perpX = span > 1e-4 ? (-dz / span) : 1;
-    const perpZ = span > 1e-4 ? (dx / span) : 0;
-
-    const points = new Array(nSegs + 1);
-    points[0] = [tx, ty, tz];
-    for (let i = 1; i < nSegs; i++) {
-      const u = i / nSegs;
-      const belly = 4 * u * (1 - u);
-      const wave = vibAmp > 0
-        ? Math.sin(u * Math.PI) * Math.sin(timeNow * 58 + u * 9.4) * vibAmp
-        : 0;
-      points[i] = [
-        tx + dx * u + bowX * belly + perpX * wave,
-        ty + dy * u + sag * belly + wave * 0.65,
-        tz + dz * u + bowZ * belly + perpZ * wave
-      ];
-    }
-    points[nSegs] = [lx, ly, lz];
-
-    return { points, sag, slackFactor };
+    return _physMod.computeLineCatenary(tip, lure, opts);
   }
 
   function createPhysics(ctx) {

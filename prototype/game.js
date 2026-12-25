@@ -624,55 +624,17 @@ window.WildApp = window.WildApp || {};
 
   function lerpAngle(a, b, k) { return CoreMod.lerpAngle(a, b, k); }
 
-  function getCameraPose(t = 0, sx = 0, sy = 0) {
-    let ex, ey, ez, tx, ty, tz, fx, fy, fz;
-    if (game.inHouse) {
-      const px = game.player ? game.player.x : 0;
-      const pz = game.player ? game.player.z : 0;
-      tx = px * 0.22;
-      ty = 1.05;
-      tz = -0.55 + pz * 0.14;
-      ex = px * 0.28 + sx;
-      ey = 4.45 + sy;
-      ez = 6.95 + pz * 0.12;
-      const dx = tx - ex, dy = ty - ey, dz = tz - ez;
-      const dl = Math.hypot(dx, dy, dz) || 1;
-      fx = dx / dl; fy = dy / dl; fz = dz / dl;
-      return { ex, ey, ez, tx, ty, tz, fx, fy, fz };
-    }
-    if (fpMode) {
-      const spdNorm = !game.rodEquipped ? Math.min(1, (game.player.speed || 0) / 3.35) : 0;
-      const headBob = Math.sin(game.player.walkPhase * 2) * 0.042 * spdNorm + Math.sin(t * 1.8) * 0.012 * (1 - spdNorm);
-      ex = game.player.x + sx;
-      ey = game.player.y + 1.38 + headBob + sy;
-      ez = game.player.z;
-      fx = -Math.sin(fpYaw) * Math.cos(fpPitch);
-      fy = Math.sin(fpPitch);
-      fz = -Math.cos(fpYaw) * Math.cos(fpPitch);
-      tx = ex + fx; ty = ey + fy; tz = ez + fz;
-    } else {
-      ex = camTarget[0] + Math.sin(camYaw) * Math.cos(camPitch) * camDist + sx;
-      ey = camTarget[1] + Math.sin(camPitch) * camDist + sy;
-      ez = camTarget[2] + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-      if (isSanctuary() && !game.titleScreen) {
-        // Keep 3rd-person camera cleanly inside the Sanctuary open basin so perimeter cliffs never occlude the boat
-        ex = Math.max(-22.2, Math.min(13.1, ex));
-        ez = Math.max(-19.2, Math.min(15.4, ez));
-        ey = Math.max(2.6, ey);
-      } else if (isCelestialGrotto() && !game.titleScreen) {
-        ex = Math.max(-20.2, Math.min(16.2, ex));
-        ez = Math.max(-16.8, Math.min(14.8, ez));
-        ey = Math.max(2.4, Math.min(9.8, ey));
-      }
-      tx = camTarget[0] + sx; ty = camTarget[1] + sy; tz = camTarget[2];
-      fx = tx - ex; fy = ty - ey; fz = tz - ez;
-      const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
-    }
-    let rx = -fz, ry = 0, rz = fx;
-    const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
-    const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
-    return { ex, ey, ez, tx, ty, tz, fx, fy, fz, rx, ry, rz, ux, uy, uz };
-  }
+  const _camCtx = () => ({
+    game,
+    cam: { camYaw, camPitch, camDist, camTarget, fpMode, fpYaw, fpPitch },
+    canvas,
+    isSanctuary,
+    isCelestialGrotto,
+    isSailingBoat,
+    getBiomeCfg,
+    clampToRiver
+  });
+  function getCameraPose(t = 0, sx = 0, sy = 0) { return CoreMod.getCameraPose(_camCtx(), t, sx, sy); }
 
   function applyCamPreset(p) {
     camPreset = p;
@@ -1010,43 +972,9 @@ window.WildApp = window.WildApp || {};
 
   // Click-to-move routing through the gangway, coastal boardwalks, and boat dock without corner snags.
 
-  function getCamRay(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
-    const cp = getCameraPose(0, 0, 0);
-    const tanHalf = Math.tan((50 * Math.PI / 180) / 2);
-    const asp = canvas.width / canvas.height;
-    return {
-      ex: cp.ex, ey: cp.ey, ez: cp.ez,
-      dx: cp.fx + cp.rx * (ndcX * asp * tanHalf) + cp.ux * (ndcY * tanHalf),
-      dy: cp.fy + cp.ry * (ndcX * asp * tanHalf) + cp.uy * (ndcY * tanHalf),
-      dz: cp.fz + cp.rz * (ndcX * asp * tanHalf) + cp.uz * (ndcY * tanHalf)
-    };
-  }
-
-  function raySphere(ray, cx, cy, cz, r) {
-    const ocX = ray.ex - cx, ocY = ray.ey - cy, ocZ = ray.ez - cz;
-    const a = ray.dx * ray.dx + ray.dy * ray.dy + ray.dz * ray.dz;
-    const b = 2 * (ocX * ray.dx + ocY * ray.dy + ocZ * ray.dz);
-    const c = ocX * ocX + ocY * ocY + ocZ * ocZ - r * r;
-    const disc = b * b - 4 * a * c;
-    if (disc < 0) return null;
-    const t = (-b - Math.sqrt(disc)) / (2 * a);
-    return t > 0 ? t : null;
-  }
-
-  function raycastWater(clientX, clientY) {
-    const ray = getCamRay(clientX, clientY);
-    if (ray.dy >= -0.04) return null;
-    const tHit = -ray.ey / ray.dy;
-    if (tHit <= 0 || tHit > 75) return null;
-    const hx = ray.ex + tHit * ray.dx, hz = ray.ez + tHit * ray.dz;
-    const wb = getBiomeCfg().waterBounds;
-    if (hx > wb.maxX || hx < wb.minX || hz < wb.minZ || hz > wb.maxZ) return null;
-    if (isSailingBoat() && Math.hypot(hx - game.boat.x, hz - game.boat.z) < 1.25) return null;
-    return clampToRiver(hx, hz);
-  }
+  function getCamRay(clientX, clientY) { return CoreMod.getCamRay(_camCtx(), clientX, clientY); }
+  function raySphere(ray, cx, cy, cz, r) { return CoreMod.raySphere(ray, cx, cy, cz, r); }
+  function raycastWater(clientX, clientY) { return CoreMod.raycastWater(_camCtx(), clientX, clientY); }
 
   function raycastExploration(clientX, clientY) {
     const ray = getCamRay(clientX, clientY);

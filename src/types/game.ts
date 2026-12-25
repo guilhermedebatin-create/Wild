@@ -94,10 +94,12 @@ export interface HouseCollectibleDef {
 }
 
 export interface BestiaryEntry {
-  caught: number;
+  count?: number;
+  caught?: number;
   minCm: number;
   maxCm: number;
   maxKg: number;
+  trophy?: boolean;
   goalMinHit: boolean;
   goalMaxHit: boolean;
   [key: string]: unknown;
