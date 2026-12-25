@@ -84,7 +84,7 @@ export function ensurePostPipeline(
 
   const sceneFbo = createFboTarget(gl, w, h, true);
   const reflFbo = createFboTarget(gl, halfW, halfH, true);
-  const shadowFbo = createFboTarget(gl, 512, 512, true);
+  const shadowFbo = createFboTarget(gl, 1024, 1024, true);
   const bloomFboA = createFboTarget(gl, halfW, halfH, false);
   const bloomFboB = createFboTarget(gl, halfW, halfH, false);
   const quadVbo = existing?.quadVbo ?? gl.createBuffer();
@@ -114,6 +114,17 @@ export function ensurePostPipeline(
   };
   _pipelineMap.set(gl, state);
   return state;
+}
+
+/**
+ * Returns true when a 3D world position lies in front of the camera clip plane.
+ */
+export function isWorldPointInFront(
+  pos: readonly [number, number, number],
+  vpMat: ArrayLike<number>,
+): boolean {
+  const cw = vpMat[3] * pos[0] + vpMat[7] * pos[1] + vpMat[11] * pos[2] + vpMat[15];
+  return cw > 0.05;
 }
 
 /**

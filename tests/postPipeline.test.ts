@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ensurePostPipeline,
+  isWorldPointInFront,
   projectWorldToScreen,
   runBloomAndGodRaysPass,
 } from '../src/render/postPipeline';
@@ -11,6 +12,9 @@ describe('Post-Processing & FBO Pipeline', () => {
     const id = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     expect(projectWorldToScreen([0, 0, 0], id)).toEqual([0.5, 0.5]);
     expect(projectWorldToScreen([1, -1, 0], id)).toEqual([1, 0]);
+    const persp = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0];
+    expect(isWorldPointInFront([0, 0, -5], persp)).toBe(true);
+    expect(isWorldPointInFront([0, 0, 5], persp)).toBe(false);
   });
 
   it('creates all 5 FBO targets and executes bright+godrays, blur H/V, and composite passes', () => {
@@ -68,7 +72,8 @@ describe('Post-Processing & FBO Pipeline', () => {
 
     const pipe = ensurePostPipeline(gl, 800, 450);
     expect(pipe).not.toBeNull();
-    expect(pipe?.shadowFbo.width).toBe(512);
+    expect(pipe?.shadowFbo.width).toBe(1024);
+    expect(pipe?.shadowFbo.height).toBe(1024);
     expect(pipe?.reflFbo.width).toBe(400);
     expect(pipe?.bloomFboA.height).toBe(225);
 

@@ -1600,6 +1600,13 @@ window.WildApp = window.WildApp || {};
     pushBox(wmTowerD, wmX + 1.48, wmY + 3.28, wmZ, 0.46, 0.68, 0.06, 0.8);
     const windmillTower = createMesh(wmTowerD.pos, wmTowerD.norm, wmTowerD.uv, wmTowerD.em);
 
+    // Small illuminated cabin windows on upper gearhouse (for Interior Mapping)
+    const wmWinD = { pos: [], norm: [], uv: [], em: [] };
+    pushBox(wmWinD, wmX, wmY + 3.28, wmZ + 0.472, 0.36, 0.30, 0.02, 1.0);
+    pushBox(wmWinD, wmX, wmY + 3.28, wmZ - 0.472, 0.36, 0.30, 0.02, 1.0);
+    pushBox(wmWinD, wmX + 0.492, wmY + 3.28, wmZ, 0.02, 0.30, 0.34, 1.0);
+    const windmillWindow = createMesh(wmWinD.pos, wmWinD.norm, wmWinD.uv, wmWinD.em);
+
     // Upper brass gearhouse hardware, forward axle shaft (x = 8.90 -> 8.14 at y = 4.55), collar & rim
     pushBox(wmMetalD, wmX - 0.54, 4.55, wmZ, 0.52, 0.18, 0.18, 0.9); // Main horizontal axle to hub at x=8.14
     pushBox(wmMetalD, wmX - 0.48, 4.55, wmZ, 0.14, 0.56, 0.56, 0.9); // Brass bearing collar ring
@@ -3062,7 +3069,7 @@ window.WildApp = window.WildApp || {};
       campPath, campPathTrim, pathLanternPosts, pathLanternOrbs, houseLotMarkers,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
       campfireTripod, campfirePot,
-      windmillStone, windmillTower, windmillMetal, windmillBlades, windmillSailCloth, etherCrystals,
+      windmillStone, windmillTower, windmillWindow, windmillMetal, windmillBlades, windmillSailCloth, etherCrystals,
       showcaseGantryWood, showcaseGantryMetal,
       flameQuad: pushQuad(0.88, 1.05, 1.0),
       robotBody, robotGlow, robotScarf,

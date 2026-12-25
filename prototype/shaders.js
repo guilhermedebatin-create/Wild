@@ -325,16 +325,18 @@ window.WildApp = window.WildApp || {};
         return 1.0;
       }
       float bias = max(0.0045 * (1.0 - ndotl), 0.0018);
-      float texel = 1.0 / 512.0;
+      float texel = 1.0 / 1024.0;
       float occ = 0.0;
       for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
-          float sd = unpackDepthRGBA(texture2D(uShadowTex, proj.xy + vec2(float(x), float(y)) * texel));
+          float sd = unpackDepthRGBA(texture2D(uShadowTex, proj.xy + vec2(float(x), float(y)) * (texel * 1.25)));
           occ += (proj.z - bias > sd) ? 0.0 : 1.0;
         }
       }
       float pcf = occ / 9.0;
-      return mix(1.0, pcf, clamp(uShadowStrength, 0.0, 0.85));
+      float edgeFade = smoothstep(0.01, 0.08, proj.x) * smoothstep(0.99, 0.92, proj.x)
+                     * smoothstep(0.01, 0.08, proj.y) * smoothstep(0.99, 0.92, proj.y);
+      return mix(1.0, pcf, clamp(uShadowStrength, 0.0, 0.85) * edgeFade);
     }
 
     float bayer4x4(vec2 p) {
@@ -403,6 +405,11 @@ window.WildApp = window.WildApp || {};
       return lCol * att * mix(0.18, 1.0, ndl) * boost;
     }
 
+    float dispHeight(vec3 p) {
+      return sin(p.x * 1.85 + p.z * 1.35) * cos(p.y * 2.1 - p.x * 0.95) * 0.55
+           + wcNoise(p.xz * 2.4 + p.xy * 1.7) * 0.45;
+    }
+
     void main() {
       vec4 texColor;
       if (uWaterMode > 3.5) {
@@ -436,6 +443,10 @@ window.WildApp = window.WildApp || {};
       float paperG = wcK > 0.01 ? (wcNoise(gl_FragCoord.xy * 0.26) * 0.65 + wcNoise(gl_FragCoord.xy * 0.68) * 0.35) : 0.5;
 
       float decalWetBoost = 0.0;
+      float pbrRoughDelta = 0.0;
+      float pbrMetalDelta = 0.0;
+      float pbrSpecDelta = 0.0;
+      float winEmissiveBoost = 0.0;
       if (uSurfaceMode > 0.5 && uSurfaceMode < 1.5) {
         // Mode 1: Terrain Texture Splatting (sand / trail / damp shore / stone) + Decal Projection
         float splatN = wcNoise(vWorldPos.xz * 0.72) * 0.65 + wcNoise(vWorldPos.xz * 2.3) * 0.35;
@@ -462,50 +473,86 @@ window.WildApp = window.WildApp || {};
           decalWetBoost = puddleMask * 0.85;
         }
 
-        // Decal 3: Ancient rune ring near Golem sanctuary (-9.6, -7.8)
-        float dRune = length(vWorldPos.xz - vec2(-9.6, -7.8));
+        // Decal 3: Ancient rune ring near Golem sanctuary (-18.6, -17.8)
+        float dRune = length(vWorldPos.xz - vec2(-18.6, -17.8));
         float runeRing = smoothstep(0.14, 0.02, abs(dRune - 2.6)) * smoothstep(1.0, 0.0, vWorldPos.y);
         texColor.rgb = mix(texColor.rgb, vec3(0.32, 0.92, 1.0), runeRing * 0.42);
       } else if (uSurfaceMode > 1.5 && uSurfaceMode < 2.5) {
-        // Mode 2: Peeling Paint exposing underlying timber / oxidized rust
+        // Mode 2: Peeling Paint exposing underlying timber / oxidized rust + PBR & flake lip normal
         float peelN = wcNoise(vWorldPos.xz * 6.2 + vWorldPos.xy * 4.8) * 0.65 + wcNoise(vWorldPos.xz * 15.0) * 0.35;
         float wearEdge = clamp((1.0 - vAo) * 0.65 + (1.0 - abs(n.y)) * 0.25, 0.0, 1.0);
         float peelMask = smoothstep(0.56, 0.70, peelN + wearEdge * 0.24);
         float lipMask = smoothstep(0.06, 0.0, abs((peelN + wearEdge * 0.24) - 0.58));
-        vec3 underLayer = texColor.rgb * vec3(0.58, 0.42, 0.32);
-        texColor.rgb = mix(texColor.rgb, underLayer, peelMask * 0.78);
-        texColor.rgb += vec3(0.10, 0.08, 0.06) * lipMask * (1.0 - peelMask * 0.5);
+        if (uMatPbr.y > 0.35) {
+          vec3 rustUnder = mix(texColor.rgb * vec3(0.55, 0.34, 0.22), vec3(0.52, 0.24, 0.12), 0.55);
+          texColor.rgb = mix(texColor.rgb, rustUnder, peelMask * 0.84);
+          pbrMetalDelta = -0.55 * peelMask;
+          pbrRoughDelta = mix(-0.18, 0.22, peelMask);
+          pbrSpecDelta = mix(0.28, -0.18, peelMask);
+        } else {
+          vec3 underLayer = texColor.rgb * vec3(0.54, 0.40, 0.29);
+          texColor.rgb = mix(texColor.rgb, underLayer, peelMask * 0.80);
+          pbrRoughDelta = mix(-0.22, 0.16, peelMask);
+          pbrSpecDelta = mix(0.36, -0.16, peelMask);
+        }
+        texColor.rgb += vec3(0.14, 0.11, 0.08) * lipMask * (1.0 - peelMask * 0.45);
+        n = normalize(n + vec3(lipMask * 0.22, lipMask * 0.14, -lipMask * 0.18));
       } else if (uSurfaceMode > 2.5 && uSurfaceMode < 3.5) {
-        // Mode 3: Interior Mapping (virtual parallax room behind windows)
+        // Mode 3: Interior Mapping (tangent-space parallax room behind windows)
+        vec3 wRight = normalize(abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), n));
+        vec3 wUp = normalize(cross(n, wRight));
         vec2 winUv = fract(vUv * vec2(2.0, 2.0)) * 2.0 - 1.0;
-        vec2 par = vec2(dot(V, vec3(1.0, 0.0, 0.0)), dot(V, vec3(0.0, 1.0, 0.0))) * 0.45;
-        vec2 roomUv = clamp(winUv + par, -0.95, 0.95);
-        float frame = step(0.86, max(abs(winUv.x), abs(winUv.y)));
-        float wallBand = smoothstep(-0.35, -0.15, roomUv.y);
-        float shelf = smoothstep(0.08, 0.02, abs(roomUv.y + 0.12)) * step(abs(roomUv.x), 0.62);
-        float lampGlow = exp(-dot(roomUv - vec2(0.25, 0.35), roomUv - vec2(0.25, 0.35)) * 4.5);
-        vec3 roomCol = mix(vec3(0.24, 0.15, 0.10), vec3(0.68, 0.44, 0.24), wallBand);
-        roomCol = mix(roomCol, vec3(0.18, 0.11, 0.07), shelf * 0.8);
-        roomCol += vec3(1.0, 0.76, 0.36) * lampGlow * 0.75;
-        roomCol *= texColor.rgb;
-        texColor.rgb = mix(roomCol, texColor.rgb * 0.45, frame);
+        float viewDepth = max(0.22, dot(V, n));
+        vec2 par = vec2(dot(-V, wRight), dot(-V, wUp)) / viewDepth * 0.42;
+        vec2 roomUv = clamp(winUv + par, -0.96, 0.96);
+        float borderFrame = step(0.86, max(abs(winUv.x), abs(winUv.y)));
+        float muntin = clamp(borderFrame + (1.0 - step(0.055, min(abs(winUv.x), abs(winUv.y)))) * 0.65, 0.0, 1.0);
+        float floorBand = smoothstep(-0.42, -0.26, roomUv.y);
+        float ceilBand = smoothstep(0.68, 0.48, roomUv.y);
+        float shelf = smoothstep(0.08, 0.015, abs(roomUv.y + 0.08)) * step(abs(roomUv.x), 0.66);
+        float beam = smoothstep(0.06, 0.01, abs(roomUv.x - 0.34)) * step(roomUv.y, 0.72);
+        float lampGlow = exp(-dot(roomUv - vec2(-0.18, 0.24), roomUv - vec2(-0.18, 0.24)) * 3.8);
+        vec3 roomCol = mix(vec3(0.20, 0.12, 0.08), vec3(0.72, 0.46, 0.24), floorBand);
+        roomCol = mix(vec3(0.26, 0.16, 0.10), roomCol, ceilBand);
+        roomCol = mix(roomCol, vec3(0.18, 0.11, 0.07), max(shelf * 0.85, beam * 0.45));
+        roomCol += vec3(1.0, 0.78, 0.38) * lampGlow * 1.15;
+        float glassFres = pow(1.0 - max(dot(n, V), 0.0), 3.0) * 0.25;
+        roomCol = roomCol * texColor.rgb + mix(uSkyBounceColor, uSunColor, 0.35) * glassFres;
+        texColor.rgb = mix(roomCol, texColor.rgb * 0.36, muntin);
+        pbrRoughDelta = -0.55;
+        pbrSpecDelta = 0.65;
+        winEmissiveBoost = (1.0 - muntin) * (0.28 + 0.55 * smoothstep(0.35, -0.15, sunD.y));
+      } else if (uSurfaceMode > 3.5 && uSurfaceMode < 4.5) {
+        // Mode 4: Displacement Mapping procedural normal-bump matching vertex rock strata
+        float h0 = dispHeight(vWorldPos);
+        float e = 0.09;
+        vec3 grad = vec3(
+          dispHeight(vWorldPos + vec3(e, 0.0, 0.0)) - h0,
+          dispHeight(vWorldPos + vec3(0.0, e, 0.0)) - h0,
+          dispHeight(vWorldPos + vec3(0.0, 0.0, e)) - h0
+        ) / e;
+        n = normalize(n - (grad - n * dot(grad, n)) * mix(0.26, 0.48, realK));
+        texColor.rgb *= 0.90 + 0.18 * h0;
       } else if (uSurfaceMode > 4.5) {
-        // Mode 5: Atmospheric Scattering (Rayleigh + Mie) on Sky Dome
+        // Mode 5: Atmospheric Scattering (Rayleigh + dual-lobe Mie & lunar halo) on Sky Dome
         vec3 rdSky = normalize(vWorldPos - uCamPos);
         float mu = max(0.04, rdSky.y);
         float airMass = 1.0 / (mu + 0.14);
         float dayK = clamp((sunD.y + 0.12) / 0.65, 0.0, 1.0);
-        float twiK = max(0.0, 1.0 - abs(sunD.y - 0.12) * 3.2);
+        float twiK = max(0.0, 1.0 - abs(sunD.y - 0.12) * 2.8);
         vec3 rayleigh = vec3(
-          min(1.0, 0.22 * airMass * (0.35 + twiK * 1.45) * dayK + 0.04),
-          min(1.0, 0.34 * airMass * (0.45 + twiK * 0.65) * dayK + 0.05),
-          min(1.0, 0.56 * pow(airMass, 0.65) * (0.75 - twiK * 0.30) * dayK + 0.08)
+          min(1.0, 0.24 * airMass * (0.42 + twiK * 1.65) * dayK + 0.04),
+          min(1.0, 0.36 * airMass * (0.48 + twiK * 0.72) * dayK + 0.06),
+          min(1.0, 0.60 * pow(airMass, 0.65) * (0.80 - twiK * 0.30) * dayK + 0.10)
         );
         float cosS = dot(rdSky, sunD);
-        float gM = 0.72;
-        float mie = ((1.0 - gM * gM) / pow(max(0.08, 1.0 + gM * gM - 2.0 * gM * cosS), 1.5)) * 0.09 * dayK;
-        vec3 scatterCol = clamp(rayleigh + uSunColor * mie, 0.0, 1.0);
-        texColor.rgb = mix(texColor.rgb, scatterCol, 0.44);
+        float gM1 = 0.74;
+        float gM2 = 0.91;
+        float mie1 = ((1.0 - gM1 * gM1) / pow(max(0.08, 1.0 + gM1 * gM1 - 2.0 * gM1 * cosS), 1.5)) * 0.12 * dayK;
+        float mie2 = ((1.0 - gM2 * gM2) / pow(max(0.06, 1.0 + gM2 * gM2 - 2.0 * gM2 * cosS), 1.5)) * 0.075 * dayK;
+        float nightHalo = (1.0 - smoothstep(0.05, 0.32, dayK)) * pow(max(dot(rdSky, normalize(vec3(-sunD.x, abs(sunD.y) + 0.35, -sunD.z))), 0.0), 10.0) * 0.22;
+        vec3 scatterCol = clamp(rayleigh + uSunColor * (mie1 + mie2) + vec3(0.45, 0.76, 0.92) * nightHalo, 0.0, 1.0);
+        texColor.rgb = mix(texColor.rgb, scatterCol, 0.62);
       }
 
       float rawNdotL = dot(n, sunD);
@@ -536,9 +583,9 @@ window.WildApp = window.WildApp || {};
       vec3 pointSum = lantern + fireLight + extraLight;
 
       // Stylized PBR (Roughness, Metallic, SpecStrength, Wetness/Iridescence)
-      float matRough = clamp(uMatPbr.x > 0.01 ? uMatPbr.x : 0.78, 0.08, 0.98);
-      float matMetal = clamp(uMatPbr.y, 0.0, 1.0);
-      float matSpecK = clamp(uMatPbr.z > 0.001 ? uMatPbr.z : 0.32, 0.0, 1.6);
+      float matRough = clamp((uMatPbr.x > 0.01 ? uMatPbr.x : 0.78) + pbrRoughDelta, 0.08, 0.98);
+      float matMetal = clamp(uMatPbr.y + pbrMetalDelta, 0.0, 1.0);
+      float matSpecK = clamp((uMatPbr.z > 0.001 ? uMatPbr.z : 0.32) + pbrSpecDelta, 0.0, 1.6);
       float matWet = clamp(uMatPbr.w + decalWetBoost, 0.0, 1.0);
 
       float effRough = clamp(mix(matRough, min(matRough, 0.22), matWet * 0.65), 0.08, 0.98);
@@ -568,6 +615,9 @@ window.WildApp = window.WildApp || {};
         lit = texColor.rgb;
       } else if (vEmissive < 0.5) {
         lit += specTerm + wetSheen;
+      }
+      if (winEmissiveBoost > 0.005) {
+        lit += texColor.rgb * winEmissiveBoost;
       }
 
       if (wcK > 0.01 && vEmissive < 0.5 && uSurfaceMode < 4.5) {
@@ -614,11 +664,11 @@ window.WildApp = window.WildApp || {};
       // Beer-Lambert underwater depth absorption + animated Voronoi caustics for submerged geometry
       if (vWorldPos.y < -0.02) {
         float subDepth = max(0.0, -vWorldPos.y);
-        float cFade = exp(-subDepth * 0.52) * smoothstep(0.0, 0.12, subDepth);
+        float cFade = exp(-subDepth * 0.42) * smoothstep(0.0, 0.06, subDepth);
         float cPattern = voronoiCaustic(vWorldPos.xz * 0.82 + vec2(uTime * 0.12, -uTime * 0.09), uTime);
         float sunVis = clamp(sunD.y * 1.6 + 0.25, 0.18, 1.0);
         vec3 cColor = mix(vec3(0.22, 0.82, 1.0), uSunColor * 1.15, clamp(sunD.y * 1.4, 0.0, 0.85));
-        lit += cColor * cPattern * cFade * sunVis * 0.42 * max(0.15, n.y * 0.5 + 0.5);
+        lit += cColor * cPattern * cFade * sunVis * 0.68 * max(0.15, n.y * 0.5 + 0.5);
 
         float subPath = subDepth / max(abs(V.y), 0.28);
         vec3 subTrans = exp(-vec3(1.10, 0.42, 0.20) * subPath * 0.85);
@@ -770,6 +820,22 @@ window.WildApp = window.WildApp || {};
       return clamp((band * (0.62 + 0.38 * lapWave) + eddy * (0.55 + 0.45 * lapWave)) * (1.0 + boatLap), 0.0, 1.25);
     }
 
+    float voronoiCaustic(vec2 p, float t) {
+      vec2 n = floor(p);
+      vec2 f = fract(p);
+      float md = 8.0;
+      for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+          vec2 g = vec2(float(i), float(j));
+          vec2 o = vec2(hash21(n + g), hash21(n + g + vec2(17.3, 31.7)));
+          o = 0.5 + 0.42 * sin(t * 1.45 + 6.2831 * o);
+          vec2 r = g + o - f;
+          md = min(md, dot(r, r));
+        }
+      }
+      return pow(clamp(1.0 - sqrt(md), 0.0, 1.0), 3.0);
+    }
+
     void main() {
       vec4 texColor = texture2D(uTex, vUv);
       texColor.rgb *= uTintColor * vColor;
@@ -798,7 +864,17 @@ window.WildApp = window.WildApp || {};
         float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-30.0, 0.5)) / 6.5, 0.0, 1.0);
         float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-18.6, -17.8)) / 4.2, 0.0, 1.0);
         float dWest = clamp((-vWorldPos.x - 1.2) / 28.0, 0.0, 1.0);
-        depthF = clamp(max(dWest * 0.65, max(dAbyss, dGolem)), 0.0, 1.0);
+        float baseDepth = clamp(max(0.28 + dWest * 0.62, max(dAbyss, dGolem)), 0.0, 1.0);
+        // Shallow translucent shelves near East shore, Moonflow islet, aqueduct arches, and outer shorelines
+        float shEast = smoothstep(-3.0, 0.1, vWorldPos.x);
+        float shIslet = smoothstep(5.4, 2.5, length(vWorldPos.xz - vec2(-18.0, 2.0)));
+        float shArchN = smoothstep(4.6, 1.6, length(vWorldPos.xz - vec2(-22.5, -9.5)));
+        float shArchS = smoothstep(4.6, 1.6, length(vWorldPos.xz - vec2(-26.0, 11.5)));
+        float shWestWall = smoothstep(-31.8, -35.8, vWorldPos.x);
+        float shNorth = smoothstep(-16.2, -19.8, vWorldPos.z);
+        float shSouth = smoothstep(16.2, 19.8, vWorldPos.z);
+        float shallowMask = clamp(max(max(max(shEast, shIslet), max(shArchN, shArchS)), max(shWestWall, max(shNorth, shSouth))), 0.0, 1.0);
+        depthF = mix(baseDepth, 0.06, shallowMask * 0.88);
         float wfFoam = smoothstep(2.9, 0.65, length(vWorldPos.xz - vec2(-5.2, -19.15)));
         if (vWorldPos.x > -0.8) {
           vec2 cFlow = vec2(-0.18, 0.96);
@@ -899,11 +975,11 @@ window.WildApp = window.WildApp || {};
           wNz += tang.y * spir * swAmp;
         }
       } else if (uWaterMode < 1.5) {
-        vec2 dWf = vWorldPos.xz - vec2(-2.2, -9.15);
+        vec2 dWf = vWorldPos.xz - vec2(-5.2, -19.15);
         float rWf2 = dot(dWf, dWf);
-        if (rWf2 < 17.64 && rWf2 > 0.004) {
+        if (rWf2 < 23.04 && rWf2 > 0.004) {
           float rWf = sqrt(rWf2);
-          float wfRipple = sin(rWf * 7.5 - uTime * 6.5) * (1.0 - smoothstep(0.5, 4.2, rWf)) * 0.18;
+          float wfRipple = sin(rWf * 7.5 - uTime * 6.5) * (1.0 - smoothstep(0.5, 4.8, rWf)) * 0.22;
           wNx += (dWf.x / rWf) * wfRipple;
           wNz += (dWf.y / rWf) * wfRipple;
         }
@@ -1005,9 +1081,10 @@ window.WildApp = window.WildApp || {};
       }
       lit = mix(lit, skyRefl, fresnel * (0.28 + 0.44 * realK));
 
-      float caustic = sin(vWorldPos.x * 4.2 + wNx * 2.2 + uTime * 0.28) * cos(vWorldPos.z * 4.0 + wNz * 2.2 - uTime * 0.24);
-      float wcCaustic = mix(max(caustic, 0.0), smoothstep(0.22, 0.72, caustic) * 0.65, wcK);
-      lit += uSunColor * wcCaustic * (1.0 - wcDepth) * 0.006 * realK;
+      float vCaus = voronoiCaustic(vWorldPos.xz * 0.85 + vec2(wNx, wNz) * 0.85 + vec2(uTime * 0.11, -uTime * 0.08), uTime);
+      float shallowVis = (1.0 - smoothstep(0.05, 0.68, wcDepth));
+      float wcCaustic = mix(vCaus, smoothstep(0.18, 0.72, vCaus) * 0.85, wcK * 0.65);
+      lit += mix(vec3(0.28, 0.88, 1.0), uSunColor * 1.15, 0.65) * wcCaustic * shallowVis * (0.16 + 0.22 * realK);
 
       vec3 H = normalize(sunD + V);
       float ndh = max(dot(wn, H), 0.0);
@@ -1100,8 +1177,10 @@ window.WildApp = window.WildApp || {};
       }
 
       float absOpacity = 1.0 - dot(beerTrans, vec3(0.333));
-      float depthAlpha = clamp(mix(0.76, 1.18, absOpacity) + wcFoam * 0.35, 0.35, 1.35);
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * uAlpha * depthAlpha, 0.0, 0.96));
+      float baseCurve = smoothstep(0.08, 0.68, absOpacity);
+      float targetAlpha = clamp(mix(0.36, 0.92, baseCurve) + wcFoam * 0.34 + fresnel * 0.16, 0.34, 0.96);
+      float alphaScale = clamp(uAlpha / 0.56, 0.45, 1.08);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * targetAlpha * alphaScale, 0.0, 0.96));
     }
   `;
 
@@ -1133,6 +1212,7 @@ window.WildApp = window.WildApp || {};
     uniform float uWatercolor;
     uniform float uDither;
     uniform float uAlpha;
+    uniform float uCloudQuality;
 
     float cHash(vec3 p) {
       p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.23));
@@ -1219,35 +1299,39 @@ window.WildApp = window.WildApp || {};
 
       vec3 sunD = normalize(uSunDir);
       float cosSun = dot(rd, sunD);
-      float phase = mix(0.28, hgPhase(cosSun, 0.52) * 1.65, 0.72);
+      float phase = mix(0.28, hgPhase(cosSun, 0.60) * 2.05, 0.78);
 
-      const int STEPS = 10;
-      float dt = (tEnd - tStart) / float(STEPS);
+      bool lowQ = uCloudQuality < 0.75;
+      int activeSteps = lowQ ? 5 : 10;
+      int activeLightSteps = lowQ ? 1 : 3;
+      float dt = (tEnd - tStart) / float(activeSteps);
       float jitter = bayer4x4Cloud(gl_FragCoord.xy) * dt * 0.65;
 
       float transmittance = 1.0;
       vec3 accumLight = vec3(0.0);
 
-      for (int i = 0; i < STEPS; i++) {
+      for (int i = 0; i < 10; i++) {
+        if (i >= activeSteps) break;
         float tRay = tStart + (float(i) + 0.25) * dt + jitter;
         vec3 pos = uCamPos + rd * tRay;
         float dens = sampleCloudDensity(pos, minY, maxY, coverage, windDrift) * densityMul;
         if (dens > 0.004) {
-          // 3-step light march toward sun
           float lightOptical = 0.0;
           for (int j = 0; j < 3; j++) {
+            if (j >= activeLightSteps) break;
             vec3 lPos = pos + sunD * (float(j + 1) * 3.8);
             lightOptical += sampleCloudDensity(lPos, minY, maxY, coverage, windDrift) * 3.8;
           }
-          float sunTrans = exp(-lightOptical * 0.36);
-          float powder = 1.0 - exp(-dens * dt * 0.22);
-          float energy = mix(sunTrans, sunTrans * (0.45 + 0.95 * powder), 0.55);
+          float sunTrans = exp(-lightOptical * 0.48);
+          float powder = 1.0 - exp(-dens * dt * 0.24);
+          float energy = mix(sunTrans, sunTrans * (0.42 + 1.05 * powder), 0.62);
 
-          vec3 baseCloud = mix(uSkyBounceColor * 0.72 + uAmbientColor * 0.45, uTintColor, 0.65);
-          vec3 litStep = baseCloud + uSunColor * (energy * phase * 0.95);
-          litStep = mix(litStep, baseCloud * 0.75 + vec3(0.06, 0.10, 0.18), nightK * 0.68);
+          vec3 shadowBelly = uSkyBounceColor * 0.52 + uAmbientColor * 0.34;
+          vec3 baseCloud = mix(shadowBelly, uTintColor, 0.58);
+          vec3 litStep = baseCloud + uSunColor * (energy * phase * 1.08);
+          litStep = mix(litStep, baseCloud * 0.70 + vec3(0.05, 0.09, 0.17), nightK * 0.70);
 
-          float stepAlpha = 1.0 - exp(-dens * dt * 0.085);
+          float stepAlpha = 1.0 - exp(-dens * dt * 0.092);
           accumLight += transmittance * litStep * stepAlpha;
           transmittance *= (1.0 - stepAlpha);
           if (transmittance < 0.03) break;
@@ -1266,7 +1350,7 @@ window.WildApp = window.WildApp || {};
       if (wcK > 0.05) {
         // Stylized watercolor cel-puff warmth & paper tooth
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
-        float qLum = mix(lum, floor(lum * 5.0 + 0.5) / 5.0, 0.28 * wcK);
+        float qLum = mix(lum, floor(lum * 5.0 + 0.5) / 5.0, 0.36 * wcK);
         col *= qLum / max(lum, 0.001);
       }
 
@@ -1654,7 +1738,7 @@ window.WildApp = window.WildApp || {};
     const main = buildProg(FS_SOURCE);
     const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos', 'uReflTex', 'uReflStrength', 'uResolution']);
     water.l.uWaterImpulses = gl.getUniformLocation(water.p, 'uWaterImpulses[0]');
-    const clouds = buildProg(FS_CLOUDS, ['uCloudParams']);
+    const clouds = buildProg(FS_CLOUDS, ['uCloudParams', 'uCloudQuality']);
     const instExt = gl.getExtension('ANGLE_instanced_arrays');
     const inst = instExt ? buildProg(FS_SOURCE, [], VS_INSTANCED_SOURCE, ['aInstCol0', 'aInstCol1', 'aInstCol2', 'aInstCol3', 'aInstTint']) : null;
     const gpuParticles = instExt ? buildProg(FS_GPU_PARTICLES, ['uGpuPWeather'], VS_GPU_PARTICLES, ['aPOrigin', 'aPVel', 'aPMeta', 'aPColor']) : null;

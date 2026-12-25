@@ -56,6 +56,7 @@ import { emitGpuParticleBurst, drawGpuParticles } from '../render/gpuParticles';
 import {
   ensurePostPipeline,
   drawShadowCaster,
+  isWorldPointInFront,
   projectWorldToScreen,
   runBloomAndGodRaysPass,
 } from '../render/postPipeline';
@@ -173,6 +174,7 @@ window.WildApp.Render = {
   drawGpuParticles,
   ensurePostPipeline,
   drawShadowCaster,
+  isWorldPointInFront,
   projectWorldToScreen,
   runBloomAndGodRaysPass,
   drawFractalLightning,

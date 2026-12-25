@@ -53,6 +53,7 @@ export interface ShaderLocs {
   uExtraLightPos?: WebGLUniformLocation | null;
   uExtraLightColor?: WebGLUniformLocation | null;
   uCloudParams?: WebGLUniformLocation | null;
+  uCloudQuality?: WebGLUniformLocation | null;
   uGpuPWeather?: WebGLUniformLocation | null;
   uShadowTex?: WebGLUniformLocation | null;
   uLightVP?: WebGLUniformLocation | null;

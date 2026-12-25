@@ -1086,12 +1086,15 @@ window.WildApp = window.WildApp || {};
 
     // ─── Simulação Real de Equação de Ondas 2D (Heightfield 64x64) ───
     const WF_N = 64;
-    const WF_MIN = -24.0;
+    const WF_MIN = -38.0;
+    const WF_MIN_Z = -24.0;
     const WF_SIZE = 48.0;
     const WF_CELL = WF_SIZE / WF_N;
     const waterField = {
       n: WF_N,
       min: WF_MIN,
+      minX: WF_MIN,
+      minZ: WF_MIN_Z,
       size: WF_SIZE,
       invSize: 1.0 / WF_SIZE,
       biome: null,
@@ -1104,15 +1107,18 @@ window.WildApp = window.WildApp || {};
 
     function rebuildWaterFieldObstacles(biome) {
       waterField.biome = biome;
+      waterField.minX = (biome === 'sunken_bell' || biome === 'celestial_grotto') ? -26.0 : -38.0;
+      waterField.minZ = -24.0;
+      waterField.min = waterField.minX;
       waterField.h.fill(0);
       waterField.v.fill(0);
       waterField.foam.fill(0);
       waterField.solid.fill(0);
       const structs = getWaterStructures(biome);
       for (let iz = 0; iz < WF_N; iz++) {
-        const wz = WF_MIN + (iz + 0.5) * WF_CELL;
+        const wz = waterField.minZ + (iz + 0.5) * WF_CELL;
         for (let ix = 0; ix < WF_N; ix++) {
-          const wx = WF_MIN + (ix + 0.5) * WF_CELL;
+          const wx = waterField.minX + (ix + 0.5) * WF_CELL;
           for (let si = 0; si < structs.length; si++) {
             const s = structs[si];
             if (Math.hypot(wx - s.x, wz - s.z) < (s.r || 0.5) + 0.25) {
@@ -1126,8 +1132,8 @@ window.WildApp = window.WildApp || {};
 
     function injectWaterFieldImpulse(wx, wz, strength = 0.6, radius = 1.6) {
       const rCells = Math.max(1, Math.ceil(radius / WF_CELL));
-      const cx = (wx - WF_MIN) / WF_CELL - 0.5;
-      const cz = (wz - WF_MIN) / WF_CELL - 0.5;
+      const cx = (wx - waterField.minX) / WF_CELL - 0.5;
+      const cz = (wz - waterField.minZ) / WF_CELL - 0.5;
       const ix0 = Math.max(1, Math.floor(cx - rCells));
       const ix1 = Math.min(WF_N - 2, Math.ceil(cx + rCells));
       const iz0 = Math.max(1, Math.floor(cz - rCells));
@@ -1135,11 +1141,11 @@ window.WildApp = window.WildApp || {};
       const invR2 = 1.0 / Math.max(0.25, radius * radius);
       const str = clamp(safeNum(strength, 0.5), -2.5, 2.5);
       for (let iz = iz0; iz <= iz1; iz++) {
-        const dz = (WF_MIN + (iz + 0.5) * WF_CELL) - wz;
+        const dz = (waterField.minZ + (iz + 0.5) * WF_CELL) - wz;
         for (let ix = ix0; ix <= ix1; ix++) {
           const idx = iz * WF_N + ix;
           if (waterField.solid[idx]) continue;
-          const dx = (WF_MIN + (ix + 0.5) * WF_CELL) - wx;
+          const dx = (waterField.minX + (ix + 0.5) * WF_CELL) - wx;
           const d2 = dx * dx + dz * dz;
           if (d2 < radius * radius) {
             const w = Math.exp(-d2 * invR2 * 2.2);
@@ -1166,8 +1172,8 @@ window.WildApp = window.WildApp || {};
       const sternX = bx - fwdX * 0.95, sternZ = bz - fwdZ * 0.95;
 
       const addHullBlob = (px, pz, rad, velDelta, foamAdd = 0) => {
-        const cx = (px - WF_MIN) / WF_CELL - 0.5;
-        const cz = (pz - WF_MIN) / WF_CELL - 0.5;
+        const cx = (px - waterField.minX) / WF_CELL - 0.5;
+        const cz = (pz - waterField.minZ) / WF_CELL - 0.5;
         const rC = Math.ceil(rad / WF_CELL);
         const ix0 = Math.max(1, Math.floor(cx - rC));
         const ix1 = Math.min(WF_N - 2, Math.ceil(cx + rC));
@@ -1175,11 +1181,11 @@ window.WildApp = window.WildApp || {};
         const iz1 = Math.min(WF_N - 2, Math.ceil(cz + rC));
         const invR2 = 1.0 / Math.max(0.2, rad * rad);
         for (let iz = iz0; iz <= iz1; iz++) {
-          const dz = (WF_MIN + (iz + 0.5) * WF_CELL) - pz;
+          const dz = (waterField.minZ + (iz + 0.5) * WF_CELL) - pz;
           for (let ix = ix0; ix <= ix1; ix++) {
             const idx = iz * WF_N + ix;
             if (waterField.solid[idx]) continue;
-            const dx = (WF_MIN + (ix + 0.5) * WF_CELL) - px;
+            const dx = (waterField.minX + (ix + 0.5) * WF_CELL) - px;
             const d2 = dx * dx + dz * dz;
             if (d2 < rad * rad) {
               const w = Math.exp(-d2 * invR2 * 2.4);
@@ -1291,8 +1297,8 @@ window.WildApp = window.WildApp || {};
     }
 
     function sampleWaterField(wx, wz) {
-      const gx = clamp((safeNum(wx, 0) - WF_MIN) / WF_CELL - 0.5, 0, WF_N - 1.001);
-      const gz = clamp((safeNum(wz, 0) - WF_MIN) / WF_CELL - 0.5, 0, WF_N - 1.001);
+      const gx = clamp((safeNum(wx, 0) - waterField.minX) / WF_CELL - 0.5, 0, WF_N - 1.001);
+      const gz = clamp((safeNum(wz, 0) - waterField.minZ) / WF_CELL - 0.5, 0, WF_N - 1.001);
       const x0 = Math.floor(gx), z0 = Math.floor(gz);
       const x1 = Math.min(WF_N - 1, x0 + 1), z1 = Math.min(WF_N - 1, z0 + 1);
       const fx = gx - x0, fz = gz - z0;

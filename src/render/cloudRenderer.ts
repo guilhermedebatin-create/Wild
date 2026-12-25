@@ -25,6 +25,7 @@ export interface RaymarchedCloudFrame {
   cloudTint: [number, number, number];
   weatherType: string;
   phase: string;
+  quality?: number;
 }
 
 /**
@@ -84,6 +85,9 @@ export function drawRaymarchedClouds(
   gl.uniform1f(cloudLoc.uAlpha, cp.alpha);
   if (cloudLoc.uCloudParams) {
     gl.uniform4f(cloudLoc.uCloudParams, cp.coverage, cp.density, cp.windSpeed, cp.nightK);
+  }
+  if (cloudLoc.uCloudQuality) {
+    gl.uniform1f(cloudLoc.uCloudQuality, frame.quality ?? 1.0);
   }
 
   const bind = (b: WebGLBuffer, l: number, s: number) => {

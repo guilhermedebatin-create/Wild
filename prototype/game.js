@@ -5406,9 +5406,9 @@ window.WildApp = window.WildApp || {};
     if (postPipe && RenderMod.drawShadowCaster && shadowProg && !inGrotto && phaseNow !== 'NIGHT') {
       const sDir = wLight.sunDir || [0.4, 0.75, -0.5];
       if (sDir[1] > 0.08) {
-        const focusX = camTarget[0] * 0.45;
-        const focusZ = camTarget[2] * 0.45;
-        const lProj = M.ortho(-24, 24, -24, 24, 1.0, 72.0);
+        const focusX = camTarget[0];
+        const focusZ = camTarget[2];
+        const lProj = M.ortho(-22, 22, -22, 22, 1.0, 76.0);
         const lView = M.look([focusX + sDir[0] * 32, Math.max(8, sDir[1] * 32), focusZ + sDir[2] * 32], [focusX, 0, focusZ], [0, 1, 0]);
         lightVPMat = M.mul(lProj, lView);
 
@@ -5427,10 +5427,16 @@ window.WildApp = window.WildApp || {};
           RenderMod.drawShadowCaster(rCtxSh, meshes.sancRuins, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.sancPier, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.sancIslandTent, idSh, lightVPMat);
+          if (meshes.passagePillarStone && typeof SANCTUARY_RETURN_PASSAGE !== 'undefined') {
+            RenderMod.drawShadowCaster(rCtxSh, meshes.passagePillarStone, M.tr(SANCTUARY_RETURN_PASSAGE.x - 1.65, 0, SANCTUARY_RETURN_PASSAGE.z), lightVPMat);
+            RenderMod.drawShadowCaster(rCtxSh, meshes.passagePillarStone, M.tr(SANCTUARY_RETURN_PASSAGE.x + 1.65, 0, SANCTUARY_RETURN_PASSAGE.z), lightVPMat);
+          }
         } else {
           RenderMod.drawShadowCaster(rCtxSh, meshes.canyon, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.ground, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.pier, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.trunks, idSh, lightVPMat);
+          RenderMod.drawShadowCaster(rCtxSh, meshes.leaves, idSh, lightVPMat, tex.desertCanopy || tex.pine, 1);
           RenderMod.drawShadowCaster(rCtxSh, meshes.desertGrass, idSh, lightVPMat, tex.desertCanopy || tex.pine, 1);
           RenderMod.drawShadowCaster(rCtxSh, meshes.cacti, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.tent, idSh, lightVPMat);
@@ -5439,6 +5445,12 @@ window.WildApp = window.WildApp || {};
           const wmShMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBlades, wmShMat, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillSailCloth, wmShMat, lightVPMat);
+          if (meshes.abyssRuins) RenderMod.drawShadowCaster(rCtxSh, meshes.abyssRuins, idSh, lightVPMat);
+          if (meshes.waterfallRuins) RenderMod.drawShadowCaster(rCtxSh, meshes.waterfallRuins, idSh, lightVPMat);
+          if (meshes.passagePillarStone && typeof CANYON_SOUTH_PASSAGE !== 'undefined') {
+            RenderMod.drawShadowCaster(rCtxSh, meshes.passagePillarStone, M.tr(CANYON_SOUTH_PASSAGE.x - 1.65, 0, CANYON_SOUTH_PASSAGE.z), lightVPMat);
+            RenderMod.drawShadowCaster(rCtxSh, meshes.passagePillarStone, M.tr(CANYON_SOUTH_PASSAGE.x + 1.65, 0, CANYON_SOUTH_PASSAGE.z), lightVPMat);
+          }
           if (meshes.canyonMoonIsletStone) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletStone, idSh, lightVPMat);
           if (meshes.canyonMoonIsletTrunk) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletTrunk, idSh, lightVPMat);
           if (meshes.canyonMoonIsletLeaves) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletLeaves, idSh, lightVPMat);
@@ -5502,6 +5514,7 @@ window.WildApp = window.WildApp || {};
             cloudTint: lc.cloudTint,
             weatherType: (game.weather && game.weather.type) ? game.weather.type : 'CLEAR',
             phase: phaseNow,
+            quality: 0.5,
           });
           gl.disable(gl.BLEND);
         }
@@ -5648,6 +5661,9 @@ window.WildApp = window.WildApp || {};
         campfireColor: wLight.fireCol,
         extraLightPos: extraPosArr,
         extraLightColor: extraColArr,
+        shadowTexUnit: 3,
+        lightVP: lightVPMat,
+        shadowStrength: shadowStrengthNow,
       });
     }
 
@@ -5703,7 +5719,7 @@ window.WildApp = window.WildApp || {};
     } else if (isCelestialGrotto()) {
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 62.0);
       drawMesh(meshes.grottoFloor, tex.ground, id, 1, 0, 0, [0, 0], [0.48, 0.56, 0.76]);
-      drawMesh(meshes.grottoWalls, tex.mossRock, id, 1, 0, 0, [0, 0], [0.64, 0.72, 0.92]);
+      drawMesh(meshes.grottoWalls, tex.mossRock, id, 1, 0, 0, [0, 0], [0.64, 0.72, 0.92], 0, null, 'stone', 'displacement');
       if (meshes.grottoCeiling) drawMesh(meshes.grottoCeiling, tex.mossRock, id, 1, 0, 0, [0, 0], [0.48, 0.58, 0.80]);
       if (meshes.grottoStalactites) drawMesh(meshes.grottoStalactites, tex.mossRock, id, 1, 0, 0, [0, 0], [0.66, 0.74, 0.92]);
       if (meshes.grottoCeilCrystals) drawMesh(meshes.grottoCeilCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [0.85, 1.48, 1.95]);
@@ -5771,7 +5787,7 @@ window.WildApp = window.WildApp || {};
       gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 36.0 : 52.0);
       drawMesh(meshes.sunkenFloor, tex.ground, id);
       drawMesh(meshes.sunkenCliffs, tex.mossRock, id);
-      drawMesh(meshes.sunkenRuins, tex.ruinStone, id);
+      drawMesh(meshes.sunkenRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       const bellRunesTint = (game.bellEvent.phase === 'TOLLING' || game.campaign.chronicleDone) ? [1.25, 1.38, 1.45] : [1, 1, 1];
       drawMesh(meshes.sunkenRunes, tex.runes, id, 1, 0, 0, [0, 0], bellRunesTint);
       drawMesh(meshes.sunkenCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint);
@@ -5924,7 +5940,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.canyon, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.ground, tex.ground, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
       drawMesh(meshes.mossRocks, tex.mossRock, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
-      drawMesh(meshes.abyssRuins, tex.ruinStone, id);
+      drawMesh(meshes.abyssRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.runes, tex.runes, id);
       drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint, 0, null, 'crystal');
       drawMesh(meshes.pier, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
@@ -5932,7 +5948,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.pierRope, tex.rope, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
       drawMesh(meshes.pierRocks, tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
       drawMesh(meshes.bucket, tex.bucket, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
-      drawMesh(meshes.rust, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+      drawMesh(meshes.rust, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
       drawMesh(meshes.lantern, tex.lantern, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       if (game.canyonBoatMode) {
         const sailRollC = boatRoll + (game.boat.physRoll || 0) + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.024 : 0);
@@ -5943,7 +5959,7 @@ window.WildApp = window.WildApp || {};
         drawActiveBoat(liveBoatMatC, [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK], oarDipC);
       } else if (!game.woodBoatRepaired) {
         const brokenMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y - 0.05 + boatBob * 0.6, BOAT_POS.z), M.mul(M.ry(0.14), M.mul(M.rx(boatPitch + 0.06), M.rz(0.14 + boatRoll))));
-        drawMesh(meshes.boatBrokenHull, tex.wood, brokenMat, 1, 0, 0, [0, 0], [0.76, 0.72, 0.68]);
+        drawMesh(meshes.boatBrokenHull, tex.wood, brokenMat, 1, 0, 0, [0, 0], [0.76, 0.72, 0.68], 0, null, 'wood', 'peeling_paint');
       } else {
         const boatMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y + boatBob, BOAT_POS.z), M.mul(M.ry(0.06), M.mul(M.rx(boatPitch), M.rz(boatRoll))));
         drawActiveBoat(boatMat, [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK]);
@@ -6300,14 +6316,17 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.campfireStone, tex.stone, id);
       drawMesh(meshes.campfireLogs, tex.wood, id);
       drawMesh(meshes.campfireTripod, tex.ancientBronze, id);
-      drawMesh(meshes.campfirePot, tex.rust, id);
+      drawMesh(meshes.campfirePot, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
       drawMesh(meshes.windmillStone, tex.stone, id);
       drawMesh(meshes.windmillTower, tex.wood, id);
+      if (meshes.windmillWindow) {
+        drawMesh(meshes.windmillWindow, tex.lantern, id, 1, 0, 0, [0, 0], [0.82 + 0.38 * lc.nightK, 0.72 + 0.24 * lc.nightK, 0.52 + 0.12 * lc.nightK], 0, null, null, 'interior_mapping');
+      }
       drawMesh(meshes.windmillMetal, tex.ancientBronze, id);
       const wmHubMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
       drawMesh(meshes.windmillBlades, tex.wood, wmHubMat);
       drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmHubMat);
-      drawMesh(meshes.waterfallRuins, tex.ruinStone, id);
+      drawMesh(meshes.waterfallRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.golemPit, tex.vaultAbyss, id);
       drawMesh(meshes.leverBase, tex.ruinStone, id);
       const leverMat = M.mul(M.tr(LEVER_POS.x, LEVER_POS.y, LEVER_POS.z), M.rz(game.golemEvent.leverAngle));
@@ -6334,18 +6353,30 @@ window.WildApp = window.WildApp || {};
       if (RenderMod.emitGpuParticleBurst && gpuParticleProg) {
         game._wfMistTimer = (game._wfMistTimer || 0) - rawDt;
         if (game._wfMistTimer <= 0) {
-          game._wfMistTimer = 0.16;
+          game._wfMistTimer = 0.09;
           RenderMod.emitGpuParticleBurst(gl, {
-            x: WATERFALL_POS.x + (Math.random() - 0.5) * 2.1,
+            x: WATERFALL_POS.x + (Math.random() - 0.5) * 2.4,
             y: 0.18,
-            z: WATERFALL_POS.z + 0.35 + (Math.random() - 0.5) * 0.65,
-            vy: 1.55,
-            spread: 1.25,
-            count: 5,
-            life: 0.85,
-            size: 0.36,
+            z: WATERFALL_POS.z + 0.35 + (Math.random() - 0.5) * 0.75,
+            vy: 1.72,
+            spread: 1.55,
+            count: 7,
+            life: 1.15,
+            size: 0.48,
             time: t,
-            color: [0.84, 0.96, 1.0],
+            color: [0.88, 0.97, 1.0],
+          });
+          RenderMod.emitGpuParticleBurst(gl, {
+            x: WATERFALL_POS.x + (Math.random() - 0.5) * 3.8,
+            y: 2.6 + Math.random() * 2.2,
+            z: WATERFALL_POS.z + 0.2,
+            vy: -0.8,
+            spread: 0.75,
+            count: 4,
+            life: 0.72,
+            size: 0.26,
+            time: t,
+            color: [0.92, 0.98, 1.0],
           });
         }
       }
@@ -7284,6 +7315,7 @@ window.WildApp = window.WildApp || {};
     }
     // Sem indicativos flutuantes sobre o peixe durante FIGHTING: leitura 100% natural pelo nado, orientação, rastro em V, linha e som.
 
+    const gpuParticlesReady = Boolean(RenderMod.drawGpuParticles && gpuParticleProg && !game.inHouse && meshes.particle);
     if (RenderMod.drawInstancedBatch) {
       if (game.particles.length > 0) {
         const starInst = [], dropInst = [], defInst = [];
@@ -7304,7 +7336,7 @@ window.WildApp = window.WildApp || {};
         if (dropInst.length) RenderMod.drawInstancedBatch(rCtx, 'particles_drop', meshes.particle, tex.dropTex, dropInst, { alphaTest: 1 });
         if (defInst.length) RenderMod.drawInstancedBatch(rCtx, 'particles_default', meshes.particle, tex.particle, defInst, { alphaTest: 1 });
       }
-      if (phaseNow !== 'NIGHT' && game.windMotes.length > 0) {
+      if (!gpuParticlesReady && phaseNow !== 'NIGHT' && game.windMotes.length > 0) {
         const moteTint = phaseNow === 'DUSK' ? [1.0, 0.68, 0.30] : (phaseNow === 'DAWN' ? [1.0, 0.76, 0.80] : [1.0, 0.85, 0.62]);
         const moteInst = new Array(game.windMotes.length);
         for (let i = 0; i < game.windMotes.length; i++) {
@@ -7325,7 +7357,7 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.particle, pTex, M.mul(M.tr(p.x, p.y, p.z), M.mul(M.ry(Math.atan2(ex - p.x, ez - p.z)), M.sc(sc, sc, 1))), 1, 1, 0, [0, 0], p.tint || [1, 1, 1]);
       });
 
-      if (phaseNow !== 'NIGHT') {
+      if (!gpuParticlesReady && phaseNow !== 'NIGHT') {
         const moteTint = phaseNow === 'DUSK' ? [1.0, 0.68, 0.30] : (phaseNow === 'DAWN' ? [1.0, 0.76, 0.80] : [1.0, 0.85, 0.62]);
         game.windMotes.forEach(m => {
           const my = m.y + Math.sin(t * 2.2 + m.ph) * 0.25;
@@ -7335,7 +7367,7 @@ window.WildApp = window.WildApp || {};
     }
 
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    if (RenderMod.drawGpuParticles && gpuParticleProg && !game.inHouse && meshes.particle) {
+    if (gpuParticlesReady) {
       const gpFogS = isOctopusArena() ? 18.0 : (inGrotto ? 18.0 : (isSanctuary() ? (isRain ? 13.0 : 18.0) : (isRain ? 13.0 : 22.0)));
       const gpFogE = isOctopusArena() ? 54.0 : (inGrotto ? 62.0 : (isSanctuary() ? (isRain ? 36.0 : 52.0) : (isRain ? 44.0 : 82.0)));
       RenderMod.drawGpuParticles(_renderCtx(), meshes.particle, {
@@ -7402,21 +7434,24 @@ window.WildApp = window.WildApp || {};
     const drawShadow = (sx0, sy0, sz0, rxS, rzS, alpha = 0.72) => {
       drawMesh(meshes.shadowQuad, tex.shadow, M.mul(M.tr(sx0, sy0, sz0), M.mul(M.rx(-Math.PI / 2), M.sc(rxS, rzS, 1))), alpha, 0);
     };
+    const pcfShadowsActive = shadowStrengthNow > 0.05 && !isPs1;
     if (!fpMode && !inBoatNow) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
     if (showcaseGantryShadow) drawShadow(showcaseGantryShadow[0], showcaseGantryShadow[1], showcaseGantryShadow[2], showcaseGantryShadow[3], showcaseGantryShadow[4], 0.65);
     drawShadow(isSailingBoat() ? game.boat.x : BOAT_POS.x, 0.03, isSailingBoat() ? game.boat.z : BOAT_POS.z, 1.35, 2.05, 0.55);
     if (isCanyon()) {
       drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
       if (isCartographerPresent()) drawShadow(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.035, CARTOGRAPHER_POS.z, 1.05, 0.72, 0.72);
-      drawShadow(12.60, 1.345, -6.10, 2.9, 2.9, 0.65);
+      if (!pcfShadowsActive) {
+        drawShadow(12.60, 1.345, -6.10, 2.9, 2.9, 0.65);
+        drawShadow(WINDMILL_POS.x, 1.345, WINDMILL_POS.z, 2.15, 2.15, 0.72);
+        [[16.80, -7.80], [18.20, -2.40], [13.10, -9.20], [12.40, 9.20], [6.30, 9.30], [19.00, 5.10]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 2.35, 2.15, 0.52));
+        [[5.10, -6.20], [5.20, 7.60], [4.85, -2.60]].forEach(([px0, pz0]) => drawShadow(px0, 1.345, pz0, 1.55, 1.55, 0.48));
+        [[5.10, -8.80], [18.10, -8.40], [16.20, -3.20], [18.60, 9.20], [5.20, 9.10], [11.40, 8.90]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
+      }
       drawShadow(TROPHY_POS.x, 1.345, TROPHY_POS.z, 0.95, 1.85, 0.65);
-      drawShadow(WINDMILL_POS.x, 1.345, WINDMILL_POS.z, 2.15, 2.15, 0.72);
       if (game.upgrades.bucketLv >= 2) drawShadow(11.40, 1.345, -2.55, 0.85, 0.85, 0.55);
       if (game.upgrades.valueLv >= 1) drawShadow(11.85, 1.345, -1.50, 0.85, 0.72, 0.55);
       if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) drawShadow(11.80, 1.345, -3.55, 0.95, 0.85, 0.55);
-      [[16.80, -7.80], [18.20, -2.40], [13.10, -9.20], [12.40, 9.20], [6.30, 9.30], [19.00, 5.10]].forEach(([tx0, tz0]) => drawShadow(tx0, 1.345, tz0, 2.35, 2.15, 0.52));
-      [[5.10, -6.20], [5.20, 7.60], [4.85, -2.60]].forEach(([px0, pz0]) => drawShadow(px0, 1.345, pz0, 1.55, 1.55, 0.48));
-      [[5.10, -8.80], [18.10, -8.40], [16.20, -3.20], [18.60, 9.20], [5.20, 9.10], [11.40, 8.90]].forEach(([cx0, cz0]) => drawShadow(cx0, 1.345, cz0, 0.85, 0.85, 0.45));
       game.wildlife.forEach(w => {
         if (w.kind === 'wolf') drawShadow(w.x, w.y + 0.035, w.z, 1.15, 0.55, 0.50);
         else if (w.kind === 'rabbit') drawShadow(w.x, w.y + 0.035, w.z, 0.48, 0.34, 0.42);
@@ -7514,7 +7549,7 @@ window.WildApp = window.WildApp || {};
         gl.bindTexture(gl.TEXTURE_2D, waterFieldTex);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, waterField.n, waterField.n, gl.RGBA, gl.UNSIGNED_BYTE, waterField.texBytes);
         gl.uniform1i(wl.uWaterFieldTex, 1);
-        if (wl.uWaterFieldBounds) gl.uniform4f(wl.uWaterFieldBounds, waterField.min, waterField.min, waterField.invSize, waterField.invSize);
+        if (wl.uWaterFieldBounds) gl.uniform4f(wl.uWaterFieldBounds, waterField.minX ?? waterField.min, waterField.minZ ?? waterField.min, waterField.invSize, waterField.invSize);
         if (wl.uUseVertexWater) gl.uniform1f(wl.uUseVertexWater, hasVertexTex ? 1.0 : 0.0);
         gl.activeTexture(gl.TEXTURE0);
       }
@@ -7947,25 +7982,24 @@ window.WildApp = window.WildApp || {};
     });
     gl.depthMask(true); gl.disable(gl.BLEND);
     if (postPipe && RenderMod.runBloomAndGodRaysPass && RenderMod.projectWorldToScreen) {
-      const sunScreenPos = RenderMod.projectWorldToScreen(
-        [ex + lc.sunX * 26.0, ey + lc.sunY * 26.0, ez - 0.83 * 26.0],
-        vpMatFrame,
-      );
-      const wfScreenPos = RenderMod.projectWorldToScreen(
-        [WATERFALL_POS.x, 1.8, WATERFALL_POS.z],
-        vpMatFrame,
-      );
+      const sunWorldPos = [ex + lc.sunX * 26.0, ey + lc.sunY * 26.0, ez - 0.83 * 26.0];
+      const wfWorldPos = [WATERFALL_POS.x, 2.4, WATERFALL_POS.z];
+      const sunInFront = RenderMod.isWorldPointInFront ? RenderMod.isWorldPointInFront(sunWorldPos, vpMatFrame) : true;
+      const wfInFront = RenderMod.isWorldPointInFront ? RenderMod.isWorldPointInFront(wfWorldPos, vpMatFrame) : true;
+      const sunScreenPos = RenderMod.projectWorldToScreen(sunWorldPos, vpMatFrame);
+      const wfScreenPos = RenderMod.projectWorldToScreen(wfWorldPos, vpMatFrame);
       const isDawnDusk = phaseNow === 'DAWN' || phaseNow === 'DUSK';
-      const godRayStr = inGrotto ? 0.0 : (isRain ? 0.08 : (isDawnDusk ? 0.42 : (phaseNow === 'NIGHT' ? 0.16 : 0.24)));
-      const wfShaftStr = (!inGrotto && !isSanctuary() && !isOctopusArena()) ? (isRain ? 0.10 : 0.26) : 0.0;
+      const godRayStr = (inGrotto || !sunInFront) ? 0.0 : (isRain ? 0.08 : (isDawnDusk ? 0.42 : (phaseNow === 'NIGHT' ? 0.16 : 0.24)));
+      const wfDist = Math.hypot(ex - wfWorldPos[0], ez - wfWorldPos[2]);
+      const wfShaftStr = (!inGrotto && !isSanctuary() && !isOctopusArena() && wfInFront && wfDist < 46.0) ? (isRain ? 0.10 : 0.26) : 0.0;
       RenderMod.runBloomAndGodRaysPass(_renderCtx(), postPipe, {
         sunScreenPos,
         wfScreenPos,
         sunColor: wLight.sun || [1.0, 0.92, 0.78],
-        threshold: isPs1 ? 0.78 : 0.66,
+        threshold: isPs1 ? 0.78 : 0.60,
         godRayStrength: isPs1 ? godRayStr * 0.28 : godRayStr,
         wfShaftStrength: isPs1 ? wfShaftStr * 0.35 : wfShaftStr,
-        bloomStrength: isPs1 ? 0.15 : (phaseNow === 'NIGHT' || inGrotto ? 0.52 : 0.40),
+        bloomStrength: isPs1 ? 0.16 : (phaseNow === 'NIGHT' || inGrotto ? 0.62 : 0.46),
         nightK: phaseNow === 'NIGHT' ? 1.0 : 0.0,
       });
     }

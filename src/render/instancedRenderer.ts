@@ -44,6 +44,9 @@ export interface InstancedFrameUniforms {
   campfireColor: [number, number, number];
   extraLightPos?: Float32Array;
   extraLightColor?: Float32Array;
+  shadowTexUnit?: number;
+  lightVP?: ArrayLike<number> | null;
+  shadowStrength?: number;
 }
 
 interface BatchBufferEntry {
@@ -135,6 +138,13 @@ export function syncInstancedUniforms(
   if (instLoc.uCampfireColor) gl.uniform3f(instLoc.uCampfireColor, u.campfireColor[0], u.campfireColor[1], u.campfireColor[2]);
   if (instLoc.uExtraLightPos && u.extraLightPos) gl.uniform3fv(instLoc.uExtraLightPos, u.extraLightPos);
   if (instLoc.uExtraLightColor && u.extraLightColor) gl.uniform4fv(instLoc.uExtraLightColor, u.extraLightColor);
+  if (instLoc.uShadowTex && u.shadowTexUnit !== undefined) gl.uniform1i(instLoc.uShadowTex, u.shadowTexUnit);
+  if (instLoc.uLightVP && u.lightVP) gl.uniformMatrix4fv(instLoc.uLightVP, false, u.lightVP as Float32Array);
+  if (instLoc.uShadowStrength !== undefined && instLoc.uShadowStrength !== null) {
+    gl.uniform1f(instLoc.uShadowStrength, u.shadowStrength ?? 0.0);
+  }
+  if (instLoc.uClipY) gl.uniform1f(instLoc.uClipY, -999.0);
+  if (instLoc.uSurfaceMode) gl.uniform1f(instLoc.uSurfaceMode, 0.0);
   gl.useProgram(mainProg);
 }
 
