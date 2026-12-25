@@ -2499,8 +2499,8 @@ window.WildApp = window.WildApp || {};
     getArtifactDef: typeof getArtifactDef === 'function' ? getArtifactDef : undefined,
     getEquippedActiveArtifactSlots: typeof getEquippedActiveArtifactSlots === 'function' ? getEquippedActiveArtifactSlots : undefined
   });
-  function drawMesh(m, tImg, mat, alpha = 1, alphaTest = 0, wave = 0, uvOff = [0, 0], tint = [1, 1, 1], waterMode = 0, fishAnim = null) {
-    return RenderMod.drawMesh(_renderCtx(), m, tImg, mat, alpha, alphaTest, wave, uvOff, tint, waterMode, fishAnim);
+  function drawMesh(m, tImg, mat, alpha = 1, alphaTest = 0, wave = 0, uvOff = [0, 0], tint = [1, 1, 1], waterMode = 0, fishAnim = null, pbr = null) {
+    return RenderMod.drawMesh(_renderCtx(), m, tImg, mat, alpha, alphaTest, wave, uvOff, tint, waterMode, fishAnim, pbr);
   }
   function drawFish3D(sp, mat, opts = {}) { return RenderMod.drawFish3D(_renderCtx(), sp, mat, opts); }
   function drawRodLine(hx, hy, hz, tx, ty, tz, bend = 0.25, taut = false, rodTint = [1, 1, 1], lineVib = 0, lineTint = [1, 1, 1], camEye = [0, 2, 5], tNow = 0) {
@@ -5450,17 +5450,17 @@ window.WildApp = window.WildApp || {};
       const hSk = (boatSkin && boatSkin.hullTint) ? boatSkin.hullTint : [1, 1, 1];
       const tSk = (boatSkin && boatSkin.trimTint) ? boatSkin.trimTint : [1, 1, 1];
       const hullBase = turbo ? [0.94, 0.96, 1.02] : [1, 1, 1];
-      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * hSk[0] * gShadeMul, hullBase[1] * hSk[1] * gShadeMul, hullBase[2] * hSk[2] * gShadeMul]);
-      drawMesh(meshes.boatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [tSk[0] * gShadeMul, tSk[1] * gShadeMul, tSk[2] * gShadeMul]);
+      drawMesh(meshes.boatHull, tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * hSk[0] * gShadeMul, hullBase[1] * hSk[1] * gShadeMul, hullBase[2] * hSk[2] * gShadeMul], 0, null, 'wood');
+      drawMesh(meshes.boatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [tSk[0] * gShadeMul, tSk[1] * gShadeMul, tSk[2] * gShadeMul], 0, null, 'brass');
       if (turbo && meshes.turboBoatBody && meshes.turboBoatTrim && meshes.turboBoatGlow) {
-        drawMesh(meshes.turboBoatBody, tex.ralineMetal || tex.stone, bMat, 1, 0, 0, [0, 0], [0.92 * gShadeMul, 1.0 * gShadeMul, 1.05 * gShadeMul]);
-        drawMesh(meshes.turboBoatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
+        drawMesh(meshes.turboBoatBody, tex.ralineMetal || tex.stone, bMat, 1, 0, 0, [0, 0], [0.92 * gShadeMul, 1.0 * gShadeMul, 1.05 * gShadeMul], 0, null, 'metal');
+        drawMesh(meshes.turboBoatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul], 0, null, 'brass');
         const glowP = 0.92 + 0.28 * Math.sin(t * 7.2);
-        drawMesh(meshes.turboBoatGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.32 * glowP, 1.38 * glowP, 1.65 * glowP]);
+        drawMesh(meshes.turboBoatGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.32 * glowP, 1.38 * glowP, 1.65 * glowP], 0, null, 'crystal');
       } else {
-        drawMesh(meshes.boatOars, tex.wood, oarDip ? M.mul(bMat, M.rx(oarDip)) : bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul]);
+        drawMesh(meshes.boatOars, tex.wood, oarDip ? M.mul(bMat, M.rx(oarDip)) : bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul], 0, null, 'wood');
       }
-      drawMesh(meshes.boatLantern, tex.lantern, bMat, 1, 0, 0, [0, 0], lanternTint);
+      drawMesh(meshes.boatLantern, tex.lantern, bMat, 1, 0, 0, [0, 0], lanternTint, 0, null, 'brass');
     };
     if (isOctopusArena()) {
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 54.0);
@@ -5688,14 +5688,14 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.mossRocks, tex.mossRock, id);
       drawMesh(meshes.abyssRuins, tex.ruinStone, id);
       drawMesh(meshes.runes, tex.runes, id);
-      drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint);
-      drawMesh(meshes.pier, tex.wood, id);
-      if (meshes.pierPlanks) drawMesh(meshes.pierPlanks, tex.plank || tex.wood, id);
-      drawMesh(meshes.pierRope, tex.rope, id);
-      drawMesh(meshes.pierRocks, tex.stone, id);
-      drawMesh(meshes.bucket, tex.bucket, id);
-      drawMesh(meshes.rust, tex.rust, id);
-      drawMesh(meshes.lantern, tex.lantern, id);
+      drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint, 0, null, 'crystal');
+      drawMesh(meshes.pier, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.pierPlanks) drawMesh(meshes.pierPlanks, tex.plank || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      drawMesh(meshes.pierRope, tex.rope, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+      drawMesh(meshes.pierRocks, tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+      drawMesh(meshes.bucket, tex.bucket, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      drawMesh(meshes.rust, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+      drawMesh(meshes.lantern, tex.lantern, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       if (game.canyonBoatMode) {
         const sailRollC = boatRoll + (game.boat.physRoll || 0) + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.024 : 0);
         const sailPitchC = boatPitch + (game.boat.physPitch || 0) - Math.min(0.032, game.boat.speed * 0.006);
@@ -6009,9 +6009,9 @@ window.WildApp = window.WildApp || {};
       const roboRoll = isCheering ? Math.sin(t * 13) * 0.08 : (isWaving ? Math.sin(t * 10) * 0.06 : 0);
       const roboMat = M.mul(M.tr(ROBOT_POS.x, ROBOT_POS.y + roboBob, ROBOT_POS.z), M.mul(M.ry(roboYaw), M.rz(roboRoll)));
       const coreTintR = isCheering ? [1.25, 1.15, 0.72] : (isWaving ? [0.75, 1.18, 1.22] : [1, 1, 1]);
-      drawMesh(meshes.robotBody, tex.robotArmor, roboMat);
-      drawMesh(meshes.robotGlow, tex.robotCore, roboMat, 1, 0, 0, [0, 0], coreTintR);
-      drawMesh(meshes.robotScarf, tex.robotScarf, roboMat);
+      drawMesh(meshes.robotBody, tex.robotArmor, roboMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+      drawMesh(meshes.robotGlow, tex.robotCore, roboMat, 1, 0, 0, [0, 0], coreTintR, 0, null, 'crystal');
+      drawMesh(meshes.robotScarf, tex.robotScarf, roboMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
 
       // Floating upgrade / quest (!) prompt icon above Ark (revealed by Sonar F)
       const sonarHitsC = Array.isArray(game.searchMarkers) ? game.searchMarkers : [];

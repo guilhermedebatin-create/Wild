@@ -172,6 +172,7 @@ window.WildApp = window.WildApp || {};
     uniform vec3 uCamPos;
     uniform float uWaterMode;
     uniform float uWatercolor;
+    uniform vec4 uMatPbr;
 
     float bayer4x4(vec2 p) {
       float x = floor(mod(p.x, 4.0));
@@ -263,7 +264,38 @@ window.WildApp = window.WildApp || {};
       }
 
       vec3 pointSum = lantern + fireLight + extraLight;
-      vec3 lit = texColor.rgb * ((ambientLight + uSunColor * sunTerm * mix(0.76, 1.0, aoFactor)) * aoFactor + pointSum);
+
+      // Stylized PBR (Roughness, Metallic, SpecStrength, Wetness/Iridescence)
+      float matRough = clamp(uMatPbr.x > 0.01 ? uMatPbr.x : 0.78, 0.08, 0.98);
+      float matMetal = clamp(uMatPbr.y, 0.0, 1.0);
+      float matSpecK = clamp(uMatPbr.z > 0.001 ? uMatPbr.z : 0.32, 0.0, 1.6);
+      float matWet = clamp(uMatPbr.w, 0.0, 1.0);
+
+      float effRough = clamp(mix(matRough, min(matRough, 0.22), matWet * 0.65), 0.08, 0.98);
+      vec3 H = normalize(sunD + V);
+      float NdotV = max(dot(n, V), 0.001);
+      float NdotH = max(dot(n, H), 0.0);
+      float HdotV = max(dot(H, V), 0.0);
+
+      float pbrAlpha = effRough * effRough;
+      float a2 = pbrAlpha * pbrAlpha;
+      float denom = NdotH * NdotH * (a2 - 1.0) + 1.0;
+      float D = a2 / (3.14159 * denom * denom + 0.0001);
+
+      vec3 F0 = mix(vec3(0.04), texColor.rgb, matMetal);
+      vec3 F = F0 + (vec3(1.0) - F0) * pow(1.0 - HdotV, 5.0);
+      vec3 kD = (vec3(1.0) - F) * (1.0 - matMetal * 0.72);
+
+      float specScalar = clamp(D * ndotl * 0.14 * matSpecK, 0.0, 2.2);
+      float wcSpec = smoothstep(0.16, 0.36, specScalar + (brushN - 0.5) * 0.14) * 0.68 + specScalar * 0.32;
+      float finalSpec = mix(specScalar, wcSpec, wcK * 0.75);
+      vec3 specTerm = F * uSunColor * finalSpec * mix(0.65, 1.0, aoFactor);
+      vec3 wetSheen = mix(uSkyBounceColor, vec3(0.55, 0.92, 1.0), 0.45) * pow(1.0 - NdotV, 3.0) * matWet * 0.28;
+
+      vec3 lit = texColor.rgb * kD * ((ambientLight + uSunColor * sunTerm * mix(0.76, 1.0, aoFactor)) * aoFactor + pointSum);
+      if (vEmissive < 0.5) {
+        lit += specTerm + wetSheen;
+      }
 
       if (wcK > 0.01 && vEmissive < 0.5) {
         // Cool indigo/violet watercolor shadows & warm sunlit pigment balance
@@ -739,7 +771,7 @@ window.WildApp = window.WildApp || {};
         'uWindParams','uWindGust','uPlayerPush','uTreeImpulse','uFishAnim',
         'uTex','uSunDir','uSunColor','uAmbientColor','uSkyBounceColor','uGroundBounceColor','uRealismLevel',
         'uFogColor','uFogStart','uFogEnd','uLanternPos','uLanternColor','uCampfirePos','uCampfireColor',
-        'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor',
+        'uAlpha','uAlphaTest','uDither','uTintColor','uCamPos','uWaterMode','uWatercolor','uMatPbr',
         'uWaterFieldTex','uWaterFieldBounds','uUseVertexWater'
       ].concat(extraUniNames).forEach(k => l[k] = gl.getUniformLocation(p, k));
       l.uExtraLightPos = gl.getUniformLocation(p, 'uExtraLightPos[0]');

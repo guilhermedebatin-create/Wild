@@ -1,4 +1,5 @@
 import type { GameState, RewardSkinDef, Species } from '../types';
+import { resolvePbrMaterial, type PbrMaterialName, type PbrMaterialVec } from './pbrMaterials';
 
 export interface GlMesh {
   vboPos: WebGLBuffer;
@@ -21,6 +22,7 @@ export interface ShaderLocs {
   uTintColor: WebGLUniformLocation | null;
   uWaterMode?: WebGLUniformLocation | null;
   uFishAnim?: WebGLUniformLocation | null;
+  uMatPbr?: WebGLUniformLocation | null;
   uTex: WebGLUniformLocation | null;
   aPos: number;
   aNormal: number;
@@ -103,6 +105,7 @@ export function drawMesh(
   tint: [number, number, number] = [1, 1, 1],
   waterMode = 0,
   fishAnim: [number, number, number, number] | null = null,
+  pbr?: PbrMaterialName | PbrMaterialVec | null,
 ): void {
   const { gl, mainProg, waterProg, loc, waterLoc } = ctx;
   const useW = waterMode > 0.5 && Boolean(waterProg) && Boolean(waterLoc);
@@ -115,6 +118,10 @@ export function drawMesh(
   gl.uniform2f(L.uUvOffset, uvOff[0], uvOff[1]);
   gl.uniform3f(L.uTintColor, tint[0], tint[1], tint[2]);
   if (L.uWaterMode !== undefined && L.uWaterMode !== null) gl.uniform1f(L.uWaterMode, waterMode);
+  if (L.uMatPbr !== undefined && L.uMatPbr !== null) {
+    const pv = resolvePbrMaterial(pbr);
+    gl.uniform4f(L.uMatPbr, pv[0], pv[1], pv[2], pv[3]);
+  }
   if (L.uFishAnim !== undefined && L.uFishAnim !== null) {
     if (fishAnim) gl.uniform4f(L.uFishAnim, fishAnim[0] || 0, fishAnim[1] || 0, fishAnim[2] || 0, fishAnim[3] || 0);
     else gl.uniform4f(L.uFishAnim, 0, 0, 0, 0);
@@ -176,6 +183,7 @@ export interface DrawFishOpts {
   wingFlap?: number;
   spinPhase?: number;
   swingPhase?: number;
+  pbr?: PbrMaterialName | PbrMaterialVec;
 }
 
 export function drawFish3D(
@@ -191,13 +199,14 @@ export function drawFish3D(
   if (!fm || !fm.main || !atlas) return false;
   const alpha = opts.alpha !== undefined ? opts.alpha : 1.0;
   const tint: [number, number, number] = opts.tint || [1, 1, 1];
+  const fishPbr = opts.pbr || 'fish';
   const fAnim: [number, number, number, number] = [
     opts.flexAmp || 0,
     opts.flexFreq || 0,
     opts.flexPhase || 0,
     opts.arch || 0,
   ];
-  drawMesh(ctx, fm.main, atlas, mat, alpha, 0, 0, [0, 0], tint, 0, fAnim);
+  drawMesh(ctx, fm.main, atlas, mat, alpha, 0, 0, [0, 0], tint, 0, fAnim, fishPbr);
   if (fm.parts && fm.parts.length) {
     const tNow = opts.t || 0;
     const thrashK = opts.thrashK || 0;
@@ -241,7 +250,13 @@ export function drawFish3D(
       const pTint: [number, number, number] = pt.tint
         ? [tint[0] * pt.tint[0], tint[1] * pt.tint[1], tint[2] * pt.tint[2]]
         : tint;
-      drawMesh(ctx, pt.mesh, atlas, M.mul(mat, local), alpha, 0, 0, [0, 0], pTint, 0, fAnim);
+      const partPbr: PbrMaterialName | PbrMaterialVec =
+        k === 'gear' || k === 'turbine' || k === 'valve'
+          ? 'brass'
+          : k === 'lantern' || k === 'clapper'
+            ? 'metal'
+            : fishPbr;
+      drawMesh(ctx, pt.mesh, atlas, M.mul(mat, local), alpha, 0, 0, [0, 0], pTint, 0, fAnim, partPbr);
     });
   }
   return true;
