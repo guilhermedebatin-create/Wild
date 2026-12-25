@@ -1,3 +1,8 @@
+# Node / Vite / TypeScript
+node_modules/
+dist/
+.vite/
+
 # Unity generated folders
 [Ll]ibrary/
 [Tt]emp/

@@ -1,0 +1,313 @@
+import type { BiomeId, GfxMode, TimePhase, WeatherType, WildDebugApi } from '../types';
+
+const DEBUG_STYLE = `
+#wildDebugPanel {
+  position: fixed;
+  top: 54px;
+  right: 14px;
+  width: 320px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  z-index: 9999;
+  background: rgba(18, 22, 32, 0.94);
+  border: 1px solid rgba(236, 198, 122, 0.55);
+  border-radius: 10px;
+  color: #f4efe6;
+  font: 12px/1.4 system-ui, -apple-system, sans-serif;
+  padding: 10px 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+}
+#wildDebugPanel.hidden { display: none; }
+#wildDebugPanel h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #f3c978;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255,255,255,0.12);
+  padding-bottom: 6px;
+}
+#wildDebugPanel .dbg-sec {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+#wildDebugPanel .dbg-sec:last-child { border-bottom: none; margin-bottom: 0; }
+#wildDebugPanel .dbg-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #a9b4c7;
+  margin-bottom: 5px;
+}
+#wildDebugPanel .dbg-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#wildDebugPanel button {
+  background: rgba(255,255,255,0.08);
+  color: #f4efe6;
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+#wildDebugPanel button:hover {
+  background: rgba(243, 201, 120, 0.22);
+  border-color: rgba(243, 201, 120, 0.65);
+}
+#wildDebugPanel select {
+  width: 100%;
+  background: rgba(12, 15, 22, 0.9);
+  color: #f4efe6;
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+#wildDebugPanel .dbg-stat {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #cfe3ff;
+  background: rgba(0,0,0,0.28);
+  padding: 6px;
+  border-radius: 6px;
+  white-space: pre-line;
+}
+`;
+
+function injectStyles(): void {
+  if (document.getElementById('wild-debug-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'wild-debug-styles';
+  style.textContent = DEBUG_STYLE;
+  document.head.appendChild(style);
+}
+
+function getDbg(): WildDebugApi | undefined {
+  return window.WildApp?.Debug;
+}
+
+function applyUrlPresets(dbg: WildDebugApi): void {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.toString()) return;
+
+  if (params.get('skipTitle') === '1' || params.get('debug') === '1') {
+    if (dbg.game.titleScreen && dbg.startGameFromTitle) {
+      dbg.startGameFromTitle();
+    }
+  }
+  const biome = params.get('biome') as BiomeId | null;
+  if (biome && dbg.travelToBiome) {
+    dbg.travelToBiome(biome);
+  }
+  const time = params.get('time') as TimePhase | null;
+  if (time && dbg.setTimePhase) {
+    dbg.setTimePhase(time);
+  }
+  const weather = params.get('weather') as WeatherType | null;
+  if (weather && dbg.setWeather) {
+    dbg.setWeather(weather);
+  }
+  const gfx = params.get('gfx') as GfxMode | null;
+  if (gfx && dbg.applyGfxMode) {
+    dbg.applyGfxMode(gfx);
+  }
+  const tokens = Number(params.get('tokens'));
+  if (Number.isFinite(tokens) && tokens > 0) {
+    dbg.game.trophyTokens = (dbg.game.trophyTokens || 0) + tokens;
+    dbg.updateHUD?.();
+  }
+}
+
+export function initDebugTools(): void {
+  if (typeof document === 'undefined') return;
+  injectStyles();
+
+  const panel = document.createElement('aside');
+  panel.id = 'wildDebugPanel';
+  panel.className = 'hidden';
+  panel.innerHTML = `
+    <h3>
+      <span>🛠️ Wild Waters Debug (F9)</span>
+      <button type="button" data-dbg-close>✕</button>
+    </h3>
+    <div class="dbg-sec">
+      <div class="dbg-lbl">Teleporte de Bioma</div>
+      <div class="dbg-grid">
+        <button type="button" data-biome="canyon">1.0 Cânion</button>
+        <button type="button" data-biome="sanctuary">1.1 Santuário</button>
+        <button type="button" data-biome="celestial_grotto">Gruta Celestial</button>
+        <button type="button" data-action="house">Cabana</button>
+      </div>
+    </div>
+    <div class="dbg-sec">
+      <div class="dbg-lbl">Tempo, Clima &amp; Render</div>
+      <div class="dbg-grid" style="margin-bottom:5px;">
+        <button type="button" data-time="DAWN">Alvorada</button>
+        <button type="button" data-time="DAY">Dia</button>
+        <button type="button" data-time="DUSK">Entardecer</button>
+        <button type="button" data-time="NIGHT">Noite</button>
+      </div>
+      <div class="dbg-grid" style="margin-bottom:5px;">
+        <button type="button" data-weather="CLEAR">Limpo</button>
+        <button type="button" data-weather="RAIN">Chuva</button>
+        <button type="button" data-weather="STORM">Tempestade</button>
+        <button type="button" data-weather="MIST">Neblina</button>
+      </div>
+      <div class="dbg-grid">
+        <button type="button" data-gfx="HD_RETRO">Aquarela WA3</button>
+        <button type="button" data-gfx="PS1_CLASSIC">PS1 Clássico</button>
+        <button type="button" data-gfx="CLEAN_HD">Clean HD</button>
+      </div>
+    </div>
+    <div class="dbg-sec">
+      <div class="dbg-lbl">Recursos &amp; Menus</div>
+      <div class="dbg-grid">
+        <button type="button" data-action="coins">+1000 Moedas</button>
+        <button type="button" data-action="tokens">+10 🏅 Selos</button>
+        <button type="button" data-action="wardrobe">Provador</button>
+        <button type="button" data-action="shop">Loja Ark</button>
+        <button type="button" data-action="skipTitle">Pular Título</button>
+      </div>
+    </div>
+    <div class="dbg-sec">
+      <div class="dbg-lbl">Testar Bestiário &amp; Metas</div>
+      <select id="dbgSpeciesSelect"></select>
+      <div class="dbg-grid">
+        <button type="button" data-action="catchMin">Registrar Meta Mín</button>
+        <button type="button" data-action="catchMax">Registrar Meta Máx</button>
+      </div>
+    </div>
+    <div class="dbg-sec">
+      <div class="dbg-lbl">Estado ao Vivo</div>
+      <div class="dbg-stat" id="dbgLiveStat">Aguardando...</div>
+    </div>
+  `;
+  document.body.appendChild(panel);
+
+  const select = panel.querySelector<HTMLSelectElement>('#dbgSpeciesSelect');
+  const statEl = panel.querySelector<HTMLDivElement>('#dbgLiveStat');
+
+  const syncSpeciesOptions = () => {
+    const dbg = getDbg();
+    if (!dbg || !select || select.options.length > 0) return;
+    for (const sp of dbg.SPECIES) {
+      const opt = document.createElement('option');
+      opt.value = sp.id;
+      opt.textContent = `${sp.name} (${sp.goalMinCm}–${sp.goalMaxCm}cm)`;
+      select.appendChild(opt);
+    }
+  };
+
+  const refreshLiveStat = () => {
+    const dbg = getDbg();
+    if (!dbg || !statEl || panel.classList.contains('hidden')) return;
+    const g = dbg.game;
+    statEl.textContent =
+      `Bioma: ${g.biome} | Estado: ${g.state}\n` +
+      `Player: (${g.player.x.toFixed(2)}, ${g.player.y.toFixed(2)}, ${g.player.z.toFixed(2)})\n` +
+      `Moedas: ${g.coins} | 🏅 Selos: ${g.trophyTokens || 0} | Gfx: ${g.gfxMode}`;
+  };
+
+  let statTimer: number | null = null;
+  const togglePanel = (forceOpen?: boolean) => {
+    const willOpen = forceOpen !== undefined ? forceOpen : panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !willOpen);
+    if (willOpen) {
+      syncSpeciesOptions();
+      refreshLiveStat();
+      if (statTimer === null) {
+        statTimer = window.setInterval(refreshLiveStat, 250);
+      }
+    } else if (statTimer !== null) {
+      window.clearInterval(statTimer);
+      statTimer = null;
+    }
+  };
+
+  panel.addEventListener('click', (ev) => {
+    const target = ev.target as HTMLElement | null;
+    const btn = target?.closest('button');
+    if (!btn) return;
+    const dbg = getDbg();
+    if (!dbg) return;
+
+    if (btn.hasAttribute('data-dbg-close')) {
+      togglePanel(false);
+      return;
+    }
+    const biome = btn.getAttribute('data-biome');
+    if (biome) {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      dbg.travelToBiome?.(biome);
+      refreshLiveStat();
+      return;
+    }
+    const time = btn.getAttribute('data-time');
+    if (time) {
+      dbg.setTimePhase?.(time);
+      dbg.game.lightSnap = true;
+      refreshLiveStat();
+      return;
+    }
+    const weather = btn.getAttribute('data-weather');
+    if (weather) {
+      dbg.setWeather?.(weather);
+      refreshLiveStat();
+      return;
+    }
+    const gfx = btn.getAttribute('data-gfx');
+    if (gfx) {
+      dbg.applyGfxMode?.(gfx);
+      refreshLiveStat();
+      return;
+    }
+    const action = btn.getAttribute('data-action');
+    if (action === 'coins') {
+      dbg.game.coins += 1000;
+      dbg.updateHUD?.();
+    } else if (action === 'tokens') {
+      dbg.game.trophyTokens = (dbg.game.trophyTokens || 0) + 10;
+      dbg.updateHUD?.();
+    } else if (action === 'wardrobe') {
+      dbg.openHouseWardrobeModal?.();
+    } else if (action === 'shop') {
+      dbg.openRobotShop?.();
+    } else if (action === 'house') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      const enter = dbg.enterPlayerHouse as (() => void) | undefined;
+      enter?.();
+    } else if (action === 'skipTitle') {
+      dbg.startGameFromTitle?.();
+    } else if (action === 'catchMin' || action === 'catchMax') {
+      const sp = dbg.SPECIES.find((s) => s.id === select?.value);
+      if (sp && dbg.recordBestiary) {
+        const cm = action === 'catchMin' ? sp.goalMinCm : sp.goalMaxCm;
+        dbg.recordBestiary(sp, cm, sp.baseKg);
+        dbg.updateHUD?.();
+      }
+    }
+    refreshLiveStat();
+  });
+
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'F9') {
+      ev.preventDefault();
+      togglePanel();
+    }
+  });
+
+  const dbg = getDbg();
+  if (dbg) {
+    applyUrlPresets(dbg);
+    if (new URLSearchParams(window.location.search).get('debug') === '1') {
+      togglePanel(true);
+    }
+  }
+}
