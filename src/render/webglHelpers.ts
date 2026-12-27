@@ -38,6 +38,7 @@ export interface ShaderLocs {
   uCurveCenter?: WebGLUniformLocation | null;
   uWindParams?: WebGLUniformLocation | null;
   uWindGust?: WebGLUniformLocation | null;
+  uPlayerPush?: WebGLUniformLocation | null;
   uSunDir?: WebGLUniformLocation | null;
   uSunColor?: WebGLUniformLocation | null;
   uAmbientColor?: WebGLUniformLocation | null;

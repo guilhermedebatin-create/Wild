@@ -1673,6 +1673,53 @@ window.WildApp = window.WildApp || {};
       wcPaperGrain(g, s, 1641, 0.06);
     });
 
+    const stoneGray = makePaintedTex(256, (g, s) => {
+      // Bright neutral mineral-gray WA3 watercolor wash so GLB vertex grays read cleanly
+      g.fillStyle = '#c4c7cd'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1651);
+      for (let i = 0; i < 36; i++) {
+        const col = i % 3 === 0 ? '#a8aeb7' : (i % 3 === 1 ? '#d7dae0' : '#b7bcc4');
+        wcWash(g, rnd() * s, rnd() * s, 22 + rnd() * 38, 18 + rnd() * 32, col, 0.34, '#8d939c', s);
+      }
+      // Fine mineral speckle & delicate drybrush strata
+      for (let i = 0; i < 240; i++) {
+        g.fillStyle = i % 2 === 0 ? 'rgba(82,86,96,0.16)' : 'rgba(244,246,249,0.22)';
+        const rx = rnd() * s, ry = rnd() * s, rw = 1 + rnd() * 2.5, rh = 1 + rnd() * 2.0;
+        g.fillRect(rx, ry, rw, rh);
+      }
+      for (let i = 0; i < 10; i++) {
+        const x0 = rnd() * s, y0 = rnd() * s;
+        wcInkLine(g, x0, y0, x0 + (rnd() - 0.5) * 90, y0 + (rnd() - 0.5) * 55, '#595e68', 1.1, 0.24, 1660 + i, s);
+      }
+      wcPaperGrain(g, s, 1679, 0.065);
+    });
+
+    const wcFoliage = makePaintedTex(256, (g, s) => {
+      // Bright neutral warm-ivory watercolor brushstroke paper so GLB foliage/flower hues shine
+      g.fillStyle = '#eef0ea'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1683);
+      for (let i = 0; i < 40; i++) {
+        const col = i % 3 === 0 ? '#d8ddd2' : (i % 3 === 1 ? '#f8f9f4' : '#e2e6db');
+        wcWash(g, rnd() * s, rnd() * s, 18 + rnd() * 34, 12 + rnd() * 26, col, 0.34, '#b8bfb1', s);
+      }
+      for (let i = 0; i < 24; i++) {
+        const x0 = rnd() * s, y0 = rnd() * s;
+        const dx = 18 + rnd() * 36, dy = (rnd() - 0.5) * 28;
+        wcStroke(g, x0, y0, x0 + dx * 0.5, y0 + dy * 0.4 + 4, x0 + dx, y0 + dy, 3 + rnd() * 4, '#cfd5c8', 0.26, s);
+      }
+      wcPaperGrain(g, s, 1697, 0.065);
+    });
+
+    const algaeTex = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#c8ded2'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1703);
+      for (let i = 0; i < 18; i++) {
+        const x = (i / 18) * s + (rnd() - 0.5) * 6;
+        wcStroke(g, x, 0, x + (rnd() - 0.5) * 14, s * 0.5, x + (rnd() - 0.5) * 10, s, 5 + rnd() * 5, i % 2 === 0 ? '#9cc2ad' : '#dcece3', 0.48, s);
+      }
+      wcPaperGrain(g, s, 1713, 0.06);
+    });
+
     function makeFlameTex(alt) {
       return makeTex(32, (g, s) => {
         g.clearRect(0, 0, s, s);
@@ -4170,7 +4217,7 @@ window.WildApp = window.WildApp || {};
       bird,
       wolf0, wolf1, rabbit0, rabbit1, hawk0, hawk1, flyingGolem,
       octopusBody, octopusBodyTired, octopusTentacle, inkBolt, trophyKraken, trophyKrakenUrl,
-      tent, tentDark, stone,
+      tent, tentDark, stone, stoneGray, wcFoliage, algaeTex,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),
       robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,

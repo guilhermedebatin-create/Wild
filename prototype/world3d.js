@@ -1,6 +1,43 @@
 window.WildApp = window.WildApp || {};
 
 (function () {
+  function sampleCanyonLakebedY(x, z) {
+    let h = -1.68;
+    // Smooth shallow sandy shelves along east pier, perimeter walls, and Moonflow Islet
+    const eastShelf = Math.max(0, Math.min(1, (x + 6.0) / 7.2));
+    h += eastShelf * eastShelf * 0.72;
+    const westShelf = Math.max(0, Math.min(1, (-30.5 - x) / 6.2));
+    h += westShelf * westShelf * 0.62;
+    const northShelf = Math.max(0, Math.min(1, (-14.5 - z) / 6.5));
+    h += northShelf * northShelf * 0.56;
+    const southShelf = Math.max(0, Math.min(1, (z - 14.5) / 6.5));
+    h += southShelf * southShelf * 0.52;
+    const dIsl = Math.hypot(x + 18.0, z - 2.0);
+    if (dIsl < 6.5) {
+      const t = 1.0 - dIsl / 6.5;
+      h += t * t * 0.92;
+    }
+    // Deep carved basins: Waterfall Pool, West Golem Abyss, South Channel
+    const dWf = Math.hypot(x + 5.2, z + 15.8);
+    if (dWf < 7.0) {
+      const t = 1.0 - dWf / 7.0;
+      h -= t * t * 0.78;
+    }
+    const dAbyss = Math.hypot(x + 26.2, z + 5.2);
+    if (dAbyss < 8.8) {
+      const t = 1.0 - dAbyss / 8.8;
+      h -= t * t * 0.94;
+    }
+    const dSouth = Math.hypot(x + 4.2, z - 16.0);
+    if (dSouth < 5.6) {
+      const t = 1.0 - dSouth / 5.6;
+      h -= t * t * 0.58;
+    }
+    // Gentle underwater sandbar undulations
+    h += 0.13 * Math.sin(x * 0.24 + z * 0.17) + 0.07 * Math.cos(x * 0.42 - z * 0.31);
+    return Math.max(-2.62, Math.min(-0.58, h));
+  }
+
   function createWorld(gl) {
     function createMesh(pos, norm, uv, em, wind = null, ao = null, color = null, fishFlex = null) {
       const m = { count: pos.length / 3 };
@@ -250,28 +287,28 @@ window.WildApp = window.WildApp || {};
     }
 
     const canyonD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(canyonD, -10.0, -1.9, 0.0, 132, 0.5, 132, 0.22);
-    // North canyon walls (receded to z ~ -23)
-    pushBox(canyonD, -23.0, 1.505, -22.8, 30.0, 3.81, 5.6, 0.3, 0, true);
+    pushBox(canyonD, -10.0, -2.85, 0.0, 132, 0.5, 132, 0.22);
+    // North canyon walls (receded to z ~ -23, grounded at y=-2.2 to seal sculpted lakebed)
+    pushBox(canyonD, -23.0, 0.605, -22.8, 30.0, 5.61, 5.6, 0.3, 0, true);
     pushBox(canyonD, -24.5, 3.8, -24.0, 24.0, 2.4, 4.0, 0.3);
-    pushBox(canyonD, 7.6, 2.005, -23.6, 26.0, 4.41, 5.2, 0.3, 0, true);
-    // West canyon wall (receded to x = -38.6, spanning z: -24..24)
-    pushBox(canyonD, -38.6, 1.0, 0.0, 4.8, 3.4, 48.0, 0.3);
-    // Extended 3x East Camp Plateau: x in [4.12, 19.60] (center 11.86, w 15.48), z in [-10.80, 10.80] (center 0.0, d 21.60), top y = 1.31
-    pushBox(canyonD, 11.86, 0.205, 0.0, 15.48, 2.21, 21.60, 0.3, 0, true);
-    // East NE & SE natural canyon cliff closures (z < -10.8 and z > 10.8, keeping camp plateau & pier intact)
-    pushBox(canyonD, 5.6, 1.25, -16.2, 9.6, 4.30, 11.2, 0.3, 0, true);
-    pushBox(canyonD, 5.6, 1.25, 16.2, 9.6, 4.30, 11.2, 0.3, 0, true);
+    pushBox(canyonD, 7.6, 1.005, -23.6, 26.0, 6.41, 5.2, 0.3, 0, true);
+    // West canyon wall (receded to x = -38.6, spanning z: -24..24, grounded at y=-2.2)
+    pushBox(canyonD, -38.6, 0.25, 0.0, 4.8, 4.90, 48.0, 0.3);
+    // Extended 3x East Camp Plateau: x in [4.12, 19.60], z in [-10.80, 10.80], top y = 1.31, grounded at y=-2.2
+    pushBox(canyonD, 11.86, -0.445, 0.0, 15.48, 3.51, 21.60, 0.3, 0, true);
+    // East NE & SE natural canyon cliff closures (grounded at y=-2.2)
+    pushBox(canyonD, 5.6, 0.60, -16.2, 9.6, 5.60, 11.2, 0.3, 0, true);
+    pushBox(canyonD, 5.6, 0.60, 16.2, 9.6, 5.60, 11.2, 0.3, 0, true);
     // Frontier Trail corridor plateau extension x in [19.55, 25.0], z in [-3.4, 3.8]
     pushBox(canyonD, 22.30, 0.205, 0.25, 5.50, 2.21, 7.20, 0.3, 0, true);
     // Receded East Frontier Cliffs flanking trail pass (x ~ 20.6..25.5, clear of camp plateau & trail z in [-0.85..1.35])
     pushBox(canyonD, 23.6, 1.66, -7.8, 6.2, 5.12, 11.8, 0.3, 0, true);
     pushBox(canyonD, 23.6, 1.63, 8.2, 6.2, 5.04, 11.8, 0.3, 0, true);
     pushBox(canyonD, 27.6, 1.25, 0.2, 3.2, 4.30, 9.0, 0.3);
-    // South River Gorge Cliffs framing the outgoing river channel (receded to z >= 21.4)
-    pushBox(canyonD, -22.8, 1.32, 24.4, 30.0, 4.46, 6.4, 0.3, 0, true);
+    // South River Gorge Cliffs framing the outgoing river channel (receded to z >= 21.4, grounded at y=-2.2)
+    pushBox(canyonD, -22.8, 0.675, 24.4, 30.0, 5.75, 6.4, 0.3, 0, true);
     pushBox(canyonD, -23.5, 4.55, 26.2, 25.0, 2.10, 4.4, 0.3);
-    pushBox(canyonD, 12.2, 1.47, 24.6, 19.6, 4.76, 6.2, 0.3, 0, true);
+    pushBox(canyonD, 12.2, 0.825, 24.6, 19.6, 6.05, 6.2, 0.3, 0, true);
     pushBox(canyonD, 13.0, 4.65, 26.4, 15.2, 2.00, 4.4, 0.3);
     // Sculpted layered cliff buttresses & natural strata (expanded lake x in [-36..0.35], z in [-20..20]) — grounded at y=-2.2
     pushPrism(canyonD, -36.8, -2.2, -19.2, 2.9, 2.5, 1.8, 1.5, 6.0, 6, 0.35, 0.32);
@@ -314,15 +351,7 @@ window.WildApp = window.WildApp || {};
     pushPrism(canyonD, 3.8, -2.2, -7.8, 1.5, 2.2, 0.9, 1.4, 3.38, 6, -0.4, 0.4);
     pushPrism(canyonD, 3.9, -2.2, 4.4, 1.3, 2.2, 0.7, 1.3, 3.3, 5, 0.3, 0.4);
     pushPrism(canyonD, 3.7, -2.2, 7.8, 1.6, 2.2, 0.9, 1.3, 3.35, 6, -0.15, 0.4);
-    // Waterline angular canyon boulders (expanded shoreline) — grounded deep into lakebed
-    [
-      [-35.6, -9.2, 1.0, 1.75], [-35.8, 4.6, 1.1, 1.65], [-31.8, 20.1, 1.5, 2.05],
-      [-17.5, 20.5, 1.5, 2.1], [-10.4, -19.2, 0.95, 1.85], [-1.2, -18.8, 0.85, 1.70],
-      [1.2, 19.4, 0.9, 1.7], [-3.8, 20.6, 0.95, 1.75], [0.5, 20.9, 0.90, 1.70],
-      [-3.1, 23.8, 0.85, 1.68], [0.1, 24.0, 0.85, 1.68], [0.7, -12.4, 0.8, 1.65], [0.7, 12.4, 0.8, 1.65]
-    ].forEach(([bx, bz, br, bh]) => {
-      pushPrism(canyonD, bx, -1.45, bz, br * 1.15, br * 0.95, br * 0.52, br * 0.46, bh, 5, bx * 0.4, 0.45);
-    });
+    // Waterline rocks are now supplied via instanced CC0 GLB gray rocks in game.js
     // Raised Waterfall Gorge Cliffs & backing wall at (-5.2, -19.45)
     pushBox(canyonD, -10.8, 3.25, -23.2, 6.2, 7.5, 6.4, 0.3, 0, true);
     pushBox(canyonD, -8.9, 3.9, -21.6, 2.5, 7.4, 3.8, 0.3, 0, true);
@@ -3063,8 +3092,281 @@ window.WildApp = window.WildApp || {};
     pushPrism(hiLv2CrystalsD, -1.02, 0.78, -1.32, 0.09, 0.09, 0.02, 0.02, 0.32, 5, 0.5, 0.6, 1.0);
     const hiLv2Crystals = createMesh(hiLv2CrystalsD.pos, hiLv2CrystalsD.norm, hiLv2CrystalsD.uv, hiLv2CrystalsD.em);
 
+    // --- Stage 2: Sculpted Map 1.0 Living Lakebed, Biome Algae, Wild Arms Sunken Relics & Micro Fauna ---
+    const lbSeed = (() => {
+      let s = 42071;
+      return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    })();
+
+    // 1. Sculpted 36x36 Map 1.0 lakebed (x in [-38.5..3.8], z in [-22.5..22.5])
+    const lbPos = [], lbNorm = [], lbUv = [], lbEm = [], lbAo = [], lbCol = [];
+    const lbSeg = 36;
+    const lbX0 = -38.5, lbX1 = 3.8, lbZ0 = -22.5, lbZ1 = 22.5;
+    const lbVert = (ix, iz) => {
+      const fx = ix / lbSeg, fz = iz / lbSeg;
+      const x = lbX0 + fx * (lbX1 - lbX0);
+      const z = lbZ0 + fz * (lbZ1 - lbZ0);
+      const y = sampleCanyonLakebedY(x, z);
+      const e = 0.45;
+      const hx = sampleCanyonLakebedY(x + e, z) - sampleCanyonLakebedY(x - e, z);
+      const hz = sampleCanyonLakebedY(x, z + e) - sampleCanyonLakebedY(x, z - e);
+      let nx = -hx, ny = 2.0 * e, nz = -hz;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const depthK = Math.max(0, Math.min(1, (-y - 0.65) / 1.95));
+      const r = 0.86 * (1 - depthK) + 0.42 * depthK;
+      const g = 0.77 * (1 - depthK) + 0.54 * depthK;
+      const b = 0.60 * (1 - depthK) + 0.56 * depthK;
+      const ao = 0.96 - depthK * 0.24;
+      return { x, y, z, nx, ny, nz, u: fx * 10.0, v: fz * 10.0, r, g, b, ao };
+    };
+    const pushLbV = (v) => {
+      lbPos.push(v.x, v.y, v.z);
+      lbNorm.push(v.nx, v.ny, v.nz);
+      lbUv.push(v.u, v.v);
+      lbEm.push(0);
+      lbAo.push(v.ao);
+      lbCol.push(v.r, v.g, v.b);
+    };
+    for (let ix = 0; ix < lbSeg; ix++) {
+      for (let iz = 0; iz < lbSeg; iz++) {
+        const v00 = lbVert(ix, iz);
+        const v10 = lbVert(ix + 1, iz);
+        const v11 = lbVert(ix + 1, iz + 1);
+        const v01 = lbVert(ix, iz + 1);
+        pushLbV(v00); pushLbV(v01); pushLbV(v11);
+        pushLbV(v00); pushLbV(v11); pushLbV(v10);
+      }
+    }
+    const canyonLakebed = createMesh(lbPos, lbNorm, lbUv, lbEm, null, lbAo, lbCol);
+
+    // Helper for multi-blade swaying underwater algae/kelp tufts
+    function buildAlgaeTuftBatch(placements, tipEmissive = 0.0) {
+      const pos = [], norm = [], uv = [], em = [], wind = [], ao = [], col = [];
+      placements.forEach(([cx, baseY, cz, blades, hBase, cBase, cTip]) => {
+        for (let bi = 0; bi < blades; bi++) {
+          const ang = (bi / blades) * Math.PI * 2 + lbSeed() * 0.7;
+          const offR = 0.06 + lbSeed() * 0.26;
+          const bx = cx + Math.cos(ang) * offR;
+          const bz = cz + Math.sin(ang) * offR;
+          const bh = hBase * (0.68 + lbSeed() * 0.56);
+          const bw = 0.09 + lbSeed() * 0.06;
+          const yaw = ang + (lbSeed() - 0.5) * 1.1;
+          const sx = Math.cos(yaw), sz = Math.sin(yaw);
+          const nx = -sz, nz = sx;
+          const segs = 3;
+          const lean = (lbSeed() - 0.5) * 0.24;
+          for (let si = 0; si < segs; si++) {
+            const t0 = si / segs, t1 = (si + 1) / segs;
+            const w0 = bw * (1.0 - t0 * 0.62);
+            const w1 = bw * (1.0 - t1 * 0.72);
+            const y0 = baseY + t0 * bh;
+            const y1 = baseY + t1 * bh;
+            const sw0 = Math.sin(t0 * 2.4) * 0.08 + t0 * lean;
+            const sw1 = Math.sin(t1 * 2.4) * 0.08 + t1 * lean;
+            const p0L = [bx - sx * w0 + nx * sw0, y0, bz - sz * w0 + nz * sw0];
+            const p0R = [bx + sx * w0 + nx * sw0, y0, bz + sz * w0 + nz * sw0];
+            const p1L = [bx - sx * w1 + nx * sw1, y1, bz - sz * w1 + nz * sw1];
+            const p1R = [bx + sx * w1 + nx * sw1, y1, bz + sz * w1 + nz * sw1];
+            const cr0 = cBase[0] + (cTip[0] - cBase[0]) * t0;
+            const cg0 = cBase[1] + (cTip[1] - cBase[1]) * t0;
+            const cb0 = cBase[2] + (cTip[2] - cBase[2]) * t0;
+            const cr1 = cBase[0] + (cTip[0] - cBase[0]) * t1;
+            const cg1 = cBase[1] + (cTip[1] - cBase[1]) * t1;
+            const cb1 = cBase[2] + (cTip[2] - cBase[2]) * t1;
+            const wn0 = Math.pow(t0, 1.35) * 1.15;
+            const wn1 = Math.pow(t1, 1.35) * 1.15;
+            const em0 = t0 > 0.55 ? tipEmissive * t0 : 0.0;
+            const em1 = t1 > 0.55 ? tipEmissive * t1 : 0.0;
+            const ao0 = 0.62 + 0.34 * t0;
+            const ao1 = 0.62 + 0.34 * t1;
+            const pushV = (p, u, v, nSign, wn, emv, aov, cr, cg, cb) => {
+              pos.push(p[0], p[1], p[2]);
+              norm.push(nx * nSign, 0.25, nz * nSign);
+              uv.push(u, v);
+              em.push(emv);
+              wind.push(wn);
+              ao.push(aov);
+              col.push(cr, cg, cb);
+            };
+            // Double-sided ribbon (front + back) so algae reads full from any orbit angle
+            pushV(p0L, 0, t0, 1, wn0, em0, ao0, cr0, cg0, cb0);
+            pushV(p0R, 1, t0, 1, wn0, em0, ao0, cr0, cg0, cb0);
+            pushV(p1R, 1, t1, 1, wn1, em1, ao1, cr1, cg1, cb1);
+            pushV(p0L, 0, t0, 1, wn0, em0, ao0, cr0, cg0, cb0);
+            pushV(p1R, 1, t1, 1, wn1, em1, ao1, cr1, cg1, cb1);
+            pushV(p1L, 0, t1, 1, wn1, em1, ao1, cr1, cg1, cb1);
+
+            pushV(p0R, 1, t0, -1, wn0, em0, ao0, cr0, cg0, cb0);
+            pushV(p0L, 0, t0, -1, wn0, em0, ao0, cr0, cg0, cb0);
+            pushV(p1L, 0, t1, -1, wn1, em1, ao1, cr1, cg1, cb1);
+            pushV(p0R, 1, t0, -1, wn0, em0, ao0, cr0, cg0, cb0);
+            pushV(p1L, 0, t1, -1, wn1, em1, ao1, cr1, cg1, cb1);
+            pushV(p1R, 1, t1, -1, wn1, em1, ao1, cr1, cg1, cb1);
+          }
+        }
+      });
+      return createMesh(pos, norm, uv, em, wind, ao, col);
+    }
+
+    // 2. Map 1.0 swaying algae clusters (pier, islet, waterfall, arches, wreck, deep pockets)
+    const canyonAlgaeSpots = [];
+    const algaeCenters = [
+      [-1.8, -1.8, 5], [-2.5, 2.2, 5], [-3.2, 7.6, 5], [-4.8, -4.6, 4],
+      [-14.5, 1.5, 6], [-16.2, 5.4, 5], [-20.8, 5.0, 5], [-21.6, -0.6, 5], [-17.8, -2.2, 5],
+      [-7.8, -15.4, 5], [-2.8, -14.8, 4], [-11.5, -16.2, 4],
+      [-23.0, -9.8, 4], [-25.5, -7.2, 4], [-29.0, 3.6, 5], [-26.2, 11.4, 5],
+      [-11.8, 9.8, 5], [-13.6, 11.6, 4], [-8.8, 13.8, 4], [-32.4, -10.8, 4],
+      [-32.5, 5.2, 4], [-29.0, 15.8, 4], [-19.0, 16.0, 4], [-7.2, 16.8, 4]
+    ];
+    algaeCenters.forEach(([cx, cz, cnt], ci) => {
+      for (let i = 0; i < cnt; i++) {
+        const ax = cx + (lbSeed() - 0.5) * 3.4;
+        const az = cz + (lbSeed() - 0.5) * 3.4;
+        if (Math.hypot(ax + 18.0, az - 2.0) < 2.95) continue;
+        const by = sampleCanyonLakebedY(ax, az) - 0.04;
+        const cBase = ci % 2 === 0 ? [0.16, 0.34, 0.24] : [0.22, 0.36, 0.20];
+        const cTip = ci % 2 === 0 ? [0.34, 0.68, 0.48] : [0.46, 0.68, 0.34];
+        canyonAlgaeSpots.push([ax, by, az, 3 + Math.floor(lbSeed() * 3), 0.42 + lbSeed() * 0.56, cBase, cTip]);
+      }
+    });
+    const canyonAlgae = buildAlgaeTuftBatch(canyonAlgaeSpots, 0.0);
+
+    // 3. Map 1.0 Wild Arms sunken wreckage, ancient Golem gear/gauntlet, amphorae & ether crystals
+    const cRelicD = mkMeshAcc();
+    const cRelicMetD = mkMeshAcc();
+    // Sunken Merchant Barge ribs & cargo crates at (-11.8, 9.6)
+    const bargeX = -11.8, bargeZ = 9.6;
+    const bargeY = sampleCanyonLakebedY(bargeX, bargeZ);
+    pushRotatedBox(cRelicD, bargeX, bargeY + 0.14, bargeZ, 0.42, 0.22, 3.85, 0.04, 0.38, 0.08, 0.65);
+    for (let ri = -2; ri <= 2; ri++) {
+      const rx = bargeX + Math.sin(0.38) * (ri * 0.72);
+      const rz = bargeZ + Math.cos(0.38) * (ri * 0.72);
+      const ry = sampleCanyonLakebedY(rx, rz);
+      pushRotatedBox(cRelicD, rx - 0.58, ry + 0.34, rz + 0.18, 0.14, 0.85, 0.18, 0.12, 0.38, -0.46, 0.58);
+      pushRotatedBox(cRelicD, rx + 0.58, ry + 0.30, rz - 0.18, 0.14, 0.78, 0.18, -0.08, 0.38, 0.52, 0.58);
+    }
+    pushRotatedBox(cRelicD, bargeX + 1.2, sampleCanyonLakebedY(bargeX + 1.2, bargeZ + 0.9) + 0.20, bargeZ + 0.9, 0.68, 0.48, 0.56, 0.08, 0.9, -0.1, 0.72);
+    // Iron Anchor resting near barge bow
+    const anX = -10.2, anZ = 8.4, anY = sampleCanyonLakebedY(anX, anZ);
+    pushRotatedBox(cRelicMetD, anX, anY + 0.14, anZ, 0.14, 0.14, 1.08, 0.12, 0.72, 0.05, 0.6);
+    pushRotatedBox(cRelicMetD, anX + 0.32, anY + 0.14, anZ + 0.24, 0.82, 0.14, 0.14, 0.12, 0.72, 0.05, 0.6);
+    pushRotatedBox(cRelicMetD, anX - 0.28, anY + 0.18, anZ - 0.22, 0.42, 0.10, 0.10, 0.12, 0.72, 0.05, 0.6);
+
+    // Fallen ancient Filgaia column drums & amphorae near north & south arches
+    [
+      [-22.2, -9.2, 0.46, 0.78, 0.45], [-21.4, -10.1, 0.42, 0.64, -0.25],
+      [-25.8, 11.4, 0.48, 0.82, 0.15], [-26.7, 10.6, 0.38, 0.56, 0.72]
+    ].forEach(([cx, cz, cr, ch, yaw]) => {
+      const cy = sampleCanyonLakebedY(cx, cz);
+      pushPrism(cRelicD, cx, cy - 0.08, cz, cr, cr, cr * 0.95, cr * 0.95, ch, 8, yaw, 0.5);
+    });
+    [
+      [-3.8, -0.8], [-3.2, 6.2], [-15.8, 4.9], [-12.9, 8.9], [-21.8, -8.3]
+    ].forEach(([ax, az], ai) => {
+      const ay = sampleCanyonLakebedY(ax, az);
+      pushPrism(cRelicD, ax, ay - 0.02, az, 0.16, 0.16, 0.24, 0.24, 0.26, 7, ai * 0.6, 0.55);
+      pushPrism(cRelicD, ax, ay + 0.22, az, 0.24, 0.24, 0.11, 0.11, 0.22, 7, ai * 0.6, 0.55);
+    });
+
+    // Half-buried colossal Golem gear & forearm/gauntlet in West Abyss (-24.5, -7.2) & (-29.2, 3.8)
+    const ggX = -24.5, ggZ = -7.2, ggY = sampleCanyonLakebedY(ggX, ggZ);
+    for (let gi = 0; gi < 8; gi++) {
+      const a = (gi / 8) * Math.PI * 2;
+      const gx = ggX + Math.cos(a) * 1.18;
+      const gz = ggZ + Math.sin(a) * 1.18;
+      pushRotatedBox(cRelicMetD, gx, ggY + 0.34 + Math.sin(a) * 0.26, gz, 0.72, 0.32, 0.38, 0.35, a + 1.57, 0.2, 0.75);
+      pushRotatedBox(cRelicMetD, ggX + Math.cos(a) * 1.48, ggY + 0.38 + Math.sin(a) * 0.34, ggZ + Math.sin(a) * 1.48, 0.26, 0.36, 0.26, 0.35, a, 0.2, 0.8);
+    }
+    // Golem forearm/gauntlet & dormant glowing ether core at (-29.2, 3.8)
+    const gaX = -29.2, gaZ = 3.8, gaY = sampleCanyonLakebedY(gaX, gaZ);
+    pushRotatedBox(cRelicMetD, gaX, gaY + 0.32, gaZ, 0.88, 0.64, 1.85, -0.22, 0.62, 0.18, 0.82);
+    pushRotatedBox(cRelicMetD, gaX + 0.65, gaY + 0.48, gaZ + 0.88, 0.96, 0.56, 0.72, -0.18, 0.62, 0.12, 0.85);
+    pushRotatedBox(cRelicMetD, gaX + 0.25, gaY + 0.68, gaZ + 0.32, 0.26, 0.26, 0.26, 0.2, 0.62, 0.3, 1.0, 0.95);
+    // Submerged glowing ether crystal clusters in deep pockets
+    [
+      [-5.8, -15.4, 0.26, 0.82, 0.22], [-4.4, -14.8, 0.22, 0.68, -0.18],
+      [-26.8, -5.2, 0.32, 1.05, 0.25], [-25.6, -6.1, 0.24, 0.78, -0.22],
+      [-28.2, 4.4, 0.24, 0.74, 0.19]
+    ].forEach(([cx, cz, cr, ch, tilt]) => {
+      const cy = sampleCanyonLakebedY(cx, cz);
+      pushRotatedBox(cRelicMetD, cx, cy + ch * 0.4, cz, cr, ch, cr, tilt, 0.4, -tilt * 0.6, 0.7, 0.85);
+    });
+    const canyonLakeRelics = createMesh(cRelicD.pos, cRelicD.norm, cRelicD.uv, cRelicD.em);
+    const canyonLakeRelicsMetal = createMesh(cRelicMetD.pos, cRelicMetD.norm, cRelicMetD.uv, cRelicMetD.em);
+
+    // 4. Lightweight ambient underwater fauna (instanced in game.js)
+    const minnowD = mkMeshAcc();
+    const minnowCol = [];
+    const addColoredBox = (acc, colOut, cx, cy, cz, sx, sy, sz, cr, cg, cb) => {
+      const start = acc.pos.length / 3;
+      pushBox(acc, cx, cy, cz, sx, sy, sz, 0.5, 0.0);
+      const added = acc.pos.length / 3 - start;
+      for (let i = 0; i < added; i++) colOut.push(cr, cg, cb);
+    };
+    addColoredBox(minnowD, minnowCol, 0.00, 0.00, 0.00, 0.19, 0.065, 0.048, 0.76, 0.90, 0.92);
+    addColoredBox(minnowD, minnowCol, -0.13, 0.00, 0.00, 0.09, 0.095, 0.018, 0.54, 0.78, 0.82);
+    addColoredBox(minnowD, minnowCol, 0.02, 0.04, 0.00, 0.07, 0.04, 0.016, 0.58, 0.82, 0.86);
+    const lakeMinnow = createMesh(minnowD.pos, minnowD.norm, minnowD.uv, minnowD.em, null, null, minnowCol);
+
+    const crabD = mkMeshAcc();
+    const crabCol = [];
+    addColoredBox(crabD, crabCol, 0.00, 0.04, 0.00, 0.18, 0.07, 0.15, 0.86, 0.42, 0.28);
+    addColoredBox(crabD, crabCol, -0.11, 0.05, 0.08, 0.08, 0.045, 0.055, 0.92, 0.48, 0.30);
+    addColoredBox(crabD, crabCol, 0.11, 0.05, 0.08, 0.08, 0.045, 0.055, 0.92, 0.48, 0.30);
+    [-0.12, 0.12].forEach((lx) => {
+      [-0.04, 0.01, 0.05].forEach((lz) => {
+        addColoredBox(crabD, crabCol, lx, 0.02, lz, 0.08, 0.024, 0.024, 0.72, 0.34, 0.22);
+      });
+    });
+    const lakeCrab = createMesh(crabD.pos, crabD.norm, crabD.uv, crabD.em, null, null, crabCol);
+
+    // 5. Light themed lakebeds for Area 1.1 (sunken_bell) & Area 2.0 (celestial_grotto)
+    const sancAlgaeSpots = [];
+    [
+      [-11.8, -5.2], [-6.8, -11.4], [-14.2, -9.8], [-15.8, -2.5], [-16.2, 4.2],
+      [-7.8, 4.5], [1.4, -7.8], [3.6, 3.8], [8.8, 3.4], [8.2, -3.5], [11.5, 5.2], [-3.2, 9.6]
+    ].forEach(([cx, cz]) => {
+      for (let i = 0; i < 2; i++) {
+        const ax = cx + (lbSeed() - 0.5) * 3.0;
+        const az = cz + (lbSeed() - 0.5) * 3.0;
+        sancAlgaeSpots.push([ax, -1.78, az, 3 + Math.floor(lbSeed() * 2), 0.52 + lbSeed() * 0.44, [0.14, 0.34, 0.26], [0.30, 0.72, 0.52]]);
+      }
+    });
+    const sancAlgae = buildAlgaeTuftBatch(sancAlgaeSpots, 0.0);
+
+    const sancRelicD = mkMeshAcc();
+    [[-6.4, -1.72, -3.8, 0.4], [-13.8, -1.68, 2.2, -0.5], [2.2, -1.72, 7.6, 0.8]].forEach(([bx, by, bz, tilt]) => {
+      pushPrism(sancRelicD, bx, by, bz, 0.52, 0.52, 0.28, 0.28, 0.72, 8, tilt, 0.6);
+      pushBox(sancRelicD, bx + 0.85, by + 0.14, bz + 0.45, 0.92, 0.28, 0.64, 0.5);
+    });
+    const sancLakeRelics = createMesh(sancRelicD.pos, sancRelicD.norm, sancRelicD.uv, sancRelicD.em);
+
+    const grottoAlgaeSpots = [];
+    [
+      [-11.2, -5.8], [-9.2, 4.8], [-12.8, 6.2], [-4.2, -8.5], [2.8, -4.2],
+      [4.5, 4.6], [8.8, 4.8], [6.2, -2.5], [-6.8, -1.2], [-14.0, -2.8]
+    ].forEach(([cx, cz]) => {
+      for (let i = 0; i < 2; i++) {
+        const ax = cx + (lbSeed() - 0.5) * 3.0;
+        const az = cz + (lbSeed() - 0.5) * 3.0;
+        grottoAlgaeSpots.push([ax, -1.68, az, 3 + Math.floor(lbSeed() * 2), 0.56 + lbSeed() * 0.42, [0.16, 0.28, 0.48], [0.34, 0.88, 0.96]]);
+      }
+    });
+    const grottoAlgae = buildAlgaeTuftBatch(grottoAlgaeSpots, 0.65);
+
+    const grottoRelicD = mkMeshAcc();
+    [[-8.5, -1.52, -4.2, 0.3], [3.6, -1.50, -3.5, -0.4], [-3.2, -1.52, 5.8, 0.7]].forEach(([px, py, pz, yaw]) => {
+      pushRotatedBox(grottoRelicD, px, py, pz, 0.34, 0.34, 2.25, 0.08, yaw, 0.12, 0.75);
+      pushPrism(grottoRelicD, px + 0.9, py - 0.1, pz + 0.5, 0.68, 0.68, 0.64, 0.64, 0.22, 8, yaw, 0.7);
+    });
+    const grottoLakeRelics = createMesh(grottoRelicD.pos, grottoRelicD.norm, grottoRelicD.uv, grottoRelicD.em);
+
     return {
       canyon, ground, waterfall, upperRiver, foam, runes, pier, bucket, rust, lantern,
+      canyonLakebed, canyonAlgae, canyonLakeRelics, canyonLakeRelicsMetal,
+      lakeMinnow, lakeCrab,
+      sancAlgae, sancLakeRelics, grottoAlgae, grottoLakeRelics,
       boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
       floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarGlow,
@@ -3158,5 +3460,5 @@ window.WildApp = window.WildApp || {};
     };
   }
 
-  window.WildApp.World = { createWorld };
+  window.WildApp.World = { createWorld, sampleCanyonLakebedY };
 })();

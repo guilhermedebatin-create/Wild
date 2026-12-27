@@ -30,6 +30,7 @@ export interface InstancedFrameUniforms {
   curveCenter: [number, number];
   windParams: [number, number, number];
   windGust: number;
+  playerPush?: [number, number, number, number];
   sunDir: [number, number, number];
   sunColor: [number, number, number];
   ambientColor: [number, number, number];
@@ -124,6 +125,9 @@ export function syncInstancedUniforms(
   if (instLoc.uCurveCenter) gl.uniform2f(instLoc.uCurveCenter, u.curveCenter[0], u.curveCenter[1]);
   if (instLoc.uWindParams) gl.uniform3f(instLoc.uWindParams, u.windParams[0], u.windParams[1], u.windParams[2]);
   if (instLoc.uWindGust) gl.uniform1f(instLoc.uWindGust, u.windGust);
+  if (instLoc.uPlayerPush && u.playerPush) {
+    gl.uniform4f(instLoc.uPlayerPush, u.playerPush[0], u.playerPush[1], u.playerPush[2], u.playerPush[3]);
+  }
   if (instLoc.uSunDir) gl.uniform3f(instLoc.uSunDir, u.sunDir[0], u.sunDir[1], u.sunDir[2]);
   if (instLoc.uSunColor) gl.uniform3f(instLoc.uSunColor, u.sunColor[0], u.sunColor[1], u.sunColor[2]);
   if (instLoc.uAmbientColor) gl.uniform3f(instLoc.uAmbientColor, u.ambientColor[0], u.ambientColor[1], u.ambientColor[2]);

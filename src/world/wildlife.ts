@@ -2,6 +2,85 @@ import type { GameState, TimePhase } from '../types';
 
 export type WildlifeKind = 'wolf' | 'rabbit' | 'hawk';
 
+export type WildlifePoint = [number, number, number];
+
+export interface WildlifeRouteDef {
+  id: string;
+  useTerrainY?: boolean;
+  points: WildlifePoint[];
+}
+
+export const WOLF_ROUTES: WildlifeRouteDef[] = [
+  {
+    id: 'north_west_ridge',
+    points: [
+      [-34.0, 3.41, -21.8],
+      [-27.0, 3.41, -22.3],
+      [-19.5, 3.41, -21.7],
+      [-12.0, 3.41, -22.2],
+    ],
+  },
+  {
+    id: 'north_east_ridge',
+    points: [
+      [3.5, 4.21, -22.3],
+      [9.5, 4.21, -22.8],
+      [15.5, 4.21, -22.2],
+      [19.5, 4.21, -22.7],
+    ],
+  },
+  {
+    id: 'east_frontier_pass',
+    useTerrainY: true,
+    points: [
+      [19.4, 1.31, -2.4],
+      [21.6, 1.31, -0.8],
+      [23.6, 1.31, 0.8],
+      [21.4, 1.31, 2.5],
+      [19.3, 1.31, 1.4],
+    ],
+  },
+];
+
+export const RABBIT_ROUTES: WildlifeRouteDef[] = [
+  {
+    id: 'camp_north_brush',
+    useTerrainY: true,
+    points: [
+      [6.4, 1.31, -8.8],
+      [9.6, 1.31, -9.2],
+      [14.4, 1.31, -8.4],
+      [17.8, 1.31, -6.2],
+      [15.2, 1.31, -3.4],
+    ],
+  },
+  {
+    id: 'camp_sw_edge',
+    useTerrainY: true,
+    points: [
+      [5.8, 1.31, 9.4],
+      [8.8, 1.31, 9.8],
+      [11.4, 1.31, 9.2],
+      [10.6, 1.31, 4.6],
+    ],
+  },
+  {
+    id: 'camp_east_meadow',
+    useTerrainY: true,
+    points: [
+      [16.6, 1.31, -1.2],
+      [18.6, 1.31, 0.6],
+      [18.8, 1.31, -3.2],
+      [15.4, 1.31, -5.8],
+    ],
+  },
+];
+
+export const HAWK_ORBITS = [
+  { cx: -17.5, cz: -1.0, rad: 12.5, radZ: 9.5, yMin: 9.5, yMax: 11.8 },
+  { cx: -9.5, cz: -12.5, rad: 10.5, radZ: 7.0, yMin: 10.0, yMax: 12.2 },
+];
+
 export interface WildlifeEntity {
   kind: WildlifeKind;
   dir: number;
@@ -18,8 +97,16 @@ export interface WildlifeEntity {
   cx?: number;
   cz?: number;
   rad?: number;
+  radZ?: number;
   ang?: number;
   spd?: number;
+  routeId?: string;
+  route?: WildlifePoint[];
+  wpIdx?: number;
+  wpStep?: number;
+  speed?: number;
+  pauseT?: number;
+  useTerrainY?: boolean;
 }
 
 export interface WildlifeContext {
@@ -36,6 +123,7 @@ export interface WildlifeContext {
   isSanctuary: () => boolean;
   isModalOpen: () => boolean;
   getTimePhase: () => TimePhase;
+  getTerrainY?: (x: number, z: number) => number;
   showBanner: (txt: string, sec?: number) => void;
   flashVignette: (color: string, sec?: number) => void;
   spawnSplashBurst: (
@@ -51,70 +139,104 @@ export interface WildlifeContext {
   updateHUD: () => void;
 }
 
-export function spawnWildlife(ctx: WildlifeContext, kind: WildlifeKind = 'wolf'): WildlifeEntity | null {
+export function spawnWildlife(
+  ctx: WildlifeContext,
+  kind: WildlifeKind = 'wolf',
+  routeIdx?: number,
+): WildlifeEntity | null {
   if (!ctx.isCanyon()) return null;
   const wildlife = ctx.game.wildlife as WildlifeEntity[];
 
   if (kind === 'wolf') {
-    const fromNorth = Math.random() < 0.6;
-    const dir = Math.random() < 0.5 ? 1 : -1;
+    const idx =
+      routeIdx !== undefined
+        ? ((routeIdx % WOLF_ROUTES.length) + WOLF_ROUTES.length) % WOLF_ROUTES.length
+        : Math.floor(Math.random() * WOLF_ROUTES.length);
+    const routeDef = WOLF_ROUTES[idx];
+    const forward = Math.random() < 0.5;
+    const pts = routeDef.points;
+    const startIdx = forward ? 0 : pts.length - 1;
+    const nextIdx = forward ? 1 : pts.length - 2;
+    const start = pts[startIdx];
+    const next = pts[nextIdx];
     const w: WildlifeEntity = {
       kind: 'wolf',
-      dir,
-      x: dir > 0 ? (fromNorth ? -14.5 : 13.5) : fromNorth ? 12.0 : 21.8,
-      y: fromNorth ? 3.41 : 1.31,
-      z: fromNorth ? -11.6 + (Math.random() - 0.5) * 0.8 : 0.2 + (Math.random() - 0.5) * 0.7,
-      vx: dir * (2.6 + Math.random() * 0.8),
+      routeId: routeDef.id,
+      route: pts,
+      wpIdx: nextIdx,
+      wpStep: forward ? 1 : -1,
+      speed: 2.3 + Math.random() * 0.6,
+      pauseT: 0,
+      useTerrainY: routeDef.useTerrainY,
+      dir: next[0] >= start[0] ? 1 : -1,
+      x: start[0],
+      y: routeDef.useTerrainY && ctx.getTerrainY ? ctx.getTerrainY(start[0], start[2]) : start[1],
+      z: start[2],
+      vx: 0,
       vz: 0,
       phase: Math.random() * 6.28,
-      life: 14.0,
-      dustT: 0.25,
-      maxX: fromNorth ? 14.5 : 23.0,
-      minX: fromNorth ? -16.5 : 12.5,
+      life: 28.0,
+      dustT: 0.28,
     };
     wildlife.push(w);
     if (ctx.getTimePhase() === 'NIGHT' && ctx.Audio.playDistantWolfHowl) {
-      ctx.Audio.playDistantWolfHowl(fromNorth ? (dir > 0 ? -0.45 : 0.45) : 0.55);
+      const pan = routeDef.id === 'north_west_ridge' ? -0.45 : routeDef.id === 'north_east_ridge' ? 0.35 : 0.6;
+      ctx.Audio.playDistantWolfHowl(pan);
     }
     return w;
   }
 
   if (kind === 'rabbit') {
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    const rx = 14.0 + Math.random() * 4.0;
-    const rz = (Math.random() < 0.5 ? -8.5 : 8.5) + (Math.random() - 0.5) * 1.4;
+    const idx =
+      routeIdx !== undefined
+        ? ((routeIdx % RABBIT_ROUTES.length) + RABBIT_ROUTES.length) % RABBIT_ROUTES.length
+        : Math.floor(Math.random() * RABBIT_ROUTES.length);
+    const routeDef = RABBIT_ROUTES[idx];
+    const forward = Math.random() < 0.5;
+    const pts = routeDef.points;
+    const startIdx = forward ? 0 : pts.length - 1;
+    const nextIdx = forward ? 1 : pts.length - 2;
+    const start = pts[startIdx];
+    const next = pts[nextIdx];
     const r: WildlifeEntity = {
       kind: 'rabbit',
-      dir,
-      x: rx,
-      y: 1.31,
-      z: rz,
-      vx: dir * (1.25 + Math.random() * 0.5),
-      vz: (Math.random() - 0.5) * 0.35,
+      routeId: routeDef.id,
+      route: pts,
+      wpIdx: nextIdx,
+      wpStep: forward ? 1 : -1,
+      speed: 1.45 + Math.random() * 0.45,
+      pauseT: 0,
+      useTerrainY: true,
+      dir: next[0] >= start[0] ? 1 : -1,
+      x: start[0],
+      y: ctx.getTerrainY ? ctx.getTerrainY(start[0], start[2]) : start[1],
+      z: start[2],
+      vx: 0,
+      vz: 0,
       phase: Math.random() * 6.28,
-      life: 12.0,
-      dustT: 0.4,
+      life: 24.0,
+      dustT: 0.45,
     };
     wildlife.push(r);
     return r;
   }
 
   if (kind === 'hawk') {
-    const cx = -3.5 + (Math.random() - 0.5) * 8.0;
-    const cz = -3.0 + (Math.random() - 0.5) * 6.0;
-    const rad = 7.5 + Math.random() * 5.0;
+    const existing = wildlife.filter((w) => w.kind === 'hawk').length;
+    const orbit = HAWK_ORBITS[existing % HAWK_ORBITS.length];
     const ang = Math.random() * Math.PI * 2;
     const h: WildlifeEntity = {
       kind: 'hawk',
       dir: 1,
-      cx,
-      cz,
-      rad,
+      cx: orbit.cx,
+      cz: orbit.cz,
+      rad: orbit.rad,
+      radZ: orbit.radZ,
       ang,
-      spd: (0.2 + Math.random() * 0.14) * (Math.random() < 0.5 ? 1 : -1),
-      y: 8.8 + Math.random() * 2.4,
-      x: cx + Math.cos(ang) * rad,
-      z: cz + Math.sin(ang) * rad,
+      spd: (0.16 + Math.random() * 0.08) * (existing % 2 === 0 ? 1 : -1),
+      y: orbit.yMin + Math.random() * (orbit.yMax - orbit.yMin),
+      x: orbit.cx + Math.cos(ang) * orbit.rad,
+      z: orbit.cz + Math.sin(ang) * orbit.radZ,
       vx: 0,
       vz: 0,
       phase: Math.random() * 6.28,
@@ -132,9 +254,9 @@ export function spawnFlyingGolem(ctx: WildlifeContext): boolean {
   const fg = ctx.game.flyingGolem as Record<string, unknown>;
   fg.active = true;
   fg.dir = Math.random() < 0.5 ? 1 : -1;
-  fg.x = (fg.dir as number) > 0 ? -24.5 : 22.5;
-  fg.y = 6.8;
-  fg.z = -11.5;
+  fg.x = (fg.dir as number) > 0 ? -28.5 : 22.5;
+  fg.y = 7.4;
+  fg.z = -12.5;
   fg.spd = 2.35;
   fg.echoPlayed = false;
   fg.phase = 0;
@@ -156,26 +278,69 @@ export function updateWildlife(ctx: WildlifeContext, dt: number, t: number): voi
     wildlifeTimer = 9.0 + Math.random() * 9.0;
     const groundCount = wildlife.filter((w) => w.kind !== 'hawk').length;
     if (groundCount < 3) {
-      spawnWildlife(ctx, Math.random() < 0.55 ? 'wolf' : 'rabbit');
+      spawnWildlife(ctx, Math.random() < 0.52 ? 'wolf' : 'rabbit');
     }
   }
   ctx.game.wildlifeTimer = wildlifeTimer;
 
   for (let i = wildlife.length - 1; i >= 0; i--) {
     const w = wildlife[i];
-    w.phase += dt * (w.kind === 'rabbit' ? 9.5 : w.kind === 'wolf' ? 8.0 : 4.2);
     if (w.kind === 'hawk') {
+      w.phase += dt * 4.2;
       const prevX = w.x;
       w.ang = (w.ang ?? 0) + (w.spd ?? 0) * dt;
-      w.x = (w.cx ?? 0) + Math.cos(w.ang) * (w.rad ?? 8);
-      w.z = (w.cz ?? 0) + Math.sin(w.ang) * (w.rad ?? 8);
+      w.x = (w.cx ?? -17.5) + Math.cos(w.ang) * (w.rad ?? 12.5);
+      w.z = (w.cz ?? -1.0) + Math.sin(w.ang) * (w.radZ ?? w.rad ?? 9.5);
       w.dir = w.x - prevX >= 0 ? 1 : -1;
       continue;
     }
+
     w.life -= dt;
-    w.x += w.vx * dt;
-    w.z += w.vz * dt;
-    if (w.kind === 'wolf' || w.kind === 'rabbit') {
+    if ((w.pauseT ?? 0) > 0) {
+      w.pauseT = Math.max(0, (w.pauseT ?? 0) - dt);
+      w.vx = 0;
+      w.vz = 0;
+      if (w.life <= 0) wildlife.splice(i, 1);
+      continue;
+    }
+
+    w.phase += dt * (w.kind === 'rabbit' ? 9.5 : 8.0);
+    if (w.route && w.route.length > 0 && w.wpIdx !== undefined) {
+      const target = w.route[w.wpIdx];
+      const dx = target[0] - w.x;
+      const dz = target[2] - w.z;
+      const dist = Math.hypot(dx, dz);
+      const spd = w.speed ?? (w.kind === 'wolf' ? 2.4 : 1.5);
+      if (dist <= Math.max(0.18, spd * dt)) {
+        w.x = target[0];
+        w.z = target[2];
+        w.y = w.useTerrainY && ctx.getTerrainY ? ctx.getTerrainY(w.x, w.z) : target[1];
+        const nextIdx = w.wpIdx + (w.wpStep ?? 1);
+        if (nextIdx < 0 || nextIdx >= w.route.length) {
+          wildlife.splice(i, 1);
+          continue;
+        }
+        w.wpIdx = nextIdx;
+        if (Math.random() < 0.45) {
+          w.pauseT = 0.7 + Math.random() * 1.1;
+          w.vx = 0;
+          w.vz = 0;
+        }
+      } else {
+        const inv = 1 / dist;
+        w.vx = dx * inv * spd;
+        w.vz = dz * inv * spd;
+        w.x += w.vx * dt;
+        w.z += w.vz * dt;
+        if (Math.abs(w.vx) > 0.02) w.dir = w.vx >= 0 ? 1 : -1;
+        w.y = w.useTerrainY && ctx.getTerrainY ? ctx.getTerrainY(w.x, w.z) : target[1];
+      }
+    } else {
+      w.x += w.vx * dt;
+      w.z += w.vz * dt;
+    }
+
+    if ((w.kind === 'wolf' || w.kind === 'rabbit') && (w.pauseT ?? 0) <= 0) {
       w.dustT = (w.dustT ?? 0) - dt;
       if (w.dustT <= 0) {
         w.dustT = w.kind === 'wolf' ? 0.35 : 0.55;
@@ -193,7 +358,7 @@ export function updateWildlife(ctx: WildlifeContext, dt: number, t: number): voi
         });
       }
     }
-    if (w.life <= 0 || (w.kind === 'wolf' && (w.x > (w.maxX || 24) || w.x < (w.minX || -18)))) {
+    if (w.life <= 0) {
       wildlife.splice(i, 1);
     }
   }
@@ -211,12 +376,12 @@ export function updateWildlife(ctx: WildlifeContext, dt: number, t: number): voi
   if (fg.active) {
     fg.phase += dt;
     fg.x += fg.dir * fg.spd * dt;
-    fg.y = 6.8 + Math.sin(t * 0.9) * 0.42;
+    fg.y = 7.4 + Math.sin(t * 0.9) * 0.42;
     if (!fg.echoPlayed && Math.abs(fg.x + 2.0) < 3.0) {
       fg.echoPlayed = true;
       ctx.Audio.playFlyingGolemEcho?.(0);
     }
-    if (fg.x > 26.5 || fg.x < -28.5) {
+    if (fg.x > 26.5 || fg.x < -34.5) {
       fg.active = false;
       fg.cooldown = 160 + Math.random() * 140;
     }
@@ -258,67 +423,54 @@ export function updateBirdThief(ctx: WildlifeContext, dt: number): void {
         bt.stolenFish = null;
         bt.startX = -5.2;
         bt.startY = 5.4;
-        bt.startZ = -3.8;
+        bt.startZ = -4.0;
         bt.x = bt.startX;
         bt.y = bt.startY;
         bt.z = bt.startZ;
         ctx.Audio.playBirdWarn();
-        ctx.showBanner('🦅 ALERTA! Pássaro voando p/ roubar o balde! Aproxime-se!', 2.6);
+        ctx.showBanner('⚠️ Uma ave do cânion está mergulhando no seu balde! Corra até o balde!', 2.2);
       }
-    } else if (bucket.length <= 3 || distPB <= 2.4) {
-      bt.cooldown = Math.max(bt.cooldown, 4.0);
     }
   } else if (bt.state === 'SWOOPING') {
-    if (bucket.length === 0) {
-      bt.state = 'FLEEING';
-      bt.t = 2.4;
-      bt.vx = -2.2;
-      bt.vy = 2.6;
-      bt.vz = -1.8;
-      return;
-    }
-    if (distPB < 2.25) {
-      bt.state = 'FLEEING';
-      bt.t = 2.5;
-      bt.vx = -2.6;
-      bt.vy = 2.8;
-      bt.vz = -1.8;
-      bt.cooldown = 18 + Math.random() * 10;
-      ctx.Audio.playBirdScared();
-      ctx.flashVignette('#34d399', 0.25);
-      ctx.spawnSplashBurst(bt.x, bt.y, bt.z, 8, [0.95, 0.85, 0.65], 1.6);
-      ctx.showBanner('🛡️ Você espantou o pássaro e protegeu o balde!', 1.8);
-      return;
-    }
-    bt.t += dt / bt.dur;
-    const p = Math.min(1, bt.t);
+    bt.t += dt;
+    const p = Math.min(1, bt.t / bt.dur);
     bt.x = bt.startX + (B.x - bt.startX) * p;
     bt.z = bt.startZ + (B.z - bt.startZ) * p;
-    bt.y = bt.startY + (B.y + 0.32 - bt.startY) * p + Math.sin(p * Math.PI) * 0.45;
-    if (p >= 1) {
-      const stolen = bucket.pop() || null;
-      bt.stolenFish = stolen;
-      bt.state = 'ESCAPING';
-      bt.t = 3.6;
-      bt.vx = -2.4;
-      bt.vy = 2.1;
-      bt.vz = -1.6;
-      bt.cooldown = 20 + Math.random() * 10;
-      ctx.Audio.playBirdSteal();
-      ctx.flashVignette('#f43f5e', 0.38);
-      ctx.spawnSplashBurst(B.x, B.y + 0.3, B.z, 10, [1.0, 0.85, 0.55], 2.0);
-      ctx.saveProgress();
-      ctx.updateHUD();
-      ctx.showBanner(`🦅 Um pássaro roubou ${stolen?.sp?.name || 'um peixe'} do balde!`, 2.4);
+    bt.y = bt.startY + (B.y + 0.55 - bt.startY) * (p * p);
+    if (distPB < 2.2 && !ctx.isModalOpen()) {
+      bt.state = 'SCARED';
+      bt.vx = -2.2;
+      bt.vy = 2.8;
+      bt.vz = -1.5;
+      ctx.Audio.playBirdScared();
+      ctx.showBanner('✨ Você espantou a ave a tempo! Seu balde está seguro.', 1.8);
+      ctx.spawnSplashBurst(bt.x, bt.y, bt.z, 8, [0.95, 0.72, 0.35], 1.6, 'drop');
+    } else if (p >= 1) {
+      if (bucket.length > 0) {
+        const stolen = bucket.pop() ?? null;
+        bt.stolenFish = stolen;
+        bt.state = 'FLEEING';
+        bt.vx = -2.8;
+        bt.vy = 2.1;
+        bt.vz = -1.9;
+        ctx.Audio.playBirdSteal();
+        ctx.flashVignette('rgba(239, 68, 68, 0.32)', 0.45);
+        ctx.showBanner(`⚠️ A ave roubou ${stolen?.sp?.name || 'um peixe'} do balde!`, 2.6);
+        ctx.saveProgress();
+        ctx.updateHUD();
+      } else {
+        bt.state = 'IDLE';
+        bt.cooldown = 36 + Math.random() * 24;
+      }
     }
-  } else if (bt.state === 'FLEEING' || bt.state === 'ESCAPING') {
+  } else if (bt.state === 'SCARED' || bt.state === 'FLEEING') {
     bt.x += bt.vx * dt;
     bt.y += bt.vy * dt;
     bt.z += bt.vz * dt;
-    bt.t -= dt;
-    if (bt.t <= 0 || bt.y > 9.0) {
+    if (bt.y > 7.5 || Math.abs(bt.x) > 16 || Math.abs(bt.z) > 16) {
       bt.state = 'IDLE';
       bt.stolenFish = null;
+      bt.cooldown = 42 + Math.random() * 34;
     }
   }
 }

@@ -460,6 +460,271 @@ window.WildApp = window.WildApp || {};
   }
 
   const RenderMod = window.WildApp.Render;
+  const sampleCanyonLakebedY = (window.WildApp.World && window.WildApp.World.sampleCanyonLakebedY)
+    ? window.WildApp.World.sampleCanyonLakebedY
+    : (() => -1.68);
+
+  game.glbMeshes = {};
+  const GLB_MODEL_SPECS = {
+    rock_1: { url: './assets/models/Rock_1.glb', paletteMap: 'gray_rock', targetHeight: 1.0, uvScale: 1.1 },
+    rock_2: { url: './assets/models/Rock_2.glb', paletteMap: 'gray_rock', targetHeight: 1.0, uvScale: 1.1 },
+    rock_3: { url: './assets/models/Rock_3.glb', paletteMap: 'gray_rock', targetHeight: 1.0, uvScale: 1.1 },
+    rock_4: { url: './assets/models/Rock_4.glb', paletteMap: 'gray_rock', targetHeight: 1.0, uvScale: 1.1 },
+    rock_5: { url: './assets/models/Rock_5.glb', paletteMap: 'gray_rock', targetHeight: 1.0, uvScale: 1.1 },
+    rock_6: { url: './assets/models/Rock_6.glb', paletteMap: 'gray_rock', targetHeight: 1.0, uvScale: 1.1 },
+    rock_7: { url: './assets/models/Rock_7.glb', paletteMap: 'gray_rock', targetHeight: 1.0, uvScale: 1.1 },
+    cactus_1: { url: './assets/models/Cactus_1.glb', paletteMap: 'cactus', targetHeight: 1.85, windStrength: 0.22, windExp: 1.85, uvScale: 1.4 },
+    cactus_2: { url: './assets/models/Cactus_2.glb', paletteMap: 'cactus', targetHeight: 1.65, windStrength: 0.24, windExp: 1.8, uvScale: 1.4 },
+    cactus_3: { url: './assets/models/Cactus_3.glb', paletteMap: 'cactus', targetHeight: 1.55, windStrength: 0.24, windExp: 1.8, uvScale: 1.4 },
+    cactus_4: { url: './assets/models/Cactus_4.glb', paletteMap: 'cactus', targetHeight: 2.05, windStrength: 0.20, windExp: 1.9, uvScale: 1.4 },
+    cactus_5: { url: './assets/models/Cactus_5.glb', paletteMap: 'cactus', targetHeight: 1.45, windStrength: 0.26, windExp: 1.75, uvScale: 1.4 },
+    cactus_flower_5: { url: './assets/models/CactusFlowers_5.glb', paletteMap: 'cactus', targetHeight: 1.38, windStrength: 0.28, windExp: 1.7, uvScale: 1.4 },
+    plant_1: { url: './assets/models/Plant_1.glb', paletteMap: 'xerophyte', targetHeight: 0.85, windStrength: 0.58, windExp: 1.4, uvScale: 1.5 },
+    plant_2: { url: './assets/models/Plant_2.glb', paletteMap: 'xerophyte', targetHeight: 0.92, windStrength: 0.54, windExp: 1.45, uvScale: 1.5 },
+    plant_3: { url: './assets/models/Plant_3.glb', paletteMap: 'xerophyte', targetHeight: 0.72, windStrength: 0.62, windExp: 1.35, uvScale: 1.5 },
+    plant_4: { url: './assets/models/Plant_4.glb', paletteMap: 'xerophyte', targetHeight: 0.78, windStrength: 0.56, windExp: 1.4, uvScale: 1.5 },
+    plant_5: { url: './assets/models/Plant_5.glb', paletteMap: 'xerophyte', targetHeight: 0.68, windStrength: 0.60, windExp: 1.4, uvScale: 1.5 },
+    bush_1: { url: './assets/models/Bush_1.glb', paletteMap: 'dry_bush', targetHeight: 0.95, windStrength: 0.52, windExp: 1.45, uvScale: 1.3 },
+    bush_2: { url: './assets/models/Bush_2.glb', paletteMap: 'dry_bush', targetHeight: 0.88, windStrength: 0.54, windExp: 1.45, uvScale: 1.3 },
+    grass: { url: './assets/models/Grass.glb', paletteMap: 'dry_bush', targetHeight: 0.56, windStrength: 0.85, windExp: 1.3, uvScale: 1.6 },
+    grass_short: { url: './assets/models/Grass_Short.glb', paletteMap: 'dry_bush', targetHeight: 0.36, windStrength: 0.85, windExp: 1.25, uvScale: 1.6 }
+  };
+  if (RenderMod && RenderMod.loadGlbCatalog) {
+    window.WildApp.glbReady = RenderMod.loadGlbCatalog(gl, GLB_MODEL_SPECS).then((loaded) => {
+      game.glbMeshes = loaded || {};
+      return game.glbMeshes;
+    });
+  } else {
+    window.WildApp.glbReady = Promise.resolve({});
+  }
+
+  // Deterministic PRNG & precomputed GPU-instanced placement tables for GLB rocks, xerophytes & underwater fauna
+  const _scenePrng = (() => {
+    let s = 918273;
+    return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  })();
+  const _rockKeys = ['rock_1', 'rock_2', 'rock_3', 'rock_4', 'rock_5', 'rock_6', 'rock_7'];
+  const _cactusKeys = ['cactus_1', 'cactus_2', 'cactus_3', 'cactus_4', 'cactus_5', 'cactus_flower_5'];
+  const _plantKeys = ['plant_1', 'plant_2', 'plant_3', 'plant_4', 'plant_5'];
+  const _bushKeys = ['bush_1', 'bush_2'];
+  const _grassKeys = ['grass', 'grass_short'];
+
+  const _mkInstMat = (x, y, z, yaw, sx, sy, sz, rx = 0, rz = 0) => {
+    let m = M.mul(M.tr(x, y, z), M.ry(yaw));
+    if (rx) m = M.mul(m, M.rx(rx));
+    if (rz) m = M.mul(m, M.rz(rz));
+    return M.mul(m, M.sc(sx, sy, sz));
+  };
+  const _pushBatch = (map, key, entry) => {
+    if (!map[key]) map[key] = [];
+    map[key].push(entry);
+  };
+  const isCampPropClear = (x, z, pad = 0.65) => {
+    if (x < 4.5) return false; // water / pier stairs
+    // House lot [13.2..18.2, 3.2..8.2]
+    if (x >= 12.6 - pad && x <= 18.8 + pad && z >= 2.6 - pad && z <= 8.8 + pad) return false;
+    // Main walking trails
+    if (x >= 4.0 && x <= 25.0 && Math.abs(z) < 1.35 + pad * 0.6) return false; // E-W central path
+    if (x >= 9.0 && x <= 13.8 && z >= -5.2 - pad && z <= 7.8 + pad) return false; // N-S camp spine
+    if (x >= 3.8 && x <= 10.6 && Math.abs(z + 2.0) < 1.25 + pad * 0.5) return false; // Bucket spur
+    // Key camp landmarks
+    if (Math.hypot(x - CAMPFIRE_POS.x, z - CAMPFIRE_POS.z) < 1.85 + pad) return false;
+    if (Math.hypot(x - ROBOT_POS.x, z - ROBOT_POS.z) < 1.95 + pad) return false;
+    if (Math.hypot(x - 11.7, z + 5.1) < 2.25 + pad) return false; // Tent
+    if (Math.hypot(x - 8.14, z - 7.60) < 2.45 + pad) return false; // Windmill
+    if (Math.hypot(x - 14.5, z + 4.4) < 1.65 + pad) return false; // Shipyard / Blueprint
+    if (Math.hypot(x - CARTOGRAPHER_POS.x, z - CARTOGRAPHER_POS.z) < 1.6 + pad) return false;
+    if (Math.hypot(x - TROPHY_POS.x, z - TROPHY_POS.z) < 1.8 + pad) return false;
+    if (x >= 12.4 && x <= 17.0 && z >= 2.0 && z <= 4.0) return false; // House front door path
+    return true;
+  };
+  const isLakeObstClear = (x, z, pad = 0.8) => {
+    const obs = (Data && Data.CANYON_LAKE_OBSTACLES) || [];
+    for (let i = 0; i < obs.length; i++) {
+      if (Math.hypot(x - obs[i].x, z - obs[i].z) < obs[i].r + pad) return false;
+    }
+    return true;
+  };
+
+  const canyonRockBatches = {};
+  const canyonBedRockBatches = {};
+  const canyonFloraBatches = {};
+  const canyonShadowRocks = [];
+  const canyonShadowCacti = [];
+  const sancBedRockBatches = {};
+  const grottoBedRockBatches = {};
+  const _rockOutcrops = [];
+
+  const _addSurfaceRock = (x, y, z, sMin, sMax, castShadow = false) => {
+    const key = _rockKeys[Math.floor(_scenePrng() * _rockKeys.length)];
+    const h = sMin + _scenePrng() * (sMax - sMin);
+    const sx = h * (0.9 + _scenePrng() * 0.45);
+    const sz = h * (0.9 + _scenePrng() * 0.45);
+    const sy = h * (0.65 + _scenePrng() * 0.45);
+    const gShade = 0.86 + _scenePrng() * 0.20;
+    const warm = (_scenePrng() - 0.5) * 0.05;
+    const mat = _mkInstMat(x, y - 0.08 * sy, z, _scenePrng() * 6.283, sx, sy, sz, (_scenePrng() - 0.5) * 0.14, (_scenePrng() - 0.5) * 0.14);
+    _pushBatch(canyonRockBatches, key, { mat, tint: [gShade + warm, gShade, gShade - warm + 0.02] });
+    if (castShadow && canyonShadowRocks.length < 20) canyonShadowRocks.push({ key, mat });
+    return { x, y, z, h };
+  };
+
+  // Camp & trail border gray rock clusters + cobbles
+  [
+    [5.4, 1.31, -8.8], [7.2, 1.31, -9.6], [14.8, 1.31, -9.4], [18.4, 1.31, -8.8],
+    [18.8, 1.31, -3.4], [18.6, 1.31, 1.8], [18.9, 1.31, 9.6], [13.2, 1.31, 9.8],
+    [5.2, 1.31, 8.8], [5.4, 1.31, 3.6], [5.2, 1.31, -4.4], [6.6, 1.31, -5.8],
+    [20.8, 1.31, -2.5], [22.4, 1.31, -2.8], [20.9, 1.31, 2.9], [23.2, 1.31, 2.6]
+  ].forEach(([rx, ry, rz]) => {
+    if (!isCampPropClear(rx, rz, 0.2)) return;
+    _rockOutcrops.push(_addSurfaceRock(rx, ry, rz, 0.65, 1.25, true));
+    // Companion smaller gray stones around boulder
+    for (let k = 0; k < 2; k++) {
+      const cx = rx + (_scenePrng() - 0.5) * 1.4;
+      const cz = rz + (_scenePrng() - 0.5) * 1.4;
+      if (isCampPropClear(cx, cz, 0.1)) _addSurfaceRock(cx, ry, cz, 0.24, 0.52, false);
+    }
+  });
+  // Small trailside gray cobbles
+  for (let i = 0; i < 18; i++) {
+    const tx = 5.4 + _scenePrng() * 14.5;
+    const side = i % 2 === 0 ? 1 : -1;
+    const tz = side * (1.55 + _scenePrng() * 0.45);
+    if (isCampPropClear(tx, tz, 0.0)) _addSurfaceRock(tx, 1.31, tz, 0.22, 0.40, false);
+  }
+  // Shoreline, waterfall gorge, Moonflow Islet, and cliff-base gray crags
+  [
+    [-35.4, -0.5, -14.0, 1.2, 2.1], [-35.8, -0.5, -7.2, 1.3, 2.2], [-35.6, -0.5, 2.2, 1.2, 2.0],
+    [-35.5, -0.5, 12.6, 1.3, 2.2], [-32.0, -0.5, 19.8, 1.4, 2.3], [-21.5, -0.5, 20.2, 1.2, 2.1],
+    [-12.4, -0.5, 20.0, 1.3, 2.1], [-10.2, -0.4, -19.2, 1.3, 2.2], [-0.4, -0.4, -18.8, 1.2, 2.0],
+    [0.8, -0.4, -12.6, 1.0, 1.8], [0.8, -0.4, 12.6, 1.0, 1.8], [1.4, -0.4, 19.2, 1.2, 2.0],
+    [3.8, -0.35, -3.5, 0.65, 1.05], [3.8, -0.35, 3.6, 0.65, 1.05],
+    [-8.6, -0.4, -18.4, 1.0, 1.65], [-1.8, -0.4, -18.4, 1.0, 1.65],
+    // Moonflow islet rocky fringe
+    [-15.4, -0.15, 2.2, 0.55, 0.95], [-18.2, -0.15, 4.7, 0.55, 0.95],
+    [-20.6, -0.15, 1.6, 0.60, 1.05], [-17.4, -0.15, -0.7, 0.50, 0.88],
+    // Cliff-top boulders along north ridge
+    [-28.5, 3.41, -21.2, 0.7, 1.2], [-15.8, 3.41, -21.0, 0.7, 1.2], [8.8, 4.21, -21.4, 0.8, 1.35]
+  ].forEach(([rx, ry, rz, s0, s1]) => {
+    _addSurfaceRock(rx, ry, rz, s0, s1, Math.abs(rx) < 22 && ry > -0.6);
+  });
+
+  // Submerged Map 1.0 lakebed gray rocks (56 rocks across full expanded lagoon)
+  for (let i = 0; i < 64; i++) {
+    const bx = -34.2 + _scenePrng() * 33.4;
+    const bz = -17.8 + _scenePrng() * 35.6;
+    if (!isLakeObstClear(bx, bz, 0.85)) continue;
+    const by = sampleCanyonLakebedY(bx, bz);
+    const key = _rockKeys[Math.floor(_scenePrng() * _rockKeys.length)];
+    const h = 0.35 + _scenePrng() * 1.25;
+    const shade = 0.78 + _scenePrng() * 0.18;
+    const mat = _mkInstMat(bx, by - 0.10 * h, bz, _scenePrng() * 6.283, h * (0.9 + _scenePrng() * 0.5), h * (0.65 + _scenePrng() * 0.4), h * (0.9 + _scenePrng() * 0.5));
+    _pushBatch(canyonBedRockBatches, key, { mat, tint: [shade * 0.96, shade, shade * 1.04] });
+  }
+
+  // Xerophytic vegetation (cacti, agaves/succulents, dry bushes, dry grass) — clustered naturally around rocks & camp edges
+  const _addFlora = (key, x, y, z, scaleMul = 1.0, castShadow = false) => {
+    const s = scaleMul * (0.82 + _scenePrng() * 0.42);
+    const yaw = _scenePrng() * 6.283;
+    const mat = _mkInstMat(x, y - 0.02, z, yaw, s, s * (0.9 + _scenePrng() * 0.25), s);
+    const tv = 0.90 + _scenePrng() * 0.18;
+    _pushBatch(canyonFloraBatches, key, { mat, tint: [tv, tv * (0.96 + _scenePrng() * 0.06), tv * 0.95] });
+    if (castShadow && canyonShadowCacti.length < 14) canyonShadowCacti.push({ key, mat });
+  };
+
+  // Camp border botanical clusters around rock outcrops
+  _rockOutcrops.forEach((ro, idx) => {
+    if (idx % 2 === 0) {
+      const ck = _cactusKeys[idx % _cactusKeys.length];
+      const ox = ro.x + (_scenePrng() - 0.5) * 1.8;
+      const oz = ro.z + (_scenePrng() - 0.5) * 1.8;
+      if (isCampPropClear(ox, oz, 0.2)) _addFlora(ck, ox, 1.31, oz, 0.85 + _scenePrng() * 0.35, true);
+    }
+    const bk = _bushKeys[idx % _bushKeys.length];
+    const bx = ro.x + (_scenePrng() - 0.5) * 2.1;
+    const bz = ro.z + (_scenePrng() - 0.5) * 2.1;
+    if (isCampPropClear(bx, bz, 0.15)) _addFlora(bk, bx, 1.31, bz, 0.85 + _scenePrng() * 0.35, false);
+    for (let j = 0; j < 2; j++) {
+      const pk = _plantKeys[Math.floor(_scenePrng() * _plantKeys.length)];
+      const px = ro.x + (_scenePrng() - 0.5) * 2.6;
+      const pz = ro.z + (_scenePrng() - 0.5) * 2.6;
+      if (isCampPropClear(px, pz, 0.05)) _addFlora(pk, px, 1.31, pz, 0.8 + _scenePrng() * 0.4, false);
+    }
+  });
+  // Additional camp meadow & east frontier pass xerophytes & dry grass tufts
+  for (let i = 0; i < 62; i++) {
+    const x = 4.9 + _scenePrng() * 19.2;
+    const z = -9.8 + _scenePrng() * 19.6;
+    if (x > 19.2 && Math.abs(z) > 3.1) continue;
+    if (!isCampPropClear(x, z, 0.08)) continue;
+    const roll = _scenePrng();
+    const key = roll < 0.14
+      ? _cactusKeys[Math.floor(_scenePrng() * _cactusKeys.length)]
+      : (roll < 0.42
+        ? _plantKeys[Math.floor(_scenePrng() * _plantKeys.length)]
+        : (roll < 0.64
+          ? _bushKeys[Math.floor(_scenePrng() * _bushKeys.length)]
+          : _grassKeys[Math.floor(_scenePrng() * _grassKeys.length)]));
+    _addFlora(key, x, 1.31, z, 0.78 + _scenePrng() * 0.42, roll < 0.14);
+  }
+  // North/south cliff ledges overlooking the lagoon
+  [
+    [-31.5, 3.41, -21.0], [-24.2, 3.41, -20.8], [-16.8, 3.41, -20.9], [-12.8, 3.41, -21.1],
+    [4.6, 4.21, -21.2], [11.2, 4.21, -21.4], [17.4, 4.21, -21.0],
+    [-26.0, 3.55, 22.0], [-14.2, 3.55, 22.2], [7.2, 3.85, 22.1]
+  ].forEach(([lx, ly, lz], li) => {
+    _addFlora(_cactusKeys[li % _cactusKeys.length], lx, ly, lz, 1.05, false);
+    _addFlora(_bushKeys[li % _bushKeys.length], lx + 1.1, ly, lz + 0.3, 1.0, false);
+    _addFlora(_grassKeys[li % _grassKeys.length], lx - 0.9, ly, lz - 0.2, 1.1, false);
+  });
+  // Organic Moonflow Islet xerophytes & tufts (clear of central tree & banner)
+  [
+    [-16.4, 0.42, 3.1, 'plant_1'], [-19.4, 0.42, 2.8, 'plant_3'],
+    [-19.2, 0.42, 0.8, 'grass'], [-16.6, 0.42, 1.0, 'grass_short'],
+    [-17.8, 0.42, 3.6, 'bush_2']
+  ].forEach(([ix, iy, iz, ik]) => _addFlora(ik, ix, iy, iz, 0.72, false));
+
+  // Area 1.1 (sunken_bell) & Area 2.0 (celestial_grotto) submerged gray rocks (~20 each)
+  for (let i = 0; i < 20; i++) {
+    const sx = -20.5 + _scenePrng() * 32.0;
+    const sz = -16.5 + _scenePrng() * 28.0;
+    const key = _rockKeys[Math.floor(_scenePrng() * _rockKeys.length)];
+    const h = 0.42 + _scenePrng() * 1.15;
+    const sh = 0.72 + _scenePrng() * 0.22;
+    _pushBatch(sancBedRockBatches, key, {
+      mat: _mkInstMat(sx, -1.78 - 0.08 * h, sz, _scenePrng() * 6.283, h * 1.1, h * 0.75, h * 1.05),
+      tint: [sh * 0.86, sh * 0.96, sh * 0.90]
+    });
+  }
+  for (let i = 0; i < 20; i++) {
+    const gx = -17.5 + _scenePrng() * 30.0;
+    const gz = -13.5 + _scenePrng() * 24.5;
+    const key = _rockKeys[Math.floor(_scenePrng() * _rockKeys.length)];
+    const h = 0.42 + _scenePrng() * 1.15;
+    const sh = 0.70 + _scenePrng() * 0.24;
+    _pushBatch(grottoBedRockBatches, key, {
+      mat: _mkInstMat(gx, -1.68 - 0.08 * h, gz, _scenePrng() * 6.283, h * 1.1, h * 0.75, h * 1.05),
+      tint: [sh * 0.82, sh * 0.90, sh * 1.08]
+    });
+  }
+
+  // Ambient Map 1.0 underwater fauna (4 minnow schools + 7 shallow crabs)
+  const minnowSchools = [
+    { cx: -2.8, cz: 1.5, rad: 1.8, y: -0.46, count: 5, spd: 0.78, phase: 0.2 },
+    { cx: -15.2, cz: 4.8, rad: 2.1, y: -0.52, count: 5, spd: -0.66, phase: 1.4 },
+    { cx: -6.4, cz: -14.2, rad: 1.9, y: -0.68, count: 4, spd: 0.72, phase: 2.7 },
+    { cx: -11.6, cz: 9.8, rad: 2.0, y: -0.58, count: 4, spd: -0.62, phase: 4.1 }
+  ];
+  const crabCritters = [
+    { x0: -2.2, z0: 3.4, rx: 0.9, rz: 0.6, spd: 0.24, ph: 0.2 },
+    { x0: -2.5, z0: -2.6, rx: 0.8, rz: 0.7, spd: 0.19, ph: 1.5 },
+    { x0: -1.9, z0: 7.4, rx: 0.7, rz: 0.5, spd: 0.21, ph: 2.9 },
+    { x0: -14.8, z0: 1.6, rx: 0.7, rz: 0.8, spd: 0.22, ph: 3.8 },
+    { x0: -16.8, z0: 5.2, rx: 0.8, rz: 0.6, spd: 0.18, ph: 4.6 },
+    { x0: -20.8, z0: 3.4, rx: 0.6, rz: 0.8, spd: 0.23, ph: 5.3 },
+    { x0: -18.0, z0: -1.2, rx: 0.9, rz: 0.5, spd: 0.20, ph: 0.9 }
+  ];
+
   const _waterFxCtx = () => ({
     game, MICRO_HABITATS, GROTTO_WHIRLPOOL_POS, Audio,
     isCanyon, isSanctuary, isCelestialGrotto, isOctopusArena, isSailingBoat,
@@ -2806,7 +3071,7 @@ window.WildApp = window.WildApp || {};
   function updateOctopusBoss(dt, t) { return WorldSys.updateOctopusBoss(_bossCtx(), dt, t); }
 
   const _wildlifeCtx = () => ({
-    game, BUCKET_POS, Audio, isCanyon, isSanctuary, isModalOpen, getTimePhase,
+    game, BUCKET_POS, Audio, isCanyon, isSanctuary, isModalOpen, getTimePhase, getTerrainY,
     showBanner, flashVignette, spawnSplashBurst, saveProgress, updateHUD
   });
   function spawnWildlife(kind = 'wolf') { return WorldSys.spawnWildlife(_wildlifeCtx(), kind); }
@@ -5118,9 +5383,11 @@ window.WildApp = window.WildApp || {};
     gl.uniform1f(loc.uTime, t);
     if (loc.uWindParams) gl.uniform3f(loc.uWindParams, game.wind.strength, game.wind.dirX, game.wind.dirZ);
     if (loc.uWindGust) gl.uniform1f(loc.uWindGust, game.wind.gust);
+    const playerPushVec = (!game.inHouse && !isSailingBoat() && !game.titleScreen)
+      ? [game.player.x, game.player.y, game.player.z, game.player.moving ? 1.0 : 0.62]
+      : [0.0, 0.0, 0.0, 0.0];
     if (loc.uPlayerPush) {
-      const pushStr = (!game.inHouse && !isSailingBoat() && !game.titleScreen) ? (game.player.moving ? 1.0 : 0.62) : 0.0;
-      gl.uniform4f(loc.uPlayerPush, game.player.x, game.player.y, game.player.z, pushStr);
+      gl.uniform4f(loc.uPlayerPush, playerPushVec[0], playerPushVec[1], playerPushVec[2], playerPushVec[3]);
     }
     if (loc.uTreeImpulse) {
       gl.uniform4f(loc.uTreeImpulse, game.react.treeShakeX, 0.0, game.react.treeShakeZ, game.react.treeShakeAmp);
@@ -5448,8 +5715,18 @@ window.WildApp = window.WildApp || {};
           RenderMod.drawShadowCaster(rCtxSh, meshes.pier, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.trunks, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.leaves, idSh, lightVPMat, tex.desertCanopy || tex.pine, 1);
-          RenderMod.drawShadowCaster(rCtxSh, meshes.desertGrass, idSh, lightVPMat, tex.desertCanopy || tex.pine, 1);
-          RenderMod.drawShadowCaster(rCtxSh, meshes.cacti, idSh, lightVPMat);
+          if (game.glbMeshes) {
+            for (let si = 0; si < canyonShadowRocks.length; si++) {
+              const sr = canyonShadowRocks[si];
+              const mSh = game.glbMeshes[sr.key];
+              if (mSh) RenderMod.drawShadowCaster(rCtxSh, mSh, sr.mat, lightVPMat);
+            }
+            for (let si = 0; si < canyonShadowCacti.length; si++) {
+              const sc = canyonShadowCacti[si];
+              const mSh = game.glbMeshes[sc.key];
+              if (mSh) RenderMod.drawShadowCaster(rCtxSh, mSh, sc.mat, lightVPMat);
+            }
+          }
           RenderMod.drawShadowCaster(rCtxSh, meshes.tent, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillStone, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillTower, idSh, lightVPMat);
@@ -5543,7 +5820,6 @@ window.WildApp = window.WildApp || {};
         if (meshes.canyon) drawMesh(meshes.canyon, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'terrain_splat');
         if (meshes.waterfall) drawMesh(meshes.waterfall, tex.waterfall, idRefl, 0.94, 0, 0, [0, -t * 1.4], [1, 1, 1], 4);
         if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'sand');
-        if (meshes.desertGrass) drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, idRefl, 1, 1, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
         if (meshes.tent) drawMesh(meshes.tent, tex.tent, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
         if (meshes.windmillStone) drawMesh(meshes.windmillStone, tex.stone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
         if (meshes.windmillTower) drawMesh(meshes.windmillTower, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
@@ -5658,6 +5934,7 @@ window.WildApp = window.WildApp || {};
         curveCenter: [curveCx, curveCz],
         windParams: [game.wind.strength, game.wind.dirX, game.wind.dirZ],
         windGust: game.wind.gust,
+        playerPush: playerPushVec,
         sunDir: wLight.sunDir,
         sunColor: wLight.sun,
         ambientColor: wLight.amb,
@@ -5701,6 +5978,18 @@ window.WildApp = window.WildApp || {};
     }
     const gShadeMul = 1.0 - grottoBridgeShade * 0.42;
 
+    const drawGlbBatches = (prefix, batchMap, texImg, opts) => {
+      if (!game.glbMeshes || !RenderMod.drawInstancedBatch) return;
+      const rCtxI = _renderCtx();
+      for (const key in batchMap) {
+        const meshG = game.glbMeshes[key];
+        const list = batchMap[key];
+        if (meshG && list && list.length) {
+          RenderMod.drawInstancedBatch(rCtxI, `${prefix}_${key}`, meshG, texImg, list, opts);
+        }
+      }
+    };
+
     const drawActiveBoat = (bMat, lanternTint, oarDip = 0) => {
       const turbo = isTurbineBoatComplete();
       const boatSkin = (game.equippedSkins && game.equippedSkins.boat) ? REWARD_SKINS.find(s => s.id === game.equippedSkins.boat) : null;
@@ -5730,6 +6019,9 @@ window.WildApp = window.WildApp || {};
     } else if (isCelestialGrotto()) {
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 62.0);
       drawMesh(meshes.grottoFloor, tex.ground, id, 1, 0, 0, [0, 0], [0.48, 0.56, 0.76]);
+      if (meshes.grottoAlgae) drawMesh(meshes.grottoAlgae, tex.algaeTex || tex.desertCanopy, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      if (meshes.grottoLakeRelics) drawMesh(meshes.grottoLakeRelics, tex.ralinePipe || tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.82, 0.88, 0.96], 0, null, 'rust');
+      drawGlbBatches('grottoBedRocks', grottoBedRockBatches, tex.stoneGray || tex.stone, { pbr: 'stone' });
       drawMesh(meshes.grottoWalls, tex.mossRock, id, 1, 0, 0, [0, 0], [0.64, 0.72, 0.92], 0, null, 'stone', 'displacement');
       if (meshes.grottoCeiling) drawMesh(meshes.grottoCeiling, tex.mossRock, id, 1, 0, 0, [0, 0], [0.48, 0.58, 0.80]);
       if (meshes.grottoStalactites) drawMesh(meshes.grottoStalactites, tex.mossRock, id, 1, 0, 0, [0, 0], [0.66, 0.74, 0.92]);
@@ -5797,6 +6089,9 @@ window.WildApp = window.WildApp || {};
     } else if (isSanctuary()) {
       gl.uniform1f(loc.uFogStart, isRain ? 13.0 : 18.0); gl.uniform1f(loc.uFogEnd, isRain ? 36.0 : 52.0);
       drawMesh(meshes.sunkenFloor, tex.ground, id);
+      if (meshes.sancAlgae) drawMesh(meshes.sancAlgae, tex.algaeTex || tex.desertCanopy, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      if (meshes.sancLakeRelics) drawMesh(meshes.sancLakeRelics, tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.92, 0.88, 0.76], 0, null, 'brass');
+      drawGlbBatches('sancBedRocks', sancBedRockBatches, tex.stoneGray || tex.stone, { pbr: 'stone' });
       drawMesh(meshes.sunkenCliffs, tex.mossRock, id);
       drawMesh(meshes.sunkenRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       const bellRunesTint = (game.bellEvent.phase === 'TOLLING' || game.campaign.chronicleDone) ? [1.25, 1.38, 1.45] : [1, 1, 1];
@@ -5950,14 +6245,52 @@ window.WildApp = window.WildApp || {};
 
       drawMesh(meshes.canyon, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.ground, tex.ground, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
-      drawMesh(meshes.mossRocks, tex.mossRock, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+      if (meshes.canyonLakebed) drawMesh(meshes.canyonLakebed, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'sand');
+      if (meshes.canyonAlgae) drawMesh(meshes.canyonAlgae, tex.algaeTex || tex.desertCanopy, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      if (meshes.canyonLakeRelics) drawMesh(meshes.canyonLakeRelics, tex.ruinStone, id, 1, 0, 0, [0, 0], [0.92, 0.88, 0.82], 0, null, 'stone');
+      if (meshes.canyonLakeRelicsMetal) drawMesh(meshes.canyonLakeRelicsMetal, tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.95, 0.90, 0.82], 0, null, 'brass');
+      drawGlbBatches('canyonRocks', canyonRockBatches, tex.stoneGray || tex.stone, { pbr: 'stone' });
+      drawGlbBatches('canyonBedRocks', canyonBedRockBatches, tex.stoneGray || tex.stone, { pbr: 'stone' });
+      drawGlbBatches('canyonFlora', canyonFloraBatches, tex.wcFoliage || tex.desertCanopy, { pbr: 'foliage' });
+      if (RenderMod.drawInstancedBatch && meshes.lakeMinnow) {
+        const minnowInst = [];
+        for (let si = 0; si < minnowSchools.length; si++) {
+          const sc = minnowSchools[si];
+          for (let fi = 0; fi < sc.count; fi++) {
+            const ang = t * sc.spd + sc.phase + fi * (6.283 / sc.count);
+            const rOff = sc.rad + Math.sin(t * 1.4 + fi * 1.9) * 0.25;
+            const mx = sc.cx + Math.cos(ang) * rOff;
+            const mz = sc.cz + Math.sin(ang) * rOff * 0.78;
+            const dx = -Math.sin(ang) * sc.spd;
+            const dz = Math.cos(ang) * 0.78 * sc.spd;
+            const my = Math.max(sampleCanyonLakebedY(mx, mz) + 0.35, sc.y + Math.sin(t * 2.1 + fi * 1.3) * 0.08);
+            const yaw = Math.atan2(-dz, dx);
+            const wiggle = Math.sin(t * 11.0 + fi * 1.7) * 0.14;
+            minnowInst.push({ mat: M.mul(M.tr(mx, my, mz), M.ry(yaw + wiggle)), tint: [0.92, 0.98, 1.0] });
+          }
+        }
+        RenderMod.drawInstancedBatch(_renderCtx(), 'lakeMinnows', meshes.lakeMinnow, tex.wcFoliage || tex.sand, minnowInst, { pbr: 'foliage' });
+      }
+      if (RenderMod.drawInstancedBatch && meshes.lakeCrab) {
+        const crabInst = [];
+        for (let ci = 0; ci < crabCritters.length; ci++) {
+          const cr = crabCritters[ci];
+          const pauseWave = Math.sin(t * cr.spd * 2.2 + cr.ph);
+          const uT = t * cr.spd + cr.ph - (pauseWave > 0.45 ? (pauseWave - 0.45) * 0.18 : 0);
+          const cx = cr.x0 + Math.cos(uT) * cr.rx;
+          const cz = cr.z0 + Math.sin(uT * 0.85) * cr.rz;
+          const cy = sampleCanyonLakebedY(cx, cz) + 0.03;
+          const yaw = Math.atan2(-Math.cos(uT * 0.85) * cr.rz, -Math.sin(uT) * cr.rx);
+          crabInst.push({ mat: M.mul(M.tr(cx, cy, cz), M.ry(yaw + 1.57)), tint: [1.0, 0.94, 0.88] });
+        }
+        RenderMod.drawInstancedBatch(_renderCtx(), 'lakeCrabs', meshes.lakeCrab, tex.wcFoliage || tex.sand, crabInst, { pbr: 'stone' });
+      }
       drawMesh(meshes.abyssRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.runes, tex.runes, id);
       drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint, 0, null, 'crystal');
       drawMesh(meshes.pier, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       if (meshes.pierPlanks) drawMesh(meshes.pierPlanks, tex.plank || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       drawMesh(meshes.pierRope, tex.rope, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
-      drawMesh(meshes.pierRocks, tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
       drawMesh(meshes.bucket, tex.bucket, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       drawMesh(meshes.rust, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
       drawMesh(meshes.lantern, tex.lantern, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
@@ -6069,7 +6402,6 @@ window.WildApp = window.WildApp || {};
       }
       gl.disable(gl.POLYGON_OFFSET_FILL);
       if (meshes.campMounds) drawMesh(meshes.campMounds, tex.sand, id, 1, 0, 0, [0, 0], [1.08, 0.96, 0.88], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
-      if (meshes.campTrailStones) drawMesh(meshes.campTrailStones, tex.stone, id, 1, 0, 0, [0, 0], [1.04, 0.92, 0.82], 0, null, 'stone', 'displacement');
       if (meshes.smallPebble) {
         const pebbles = getTrailPebbles();
         if (RenderMod.drawInstancedBatch && pebbles.length > 0) {
@@ -6084,7 +6416,7 @@ window.WildApp = window.WildApp || {};
               tint: p.tint
             };
           }
-          RenderMod.drawInstancedBatch(_renderCtx(), 'trailPebbles', meshes.smallPebble, tex.stone, pebbleInst, { pbr: 'stone' });
+          RenderMod.drawInstancedBatch(_renderCtx(), 'trailPebbles', meshes.smallPebble, tex.stoneGray || tex.stone, pebbleInst, { pbr: 'stone' });
         } else {
           for (let pi = 0; pi < pebbles.length; pi++) {
             const p = pebbles[pi];
@@ -6148,11 +6480,9 @@ window.WildApp = window.WildApp || {};
           drawMesh(meshes.treeBranchPile, tex.wood, M.mul(M.tr(bs[0], bs[1], bs[2]), M.ry(bi * 1.15)));
         });
       }
-      drawMesh(meshes.desertGrass, tex.desertCanopy || tex.pine, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
       drawMesh(meshes.pathLanternPosts, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       drawMesh(meshes.pathLanternOrbs, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.72 - 0.14 * lc.nightK]);
-      drawMesh(meshes.cacti, tex.cactus, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
-      if (meshes.campFlowers) drawMesh(meshes.campFlowers, tex.windmillSailTex || tex.tent, id, 1, 0, 0, [0, 0], [1.0, 0.56, 0.24], 0, null, 'foliage');
+
       drawMesh(meshes.trunks, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       drawMesh(meshes.leaves, tex.desertCanopy || tex.pine, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
       drawMesh(meshes.tent, tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
@@ -6932,14 +7262,15 @@ window.WildApp = window.WildApp || {};
     if (isCanyon()) {
       game.wildlife.forEach(w => {
         const wYaw = Math.atan2(ex - w.x, ez - w.z);
-        const frameIdx = Math.floor(w.phase) % 2;
+        const isPaused = (w.pauseT || 0) > 0;
+        const frameIdx = isPaused ? 0 : (Math.floor(w.phase) % 2);
         if (w.kind === 'wolf') {
           const wTex = frameIdx === 0 ? (tex.wolf0 || tex.bird) : (tex.wolf1 || tex.wolf0 || tex.bird);
-          const hop = Math.abs(Math.sin(w.phase * 0.9)) * 0.08;
+          const hop = isPaused ? 0 : Math.abs(Math.sin(w.phase * 0.9)) * 0.08;
           drawMesh(meshes.fishCenter, wTex, M.mul(M.tr(w.x, w.y + 0.42 + hop, w.z), M.mul(M.ry(wYaw), M.sc(w.dir * 1.15, 0.95, 1))), 1, 1);
         } else if (w.kind === 'rabbit') {
           const rTex = frameIdx === 0 ? (tex.rabbit0 || tex.bird) : (tex.rabbit1 || tex.rabbit0 || tex.bird);
-          const hop = Math.abs(Math.sin(w.phase * 1.1)) * 0.14;
+          const hop = isPaused ? 0 : Math.abs(Math.sin(w.phase * 1.1)) * 0.14;
           drawMesh(meshes.fishCenter, rTex, M.mul(M.tr(w.x, w.y + 0.24 + hop, w.z), M.mul(M.ry(wYaw), M.sc(w.dir * 0.56, 0.56, 1))), 1, 1);
         } else if (w.kind === 'hawk') {
           const hTex = frameIdx === 0 ? (tex.hawk0 || tex.bird) : (tex.hawk1 || tex.hawk0 || tex.bird);
@@ -7471,13 +7802,14 @@ window.WildApp = window.WildApp || {};
         drawShadow(game.flyingGolem.x, 0.04, -2.5 + Math.sin(game.flyingGolem.phase * 0.45) * 2.2, 7.6, 5.2, 0.34);
       }
     }
-    const seaFloorY = (isSanctuary() || isCelestialGrotto()) ? -1.68 : -1.36;
+    const flatFloorY = (isSanctuary() || isCelestialGrotto()) ? -1.68 : null;
     if (!isOctopusArena()) game.fishes.forEach(f => {
       if (f.y > 0.0) drawShadow(f.x, 0.04, f.z, f.sp.scale[0] * 1.1, 0.7, 0.65);
       else {
+        const floorY = flatFloorY !== null ? flatFloorY : (sampleCanyonLakebedY(f.x, f.z) + 0.06);
         const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
         const scBoost = 1.25 - depthNorm * 0.18;
-        drawShadow(f.x, seaFloorY, f.z, f.sp.scale[0] * scBoost, 0.76 * scBoost, 0.22 + depthNorm * 0.24);
+        drawShadow(f.x, floorY, f.z, f.sp.scale[0] * scBoost, 0.76 * scBoost, 0.22 + depthNorm * 0.24);
       }
     });
     if (game.footprints && game.footprints.length && !isCelestialGrotto()) {
@@ -7975,6 +8307,7 @@ window.WildApp = window.WildApp || {};
     getWaterStructures, sampleWaterAgitation, stepFishWaterPhysics, stepFloatingBodyPhysics, getAmbientFloaters, pushWaterImpulse,
     waterField, sampleWaterField, injectWaterFieldImpulse,
     triggerSearchPulse, triggerAreaTitleCard,
+    getGlbMeshKeys: () => Object.keys(game.glbMeshes || {}),
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
     setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; }

@@ -660,7 +660,7 @@ window.WildApp = window.WildApp || {};
         lit *= paperMod;
       }
 
-      if (vEmissive > 0.5) {
+      if (vEmissive > 0.5 && uSurfaceMode < 4.5) {
         float nightBoost = smoothstep(0.35, -0.15, sunD.y) * 0.28 + (vWorldPos.y < 0.05 ? 0.22 : 0.0);
         float bioWave = 0.78 + 0.34 * sin(uTime * 2.8 + vWorldPos.x * 1.4 + vWorldPos.z * 1.1);
         float pulse = (0.85 + 0.15 * sin(uTime * 3.0)) * mix(1.0, bioWave, clamp(nightBoost * 2.0, 0.0, 1.0));

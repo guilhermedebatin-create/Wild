@@ -51,6 +51,12 @@ import {
 } from '../render/webglHelpers';
 import { stepAndDrawCloth } from '../render/clothRenderer';
 import { syncInstancedUniforms, drawInstancedBatch } from '../render/instancedRenderer';
+import {
+  parseGlbGeometry,
+  uploadParsedGeometry,
+  loadGlbMesh,
+  loadGlbCatalog,
+} from '../render/glbLoader';
 import { drawRaymarchedClouds, resolveCloudParams } from '../render/cloudRenderer';
 import { emitGpuParticleBurst, drawGpuParticles } from '../render/gpuParticles';
 import {
@@ -168,6 +174,10 @@ window.WildApp.Render = {
   stepAndDrawCloth,
   syncInstancedUniforms,
   drawInstancedBatch,
+  parseGlbGeometry,
+  uploadParsedGeometry,
+  loadGlbMesh,
+  loadGlbCatalog,
   drawRaymarchedClouds,
   resolveCloudParams,
   emitGpuParticleBurst,
