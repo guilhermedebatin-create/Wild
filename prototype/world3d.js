@@ -542,13 +542,15 @@ window.WildApp = window.WildApp || {};
       pushBox(pierRopeD, bx, 0.61, bz, 0.29, 0.08, 0.29, 1.0);
       pushBox(pierRopeD, bx, 0.42, bz, 0.27, 0.07, 0.27, 1.0);
     });
-    pushRotatedBox(pierRopeD, 0.58, 0.36, 5.56, 0.86, 0.05, 0.05, 0.0, 0.25, -0.34, 1.0);
     pushBox(pierRopeD, 19.85, 3.55, -1.00, 0.30, 0.12, 0.30, 1.0);
     pushBox(pierRopeD, 19.85, 3.55, 1.50, 0.30, 0.12, 0.30, 1.0);
     pushRotatedBox(pierRopeD, 1.35, 0.56, 2.25, 0.55, 0.05, 0.22, 0, 0.45, 0, 1.0);
     pushBox(pierRopeD, 2.96, 1.15, -0.98, 0.14, 0.08, 0.14, 1.0);
     pushBox(pierRopeD, 2.96, 1.15, 0.98, 0.14, 0.08, 0.14, 1.0);
     const pierRope = createMesh(pierRopeD.pos, pierRopeD.norm, pierRopeD.uv, pierRopeD.em);
+    const pierMoorRopeD = { pos:[], norm:[], uv:[], em:[] };
+    pushRotatedBox(pierMoorRopeD, 0.46, 0.36, 5.48, 1.04, 0.05, 0.05, 0.0, 0.22, -0.32, 1.0);
+    const pierMoorRope = createMesh(pierMoorRopeD.pos, pierMoorRopeD.norm, pierMoorRopeD.uv, pierMoorRopeD.em);
 
     const pierRockD = { pos:[], norm:[], uv:[], em:[] };
     [[0.65, -0.25, -2.35, 0.36, 0.45], [0.65, -0.25, 2.35, 0.36, 0.45], [2.75, -0.20, -0.95, 0.52, 0.58], [2.75, -0.20, 0.95, 0.55, 0.58], [3.35, -0.05, -1.15, 0.65, 0.72], [3.35, -0.05, 1.15, 0.62, 0.70]].forEach(([rx, ry, rz, rad, h]) => {
@@ -568,39 +570,203 @@ window.WildApp = window.WildApp || {};
     pushBox(bucketD, 11.05, 1.56, -1.95, 0.55, 0.50, 0.55, 0.8);
     const bucket = createMesh(bucketD.pos, bucketD.norm, bucketD.uv, bucketD.em);
 
-    // Interactive South Pier Wooden Boat (local space around 0,0,0, placed at BOAT_POS with bob/roll/pitch)
-    const boatHullD = { pos:[], norm:[], uv:[], em:[] };
-    const boatTrimD = { pos:[], norm:[], uv:[], em:[] };
-    const boatOarsD = { pos:[], norm:[], uv:[], em:[] };
-    const boatLanternD = { pos:[], norm:[], uv:[], em:[] };
-    // Keel & plank floor
-    pushBox(boatHullD, 0, 0.03, 0.05, 0.96, 0.08, 1.48, 0.6);
-    pushPrism(boatHullD, 0, 0.01, -0.78, 0.46, 0.24, 0.24, 0.10, 0.28, 4, Math.PI * 0.25, 0.6);
-    // Flared hull sides, stern & bow prow
-    pushRotatedBox(boatHullD, -0.49, 0.16, 0.02, 0.09, 0.26, 1.54, 0, 0, 0.12, 0.6);
-    pushRotatedBox(boatHullD,  0.49, 0.16, 0.02, 0.09, 0.26, 1.54, 0, 0, -0.12, 0.6);
-    pushBox(boatHullD, 0, 0.16, 0.76, 1.00, 0.26, 0.10, 0.6);
-    pushRotatedBox(boatHullD, -0.25, 0.19, -0.78, 0.09, 0.26, 0.54, 0, -0.58, 0.08, 0.6);
-    pushRotatedBox(boatHullD,  0.25, 0.19, -0.78, 0.09, 0.26, 0.54, 0,  0.58, -0.08, 0.6);
-    // Bench seats & floorboards
-    pushBox(boatHullD, 0, 0.17, -0.06, 0.88, 0.06, 0.26, 0.6);
-    pushBox(boatHullD, 0, 0.18, 0.48, 0.86, 0.06, 0.24, 0.6);
-    // Brass bow trim, oarlocks & lantern post
-    pushBox(boatTrimD, 0, 0.31, -0.95, 0.14, 0.10, 0.18, 0.9);
-    pushBox(boatTrimD, -0.51, 0.30, 0.06, 0.08, 0.08, 0.10, 0.9);
-    pushBox(boatTrimD,  0.51, 0.30, 0.06, 0.08, 0.08, 0.10, 0.9);
-    pushBox(boatTrimD, -0.24, 0.44, -0.72, 0.07, 0.44, 0.07, 0.8);
-    pushBox(boatTrimD, -0.24, 0.66, -0.66, 0.06, 0.05, 0.16, 0.8);
-    // Two resting wooden oars & bow lantern orb
-    pushRotatedBox(boatOarsD, -0.44, 0.24, 0.12, 0.05, 0.05, 1.32, 0.05, -0.10, 0, 0.7);
-    pushRotatedBox(boatOarsD, -0.44, 0.24, 0.68, 0.13, 0.03, 0.34, 0.05, -0.10, 0, 0.7);
-    pushRotatedBox(boatOarsD,  0.44, 0.24, 0.12, 0.05, 0.05, 1.32, 0.05,  0.10, 0, 0.7);
-    pushRotatedBox(boatOarsD,  0.44, 0.24, 0.68, 0.13, 0.03, 0.34, 0.05,  0.10, 0, 0.7);
-    pushBox(boatLanternD, -0.24, 0.56, -0.60, 0.16, 0.19, 0.16, 1.0, 1.0);
-    const boatHull = createMesh(boatHullD.pos, boatHullD.norm, boatHullD.uv, boatHullD.em);
-    const boatTrim = createMesh(boatTrimD.pos, boatTrimD.norm, boatTrimD.uv, boatTrimD.em);
-    const boatOars = createMesh(boatOarsD.pos, boatOarsD.norm, boatOarsD.uv, boatOarsD.em);
-    const boatLantern = createMesh(boatLanternD.pos, boatLanternD.norm, boatLanternD.uv, boatLanternD.em);
+    // --- Reworked Starter Fishing Boat (+35% curved lapstrake wooden vessel, ~2.44m x 1.38m) ---
+    // Local space: bow points -Z, stern transom at z=+1.00, open fishing deck at y=0.16 (world 0.24 at boat.y=0.08)
+    const mkColAcc = () => ({ pos:[], norm:[], uv:[], em:[], ao:[], color:[] });
+    const pushColTri = (a, p0, p1, p2, uv0, uv1, uv2, col, em = 0, ao0 = 1, ao1 = 1, ao2 = 1) => {
+      const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
+      const vx = p2[0]-p0[0], vy = p2[1]-p0[1], vz = p2[2]-p0[2];
+      let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      const pts = [p0, p1, p2], uvs = [uv0, uv1, uv2], aos = [ao0, ao1, ao2];
+      for (let i = 0; i < 3; i++) {
+        a.pos.push(pts[i][0], pts[i][1], pts[i][2]);
+        a.norm.push(nx, ny, nz);
+        a.uv.push(uvs[i][0], uvs[i][1]);
+        a.em.push(em);
+        a.ao.push(aos[i]);
+        a.color.push(col[0], col[1], col[2]);
+      }
+    };
+    const pushColQuad2S = (a, p0, p1, p2, p3, u0, u1, v0, v1, col, em = 0, aoBot = 0.85, aoTop = 1.0) => {
+      pushColTri(a, p0, p1, p2, [u0, v0], [u1, v0], [u1, v1], col, em, aoBot, aoBot, aoTop);
+      pushColTri(a, p0, p2, p3, [u0, v0], [u1, v1], [u0, v1], col, em, aoBot, aoTop, aoTop);
+      pushColTri(a, p0, p2, p1, [u0, v0], [u1, v1], [u1, v0], col, em, aoBot, aoTop, aoBot);
+      pushColTri(a, p0, p3, p2, [u0, v0], [u0, v1], [u1, v1], col, em, aoBot, aoTop, aoTop);
+    };
+    const pushColBox = (a, cx, cy, cz, sx, sy, sz, uvS, col, em = 0, rx = 0, ry = 0, rz = 0, ao = 1.0) => {
+      const start = a.pos.length / 3;
+      if (rx || ry || rz) pushRotatedBox(a, cx, cy, cz, sx, sy, sz, rx, ry, rz, uvS, em);
+      else pushBox(a, cx, cy, cz, sx, sy, sz, uvS, em);
+      const added = a.pos.length / 3 - start;
+      for (let i = 0; i < added; i++) { a.ao.push(ao); a.color.push(col[0], col[1], col[2]); }
+    };
+    const pushColPrism = (a, cx, y0, cz, rx0, rz0, rx1, rz1, h, sides, rotY, uvS, col, em = 0, ao = 1.0) => {
+      const start = a.pos.length / 3;
+      pushPrism(a, cx, y0, cz, rx0, rz0, rx1, rz1, h, sides, rotY, uvS, em);
+      const added = a.pos.length / 3 - start;
+      for (let i = 0; i < added; i++) { a.ao.push(ao); a.color.push(col[0], col[1], col[2]); }
+    };
+    const mkColMesh = (a) => createMesh(a.pos, a.norm, a.uv, a.em, null, a.ao, a.color);
+
+    const boatZ0 = -1.34, boatZ1 = 1.00;
+    const hullStation = (t) => {
+      const z = boatZ0 + t * (boatZ1 - boatZ0);
+      const halfW = t <= 0.001 ? 0.045 : Math.max(0.045, Math.sin(Math.pow(t, 0.70) * Math.PI * 0.78) * 0.69);
+      const botW = halfW * (0.64 + 0.12 * Math.sin(t * Math.PI));
+      const keelY = -0.05 + 0.15 * Math.pow(1 - t, 2.5) + 0.07 * Math.pow(t, 2.6);
+      const chineY = keelY + 0.15;
+      const sheerY = 0.33 + 0.17 * Math.pow(1 - t, 2.2) + 0.05 * Math.pow(t, 2.4);
+      const midY = (chineY + sheerY) * 0.50;
+      const midW = halfW * 0.90;
+      return { t, z, halfW, midW, botW, keelY, chineY, midY, sheerY };
+    };
+    const bStations = [];
+    for (let i = 0; i <= 10; i++) bStations.push(hullStation(i / 10));
+
+    const boatHullD = mkColAcc();
+    const boatStripeD = mkColAcc();
+    const boatChestD = mkColAcc();
+    const boatRopesD = mkColAcc();
+    const boatTrimD = mkColAcc();
+
+    // 1. Multi-strake clinker outer & inner hull shell (keel -> chine -> mid-strake -> sheer)
+    const strakeCols = [
+      [0.74, 0.66, 0.58], // lower waterline plank (weathered darker wood)
+      [0.92, 0.86, 0.78], // mid lapstrake plank
+      [1.02, 0.96, 0.88]  // upper sheer plank
+    ];
+    for (let i = 0; i < bStations.length - 1; i++) {
+      const s0 = bStations[i], s1 = bStations[i + 1];
+      const u0 = s0.t * 2.2, u1 = s1.t * 2.2;
+      [-1, 1].forEach((side) => {
+        const rings = [
+          [[side * s0.botW, s0.keelY, s0.z], [side * s1.botW, s1.keelY, s1.z], [side * s1.midW, s1.chineY, s1.z], [side * s0.midW, s0.chineY, s0.z], 0.0, 0.33, 0.68, 0.82],
+          [[side * s0.midW * 1.02, s0.chineY - 0.008, s0.z], [side * s1.midW * 1.02, s1.chineY - 0.008, s1.z], [side * s1.halfW * 0.99, s1.midY, s1.z], [side * s0.halfW * 0.99, s0.midY, s0.z], 0.33, 0.66, 0.82, 0.94],
+          [[side * s0.halfW * 1.00, s0.midY - 0.008, s0.z], [side * s1.halfW * 1.00, s1.midY - 0.008, s1.z], [side * s1.halfW * 1.015, s1.sheerY, s1.z], [side * s0.halfW * 1.015, s0.sheerY, s0.z], 0.66, 1.0, 0.94, 1.0]
+        ];
+        rings.forEach(([p0, p1, p2, p3, v0, v1, ao0, ao1], ri) => {
+          pushColQuad2S(boatHullD, p0, p1, p2, p3, u0, u1, v0, v1, strakeCols[ri], 0, ao0, ao1);
+        });
+        // Gunwale cap rail along sheerline
+        const gwX = (s0.halfW + s1.halfW) * 0.5 * side;
+        const gwY = (s0.sheerY + s1.sheerY) * 0.5 + 0.012;
+        const gwZ = (s0.z + s1.z) * 0.5;
+        const dx = (s1.halfW - s0.halfW) * side, dy = s1.sheerY - s0.sheerY, dz = s1.z - s0.z;
+        const segLen = Math.hypot(dx, dy, dz) + 0.03;
+        const yaw = Math.atan2(dx, dz);
+        const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+        pushColBox(boatHullD, gwX, gwY, gwZ, 0.095, 0.045, segLen, 0.45, [0.96, 0.88, 0.76], 0, pitch, yaw, 0, 0.98);
+        // Burnt-red accent stripe hugging outer sheerline (skip very tip)
+        if (i >= 1) {
+          const st0 = [side * (s0.halfW * 1.02 + 0.014), s0.sheerY - 0.068, s0.z];
+          const st1 = [side * (s1.halfW * 1.02 + 0.014), s1.sheerY - 0.068, s1.z];
+          const st2 = [side * (s1.halfW * 1.02 + 0.014), s1.sheerY - 0.014, s1.z];
+          const st3 = [side * (s0.halfW * 1.02 + 0.014), s0.sheerY - 0.014, s0.z];
+          pushColQuad2S(boatStripeD, st0, st1, st2, st3, u0, u1, 0, 1, [1.0, 0.96, 0.92], 0, 0.92, 1.0);
+        }
+      });
+      // Bottom hull floor plate closing keel
+      const bl0 = [-s0.botW, s0.keelY, s0.z], br0 = [s0.botW, s0.keelY, s0.z];
+      const br1 = [s1.botW, s1.keelY, s1.z], bl1 = [-s1.botW, s1.keelY, s1.z];
+      pushColQuad2S(boatHullD, bl0, br0, br1, bl1, 0, 1, u0, u1, [0.64, 0.56, 0.48], 0, 0.65, 0.65);
+    }
+    // Transom stern board, rudder-post block & sweeping curved bow stempost prow
+    const stS = bStations[bStations.length - 1];
+    pushColBox(boatHullD, 0, (stS.keelY + stS.sheerY) * 0.5, stS.z, stS.halfW * 2.04, stS.sheerY - stS.keelY + 0.02, 0.09, 0.6, [0.88, 0.80, 0.70], 0, 0, 0, 0, 0.88);
+    pushColBox(boatHullD, 0, 0.24, stS.z + 0.04, 0.14, 0.36, 0.10, 0.5, [0.76, 0.66, 0.56], 0, 0, 0, 0, 0.84);
+    pushColBox(boatHullD, 0, 0.26, -1.32, 0.12, 0.38, 0.18, 0.5, [0.84, 0.74, 0.62], 0, 0.36, 0, 0, 0.94);
+    pushColBox(boatHullD, 0, 0.44, -1.37, 0.11, 0.28, 0.14, 0.5, [0.92, 0.82, 0.68], 0, 0.20, 0, 0, 1.0);
+    // 6 internal curved oak ribs (frames) along inner hull
+    [0.24, 0.38, 0.52, 0.66, 0.80, 0.92].forEach((rt) => {
+      const s = hullStation(rt);
+      pushColBox(boatHullD, 0, s.keelY + 0.05, s.z, s.botW * 1.92, 0.05, 0.055, 0.5, [0.76, 0.66, 0.56], 0, 0, 0, 0, 0.72);
+      [-1, 1].forEach((side) => {
+        pushColBox(boatHullD, side * (s.halfW * 0.88), (s.chineY + s.sheerY) * 0.5, s.z, 0.055, (s.sheerY - s.chineY) + 0.06, 0.055, 0.5, [0.78, 0.68, 0.58], 0, 0, 0, side * -0.18, 0.78);
+      });
+    });
+    // Open slatted central fishing deck at y = 0.16 (supports hero feet flush at world y=0.24!)
+    for (let dx = -0.52; dx <= 0.52; dx += 0.13) {
+      const shade = 0.92 + ((Math.round((dx + 1) * 10) % 3) * 0.045);
+      pushColBox(boatHullD, dx, 0.142, -0.06, 0.116, 0.036, 1.18, 0.52, [shade, shade * 0.94, shade * 0.84], 0, 0, 0, 0, 0.92);
+    }
+    // Raised triangular foredeck (z in [-1.18..-0.64], y = 0.25)
+    pushColBox(boatHullD, 0, 0.23, -0.82, 0.96, 0.042, 0.34, 0.5, [0.96, 0.89, 0.78], 0, 0, 0, 0, 0.95);
+    pushColBox(boatHullD, 0, 0.235, -1.06, 0.56, 0.042, 0.24, 0.5, [0.94, 0.86, 0.74], 0, 0, 0, 0, 0.96);
+    pushColBox(boatHullD, 0, 0.24, -1.21, 0.26, 0.042, 0.12, 0.5, [0.92, 0.84, 0.72], 0, 0, 0, 0, 0.98);
+    // Weathered wooden stern bench (z = +0.68, y = 0.27, width 0.94)
+    pushColBox(boatHullD, 0, 0.255, 0.68, 0.94, 0.048, 0.28, 0.55, [0.98, 0.90, 0.78], 0, 0, 0, 0, 0.98);
+    pushColBox(boatHullD, -0.36, 0.17, 0.68, 0.07, 0.16, 0.22, 0.5, [0.76, 0.66, 0.54], 0, 0, 0, 0, 0.76);
+    pushColBox(boatHullD,  0.36, 0.17, 0.68, 0.07, 0.16, 0.22, 0.5, [0.76, 0.66, 0.54], 0, 0, 0, 0, 0.76);
+
+    // 2. Four two-tone bumper buoys (burnt-red top / warm cream bottom) hung outside flanks
+    [[-0.71, -0.34], [-0.69, 0.34], [0.71, -0.34], [0.69, 0.34]].forEach(([bx, bz]) => {
+      pushColPrism(boatStripeD, bx, 0.12, bz, 0.062, 0.062, 0.068, 0.068, 0.085, 7, 0.2, 0.8, [1.38, 1.30, 1.12], 0, 0.92);
+      pushColPrism(boatStripeD, bx, 0.205, bz, 0.068, 0.068, 0.056, 0.056, 0.085, 7, 0.2, 0.8, [1.0, 0.95, 0.90], 0, 0.98);
+      // Knotted lanyard rope from gunwale down to buoy
+      pushColBox(boatRopesD, bx * 0.96, 0.31, bz, 0.022, 0.12, 0.022, 1.0, [0.96, 0.90, 0.78]);
+    });
+
+    // 3. Fishing tackle chest on starboard side near stern (keeps center standing deck completely open)
+    pushColBox(boatChestD, 0.36, 0.27, 0.26, 0.32, 0.21, 0.44, 0.95, [1.0, 0.96, 0.90], 0, 0, 0, 0, 0.92);
+    pushColBox(boatChestD, 0.36, 0.39, 0.26, 0.34, 0.06, 0.46, 0.95, [1.04, 0.98, 0.92], 0, 0, 0, 0, 0.98);
+    pushColBox(boatTrimD, 0.20, 0.34, 0.26, 0.03, 0.06, 0.07, 0.9, [1.0, 0.95, 0.80]);
+
+    // 4. Coiled hemp ropes (hanging on port stern flank + neatly coiled on foredeck)
+    for (let ci = 0; ci < 8; ci++) {
+      const a = (ci / 8) * Math.PI * 2;
+      pushColBox(boatRopesD, -0.71, 0.22 + Math.sin(a) * 0.10, 0.56 + Math.cos(a) * 0.09, 0.038, 0.045, 0.045, 1.0, [0.95, 0.88, 0.74]);
+      pushColBox(boatRopesD, -0.20 + Math.cos(a) * 0.11, 0.27, -0.84 + Math.sin(a) * 0.11, 0.042, 0.032, 0.042, 1.0, [0.98, 0.92, 0.78]);
+    }
+
+    // 5. Brass hardware, flared oarlocks, graceful curved bow lantern davit & stern pennant staff
+    pushColBox(boatTrimD, 0, 0.56, -1.39, 0.14, 0.09, 0.18, 0.9, [1.0, 0.92, 0.76]);
+    [-0.68, 0.68].forEach((ox) => {
+      pushColBox(boatTrimD, ox, 0.36, -0.04, 0.075, 0.09, 0.085, 0.9, [1.0, 0.92, 0.74]);
+      pushColBox(boatTrimD, ox, 0.41, -0.04, 0.11, 0.03, 0.10, 0.9, [1.0, 0.92, 0.74]);
+    });
+    // Curved bow lantern davit rising from (0.18, 0.32, -1.06) to hook (0.18, 0.84, -1.16)
+    pushColBox(boatTrimD, 0.18, 0.54, -1.06, 0.055, 0.48, 0.055, 0.9, [0.96, 0.88, 0.72]);
+    pushColBox(boatTrimD, 0.18, 0.80, -1.09, 0.05, 0.12, 0.09, 0.9, [0.96, 0.88, 0.72], 0, 0.45, 0, 0);
+    pushColBox(boatTrimD, 0.18, 0.85, -1.14, 0.046, 0.045, 0.14, 0.9, [1.0, 0.92, 0.76]);
+    // Stern mooring cleat & short pennant staff at (-0.42, 0.36..0.96, +0.92)
+    pushColBox(boatTrimD, 0.34, 0.40, 0.96, 0.16, 0.04, 0.05, 0.9, [0.96, 0.88, 0.72]);
+    pushColPrism(boatTrimD, -0.42, 0.34, 0.92, 0.03, 0.03, 0.022, 0.022, 0.62, 6, 0, 0.9, [0.90, 0.76, 0.54]);
+    pushColPrism(boatTrimD, -0.42, 0.95, 0.92, 0.036, 0.036, 0.008, 0.008, 0.07, 6, 0, 0.9, [1.08, 0.96, 0.72]);
+
+    // 6. Articulated carved wooden oars pivoted locally at (0,0,0) oarlock
+    const buildSingleOar = () => {
+      const acc = mkColAcc();
+      pushColBox(acc, 0, 0, -0.26, 0.044, 0.044, 0.36, 0.6, [0.78, 0.64, 0.50]); // inboard grip
+      pushColBox(acc, 0, 0,  0.00, 0.068, 0.068, 0.14, 0.6, [0.72, 0.56, 0.42]); // oarlock leather sleeve
+      pushColBox(acc, 0, 0,  0.36, 0.050, 0.050, 1.08, 0.6, [0.98, 0.90, 0.76]); // shaft
+      pushColBox(acc, 0, 0,  1.00, 0.165, 0.028, 0.44, 0.6, [1.04, 0.94, 0.78]); // paddle blade
+      return mkColMesh(acc);
+    };
+    const boatOarL = buildSingleOar();
+    const boatOarR = buildSingleOar();
+    const boatOars = boatOarL;
+
+    // 7. Articulated stern wooden rudder & curved tiller pivoted locally at (0, 0.22, +1.02)
+    const boatRudderD = mkColAcc();
+    pushColBox(boatRudderD, 0, -0.05, 0.06, 0.065, 0.48, 0.08, 0.5, [0.84, 0.72, 0.58]);    // rudder stock
+    pushColBox(boatRudderD, 0, -0.10, 0.21, 0.052, 0.38, 0.28, 0.5, [0.92, 0.78, 0.62]);    // submerged blade
+    pushColBox(boatRudderD, 0, 0.21, -0.22, 0.060, 0.052, 0.52, 0.5, [1.0, 0.90, 0.74], 0, 0.08, 0, 0); // tiller arm
+    const boatRudder = mkColMesh(boatRudderD);
+
+    // 8. Hanging bow lantern pivoted at top hook (0,0,0), swinging softly downward to y = -0.24
+    const boatLanternD = mkColAcc();
+    pushColBox(boatLanternD, 0, -0.03, 0, 0.026, 0.06, 0.026, 0.8, [0.34, 0.30, 0.28], 0.0);
+    pushColPrism(boatLanternD, 0, -0.09, 0, 0.095, 0.095, 0.035, 0.035, 0.05, 6, 0.2, 0.8, [0.28, 0.24, 0.22], 0.0);
+    pushColPrism(boatLanternD, 0, -0.21, 0, 0.066, 0.066, 0.078, 0.078, 0.13, 6, 0.2, 1.0, [1.0, 0.92, 0.72], 1.0);
+    pushColBox(boatLanternD, 0, -0.22, 0, 0.13, 0.028, 0.13, 0.8, [0.28, 0.24, 0.22], 0.0);
+    const boatLantern = mkColMesh(boatLanternD);
+
+    const boatHull = mkColMesh(boatHullD);
+    const boatStripe = mkColMesh(boatStripeD);
+    const boatChest = mkColMesh(boatChestD);
+    const boatRopes = mkColMesh(boatRopesD);
+    const boatTrim = mkColMesh(boatTrimD);
 
     const rustD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(rustD, 0.65, 0.9, -2.35, 0.12, 0.9, 0.12, 0.5);
@@ -2159,13 +2325,16 @@ window.WildApp = window.WildApp || {};
     const tbStage10Core = createMesh(tb10CoreD.pos, tb10CoreD.norm, tb10CoreD.uv, tb10CoreD.em);
     // 10. Barco de Madeira danificado (antes de entregar 4 tábuas), Tábuas Flutuantes & Boias de Passagem (1.0 <-> 1.1)
     const boatBrkD = mkMeshAcc();
-    // Broken partial floor & missing port/starboard planks + snapped ribs
-    pushBox(boatBrkD, 0, 0.02, 0.12, 0.88, 0.07, 1.32, 0.55);
-    pushRotatedBox(boatBrkD, -0.46, 0.14, 0.34, 0.08, 0.22, 0.88, 0.08, 0.06, 0.24, 0.55);
-    pushRotatedBox(boatBrkD,  0.47, 0.13, -0.26, 0.08, 0.22, 0.78, -0.07, -0.05, -0.26, 0.55);
-    pushBox(boatBrkD, 0, 0.14, 0.74, 0.94, 0.22, 0.09, 0.55);
-    pushRotatedBox(boatBrkD, -0.22, 0.15, -0.72, 0.08, 0.20, 0.44, 0.05, -0.58, 0.18, 0.55);
-    pushRotatedBox(boatBrkD, 0.08, 0.16, 0.05, 0.76, 0.06, 0.20, 0.12, 0.18, -0.14, 0.55);
+    // Broken partial floor & missing port/starboard planks + snapped ribs (+35% scale)
+    pushBox(boatBrkD, 0, 0.02, 0.14, 1.18, 0.075, 1.82, 0.55);
+    pushRotatedBox(boatBrkD, -0.60, 0.16, 0.42, 0.09, 0.27, 1.18, 0.08, 0.06, 0.24, 0.55);
+    pushRotatedBox(boatBrkD,  0.62, 0.15, -0.34, 0.09, 0.26, 1.08, -0.07, -0.05, -0.26, 0.55);
+    pushBox(boatBrkD, 0, 0.17, 0.98, 1.24, 0.27, 0.10, 0.55);
+    pushRotatedBox(boatBrkD, -0.28, 0.18, -0.96, 0.09, 0.24, 0.62, 0.05, -0.56, 0.18, 0.55);
+    pushRotatedBox(boatBrkD,  0.24, 0.17, -1.04, 0.09, 0.22, 0.50, -0.04, 0.58, -0.16, 0.55);
+    pushRotatedBox(boatBrkD, 0.06, 0.21, 0.60, 0.96, 0.06, 0.26, 0.11, 0.18, -0.13, 0.55);
+    pushRotatedBox(boatBrkD, -0.44, 0.16, -0.10, 0.06, 0.26, 0.06, 0.04, 0.08, 0.34, 0.55);
+    pushRotatedBox(boatBrkD,  0.46, 0.17,  0.28, 0.06, 0.24, 0.06, -0.05, -0.06, -0.32, 0.55);
     const boatBrokenHull = createMesh(boatBrkD.pos, boatBrkD.norm, boatBrkD.uv, boatBrkD.em);
 
     // Floating wooden plank to fish easily in Area 1.0
@@ -2883,28 +3052,28 @@ window.WildApp = window.WildApp || {};
     const tbWaterBodyD = mkMeshAcc();
     const tbWaterTrimD = mkMeshAcc();
     const tbWaterGlowD = mkMeshAcc();
-    // Twin riveted side turbines hugged flush to hull sides (x = +/- 0.64)
-    [-0.64, 0.64].forEach((tx) => {
-      pushRotatedBox(tbWaterBodyD, tx, 0.24, 0.18, 0.28, 0.30, 0.96, 0, 0, 0, 0.85);
-      pushBox(tbWaterTrimD, tx, 0.24, -0.32, 0.32, 0.34, 0.10, 0.95);
-      pushBox(tbWaterTrimD, tx, 0.24,  0.66, 0.32, 0.34, 0.10, 0.95);
-      pushBox(tbWaterTrimD, tx, 0.24,  0.18, 0.31, 0.07, 0.10, 0.95);
+    // Twin riveted side turbines hugged flush to reworked +35% hull sides (x = +/- 0.80)
+    [-0.80, 0.80].forEach((tx) => {
+      pushRotatedBox(tbWaterBodyD, tx, 0.25, 0.24, 0.28, 0.30, 1.06, 0, 0, 0, 0.85);
+      pushBox(tbWaterTrimD, tx, 0.25, -0.31, 0.32, 0.34, 0.10, 0.95);
+      pushBox(tbWaterTrimD, tx, 0.25,  0.77, 0.32, 0.34, 0.10, 0.95);
+      pushBox(tbWaterTrimD, tx, 0.25,  0.24, 0.31, 0.07, 0.10, 0.95);
       // Mounting struts gripping hull gunwale tightly
-      pushBox(tbWaterTrimD, tx * 0.84, 0.26, -0.05, 0.18, 0.10, 0.10, 0.90);
-      pushBox(tbWaterTrimD, tx * 0.84, 0.26,  0.42, 0.18, 0.10, 0.10, 0.90);
+      pushBox(tbWaterTrimD, tx * 0.84, 0.28, -0.02, 0.22, 0.10, 0.10, 0.90);
+      pushBox(tbWaterTrimD, tx * 0.84, 0.28,  0.50, 0.22, 0.10, 0.10, 0.90);
       // Recessed glowing cyan thruster disc tucked INSIDE rear nozzle (never floating!)
-      pushBox(tbWaterGlowD, tx, 0.24, 0.69, 0.19, 0.19, 0.06, 1.0, 1.0);
+      pushBox(tbWaterGlowD, tx, 0.25, 0.80, 0.19, 0.19, 0.06, 1.0, 1.0);
     });
-    // Compact boiler & brass manifold tucked neatly inside the stern
-    pushPrism(tbWaterBodyD, 0, 0.20, 0.48, 0.22, 0.22, 0.19, 0.19, 0.34, 8, 0.2, 0.82);
-    pushBox(tbWaterTrimD, 0, 0.42, 0.48, 0.98, 0.07, 0.08, 0.95);
-    pushBox(tbWaterTrimD, 0, 0.56, 0.48, 0.24, 0.05, 0.24, 0.95);
+    // Compact boiler & brass manifold tucked neatly inside the stern bench area
+    pushPrism(tbWaterBodyD, 0, 0.25, 0.68, 0.24, 0.24, 0.20, 0.20, 0.36, 8, 0.2, 0.82);
+    pushBox(tbWaterTrimD, 0, 0.48, 0.68, 1.24, 0.07, 0.08, 0.95);
+    pushBox(tbWaterTrimD, 0, 0.62, 0.68, 0.26, 0.05, 0.26, 0.95);
     // Hydrodynamic bow ram & angled side stabilizer fins
-    pushRotatedBox(tbWaterTrimD, 0, 0.20, -0.92, 0.18, 0.18, 0.34, 0.22, 0, 0, 0.95);
-    pushRotatedBox(tbWaterBodyD, -0.78, 0.18, -0.18, 0.22, 0.05, 0.42, 0, 0.30, -0.16, 0.85);
-    pushRotatedBox(tbWaterBodyD,  0.78, 0.18, -0.18, 0.22, 0.05, 0.42, 0, -0.30, 0.16, 0.85);
+    pushRotatedBox(tbWaterTrimD, 0, 0.24, -1.34, 0.20, 0.20, 0.36, 0.22, 0, 0, 0.95);
+    pushRotatedBox(tbWaterBodyD, -0.94, 0.19, -0.22, 0.24, 0.05, 0.48, 0, 0.30, -0.16, 0.85);
+    pushRotatedBox(tbWaterBodyD,  0.94, 0.19, -0.22, 0.24, 0.05, 0.48, 0, -0.30, 0.16, 0.85);
     // Small glowing core crystal seated cleanly on top of stern boiler
-    pushRotatedBox(tbWaterGlowD, 0, 0.66, 0.48, 0.12, 0.18, 0.12, 0.18, 0.78, 0.18, 1.0, 1.0);
+    pushRotatedBox(tbWaterGlowD, 0, 0.72, 0.68, 0.13, 0.19, 0.13, 0.18, 0.78, 0.18, 1.0, 1.0);
     const turboBoatBody = createMesh(tbWaterBodyD.pos, tbWaterBodyD.norm, tbWaterBodyD.uv, tbWaterBodyD.em);
     const turboBoatTrim = createMesh(tbWaterTrimD.pos, tbWaterTrimD.norm, tbWaterTrimD.uv, tbWaterTrimD.em);
     const turboBoatGlow = createMesh(tbWaterGlowD.pos, tbWaterGlowD.norm, tbWaterGlowD.uv, tbWaterGlowD.em);
@@ -3367,7 +3536,7 @@ window.WildApp = window.WildApp || {};
       canyonLakebed, canyonAlgae, canyonLakeRelics, canyonLakeRelicsMetal,
       lakeMinnow, lakeCrab,
       sancAlgae, sancLakeRelics, grottoAlgae, grottoLakeRelics,
-      boatHull, boatTrim, boatOars, boatLantern, boatBrokenHull,
+      boatHull, boatStripe, boatChest, boatRopes, boatTrim, boatOars, boatOarL, boatOarR, boatRudder, boatLantern, boatBrokenHull,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
       floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarGlow,
       canyonMoonIsletStone, canyonMoonIsletGround, canyonMoonIsletTrunk, canyonMoonIsletLeaves,
@@ -3412,7 +3581,7 @@ window.WildApp = window.WildApp || {};
       leverBase, leverArm, leverOrb,
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
       skyDome, horizonMesas, horizonMonuments, canyonHorizonMid, canyonHorizonFar, canyonBuriedGolem, canyonHorizonGlow, canyonDistWaterfalls, mossRocks, abyssRuins,
-      pierRope, pierPlanks, pierRocks, shoreFoam, lightShaft,
+      pierRope, pierMoorRope, pierPlanks, pierRocks, shoreFoam, lightShaft,
       trophyPosts, trophyBoard, trophyTrim,
       campBarrel, campBarrelTrim, campBarrel2,
       arkBoiler, arkBoilerGlow,

@@ -1720,6 +1720,123 @@ window.WildApp = window.WildApp || {};
       wcPaperGrain(g, s, 1713, 0.06);
     });
 
+    const boatWoodWc = makePaintedTex(256, (g, s) => {
+      // Warm weathered frontier oak/chestnut/ochre/beige clinker planks for strong contrast vs turquoise water
+      const plankCols = ['#a97648', '#bc8a56', '#9a683f', '#c79b68', '#a16e43', '#b58452'];
+      const plankH = s / plankCols.length;
+      const rnd = wcRng(1721);
+      for (let i = 0; i < plankCols.length; i++) {
+        const y0 = i * plankH;
+        g.fillStyle = plankCols[i];
+        g.fillRect(0, y0, s, plankH + 1);
+        // Wet-on-wet watercolor brushwork & sun-bleached ochre patches
+        for (let k = 0; k < 5; k++) {
+          const wx = rnd() * s;
+          const wy = y0 + plankH * (0.25 + rnd() * 0.5);
+          const col = k % 2 === 0 ? '#d8b482' : '#7a4d2c';
+          wcWash(g, wx, wy, 28 + rnd() * 34, 6 + rnd() * 7, col, 0.22, '#694022', s);
+        }
+        // Organic wood grain strokes along plank length
+        for (let gr = 0; gr < 5; gr++) {
+          const gy = y0 + 6 + rnd() * (plankH - 12);
+          wcStroke(g, 0, gy, s * 0.42, gy + (rnd() - 0.5) * 7, s, gy + (rnd() - 0.5) * 5, 1.5 + rnd() * 1.8, '#5f3820', 0.24, s);
+        }
+        // Subtle water-wear darkening along lower lapstrake edge
+        const stain = g.createLinearGradient(0, y0 + plankH - 12, 0, y0 + plankH);
+        stain.addColorStop(0, 'rgba(66,39,25,0)');
+        stain.addColorStop(1, 'rgba(66,39,25,0.28)');
+        g.fillStyle = stain;
+        g.fillRect(0, y0 + plankH - 12, s, 12);
+        // Hand-inked sepia plank seam & iron rivet nails
+        wcInkLine(g, 0, y0, s, y0, '#422719', 2.2, 0.68, 1730 + i, s);
+        const buttX = ((i * 89 + 42) % (s - 40)) + 20;
+        wcInkLine(g, buttX, y0, buttX, y0 + plankH, '#422719', 1.6, 0.52, 1740 + i, s);
+        [buttX - 8, buttX + 8].forEach((nx) => {
+          [y0 + 10, y0 + plankH - 10].forEach((ny) => {
+            g.fillStyle = 'rgba(42,26,18,0.68)';
+            g.beginPath(); g.arc(nx, ny, 2.0, 0, Math.PI * 2); g.fill();
+          });
+        });
+      }
+      wcPaperGrain(g, s, 1759, 0.06);
+    });
+
+    const boatTrimRedWc = makePaintedTex(128, (g, s) => {
+      // Weathered burnt-red watercolor band (used for gunwale stripe and two-tone buoys via aColor)
+      g.fillStyle = '#b44331'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1763);
+      for (let i = 0; i < 18; i++) {
+        const col = i % 3 === 0 ? '#cc5c42' : (i % 3 === 1 ? '#8f2e20' : '#d89b6d');
+        wcWash(g, rnd() * s, rnd() * s, 20 + rnd() * 26, 8 + rnd() * 14, col, 0.28, '#6e2116', s);
+      }
+      for (let i = 0; i < 8; i++) {
+        const gy = rnd() * s;
+        wcStroke(g, 0, gy, s * 0.5, gy + (rnd() - 0.5) * 6, s, gy, 1.6, '#5c1f16', 0.24, s);
+      }
+      wcInkLine(g, 0, 2, s, 2, '#4a1b14', 2.0, 0.55, 1771, s);
+      wcInkLine(g, 0, s - 2, s, s - 2, '#4a1b14', 2.0, 0.55, 1772, s);
+      wcPaperGrain(g, s, 1777, 0.055);
+    });
+
+    const boatChestWood = makePaintedTex(128, (g, s) => {
+      // Aged chestnut fishing tackle chest with iron straps & brass clasp
+      g.fillStyle = '#8e5e38'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1781);
+      for (let i = 0; i < 16; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 22 + rnd() * 22, 10 + rnd() * 12, i % 2 === 0 ? '#ab7749' : '#704628', 0.32, '#4f2f1a', s);
+      }
+      for (let y = 0; y < s; y += 32) {
+        wcInkLine(g, 0, y, s, y, '#382014', 2.0, 0.65, 1789 + y, s);
+      }
+      // Weathered dark iron strap bands & subtle brass rivets
+      [18, s - 30].forEach((sx) => {
+        g.fillStyle = '#4f4a48'; g.fillRect(sx, 0, 12, s);
+        wcInkLine(g, sx, 0, sx, s, '#252122', 1.5, 0.72, 1795 + sx);
+        wcInkLine(g, sx + 12, 0, sx + 12, s, '#252122', 1.5, 0.72, 1796 + sx);
+        [20, 64, 108].forEach((ry) => {
+          g.fillStyle = '#d3a252';
+          g.beginPath(); g.arc(sx + 6, ry, 2.2, 0, Math.PI * 2); g.fill();
+        });
+      });
+      // Center tarnished brass latch
+      g.fillStyle = '#c8923e'; g.fillRect(s * 0.5 - 8, s * 0.5 - 10, 16, 20);
+      g.strokeStyle = '#3b2412'; g.lineWidth = 2; g.strokeRect(s * 0.5 - 8, s * 0.5 - 10, 16, 20);
+      wcPaperGrain(g, s, 1801, 0.055);
+    });
+
+    const boatPennantTex = makeTexRect(128, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const drawPennantPath = () => {
+        g.beginPath();
+        g.moveTo(0, 4);
+        g.lineTo(w - 2, 12);
+        g.lineTo(w - 30, h * 0.5);
+        g.lineTo(w - 2, h - 12);
+        g.lineTo(0, h - 4);
+        g.closePath();
+      };
+      g.save();
+      drawPennantPath();
+      g.clip();
+      g.fillStyle = '#b43d2a'; g.fillRect(0, 0, w, h);
+      const rnd = wcRng(1811);
+      for (let i = 0; i < 16; i++) {
+        wcWash(g, rnd() * w, rnd() * h, 18 + rnd() * 20, 10 + rnd() * 14, i % 2 === 0 ? '#cf543a' : '#8d2a1c', 0.35, '#681c14');
+      }
+      // Golden-ochre weathered borders & small frontier sun-emblem
+      g.fillStyle = '#e6b355';
+      g.fillRect(0, 4, w, 9);
+      g.fillRect(0, h - 13, w, 9);
+      wcWash(g, 28, h * 0.5, 11, 11, '#f0c76e', 0.85, '#6d2e1b');
+      wcPaperGrain(g, w, 1823, 0.05);
+      g.restore();
+      g.strokeStyle = '#3f1e18';
+      g.lineWidth = 3.2;
+      g.lineJoin = 'round';
+      drawPennantPath();
+      g.stroke();
+    }, false, false, true);
+
     function makeFlameTex(alt) {
       return makeTex(32, (g, s) => {
         g.clearRect(0, 0, s, s);
@@ -4218,6 +4335,7 @@ window.WildApp = window.WildApp || {};
       wolf0, wolf1, rabbit0, rabbit1, hawk0, hawk1, flyingGolem,
       octopusBody, octopusBodyTired, octopusTentacle, inkBolt, trophyKraken, trophyKrakenUrl,
       tent, tentDark, stone, stoneGray, wcFoliage, algaeTex,
+      boatWoodWc, boatTrimRedWc, boatChestWood, boatPennantTex,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),
       robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,

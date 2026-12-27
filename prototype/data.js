@@ -20,7 +20,7 @@ window.WildApp = window.WildApp || {};
 
   const TROPHY_POS = { x: 5.55, y: 1.31, z: 5.20 };
 
-  const BOAT_POS = { x: 0.12, y: 0.08, z: 5.35 };
+  const BOAT_POS = { x: -0.08, y: 0.08, z: 5.35 };
 
   const CARTOGRAPHER_POS = { x: 6.45, y: 1.31, z: 2.05 };
 

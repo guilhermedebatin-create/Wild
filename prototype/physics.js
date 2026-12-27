@@ -375,7 +375,7 @@ window.WildApp = window.WildApp || {};
         const bb = BIOMES.celestial_grotto.boatBounds;
         const cx0 = Math.max(bb.minX, Math.min(bb.maxX, x));
         const cz0 = Math.max(bb.minZ, Math.min(bb.maxZ, z));
-        const resG = resolveSolidObstacles(cx0, cz0, GROTTO_OBSTACLES, 0.95, 2);
+        const resG = resolveSolidObstacles(cx0, cz0, GROTTO_OBSTACLES, 1.08, 2);
         return {
           x: Math.max(bb.minX, Math.min(bb.maxX, resG.x)),
           z: Math.max(bb.minZ, Math.min(bb.maxZ, resG.z))
@@ -385,9 +385,9 @@ window.WildApp = window.WildApp || {};
         const bb = BIOMES.canyon.boatBounds;
         let cx = Math.max(bb.minX, Math.min(bb.maxX, x));
         let cz = Math.max(bb.minZ, Math.min(bb.maxZ, z));
-        // Allow docking gently into the South Pier boat alcove (z around 5.35)
-        if (cz >= 4.45 && cz <= 6.20 && x > bb.maxX) {
-          cx = Math.min(0.10, x);
+        // Allow docking gently into the South Pier boat alcove (z around 5.35) without clipping wider hull
+        if (cz >= 4.35 && cz <= 6.35 && x > bb.maxX) {
+          cx = Math.min(-0.06, x);
         }
         // Keep boat clear of the Golem pit / lever pedestal at (-18.6, -17.8) .. (-15.95, -16.25)
         if (cx > -20.8 && cx < -15.0 && cz < -15.2) {
@@ -400,14 +400,14 @@ window.WildApp = window.WildApp || {};
         }
         const cObs = (typeof CANYON_LAKE_OBSTACLES !== 'undefined') ? CANYON_LAKE_OBSTACLES : [];
         if (cObs.length) {
-          const resC = resolveSolidObstacles(cx, cz, cObs, 0.92, 2);
+          const resC = resolveSolidObstacles(cx, cz, cObs, 1.08, 2);
           cx = Math.max(bb.minX, Math.min(bb.maxX, resC.x));
           cz = Math.max(bb.minZ, Math.min(bb.maxZ, resC.z));
         }
         return { x: cx, z: cz };
       }
       const bb = BIOMES.sunken_bell.boatBounds;
-      const boatR = 0.95;
+      const boatR = 1.08;
       let cx = Math.max(bb.minX, Math.min(bb.maxX, x));
       let cz = Math.max(bb.minZ, Math.min(bb.maxZ, z));
       for (let pass = 0; pass < 2; pass++) {
@@ -937,6 +937,10 @@ window.WildApp = window.WildApp || {};
       boat.physPitch = safeNum(boat.physPitch, 0);
       boat.physRoll = safeNum(boat.physRoll, 0);
       boat.physBob = safeNum(boat.physBob, 0);
+      boat.yawRate = safeNum(boat.yawRate, 0);
+      boat.rudderAngle = safeNum(boat.rudderAngle, 0);
+      boat.lanternSwingX = safeNum(boat.lanternSwingX, 0);
+      boat.lanternSwingZ = safeNum(boat.lanternSwingZ, 0);
 
       const {
         wantX = 0,
@@ -955,6 +959,19 @@ window.WildApp = window.WildApp || {};
       const windWaveK = game && game.wind ? (safeNum(game.wind.strength, 0.3) * 0.014 + safeNum(game.wind.gust, 0) * 0.012) : 0;
       const waveBob = Math.sin(safeT * 2.15 + boat.x * 0.25 + boat.z * 0.22) * (0.022 + current.strength * 0.014 + windWaveK);
 
+      const fwdX0 = -Math.sin(boat.yaw);
+      const fwdZ0 = -Math.cos(boat.yaw);
+      const rightX0 = -fwdZ0;
+      const rightZ0 = fwdX0;
+      const wfBow = sampleWaterField(boat.x + fwdX0 * 1.35, boat.z + fwdZ0 * 1.35);
+      const wfStern = sampleWaterField(boat.x - fwdX0 * 1.10, boat.z - fwdZ0 * 1.10);
+      const wfPort = sampleWaterField(boat.x - rightX0 * 0.72, boat.z - rightZ0 * 0.72);
+      const wfStbd = sampleWaterField(boat.x + rightX0 * 0.72, boat.z + rightZ0 * 0.72);
+      const wfAvgH = (wfBow.h + wfStern.h + wfPort.h + wfStbd.h) * 0.25;
+      const wfWavePitch = clamp((wfBow.h - wfStern.h) * 0.42, -0.14, 0.14);
+      const wfWaveRoll = clamp((wfStbd.h - wfPort.h) * 0.55, -0.18, 0.18);
+
+      const secAlpha = 1 - Math.exp(-5.2 * safeDt);
       if (anchored) {
         const kd = Math.exp(-6.5 * safeDt);
         boat.vx *= kd;
@@ -966,24 +983,34 @@ window.WildApp = window.WildApp || {};
           spd = 0;
         }
         boat.speed = spd;
-        const attDamp = Math.exp(-7.0 * safeDt);
-        boat.physPitch *= attDamp;
-        boat.physRoll *= attDamp;
-        boat.physBob = waveBob;
+        const attAlphaIdle = 1 - Math.exp(-5.0 * safeDt);
+        const idlePitch = clamp(Math.sin(safeT * 1.55 + boat.x * 0.2) * 0.010 + wfWavePitch * 0.30, -0.032, 0.032);
+        const idleRoll = clamp(Math.cos(safeT * 1.35 + boat.z * 0.22) * 0.014 + wfWaveRoll * 0.32, -0.032, 0.032);
+        boat.physPitch += (idlePitch - boat.physPitch) * attAlphaIdle;
+        boat.physRoll += (idleRoll - boat.physRoll) * attAlphaIdle;
+        boat.physBob = waveBob * 0.55 + wfAvgH * 0.35;
+        boat.yawRate *= Math.exp(-6.0 * safeDt);
+        const idleRudder = Math.sin(safeT * 1.1) * 0.06;
+        boat.rudderAngle += (idleRudder - boat.rudderAngle) * secAlpha;
+        const lgtX = clamp(-boat.physPitch * 1.8 + Math.sin(safeT * 2.3) * 0.035, -0.28, 0.28);
+        const lgtZ = clamp(-boat.physRoll * 2.0 + Math.cos(safeT * 1.9) * 0.042, -0.28, 0.28);
+        boat.lanternSwingX += (lgtX - boat.lanternSwingX) * secAlpha;
+        boat.lanternSwingZ += (lgtZ - boat.lanternSwingZ) * secAlpha;
         return {
           speed: boat.speed,
           current,
           pitch: boat.physPitch,
           roll: boat.physRoll,
-          bob: boat.physBob
+          bob: boat.physBob,
+          yawRate: boat.yawRate
         };
       }
 
       // Base local do casco (proa aponta para (-sin(yaw), -cos(yaw)))
-      const fwdX = -Math.sin(boat.yaw);
-      const fwdZ = -Math.cos(boat.yaw);
-      const rightX = -fwdZ;
-      const rightZ = fwdX;
+      const fwdX = fwdX0;
+      const fwdZ = fwdZ0;
+      const rightX = rightX0;
+      const rightZ = rightZ0;
 
       const prevSpeed = Math.hypot(boat.vx, boat.vz);
       const vWaterX = current.vx * 0.38;
@@ -1044,18 +1071,12 @@ window.WildApp = window.WildApp || {};
         }
       }
       const yawDelta = angleDiff(prevYaw, boat.yaw);
-      const yawRate = safeDt > 1e-4 ? (yawDelta / safeDt) : 0;
+      const yawRateRaw = safeDt > 1e-4 ? (yawDelta / safeDt) : 0;
+      boat.yawRate += (yawRateRaw - boat.yawRate) * (1 - Math.exp(-8.0 * safeDt));
 
       // Atitude física: proa sobe na aceleração/cruzeiro, casco inclina nas curvas (yawRate * speed)
       const speedRatio = clamp(spd / vMax, 0, 1.25);
       const accelLong = safeDt > 1e-4 ? (spd - prevSpeed) / safeDt : 0;
-      const wfBow = sampleWaterField(boat.x + fwdX * 1.15, boat.z + fwdZ * 1.15);
-      const wfStern = sampleWaterField(boat.x - fwdX * 1.05, boat.z - fwdZ * 1.05);
-      const wfPort = sampleWaterField(boat.x - (-fwdZ) * 0.58, boat.z - fwdX * 0.58);
-      const wfStbd = sampleWaterField(boat.x + (-fwdZ) * 0.58, boat.z + fwdX * 0.58);
-      const wfAvgH = (wfBow.h + wfStern.h + wfPort.h + wfStbd.h) * 0.25;
-      const wfWavePitch = clamp((wfBow.h - wfStern.h) * 0.42, -0.14, 0.14);
-      const wfWaveRoll = clamp((wfStbd.h - wfPort.h) * 0.55, -0.18, 0.18);
 
       const targetPitch = clamp(
         0.048 * speedRatio + clamp(accelLong * 0.018, -0.045, 0.065) + Math.sin(safeT * 1.85 + boat.x * 0.2) * 0.012 + wfWavePitch,
@@ -1063,7 +1084,7 @@ window.WildApp = window.WildApp || {};
         0.18
       );
       const targetRoll = clamp(
-        yawRate * spd * 0.028 + Math.cos(safeT * 1.65 + boat.z * 0.22) * (0.014 + current.strength * 0.008) + wfWaveRoll,
+        boat.yawRate * spd * 0.028 + Math.cos(safeT * 1.65 + boat.z * 0.22) * (0.014 + current.strength * 0.008) + wfWaveRoll,
         -0.20,
         0.20
       );
@@ -1074,13 +1095,30 @@ window.WildApp = window.WildApp || {};
       boat.physBob = waveBob + wfAvgH * 0.85 + Math.sin(safeT * 5.2 + spd * 0.6) * 0.010 * speedRatio;
       boat.speed = spd;
 
+      const targetRudder = spd > 0.15
+        ? clamp(-boat.yawRate * 0.42, -0.52, 0.52)
+        : Math.sin(safeT * 1.1) * 0.06;
+      boat.rudderAngle += (targetRudder - boat.rudderAngle) * secAlpha;
+      const targetLgtX = clamp(
+        -boat.physPitch * 1.9 + clamp(accelLong * 0.028, -0.10, 0.10) + Math.sin(safeT * 2.5) * 0.032,
+        -0.28,
+        0.28
+      );
+      const targetLgtZ = clamp(
+        -boat.physRoll * 2.1 - boat.yawRate * spd * 0.035 + Math.cos(safeT * 2.1) * 0.038,
+        -0.28,
+        0.28
+      );
+      boat.lanternSwingX += (targetLgtX - boat.lanternSwingX) * secAlpha;
+      boat.lanternSwingZ += (targetLgtZ - boat.lanternSwingZ) * secAlpha;
+
       return {
         speed: boat.speed,
         current,
         pitch: boat.physPitch,
         roll: boat.physRoll,
         bob: boat.physBob,
-        yawRate
+        yawRate: boat.yawRate
       };
     }
 
