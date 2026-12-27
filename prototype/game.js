@@ -4944,6 +4944,17 @@ window.WildApp = window.WildApp || {};
       lc0.nightK += (pTarget.nightK - lc0.nightK) * lk;
     }
     const lc = game.lightCur;
+    const sunSweep = Math.sin(t * 0.065);
+    const sunSweepYaw = sunSweep * 0.32;
+    const sYawC = Math.cos(sunSweepYaw), sYawS = Math.sin(sunSweepYaw);
+    const baseSD = lc.sunDir || [0.5, 0.75, 0.35];
+    const lsx = baseSD[0] * sYawC - baseSD[2] * sYawS;
+    const lsz = baseSD[0] * sYawS + baseSD[2] * sYawC;
+    const lsy = Math.max(0.22, baseSD[1] + Math.cos(t * 0.065) * 0.055);
+    const lsLen = Math.hypot(lsx, lsy, lsz) || 1;
+    const liveSunDir = [lsx / lsLen, lsy / lsLen, lsz / lsLen];
+    const liveSunX = lc.sunX + sunSweep * 0.18;
+    const liveSunY = Math.max(0.08, lc.sunY + Math.cos(t * 0.065) * 0.035);
     const trem = game.react.lanternTremor || 0;
     const flicker = (0.86 + 0.14 * (Math.sin(t * 13) * 0.6 + Math.sin(t * 29) * 0.4)) * (1.0 - trem * 0.22 * Math.abs(Math.sin(t * 31)));
     const byC = Math.cos(game.boat.yaw), byS = Math.sin(game.boat.yaw);
@@ -5014,7 +5025,7 @@ window.WildApp = window.WildApp || {};
     } else {
       gl.clearColor(lc.fog[0], lc.fog[1], lc.fog[2], 1);
       gl.uniform3f(loc.uFogColor, lc.fog[0], lc.fog[1], lc.fog[2]);
-      gl.uniform3f(loc.uSunDir, lc.sunDir[0], lc.sunDir[1], lc.sunDir[2]);
+      gl.uniform3f(loc.uSunDir, liveSunDir[0], liveSunDir[1], liveSunDir[2]);
       gl.uniform3f(loc.uSunColor, lc.sun[0], lc.sun[1], lc.sun[2]);
       gl.uniform3f(loc.uAmbientColor, lc.amb[0], lc.amb[1], lc.amb[2]);
       const isSancB = isSanctuary();
@@ -5032,7 +5043,7 @@ window.WildApp = window.WildApp || {};
         gl.uniform3f(loc.uGroundBounceColor, gndOut[0], gndOut[1], gndOut[2]);
       }
       gl.uniform3f(loc.uLanternColor, lc.lantern[0], lc.lantern[1], lc.lantern[2]);
-      wLight.fog = lc.fog; wLight.sunDir = lc.sunDir; wLight.sun = lc.sun; wLight.amb = lc.amb;
+      wLight.fog = lc.fog; wLight.sunDir = liveSunDir; wLight.sun = lc.sun; wLight.amb = lc.amb;
       wLight.sky = skyOut; wLight.gnd = gndOut; wLight.lanCol = lc.lantern;
       const lanBoost = 0.22 + lc.lanternScale * 0.92;
       const etherBoost = game.weather.type === 'ETHER_RAIN' ? 1.35 : 0.85;
@@ -5489,7 +5500,7 @@ window.WildApp = window.WildApp || {};
       const reflView = M.look([ex, -ey, ez], [cp.tx, -cp.ty, cp.tz], [0, 1, 0]);
       gl.uniformMatrix4fv(loc.uView, false, reflView);
       gl.uniform3f(loc.uCamPos, ex, -ey, ez);
-      if (loc.uClipY) gl.uniform1f(loc.uClipY, -0.04);
+      if (loc.uClipY) gl.uniform1f(loc.uClipY, 0.04);
       gl.uniform1f(loc.uPlanetCurve, 0.0);
       gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
       if (!inGrotto) {
@@ -5574,7 +5585,7 @@ window.WildApp = window.WildApp || {};
       if (phaseNow !== 'NIGHT') {
         const sunBase = (phaseNow === 'DAWN' || phaseNow === 'DUSK') ? 7.4 : 6.4;
         const sunPulse = sunBase + Math.sin(t * 1.6) * 0.25;
-        drawSkyBill(meshes.skyQuad, tex.sun, ex + lc.sunX * skyR, ey + lc.sunY * skyR, ez - 0.83 * skyR, sunPulse, sunPulse, 0.95, lc.sunTint);
+        drawSkyBill(meshes.skyQuad, tex.sun, ex + liveSunX * skyR, ey + liveSunY * skyR, ez - 0.83 * skyR, sunPulse, sunPulse, 0.95, lc.sunTint);
         if (phaseNow === 'DAWN' || phaseNow === 'DUSK') {
           const starK = phaseNow === 'DUSK' ? 0.42 : 0.28;
           game.stars.forEach(s => {
@@ -5587,7 +5598,7 @@ window.WildApp = window.WildApp || {};
           });
         }
       } else {
-        drawSkyBill(meshes.skyQuad, tex.moon, ex + lc.sunX * skyR, ey + lc.sunY * skyR, ez - 0.83 * skyR, 4.2, 4.2, 0.95);
+        drawSkyBill(meshes.skyQuad, tex.moon, ex + liveSunX * skyR, ey + liveSunY * skyR, ez - 0.83 * skyR, 4.2, 4.2, 0.95);
         game.stars.forEach(s => {
           const stX = ex + Math.sin(s.az) * Math.cos(s.elev) * skyR;
           const stY = ey + Math.sin(s.elev) * skyR;
@@ -7498,7 +7509,7 @@ window.WildApp = window.WildApp || {};
           gl.activeTexture(gl.TEXTURE2);
           gl.bindTexture(gl.TEXTURE_2D, postPipe.reflFbo.tex);
           gl.uniform1i(wl.uReflTex, 2);
-          gl.uniform1f(wl.uReflStrength, isPs1 ? 0.22 : (isRain ? 0.34 : 0.62));
+          gl.uniform1f(wl.uReflStrength, isPs1 ? 0.14 : (isRain ? 0.24 : 0.44));
           gl.uniform2f(wl.uResolution, canvas.width, canvas.height);
           gl.activeTexture(gl.TEXTURE0);
         } else {
@@ -7531,18 +7542,7 @@ window.WildApp = window.WildApp || {};
       gl.uniform4f(wl.uWaterWake, game.boat.x || 0, game.boat.z || 0, bFwdXW, bFwdZW);
       gl.uniform4f(wl.uWaterWakeMeta, bSpdNormW, windAgW, game.react.waterPulse || 0, sailNowW ? 1.0 : 0.0);
       if (wl.uLeylinePos) {
-        let lx = 0, lz = 0, lStr = 0, lAct = 0;
-        const legFish = Array.isArray(game.fishPool) ? game.fishPool.find(f => f && !f.caught && f.species && f.species.rarity === 'legendary') : null;
-        if (legFish) {
-          lx = legFish.x; lz = legFish.z; lStr = 0.92; lAct = 1.0;
-        } else if (game.hotspot && game.hotspot.active) {
-          lx = game.hotspot.x; lz = game.hotspot.z; lStr = 0.78; lAct = 1.0;
-        } else if (isSanctuary() && typeof BELL_CHIME_POS !== 'undefined') {
-          lx = BELL_CHIME_POS.x; lz = BELL_CHIME_POS.z; lStr = 0.65; lAct = 1.0;
-        } else if (isCelestialGrotto()) {
-          lx = 0.0; lz = -13.5; lStr = 0.62; lAct = 1.0;
-        }
-        gl.uniform4f(wl.uLeylinePos, lx, lz, lStr, lAct);
+        gl.uniform4f(wl.uLeylinePos, 0, 0, 0, 0);
       }
       if (wl.uWaterFieldTex && waterFieldTex && waterField && waterField.texBytes) {
         gl.activeTexture(gl.TEXTURE1);
@@ -7573,17 +7573,8 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.grottoWater, tex.water, id, 0.58, 0, 0.055 * (0.9 + game.wind.gust * 0.2), [t * 0.014, -t * 0.036], [0.28, 0.78, 0.96], 3);
       // Soft ambient occlusion shadow cast by the elevated bridge onto the water surface
       drawMesh(meshes.skyQuad, tex.shadow, M.mul(M.tr(1.3, 0.068, -7.8), M.mul(M.rx(-Math.PI / 2), M.sc(8.6, 3.2, 1))), 0.42, 0, 0, [0, 0], [0.12, 0.16, 0.24]);
-      // Subtle prismatic cyan/violet shimmer on the water near crystal banks
-      GROTTO_CRYSTAL_SPOTS.forEach((gs, gi) => {
-        const pr = 0.5 + 0.5 * Math.sin(t * 2.2 + gi * 2.1);
-        const colP = pr > 0.5 ? [0.28, 0.96, 1.0] : [0.68, 0.48, 1.0];
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(gs[0], 0.072, gs[2]), M.mul(M.rx(-Math.PI / 2), M.sc(3.1 + pr * 0.55, 3.1 + pr * 0.55, 1))), 0.20 + pr * 0.10, 0, 0, [0, 0], colP);
-        if (pr > 0.65) {
-          drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(gs[0] + Math.sin(t + gi) * 0.65, 0.075, gs[2] + Math.cos(t * 1.1 + gi) * 0.55), M.mul(M.rx(-Math.PI / 2), M.sc(0.65, 0.65, 1))), (pr - 0.65) * 1.9, 0, 0, [0, 0], [0.75, 1.0, 1.0]);
-        }
-      });
       if (meshes.grottoWhirlpoolRing) {
-        drawMesh(meshes.grottoWhirlpoolRing, tex.foam, M.mul(M.tr(GROTTO_WHIRLPOOL_POS.x, 0.08, GROTTO_WHIRLPOOL_POS.z), M.ry(-t * 1.45)), 0.72, 0, 0, [0, 0], [0.42, 0.96, 1.0]);
+        drawMesh(meshes.grottoWhirlpoolRing, tex.foam, M.mul(M.tr(GROTTO_WHIRLPOOL_POS.x, 0.08, GROTTO_WHIRLPOOL_POS.z), M.ry(-t * 1.45)), 0.45, 0, 0, [0, 0], [0.42, 0.96, 1.0]);
       }
       if (game.grottoFactoryPowered) {
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(4.2, 0.08, -1.2), M.mul(M.rx(-Math.PI / 2), M.sc(5.8, 5.8, 1))), 0.34, 0, 0, [0, 0], [1.0, 0.96, 0.68]);
@@ -7592,45 +7583,17 @@ window.WildApp = window.WildApp || {};
     } else if (isSanctuary()) {
       drawMesh(meshes.sunkenWater, tex.water, id, phaseNow === 'NIGHT' ? 0.56 : 0.60, 0, 0.055 * windWaterMul, [t * 0.012, -t * 0.032], lc.waterTint, 2);
       if (lc.nightK > 0.2) {
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.34 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(11.66, 0.055, 9.60), M.mul(M.rx(-Math.PI / 2), M.sc(2.6, 2.6, 1))), 0.28 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.70, 0.24]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.30 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(11.66, 0.055, 9.60), M.mul(M.rx(-Math.PI / 2), M.sc(2.6, 2.6, 1))), 0.24 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.70, 0.24]);
       }
     } else {
-      drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.52 : 0.56, 0, 0.05 * windWaterMul, [t * 0.015, -t * 0.055], lc.waterTint, 1);
-      drawMesh(meshes.shoreFoam, tex.foam, id, 0.26 + 0.08 * Math.sin(t * 2.4), 0, 0.05 * windWaterMul);
+      drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.54 : 0.56, 0, 0.05 * windWaterMul, [t * 0.015, -t * 0.055], lc.waterTint, 1);
       if (lc.nightK > 0.2) {
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.34 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.24 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.28 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.20 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
       }
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, -2.2, 0.65, -8.9, 3.6, 2.4, 0.24 + 0.10 * (1 - lc.nightK), [0.75, 0.96, 1.0]);
       if (phaseNow !== 'NIGHT' && !isRain && lc.shaftAlpha > 0.01) {
         drawMesh(meshes.lightShaft, tex.lightShaft, id, lc.shaftAlpha + 0.04 * Math.sin(t * 0.9), 0, 0, [0, 0], lc.shaftTint);
-      }
-      if (RenderMod.drawInstancedBatch && game.waterGlints.length > 0) {
-        const glintInst = [];
-        for (let i = 0; i < game.waterGlints.length; i++) {
-          const g = game.waterGlints[i];
-          const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
-          if (tw > 0.45) {
-            const gs = g.sz * (tw - 0.45) * 2.2;
-            const k = tw * 0.85;
-            glintInst.push({
-              mat: M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))),
-              tint: [lc.glintTint[0] * k, lc.glintTint[1] * k, lc.glintTint[2] * k]
-            });
-          }
-        }
-        if (glintInst.length > 0) {
-          RenderMod.drawInstancedBatch(_renderCtx(), 'waterGlints', meshes.skyQuad, tex.star, glintInst, { alpha: 1 });
-        }
-      } else {
-        game.waterGlints.forEach(g => {
-          const tw = Math.max(0, Math.sin(t * g.spd + g.ph));
-          if (tw > 0.45) {
-            const gs = g.sz * (tw - 0.45) * 2.2;
-            drawMesh(meshes.skyQuad, tex.star, M.mul(M.tr(g.x, 0.055, g.z), M.mul(M.rx(-Math.PI / 2), M.sc(gs, gs, 1))), tw * 0.85, 0, 0, [0, 0], lc.glintTint);
-          }
-        });
       }
     }
     game.waterSigns.forEach(s => {
@@ -7789,21 +7752,7 @@ window.WildApp = window.WildApp || {};
         : (isSpecLure && game.tech.level < 2 ? specTint : [0.22, 0.96, 0.94]);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, game.lure.x, Math.max(0.06, game.lure.y + 0.14), game.lure.z, auraSz, auraSz, auraA, auraT);
     }
-    // Subtle aura glow on ÚNICO & LENDÁRIO silhouettes + discrete ring on focused fish
-    game.fishes.forEach(f => {
-      if (f.y > 0.0 || (game.state === 'FIGHTING' && game.fight.fish === f)) return;
-      if (f.sp.type === 'ÚNICO' || f.sp.type === 'LENDÁRIO') {
-        const isLeg = f.sp.type === 'LENDÁRIO';
-        const gTint = f.sp.glowTint || (isLeg ? [0.28, 0.96, 0.92] : [0.45, 0.85, 1.0]);
-        const gAlpha = (isLeg ? (0.17 + 0.05 * Math.sin(t * 3.4 + f.phase)) : (0.11 + 0.04 * Math.sin(t * 2.8 + f.phase))) * (f.fadeAlpha ?? 1);
-        const gSc = Math.max(0.95, f.sp.scale[0] * (isLeg ? 1.15 : 0.95));
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(f.x, Math.max(-1.28, f.y + 0.04), f.z), M.mul(M.rx(-Math.PI / 2), M.sc(gSc, gSc * 0.72, 1))), gAlpha, 0, 0, [0, 0], gTint);
-      }
-      if (game.state === 'FISHING' && game.targetFish === f) {
-        const fRingSc = 0.72 + Math.sin(t * 7) * 0.06;
-        drawMesh(meshes.walkRing, tex.walkRing, M.mul(M.tr(f.x, 0.056, f.z), M.mul(M.rx(-Math.PI / 2), M.sc(fRingSc, fRingSc, 1))), 0.42, 0, 0, [0, 0], f.sp.type === 'LENDÁRIO' ? [1.0, 0.88, 0.35] : [0.35, 0.98, 0.95]);
-      }
-    });
+    // Subtle natural underwater fish silhouettes only (no flat circular discs/rings outside Sonar F)
 
     // 5. Rarity-scaled Showcase Aura (COMUM subtle unless record, RARO soft cyan, ÚNICO gold, LENDÁRIO/Troféu double aura)
     if (game.state === 'SHOWCASE' && game.showcase.catchData) {
@@ -7961,28 +7910,9 @@ window.WildApp = window.WildApp || {};
       }
     }
 
-    const foamSc = 1.0 + Math.sin(t * 6) * 0.12;
-    drawMesh(meshes.foam, tex.foam, M.mul(M.tr(WATERFALL_POS.x, 0.08, WATERFALL_POS.z), M.mul(M.rx(-Math.PI / 2), M.sc(foamSc, foamSc, 1))), 0.85, 0);
-    if (game.lure.splash > 0) {
-      const sr = 0.5 + (1 - game.lure.splash) * 1.4;
-      drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(game.lure.x, 0.08, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(sr, sr, 1))), game.lure.splash, 0, 0, [0, 0], [0.78, 0.96, 1.0]);
-    }
-    if (game.hookWave > 0) {
-      const hr = 0.6 + (1 - game.hookWave) * 2.5;
-      drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(game.lure.x, 0.11, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(hr, hr, 1))), game.hookWave, 0, 0, [0, 0], [1.0, 0.88, 0.38]);
-    }
-    if (game.techWave > 0) {
-      const tr = 0.4 + (1 - game.techWave) * 2.2;
-      drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(game.lure.x, 0.10, game.lure.z), M.mul(M.rx(-Math.PI / 2), M.sc(tr, tr, 1))), game.techWave * 0.8, 0, 0, [0, 0], [0.35, 0.98, 0.95]);
-    }
-    game.extraRings.forEach(r => {
-      const scR = r.scale || 1.0;
-      const rr = Math.max(0.28, 0.4 + (1 - r.life) * 1.6) * scR;
-      drawMesh(meshes.splashRing, tex.foam, M.mul(M.tr(r.x, 0.08, r.z), M.mul(M.rx(-Math.PI / 2), M.sc(rr, rr, 1))), Math.min(1, Math.max(0, r.life)) * (r.alpha || 0.85), 0, 0, [0, 0], r.tint || [1, 1, 1]);
-    });
     gl.depthMask(true); gl.disable(gl.BLEND);
     if (postPipe && RenderMod.runBloomAndGodRaysPass && RenderMod.projectWorldToScreen) {
-      const sunWorldPos = [ex + lc.sunX * 26.0, ey + lc.sunY * 26.0, ez - 0.83 * 26.0];
+      const sunWorldPos = [ex + liveSunX * 26.0, ey + liveSunY * 26.0, ez - 0.83 * 26.0];
       const wfWorldPos = [WATERFALL_POS.x, 2.4, WATERFALL_POS.z];
       const sunInFront = RenderMod.isWorldPointInFront ? RenderMod.isWorldPointInFront(sunWorldPos, vpMatFrame) : true;
       const wfInFront = RenderMod.isWorldPointInFront ? RenderMod.isWorldPointInFront(wfWorldPos, vpMatFrame) : true;

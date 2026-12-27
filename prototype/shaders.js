@@ -43,6 +43,7 @@ window.WildApp = window.WildApp || {};
     varying float vEmissive;
     varying float vAo;
     varying vec3 vColor;
+    varying float vRawY;
 
     void main() {
       vec3 pos = aPos;
@@ -127,6 +128,7 @@ window.WildApp = window.WildApp || {};
           }
         }
       }
+      float rawWorldY = worldPos.y;
       if (uPlanetCurve > 0.0001) {
         vec2 dC = worldPos.xz - uCurveCenter;
         float r2 = dot(dC, dC);
@@ -161,6 +163,7 @@ window.WildApp = window.WildApp || {};
       vEmissive = aEmissive;
       vAo = aAo;
       vColor = aColor;
+      vRawY = rawWorldY;
     }
   `;
 
@@ -206,6 +209,7 @@ window.WildApp = window.WildApp || {};
     varying float vEmissive;
     varying float vAo;
     varying vec3 vColor;
+    varying float vRawY;
 
     void main() {
       mat4 instModel = mat4(aInstCol0, aInstCol1, aInstCol2, aInstCol3);
@@ -228,7 +232,18 @@ window.WildApp = window.WildApp || {};
           worldPos.xz += wDir * bend + perp * flutter;
           worldPos.y -= min(0.18, abs(bend) * 0.16 * aWind);
         }
+        if (uPlayerPush.w > 0.01 && worldPos.y < uPlayerPush.y + 1.25) {
+          vec2 dP = worldPos.xz - uPlayerPush.xz;
+          float distP = length(dP);
+          if (distP < 1.35) {
+            float pushK = smoothstep(1.35, 0.08, distP) * uPlayerPush.w * min(aWind, 1.0);
+            vec2 pushDir = distP > 0.02 ? (dP / distP) : vec2(1.0, 0.0);
+            worldPos.xz += pushDir * pushK * 0.36;
+            worldPos.y -= pushK * 0.09;
+          }
+        }
       }
+      float rawWorldY = worldPos.y;
       if (uPlanetCurve > 0.0001) {
         vec2 dC = worldPos.xz - uCurveCenter;
         float r2 = dot(dC, dC);
@@ -263,6 +278,7 @@ window.WildApp = window.WildApp || {};
       vEmissive = aEmissive;
       vAo = aAo;
       vColor = aColor * aInstTint;
+      vRawY = rawWorldY;
     }
   `;
 
@@ -280,6 +296,7 @@ window.WildApp = window.WildApp || {};
     varying float vEmissive;
     varying float vAo;
     varying vec3 vColor;
+    varying float vRawY;
 
     uniform sampler2D uTex;
     uniform vec3 uSunDir;
@@ -649,10 +666,6 @@ window.WildApp = window.WildApp || {};
         float pulse = (0.85 + 0.15 * sin(uTime * 3.0)) * mix(1.0, bioWave, clamp(nightBoost * 2.0, 0.0, 1.0));
         lit = mix(lit, texColor.rgb * (1.3 + nightBoost) * pulse, 0.85);
       } else if (uAlpha > 0.98 && uSurfaceMode < 4.5) {
-        float fresRim = pow(1.0 - max(dot(n, V), 0.0), 3.4);
-        float slopeMask = smoothstep(0.98, 0.32, abs(n.y)) * 0.72 + 0.28;
-        vec3 rimTone = mix(uSkyBounceColor, uSunColor, 0.55 * ndotl);
-        lit += texColor.rgb * rimTone * fresRim * slopeMask * (0.24 * realK * (1.0 - 0.55 * wcK));
         // Sepia ink silhouette contour on 3D geometry (excluded on flat ground & alpha-tested sprite quads)
         if (wcK > 0.01 && uAlphaTest < 0.5 && abs(n.y) < 0.92) {
           float inkGrazing = smoothstep(0.66, 0.88, 1.0 - max(dot(n, V), 0.0));
@@ -661,14 +674,14 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      // Beer-Lambert underwater depth absorption + animated Voronoi caustics for submerged geometry
-      if (vWorldPos.y < -0.02) {
-        float subDepth = max(0.0, -vWorldPos.y);
-        float cFade = exp(-subDepth * 0.42) * smoothstep(0.0, 0.06, subDepth);
+      // Beer-Lambert underwater depth absorption + animated Voronoi caustics for truly submerged geometry only (vRawY)
+      if (vRawY < -0.02 && uSurfaceMode < 4.5) {
+        float subDepth = max(0.0, -vRawY);
+        float cFade = exp(-subDepth * 0.48) * smoothstep(0.0, 0.14, subDepth);
         float cPattern = voronoiCaustic(vWorldPos.xz * 0.82 + vec2(uTime * 0.12, -uTime * 0.09), uTime);
         float sunVis = clamp(sunD.y * 1.6 + 0.25, 0.18, 1.0);
-        vec3 cColor = mix(vec3(0.22, 0.82, 1.0), uSunColor * 1.15, clamp(sunD.y * 1.4, 0.0, 0.85));
-        lit += cColor * cPattern * cFade * sunVis * 0.68 * max(0.15, n.y * 0.5 + 0.5);
+        vec3 cColor = mix(vec3(0.22, 0.82, 1.0), uSunColor * 1.12, clamp(sunD.y * 1.4, 0.0, 0.85));
+        lit += cColor * cPattern * cFade * sunVis * 0.42 * max(0.15, n.y * 0.5 + 0.5);
 
         float subPath = subDepth / max(abs(V.y), 0.28);
         vec3 subTrans = exp(-vec3(1.10, 0.42, 0.20) * subPath * 0.85);
@@ -860,77 +873,82 @@ window.WildApp = window.WildApp || {};
       float lapWave = 0.52 + 0.48 * sin(vWorldPos.z * 3.4 + vWorldPos.x * 2.5 - uTime * (2.6 + windAg * 1.1));
       float structFoam = 0.0;
 
+      float shWestWall = 0.0;
+      float shNorth = 0.0;
+      float shSouth = 0.0;
+
       if (uWaterMode < 1.5) {
-        float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-30.0, 0.5)) / 6.5, 0.0, 1.0);
-        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-18.6, -17.8)) / 4.2, 0.0, 1.0);
-        float dWest = clamp((-vWorldPos.x - 1.2) / 28.0, 0.0, 1.0);
-        float baseDepth = clamp(max(0.28 + dWest * 0.62, max(dAbyss, dGolem)), 0.0, 1.0);
-        // Shallow translucent shelves near East shore, Moonflow islet, aqueduct arches, and outer shorelines
-        float shEast = smoothstep(-3.0, 0.1, vWorldPos.x);
-        float shIslet = smoothstep(5.4, 2.5, length(vWorldPos.xz - vec2(-18.0, 2.0)));
-        float shArchN = smoothstep(4.6, 1.6, length(vWorldPos.xz - vec2(-22.5, -9.5)));
-        float shArchS = smoothstep(4.6, 1.6, length(vWorldPos.xz - vec2(-26.0, 11.5)));
-        float shWestWall = smoothstep(-31.8, -35.8, vWorldPos.x);
-        float shNorth = smoothstep(-16.2, -19.8, vWorldPos.z);
-        float shSouth = smoothstep(16.2, 19.8, vWorldPos.z);
+        float nShore = (wcNoise(vWorldPos.xz * 0.18) - 0.5) * 2.4 + (wcNoise(vWorldPos.xz * 0.52) - 0.5) * 0.7;
+        float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-30.0, 0.5)) / 7.5, 0.0, 1.0);
+        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-18.6, -17.8)) / 5.2, 0.0, 1.0);
+        float dWest = clamp((-vWorldPos.x - 1.2 + nShore * 1.1) / 28.0, 0.0, 1.0);
+        float baseDepth = clamp(max(0.24 + dWest * 0.62, max(dAbyss, dGolem)), 0.0, 1.0);
+        // Organic shallow translucent shelves (no straight dividing lines)
+        float shEast = smoothstep(-5.6, 0.35, vWorldPos.x + nShore * 0.85);
+        float shIslet = smoothstep(6.2, 2.3, length(vWorldPos.xz - vec2(-18.0, 2.0)) + nShore * 0.55);
+        float shArchN = smoothstep(5.0, 1.5, length(vWorldPos.xz - vec2(-22.5, -9.5)) + nShore * 0.4);
+        float shArchS = smoothstep(5.0, 1.5, length(vWorldPos.xz - vec2(-26.0, 11.5)) + nShore * 0.4);
+        shWestWall = smoothstep(-31.0, -36.0, vWorldPos.x + nShore * 0.7);
+        shNorth = smoothstep(-15.5, -20.0, vWorldPos.z + nShore * 0.7);
+        shSouth = smoothstep(15.5, 20.0, vWorldPos.z + nShore * 0.7);
         float shallowMask = clamp(max(max(max(shEast, shIslet), max(shArchN, shArchS)), max(shWestWall, max(shNorth, shSouth))), 0.0, 1.0);
-        depthF = mix(baseDepth, 0.06, shallowMask * 0.88);
-        float wfFoam = smoothstep(2.9, 0.65, length(vWorldPos.xz - vec2(-5.2, -19.15)));
+        depthF = mix(baseDepth, 0.08, shallowMask * 0.82);
+        float wfFoam = smoothstep(2.9, 0.65, length(vWorldPos.xz - vec2(-5.2, -19.15))) * (0.65 + 0.35 * wcNoise(vWorldPos.xz * 1.6));
         if (vWorldPos.x > -0.8) {
           vec2 cFlow = vec2(-0.18, 0.96);
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(0.65, -2.35), 0.38, cFlow, lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(0.65, 2.35), 0.38, cFlow * 0.35, lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.90, -2.35), 0.32, cFlow * 0.45, lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.90, 2.35), 0.32, cFlow * 0.25, lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -5.00), 0.30, cFlow * 0.70, lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -4.00), 0.30, cFlow * 0.65, lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.02, 5.72), 0.34, vec2(0.0, 0.25), lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(0.65, -2.35), 0.38, cFlow, lapWave, boatPos, boatSpd) * 0.55);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(0.65, 2.35), 0.38, cFlow * 0.35, lapWave, boatPos, boatSpd) * 0.55);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.90, -2.35), 0.32, cFlow * 0.45, lapWave, boatPos, boatSpd) * 0.55);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.90, 2.35), 0.32, cFlow * 0.25, lapWave, boatPos, boatSpd) * 0.55);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -5.00), 0.30, cFlow * 0.70, lapWave, boatPos, boatSpd) * 0.55);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -4.00), 0.30, cFlow * 0.65, lapWave, boatPos, boatSpd) * 0.55);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.02, 5.72), 0.34, vec2(0.0, 0.25), lapWave, boatPos, boatSpd) * 0.55);
         } else if (vWorldPos.x < -14.0 && vWorldPos.z < -13.0) {
-          structFoam = waterCollar(vWorldPos.xz, vec2(-18.60, -17.80), 2.10, vec2(0.45, 0.65), lapWave, boatPos, boatSpd) * 0.78;
+          structFoam = waterCollar(vWorldPos.xz, vec2(-18.60, -17.80), 2.10, vec2(0.45, 0.65), lapWave, boatPos, boatSpd) * 0.45 * wcNoise(vWorldPos.xz * 1.4);
         }
-        // Soft collar around Moonflow shrine islet (-18.0, 2.0)
+        // Very soft noise-broken shoreline around Moonflow shrine islet (no oval halo ring)
         if (abs(vWorldPos.x + 18.0) < 4.5 && abs(vWorldPos.z - 2.0) < 4.5) {
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-18.0, 2.0), 2.75, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.42);
+          float nIsl = smoothstep(0.32, 0.78, wcNoise(vWorldPos.xz * 1.4));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-18.0, 2.0), 2.75, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.18 * nIsl);
         }
-        foamAmt = clamp(max(wfFoam * lapWave, structFoam * (0.72 + windAg * 0.35)), 0.0, 1.15);
+        foamAmt = clamp(max(wfFoam * lapWave, structFoam * (0.72 + windAg * 0.35)), 0.0, 0.92);
       } else if (uWaterMode < 2.5) {
         float dBell = clamp(1.0 - length(vWorldPos.xz - vec2(-9.5, -8.5)) / 5.4, 0.0, 1.0);
         float dCol = clamp(1.0 - length(vWorldPos.xz - vec2(-17.5, -4.0)) / 5.5, 0.0, 1.0);
         depthF = clamp(max(dBell, dCol * 0.85), 0.0, 1.0);
-        float islFoam = smoothstep(0.88, 0.08, abs(length(vWorldPos.xz - vec2(6.2, 0.2)) - 3.35));
-        float bellFoam = smoothstep(2.1, 0.4, length(vWorldPos.xz - vec2(-9.5, -8.5)));
+        float bellFoam = smoothstep(2.1, 0.4, length(vWorldPos.xz - vec2(-9.5, -8.5))) * wcNoise(vWorldPos.xz * 1.4);
         vec2 archFlow = vec2(-0.18, 0.98);
         if (vWorldPos.z < -4.5) {
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.6, -11.5), 1.45, archFlow, lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(9.4, -11.5), 1.45, archFlow, lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-9.5, -8.5), 2.75, vec2(0.65, -0.65), lapWave, boatPos, boatSpd) * 0.82);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.6, -11.5), 1.45, archFlow, lapWave, boatPos, boatSpd) * 0.52);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(9.4, -11.5), 1.45, archFlow, lapWave, boatPos, boatSpd) * 0.52);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-9.5, -8.5), 2.75, vec2(0.65, -0.65), lapWave, boatPos, boatSpd) * 0.45);
         }
         if (vWorldPos.x < -9.5) {
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-17.5, -5.5), 1.12, vec2(0.25, 0.65), lapWave, boatPos, boatSpd) * 0.82);
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-17.5, 1.0), 1.12, vec2(0.25, 0.65), lapWave, boatPos, boatSpd) * 0.82);
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-13.8, 10.2), 2.85, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.72);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-17.5, -5.5), 1.12, vec2(0.25, 0.65), lapWave, boatPos, boatSpd) * 0.45);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-17.5, 1.0), 1.12, vec2(0.25, 0.65), lapWave, boatPos, boatSpd) * 0.45);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-13.8, 10.2), 2.85, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.25 * wcNoise(vWorldPos.xz * 1.4));
         } else if (vWorldPos.x > 1.5 && abs(vWorldPos.z) < 5.5) {
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(6.2, 0.2), 3.15, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.68);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(6.2, 0.2), 3.15, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.24 * wcNoise(vWorldPos.xz * 1.4));
         }
-        foamAmt = clamp(max(max(islFoam * 0.82, bellFoam * 0.68) * lapWave, structFoam * (0.72 + windAg * 0.35)), 0.0, 1.15);
+        foamAmt = clamp(max(bellFoam * 0.48 * lapWave, structFoam * (0.72 + windAg * 0.35)), 0.0, 0.85);
       } else {
         float dWhirl = clamp(1.0 - length(vWorldPos.xz - vec2(-10.5, -7.2)) / 6.2, 0.0, 1.0);
         depthF = clamp(dWhirl * 0.9, 0.0, 1.0);
-        float whirlFoam = smoothstep(3.6, 0.8, length(vWorldPos.xz - vec2(-10.5, -7.2)));
-        float bankFoam = smoothstep(0.78, 0.05, abs(vWorldPos.x - 13.8)) * step(-6.0, vWorldPos.z) * step(vWorldPos.z, 8.0);
+        float whirlFoam = smoothstep(3.6, 0.8, length(vWorldPos.xz - vec2(-10.5, -7.2))) * (0.6 + 0.4 * wcNoise(vWorldPos.xz * 1.2));
+        float bankFoam = smoothstep(0.78, 0.05, abs(vWorldPos.x - 13.8)) * step(-6.0, vWorldPos.z) * step(vWorldPos.z, 8.0) * 0.55;
         if (vWorldPos.z < -2.0) {
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-4.8, -7.8), 2.05, vec2(-0.55, 0.45), lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-2.4, -7.8), 0.70, vec2(-0.55, 0.35), lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(5.0, -7.8), 0.70, vec2(-0.45, 0.25), lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-4.8, -7.8), 2.05, vec2(-0.55, 0.45), lapWave, boatPos, boatSpd) * 0.45);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-2.4, -7.8), 0.70, vec2(-0.55, 0.35), lapWave, boatPos, boatSpd) * 0.45);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(5.0, -7.8), 0.70, vec2(-0.45, 0.25), lapWave, boatPos, boatSpd) * 0.45);
         } else if (vWorldPos.z > 6.5 && vWorldPos.x > 4.0) {
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(8.2, 11.4), 1.18, vec2(0.0, 0.0), lapWave, boatPos, boatSpd));
-          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(12.8, 11.4), 1.18, vec2(0.0, 0.0), lapWave, boatPos, boatSpd));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(8.2, 11.4), 1.18, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.45);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(12.8, 11.4), 1.18, vec2(0.0, 0.0), lapWave, boatPos, boatSpd) * 0.45);
         }
-        foamAmt = clamp(max(max(whirlFoam * 0.76, bankFoam * 0.72) * lapWave, structFoam * (0.76 + windAg * 0.30)), 0.0, 1.15);
+        foamAmt = clamp(max(max(whirlFoam * 0.65, bankFoam * 0.52) * lapWave, structFoam * (0.76 + windAg * 0.30)), 0.0, 0.90);
       }
 
       vec3 abyssCol = (uWaterMode > 2.5 ? vec3(0.03, 0.14, 0.26) : vec3(0.04, 0.16, 0.22)) * (uAmbientColor + uSunColor * 0.45);
-      float wcDepth = mix(depthF, smoothstep(0.15, 0.85, floor(depthF * 4.0 + 0.5) / 4.0), wcK * 0.55);
+      float wcDepth = depthF;
       vec3 sigmaAbs = uWaterMode > 2.5
         ? vec3(1.45, 0.58, 0.18)
         : (uWaterMode > 1.5 ? vec3(1.25, 0.42, 0.20) : vec3(1.18, 0.48, 0.28));
@@ -1032,9 +1050,8 @@ window.WildApp = window.WildApp || {};
               float waveEnv = env + sec;
               float slope = (-ringDiff * 4.8 * env - (ringDiff + 0.34) * 3.8 * sec);
               vec2 rDir = dist > 0.03 ? (dVec / dist) : vec2(1.0, 0.0);
-              wNx += rDir.x * slope * 0.24;
-              wNz += rDir.y * slope * 0.24;
-              dynFoam = max(dynFoam, clamp(waveEnv * 0.82, 0.0, 0.95));
+              wNx += rDir.x * slope * 0.14;
+              wNz += rDir.y * slope * 0.14;
             }
           }
         }
@@ -1044,61 +1061,80 @@ window.WildApp = window.WildApp || {};
       float jacFoam = 0.0;
       if (wfUv.x > 0.02 && wfUv.x < 0.98 && wfUv.y > 0.02 && wfUv.y < 0.98) {
         vec4 wf = texture2D(uWaterFieldTex, wfUv);
-        wNx += (wf.g - 0.5) * 2.25;
-        wNz += (wf.b - 0.5) * 2.25;
-        dynFoam = max(dynFoam, wf.a * 0.88);
+        wNx += (wf.g - 0.5) * 1.95;
+        wNz += (wf.b - 0.5) * 1.95;
+        dynFoam = max(dynFoam, wf.a * 0.42);
 
-        // Jacobian determinant of wave surface compression (crest pinching -> foam)
+        // Jacobian determinant of wave surface compression (subtle crest foam)
         float eps = 1.0 / 64.0;
         vec2 wfR = texture2D(uWaterFieldTex, wfUv + vec2(eps, 0.0)).gb - 0.5;
         vec2 wfL = texture2D(uWaterFieldTex, wfUv - vec2(eps, 0.0)).gb - 0.5;
         vec2 wfU = texture2D(uWaterFieldTex, wfUv + vec2(0.0, eps)).gb - 0.5;
         vec2 wfD = texture2D(uWaterFieldTex, wfUv - vec2(0.0, eps)).gb - 0.5;
-        float jScale = 2.6;
+        float jScale = 2.2;
         float jxx = 1.0 - jScale * (wfR.x - wfL.x);
         float jzz = 1.0 - jScale * (wfU.y - wfD.y);
         float jxz = -jScale * 0.5 * ((wfU.x - wfD.x) + (wfR.y - wfL.y));
         float jacobian = jxx * jzz - jxz * jxz;
-        jacFoam = clamp(smoothstep(0.76, 0.22, jacobian), 0.0, 0.95);
+        jacFoam = clamp(smoothstep(0.68, 0.18, jacobian) * 0.52, 0.0, 0.52);
       }
-      // Procedural wave-crest Jacobian compression fallback across open water
+      // Subtle procedural wave-crest foam fallback across open water
       float slopeSq = wNx * wNx + wNz * wNz;
-      float procJac = clamp(smoothstep(0.16, 0.42, slopeSq) * (0.65 + 0.35 * brushN), 0.0, 0.72);
+      float procJac = clamp(smoothstep(0.24, 0.56, slopeSq) * (0.55 + 0.45 * brushN), 0.0, 0.34);
       jacFoam = max(jacFoam, procJac);
 
       vec3 wn = normalize(vec3(wNx, 1.0, wNz));
       float NdotV = max(dot(wn, V), 0.03);
       float omnv = 1.0 - NdotV;
       float omnv2 = omnv * omnv;
-      float fresnel = clamp(0.05 + 0.76 * omnv2 * omnv2, 0.0, 0.85);
+      float fresnel = clamp(0.04 + 0.68 * omnv2 * omnv2, 0.0, 0.78);
       vec3 R = reflect(-V, wn);
-      vec3 skyRefl = mix(uFogColor * 0.96, uSkyBounceColor * 1.18, clamp(R.y * 1.45, 0.0, 1.0));
+      vec3 skyRefl = mix(uFogColor * 0.94, uSkyBounceColor * 1.12, clamp(R.y * 1.35, 0.0, 1.0));
       if (uReflStrength > 0.01 && uResolution.x > 1.0 && uResolution.y > 1.0) {
         vec2 screenUv = gl_FragCoord.xy / uResolution;
-        vec2 reflUv = clamp(vec2(screenUv.x, 1.0 - screenUv.y) + vec2(wNx, wNz) * 0.055, 0.005, 0.995);
+        float edgeX = smoothstep(0.0, 0.12, screenUv.x) * smoothstep(1.0, 0.88, screenUv.x);
+        float edgeY = smoothstep(0.0, 0.14, screenUv.y) * smoothstep(1.0, 0.86, screenUv.y);
+        float wallClear = uWaterMode < 1.5 ? (1.0 - clamp(max(shWestWall, max(shNorth, shSouth)) * 0.72, 0.0, 0.72)) : 1.0;
+        vec2 reflUv = clamp(vec2(screenUv.x, 1.0 - screenUv.y) + vec2(wNx, wNz) * 0.028, 0.006, 0.994);
         vec3 planarCol = texture2D(uReflTex, reflUv).rgb;
-        skyRefl = mix(skyRefl, planarCol, clamp(uReflStrength, 0.0, 0.9));
+        float reflWeight = clamp(uReflStrength, 0.0, 0.58) * edgeX * edgeY * wallClear;
+        skyRefl = mix(skyRefl, planarCol, reflWeight);
       }
-      lit = mix(lit, skyRefl, fresnel * (0.28 + 0.44 * realK));
+      lit = mix(lit, skyRefl, fresnel * (0.24 + 0.42 * realK));
 
-      float vCaus = voronoiCaustic(vWorldPos.xz * 0.85 + vec2(wNx, wNz) * 0.85 + vec2(uTime * 0.11, -uTime * 0.08), uTime);
-      float shallowVis = (1.0 - smoothstep(0.05, 0.68, wcDepth));
-      float wcCaustic = mix(vCaus, smoothstep(0.18, 0.72, vCaus) * 0.85, wcK * 0.65);
-      lit += mix(vec3(0.28, 0.88, 1.0), uSunColor * 1.15, 0.65) * wcCaustic * shallowVis * (0.16 + 0.22 * realK);
+      float vCaus = voronoiCaustic(vWorldPos.xz * 0.72 + vec2(wNx, wNz) * 0.65 + vec2(uTime * 0.09, -uTime * 0.07), uTime);
+      float softCaus = pow(clamp(vCaus, 0.0, 1.0), 0.82);
+      float shallowVis = (1.0 - smoothstep(0.08, 0.76, wcDepth));
+      float dayVis = clamp(sunD.y * 1.5 + 0.25, 0.22, 1.0);
+      lit += mix(vec3(0.28, 0.86, 0.98), uSunColor * 1.08, 0.55) * softCaus * shallowVis * dayVis * (0.10 + 0.14 * realK);
 
+      // Smooth dual-lobe GGX specular reflection moving continuously with sun/moon arc
       vec3 H = normalize(sunD + V);
-      float ndh = max(dot(wn, H), 0.0);
-      float spec = pow(ndh, 32.0);
-      float broadSun = pow(max(dot(R, sunD), 0.0), 9.0) * 0.08 * realK;
-      float wcSpec = mix(spec, smoothstep(0.26, 0.68, spec) * 0.55, wcK * 0.65);
-      lit += uSunColor * (wcSpec * 0.16 + broadSun);
+      float NdotH = max(dot(wn, H), 0.0);
+      float NdotL = max(dot(wn, sunD), 0.05);
+      float rTight = mix(0.11, 0.22, clamp(windAg * 0.65, 0.0, 1.0));
+      float aT2 = rTight * rTight;
+      float dT = NdotH * NdotH * (aT2 - 1.0) + 1.0;
+      float ggxTight = aT2 / (3.14159 * dT * dT + 0.0005);
+      float rBroad = 0.34;
+      float aB2 = rBroad * rBroad;
+      float dB = NdotH * NdotH * (aB2 - 1.0) + 1.0;
+      float ggxBroad = aB2 / (3.14159 * dB * dB + 0.0005);
+      float daySunK = smoothstep(-0.05, 0.28, sunD.y);
+      float nightMoonK = 1.0 - daySunK;
+      vec3 sunSpecTint = mix(uSunColor, vec3(1.0, 0.90, 0.68), 0.32);
+      vec3 moonSpecTint = vec3(0.68, 0.84, 1.0);
+      vec3 specColor = mix(moonSpecTint, sunSpecTint, daySunK);
+      float ggxAmt = (ggxTight * 0.12 + ggxBroad * 0.16) * NdotL * (0.55 + 0.45 * realK);
+      float specCap = mix(0.28, 0.56, daySunK) * (1.0 - 0.18 * wcK);
+      lit += specColor * min(ggxAmt * (0.65 + 0.35 * nightMoonK), specCap);
 
       vec3 dL = uLanternPos - vWorldPos;
       float lDist = length(dL);
       float lAtt = clamp(1.0 - lDist / 8.2, 0.0, 1.0);
       if (lAtt > 0.002) {
         float lSpec = pow(max(dot(wn, normalize(dL / max(lDist, 0.001) + V)), 0.0), 18.0);
-        lit += uLanternColor * (lAtt * lAtt) * (0.42 + 0.32 * sin(vWorldPos.z * 5.0 + uTime * 3.5) + lSpec * 0.85 * realK);
+        lit += uLanternColor * (lAtt * lAtt) * (0.34 + 0.20 * sin(vWorldPos.z * 5.0 + uTime * 3.2) + lSpec * 0.72 * realK);
       }
 
       vec3 dF = uCampfirePos - vWorldPos;
@@ -1106,7 +1142,7 @@ window.WildApp = window.WildApp || {};
       float fAtt = clamp(1.0 - fDist / 9.8, 0.0, 1.0);
       if (fAtt > 0.002) {
         float fSpec = pow(max(dot(wn, normalize(dF / max(fDist, 0.001) + V)), 0.0), 16.0);
-        lit += uCampfireColor * (fAtt * fAtt) * (0.34 + 0.24 * cos(vWorldPos.x * 4.5 - uTime * 3.0) + fSpec * 0.8 * realK);
+        lit += uCampfireColor * (fAtt * fAtt) * (0.28 + 0.18 * cos(vWorldPos.x * 4.5 - uTime * 2.8) + fSpec * 0.65 * realK);
       }
 
       for (int i = 0; i < 6; i++) {
@@ -1117,42 +1153,27 @@ window.WildApp = window.WildApp || {};
           float eAtt = clamp(1.0 - eDist / rad, 0.0, 1.0);
           if (eAtt > 0.002) {
             float eSpec = pow(max(dot(wn, normalize(dE / max(eDist, 0.001) + V)), 0.0), 16.0);
-            lit += uExtraLightColor[i].rgb * (eAtt * eAtt) * (0.26 + eSpec * 0.92 * realK);
+            lit += uExtraLightColor[i].rgb * (eAtt * eAtt) * (0.22 + eSpec * 0.72 * realK);
           }
         }
       }
 
-      float totalFoam = clamp(max(foamAmt, max(dynFoam, jacFoam)), 0.0, 1.15);
-      float wcFoam = mix(totalFoam, smoothstep(0.24, 0.44, totalFoam + (brushN - 0.5) * 0.12), wcK * 0.78);
+      float totalFoam = clamp(max(foamAmt, max(dynFoam, jacFoam)), 0.0, 0.90);
+      float wcFoam = mix(totalFoam, smoothstep(0.28, 0.56, totalFoam + (brushN - 0.5) * 0.12), wcK * 0.55);
       vec3 foamLight = vec3(0.86, 0.98, 1.0) * (uAmbientColor + uSunColor * 0.68 + uSkyBounceColor * 0.24);
-      lit = mix(lit, foamLight, clamp(wcFoam * 0.62, 0.0, 0.78));
-      // Bioluminescent plankton triggered by boat wake, impulses & deep currents at night or in Celestial Grotto
+      lit = mix(lit, foamLight, clamp(wcFoam * 0.52, 0.0, 0.68));
+      // Subtle bioluminescent plankton triggered by boat wake & deep currents at night or in Celestial Grotto
       float nightBio = smoothstep(0.30, -0.10, sunD.y);
-      float grottoBio = uWaterMode > 2.5 ? 0.85 : 0.0;
+      float grottoBio = uWaterMode > 2.5 ? 0.82 : 0.0;
       float bioMask = clamp(max(nightBio, grottoBio), 0.0, 1.0);
       if (bioMask > 0.02) {
         float bioSpark = 0.55 + 0.45 * sin(vWorldPos.x * 5.2 + vWorldPos.z * 4.7 - uTime * 3.8);
-        float bioEnergy = clamp(dynFoam * 1.15 + jacFoam * 0.45 + wcDepth * 0.18, 0.0, 1.0);
+        float bioEnergy = clamp(dynFoam * 0.85 + jacFoam * 0.35 + wcDepth * 0.14, 0.0, 0.85);
         vec3 bioCol = uWaterMode > 2.5 ? vec3(0.24, 0.86, 1.0) : vec3(0.16, 0.96, 0.78);
-        lit += bioCol * (bioEnergy * bioSpark * bioMask * 0.58);
+        lit += bioCol * (bioEnergy * bioSpark * bioMask * 0.42);
       }
       if (wcK > 0.01) {
-        lit *= 1.0 + (paperG - 0.5) * 0.045 * wcK;
-      }
-
-      if (uLeylinePos.w > 0.5 && abs(vWorldPos.x - uLeylinePos.x) < 4.2 && abs(vWorldPos.z - uLeylinePos.y) < 4.2) {
-        vec2 ld = vWorldPos.xz - uLeylinePos.xy;
-        float lr = length(ld);
-        if (lr < 4.0) {
-          float ang = atan(ld.y, ld.x) + uTime * 0.55;
-          float outerR = clamp(1.0 - abs(lr - 2.35) / 0.11, 0.0, 1.0);
-          float innerR = clamp(1.0 - abs(lr - 1.35) / 0.09, 0.0, 1.0);
-          float spokes = clamp(1.0 - abs(sin(ang * 3.0)) / 0.16, 0.0, 1.0) * step(1.35, lr) * step(lr, 2.35);
-          float pulse = 0.55 + 0.45 * sin(uTime * 2.8 - lr * 1.4);
-          float runeAmt = max(max(outerR, innerR * 0.85), spokes * 0.65) * uLeylinePos.z * pulse;
-          vec3 runeCol = mix(vec3(0.24, 0.88, 1.0), vec3(1.0, 0.80, 0.36), innerR * 0.55);
-          lit += runeCol * runeAmt * 0.48;
-        }
+        lit *= 1.0 + (paperG - 0.5) * 0.04 * wcK;
       }
 
       float fogFactor = clamp((vDist - uFogStart) / max(uFogEnd - uFogStart, 0.01), 0.0, 1.0);
@@ -1177,10 +1198,10 @@ window.WildApp = window.WildApp || {};
       }
 
       float absOpacity = 1.0 - dot(beerTrans, vec3(0.333));
-      float baseCurve = smoothstep(0.08, 0.68, absOpacity);
-      float targetAlpha = clamp(mix(0.36, 0.92, baseCurve) + wcFoam * 0.34 + fresnel * 0.16, 0.34, 0.96);
-      float alphaScale = clamp(uAlpha / 0.56, 0.45, 1.08);
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * targetAlpha * alphaScale, 0.0, 0.96));
+      float baseCurve = smoothstep(0.06, 0.78, absOpacity);
+      float targetAlpha = clamp(mix(0.42, 0.90, baseCurve) + wcFoam * 0.26 + fresnel * 0.14, 0.38, 0.94);
+      float alphaScale = clamp(uAlpha / 0.56, 0.48, 1.06);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * targetAlpha * alphaScale, 0.0, 0.94));
     }
   `;
 

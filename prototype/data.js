@@ -104,7 +104,7 @@ window.WildApp = window.WildApp || {};
 
   const SAVE_KEY = 'wild_waters_save_v1';
 
-  const NORMAL_ZONE = { minX: -24.0, maxX: -0.55, minZ: -11.0, maxZ: 16.0 };
+  const NORMAL_ZONE = { minX: -34.2, maxX: -0.65, minZ: -17.6, maxZ: 17.6 };
 
   const LEGEND_ZONES = {
     ruins_abyss: { name: 'Abismo das Ruínas (Oeste)', minX: -34.5, maxX: -25.0, minZ: -11.0, maxZ: 12.0 },
@@ -262,9 +262,9 @@ window.WildApp = window.WildApp || {};
     { id: 'ether_broth', name: 'Caldo Real de Éter', icon: '✨', fishId: 'carp', fishName: 'Carpa de Latão Forjado', matId: 'ether_salt', matName: 'Sal Cristalino de Éter', desc: '100% foco em Únicos/Lendários + invoca Chuva de Éter por 90s!' }
   ];
 
-  const MAX_ACTIVE_FISH = 15;
+  const MAX_ACTIVE_FISH = 28;
 
-  const NORMAL_FISH_CAP = 12;
+  const NORMAL_FISH_CAP = 24;
 
   const TIME_PHASES = ['DAY', 'DUSK', 'NIGHT', 'DAWN'];
 
@@ -292,10 +292,10 @@ window.WildApp = window.WildApp || {};
 
   const MICRO_HABITATS = {
     canyon: {
-      SHALLOWS: { id: 'SHALLOWS', name: 'Corredeira da Cachoeira', short: 'Corredeira',    icon: '🌊', rect: { minX: -6.2,  maxX: -0.55, minZ: -8.6, maxZ: -2.4 }, hint: 'Águas rasas e oxigenadas — Riscafio & Trutas' },
-      ROCKY:    { id: 'ROCKY',    name: 'Fundo Rochoso do Píer',   short: 'Fundo Rochoso', icon: '🪨', rect: { minX: -6.8,  maxX: -0.55, minZ: 1.2,  maxZ: 8.2 },  hint: 'Leito pedregoso — Cascudo Campanário & Bagres' },
-      ABYSS:    { id: 'ABYSS',    name: 'Abismo das Ruínas',       short: 'Abismo',        icon: '🕳️', rect: { minX: -15.6, maxX: -11.6, minZ: -4.0, maxZ: 5.5 },  hint: 'Fossa funda a oeste — Raia, Coroa de Âmbar & Lendários' },
-      OPEN:     { id: 'OPEN',     name: 'Canal Central',           short: 'Canal Central', icon: '🏞️', rect: { minX: -11.2, maxX: -4.4,  minZ: -4.0, maxZ: 5.0 },  hint: 'Águas abertas — Lúcio de Vidralume & Carpas' }
+      SHALLOWS: { id: 'SHALLOWS', name: 'Corredeira da Cachoeira', short: 'Corredeira',    icon: '🌊', rect: { minX: -15.5, maxX: -0.8,  minZ: -17.8, maxZ: -7.5 }, hint: 'Águas rasas e oxigenadas — Riscafio & Trutas' },
+      ROCKY:    { id: 'ROCKY',    name: 'Fundo Rochoso do Píer',   short: 'Fundo Rochoso', icon: '🪨', rect: { minX: -14.0, maxX: -0.65, minZ: -5.5,  maxZ: 17.5 }, hint: 'Leito pedregoso — Cascudo Campanário & Bagres' },
+      ABYSS:    { id: 'ABYSS',    name: 'Abismo das Ruínas',       short: 'Abismo',        icon: '🕳️', rect: { minX: -34.2, maxX: -23.5, minZ: -15.0, maxZ: 14.5 }, hint: 'Fossa funda a oeste — Raia, Coroa de Âmbar & Lendários' },
+      OPEN:     { id: 'OPEN',     name: 'Lagoa Central & Ilhota',  short: 'Lagoa Central', icon: '🏞️', rect: { minX: -26.5, maxX: -8.0,  minZ: -13.0, maxZ: 14.0 }, hint: 'Águas abertas — Lúcio de Vidralume & Carpas' }
     },
     sanctuary: {
       SHALLOWS: { id: 'SHALLOWS', name: 'Rasos do Arco Submerso',  short: 'Arco Submerso', icon: '⛩️', rect: { minX: 0.5,   maxX: 11.2,  minZ: -16.2, maxZ: -7.0 }, hint: 'Águas rasas e cristalinas sob o arco' },
@@ -310,6 +310,16 @@ window.WildApp = window.WildApp || {};
       OPEN:     { id: 'OPEN',     name: 'Lago da Gruta Celestial', short: 'Lago da Gruta', icon: '💠', rect: { minX: -16.5, maxX: 11.5,  minZ: -3.5,  maxZ: 11.5 }, hint: 'Lago cristalino interno' }
     }
   };
+
+  const CANYON_SPAWN_SUBZONES = [
+    { id: 'pier_east',        hab: 'ROCKY',    rect: { minX: -9.5,  maxX: -0.8,  minZ: -6.5,  maxZ: 7.5 } },
+    { id: 'waterfall_north',  hab: 'SHALLOWS', rect: { minX: -14.5, maxX: -1.2,  minZ: -17.8, maxZ: -9.2 } },
+    { id: 'islet_center',     hab: 'OPEN',     rect: { minX: -24.5, maxX: -11.0, minZ: -6.5,  maxZ: 9.5 } },
+    { id: 'arches_nw',        hab: 'OPEN',     rect: { minX: -29.5, maxX: -17.5, minZ: -15.5, maxZ: -7.0 } },
+    { id: 'arches_sw',        hab: 'ROCKY',    rect: { minX: -30.5, maxX: -18.0, minZ: 8.0,   maxZ: 17.0 } },
+    { id: 'west_wreck_abyss', hab: 'ABYSS',    rect: { minX: -34.2, maxX: -25.0, minZ: -14.5, maxZ: 12.5 } },
+    { id: 'south_channel',    hab: 'ROCKY',    rect: { minX: -15.5, maxX: -1.5,  minZ: 8.5,   maxZ: 17.6 } }
+  ];
 
   const SPECIES_ECOLOGY = {
     lambari:               { hab: 'SHALLOWS', phase: { DAWN: 1.5 } },
@@ -931,6 +941,7 @@ window.WildApp = window.WildApp || {};
     TIME_PHASE_INFO,
     LIGHT_PRESETS,
     MICRO_HABITATS,
+    CANYON_SPAWN_SUBZONES,
     SPECIES_ECOLOGY,
     HABITAT_SPAWN_BIAS,
     ORDER_POOL,

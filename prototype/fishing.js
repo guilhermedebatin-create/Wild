@@ -786,49 +786,62 @@ window.WildApp = window.WildApp || {};
         return true;
       });
     }
-    function pickSpawnPoint(visibleBias = false, sp = null, forceHabId = null) {
+    function pickSpawnPoint(visibleBias = false, sp = null, forceHabId = null, forceRect = null) {
       const biomeKey = isCelestialGrotto() ? 'celestial_grotto' : (isSanctuary() ? 'sanctuary' : 'canyon');
       const habMap = MICRO_HABITATS[biomeKey] || MICRO_HABITATS.canyon;
       const prefHab = forceHabId || (sp ? getSpeciesEcology(sp).hab : 'OPEN');
       const usePref = forceHabId ? true : (Math.random() < (prefHab === 'ABYSS' ? 0.82 : HABITAT_SPAWN_BIAS));
       const chosenHabId = (usePref && habMap[prefHab]) ? prefHab : 'OPEN';
       const nz = isCelestialGrotto() ? BIOMES.celestial_grotto.normalZone : (isSanctuary() ? BIOMES.sunken_bell.normalZone : NORMAL_ZONE);
-      const chosenRect = (usePref && habMap[chosenHabId] && habMap[chosenHabId].rect)
+      const chosenRect = forceRect || ((usePref && habMap[chosenHabId] && habMap[chosenHabId].rect)
         ? habMap[chosenHabId].rect
-        : nz;
+        : nz);
 
       let minX = chosenRect.minX, maxX = chosenRect.maxX;
       let minZ = chosenRect.minZ, maxZ = chosenRect.maxZ;
-      if (visibleBias && chosenHabId === 'OPEN') {
+      if (visibleBias && !forceRect && chosenHabId === 'OPEN') {
         if (isSanctuary() || isCelestialGrotto()) {
           minX = Math.max(nz.minX, game.boat.x - 9.5);
           maxX = Math.min(nz.maxX, game.boat.x + 9.5);
           minZ = Math.max(nz.minZ, game.boat.z - 9.5);
           maxZ = Math.min(nz.maxZ, game.boat.z + 9.5);
-        } else {
-          minX = Math.max(chosenRect.minX, -12.8);
-          maxX = Math.min(chosenRect.maxX, -1.1);
-          minZ = Math.max(chosenRect.minZ, -6.8);
-          maxZ = Math.min(chosenRect.maxZ, 6.8);
+        } else if (!isSailingBoat()) {
+          minX = Math.max(chosenRect.minX, -11.5);
+          maxX = Math.min(chosenRect.maxX, -1.0);
+          minZ = Math.max(chosenRect.minZ, -6.5);
+          maxZ = Math.min(chosenRect.maxZ, 6.5);
         }
       }
+
+      const cObs = Data.CANYON_LAKE_OBSTACLES || [];
+      const isCanyonObsBlocked = (px, pz) => {
+        for (let oi = 0; oi < cObs.length; oi++) {
+          const o = cObs[oi];
+          if (o.r !== undefined && Math.hypot(px - o.x, pz - o.z) < o.r + 0.9) return true;
+          if (o.hx !== undefined && Math.abs(px - o.x) < o.hx + 0.9 && Math.abs(pz - o.z) < o.hz + 0.9) return true;
+        }
+        return false;
+      };
 
       let bestX = (minX + maxX) * 0.5;
       let bestZ = (minZ + maxZ) * 0.5;
       let bestMinD = -1;
       const isLeg = Boolean(sp && sp.type === 'LENDÁRIO');
-      for (let attempt = 0; attempt < 18; attempt++) {
+      for (let attempt = 0; attempt < 24; attempt++) {
         const cx = minX + Math.random() * Math.max(0.5, maxX - minX);
         const cz = minZ + Math.random() * Math.max(0.5, maxZ - minZ);
         if (isSanctuary() && isSanctuarySpotBlocked(cx, cz, 0.7)) continue;
-        if (!isSanctuary() && !isCelestialGrotto() && !isLeg && isCanyonGolemBlocked(cx, cz, 0.15)) continue;
+        if (!isSanctuary() && !isCelestialGrotto()) {
+          if (!isLeg && isCanyonGolemBlocked(cx, cz, 0.15)) continue;
+          if (isCanyonObsBlocked(cx, cz)) continue;
+        }
         let minD = 99;
         for (let fi = 0; fi < game.fishes.length; fi++) {
           const d = Math.hypot(cx - game.fishes[fi].x, cz - game.fishes[fi].z);
           if (d < minD) minD = d;
         }
         if (minD > bestMinD) { bestMinD = minD; bestX = cx; bestZ = cz; }
-        if (minD >= 2.8) break;
+        if (minD >= 3.2) break;
       }
       return { x: bestX, z: bestZ, habId: chosenHabId, roamZone: { ...chosenRect } };
     }
@@ -843,11 +856,47 @@ window.WildApp = window.WildApp || {};
       }
       return pool[pool.length - 1];
     }
+    function getNormalFishCap() {
+      if (isCelestialGrotto()) return Math.min(MAX_ACTIVE_FISH, 15);
+      if (isSanctuary()) return Math.min(MAX_ACTIVE_FISH, 15);
+      return Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP);
+    }
     function spawnFishes(keepLegendary = false) {
       const kept = keepLegendary ? game.fishes.filter(f => f.isLegendary) : [];
       game.fishes = kept;
       const pool = getBiomeSpeciesPool(false);
-      const cap = Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP + (isSanctuary() ? 3 : 0));
+      const cap = getNormalFishCap();
+      const isCanyonNow = !isSanctuary() && !isCelestialGrotto();
+      const subzones = Data.CANYON_SPAWN_SUBZONES;
+
+      if (isCanyonNow && Array.isArray(subzones) && subzones.length > 0) {
+        // Guarantee 5 fish near the pier for foot fishing, and spread remaining ~19 across all 6 lagoon zones
+        const plan = [];
+        const pierSub = subzones[0];
+        for (let i = 0; i < 5; i++) plan.push(pierSub);
+        const others = subzones.slice(1);
+        for (let round = 0; plan.length < cap && round < 8; round++) {
+          for (let oi = 0; oi < others.length && plan.length < cap; oi++) {
+            plan.push(others[oi]);
+          }
+        }
+        for (let pi = 0; pi < plan.length && game.fishes.length < MAX_ACTIVE_FISH; pi++) {
+          const sz = plan[pi];
+          const subPool = pool.filter(s => getSpeciesEcology(s).hab === sz.hab);
+          const sp = pickWeightedSpecies(subPool.length ? subPool : pool);
+          const pt = pickSpawnPoint(false, sp, sz.hab, sz.rect);
+          game.fishes.push({
+            sp, x: pt.x, y: sp.y, z: pt.z,
+            dir: Math.random() < 0.5 ? 1 : -1,
+            isLegendary: false,
+            techOk: false,
+            interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6,
+            habitat: pt.habId, roamZone: pt.roamZone, signTimer: 0.6 + Math.random() * 1.4
+          });
+        }
+        return;
+      }
+
       const seedHabs = ['SHALLOWS', 'ROCKY', 'OPEN', 'ABYSS'];
       for (let hi = 0; hi < seedHabs.length; hi++) {
         if (game.fishes.filter(f => !f.isLegendary).length >= cap || game.fishes.length >= MAX_ACTIVE_FISH) break;
@@ -879,11 +928,19 @@ window.WildApp = window.WildApp || {};
     }
     function replenishOneFish(visibleBias = true) {
       const normalCount = game.fishes.filter(f => !f.isLegendary).length;
-      const cap = Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP + (isSanctuary() ? 3 : 0));
+      const cap = getNormalFishCap();
       if (normalCount >= cap || game.fishes.length >= MAX_ACTIVE_FISH) return false;
       const pool = getBiomeSpeciesPool(false);
       const sp = pickWeightedSpecies(pool);
-      const pt = pickSpawnPoint(visibleBias, sp);
+      const isCanyonNow = !isSanctuary() && !isCelestialGrotto();
+      const subzones = Data.CANYON_SPAWN_SUBZONES;
+      let pt;
+      if (isCanyonNow && Array.isArray(subzones) && subzones.length > 0 && (isSailingBoat() || !visibleBias)) {
+        const sz = subzones[Math.floor(Math.random() * subzones.length)];
+        pt = pickSpawnPoint(false, sp, sz.hab, sz.rect);
+      } else {
+        pt = pickSpawnPoint(visibleBias, sp);
+      }
       game.fishes.push({
         sp, x: pt.x, y: sp.y, z: pt.z,
         dir: Math.random() < 0.5 ? 1 : -1,
@@ -892,7 +949,6 @@ window.WildApp = window.WildApp || {};
         interest: 0, wasChasing: false, disinterestTimer: 0, phase: Math.random() * 6,
         habitat: pt.habId, roamZone: pt.roamZone, signTimer: 0.6 + Math.random() * 1.4
       });
-      game.extraRings.push({ x: pt.x, z: pt.z, life: 0.75, decay: 1.1, tint: [0.68, 0.96, 1.0] });
       return true;
     }
     function enterShowcase(sp, catchData, rec = null, xpGain = 0) {

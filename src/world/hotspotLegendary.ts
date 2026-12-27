@@ -26,7 +26,6 @@ export function updateLegendarySystem(ctx: HotspotLegendaryContext, dt: number):
   const { game } = ctx;
   if (game.state === 'FIGHTING' || game.state === 'SHOWCASE' || ctx.isModalOpen()) return;
   const fishes = game.fishes as Array<Record<string, unknown>>;
-  const extraRings = game.extraRings as Array<Record<string, unknown>>;
   const particles = game.particles as Array<Record<string, unknown>>;
   const legendary = game.legendary as { cooldown: number; rippleTimer: number };
 
@@ -40,17 +39,7 @@ export function updateLegendarySystem(ctx: HotspotLegendaryContext, dt: number):
       if (legendary.rippleTimer <= 0) {
         if (sp.heavyWake) {
           legendary.rippleTimer = 2.3;
-          extraRings.push({ x: lf.x, z: lf.z, life: 1.12, decay: 0.52, scale: 1.78, alpha: 0.88, tint: [0.22, 0.78, 0.88] });
-          extraRings.push({
-            x: (lf.x as number) + 0.34,
-            z: (lf.z as number) - 0.24,
-            life: 1.18,
-            decay: 0.5,
-            scale: 1.92,
-            alpha: 0.72,
-            tint: [0.35, 0.92, 1.0],
-          });
-          for (let bi = 0; bi < 2; bi++) {
+          for (let bi = 0; bi < 3; bi++) {
             particles.push({
               x: (lf.x as number) + (Math.random() - 0.5) * 0.65,
               y: (lf.y as number) + 0.15,
@@ -58,18 +47,29 @@ export function updateLegendarySystem(ctx: HotspotLegendaryContext, dt: number):
               vx: 0,
               vy: 0.72 + Math.random() * 0.25,
               vz: 0,
-              life: 1.9,
-              maxLife: 1.9,
+              life: 1.6,
+              maxLife: 1.6,
               bubble: true,
               drop: true,
               ph: Math.random() * 6,
               tint: [0.42, 0.92, 0.98],
-              ringTint: [0.48, 0.94, 1.0],
             });
           }
         } else {
-          legendary.rippleTimer = 4.2;
-          extraRings.push({ x: lf.x, z: lf.z, life: 1.0, decay: 0.7, scale: 1.15, tint: [0.22, 0.78, 0.88] });
+          legendary.rippleTimer = 3.8;
+          particles.push({
+            x: (lf.x as number) + (Math.random() - 0.5) * 0.4,
+            y: 0.08,
+            z: (lf.z as number) + (Math.random() - 0.5) * 0.4,
+            vx: 0,
+            vy: 0.55,
+            vz: 0,
+            life: 0.9,
+            maxLife: 0.9,
+            bubble: true,
+            drop: true,
+            tint: [0.45, 0.90, 0.98],
+          });
         }
       }
       if (sp.id === 'soberano_sino_afogado') {
@@ -77,23 +77,26 @@ export function updateLegendarySystem(ctx: HotspotLegendaryContext, dt: number):
         if ((lf.bellEchoTimer as number) <= 0) {
           lf.bellEchoTimer = 10.5 + Math.random() * 3.0;
           ctx.Audio.playMuffledBellEcho(98.0, 2.9, 0.048);
-          extraRings.push({ x: lf.x, z: lf.z, life: 1.25, decay: 0.48, scale: 1.95, alpha: 0.9, tint: [0.28, 0.86, 0.98] });
-          extraRings.push({
-            x: (lf.x as number) - 0.25,
-            z: (lf.z as number) + 0.2,
-            life: 1.08,
-            decay: 0.56,
-            scale: 1.45,
-            alpha: 0.8,
-            tint: [0.92, 0.74, 0.34],
-          });
+          for (let bi = 0; bi < 3; bi++) {
+            particles.push({
+              x: (lf.x as number) + (Math.random() - 0.5) * 0.7,
+              y: 0.08,
+              z: (lf.z as number) + (Math.random() - 0.5) * 0.7,
+              vx: (Math.random() - 0.5) * 0.22,
+              vy: 0.82 + Math.random() * 0.35,
+              vz: (Math.random() - 0.5) * 0.22,
+              life: 0.85,
+              maxLife: 0.85,
+              sz: 0.20,
+              tint: bi === 0 ? [0.92, 0.78, 0.38] : [0.35, 0.92, 1.0],
+            });
+          }
         }
       }
       if ((lf.stayTimer as number) <= 0) {
         game.fishes = fishes.filter((f) => f !== lf);
         const phNow = ctx.getTimePhase();
         legendary.cooldown = (phNow === 'NIGHT' || phNow === 'DUSK' ? 15 : 21) + Math.random() * 14;
-        extraRings.push({ x: lf.x, z: lf.z, life: 1.0, decay: 0.75, scale: sp.heavyWake ? 1.55 : 1.0, tint: [0.22, 0.78, 0.88] });
         ctx.showBanner('🌫️ A sombra ancestral mergulhou nas profundezas...', 1.8);
       }
     }
@@ -156,16 +159,25 @@ export function updateLegendarySystem(ctx: HotspotLegendaryContext, dt: number):
     });
     legendary.rippleTimer = sp.heavyWake ? 2.3 : 3.5;
     if (sp.id === 'soberano_sino_afogado') {
-      extraRings.push({ x: sx, z: sz, life: 1.25, decay: 0.48, scale: 1.65, alpha: 0.9, tint: [0.24, 0.86, 0.98] });
-      extraRings.push({ x: sx + 0.32, z: sz - 0.25, life: 1.32, decay: 0.48, scale: 1.95, alpha: 0.85, tint: [0.95, 0.78, 0.34] });
-      extraRings.push({ x: sx - 0.28, z: sz + 0.22, life: 1.15, decay: 0.62, scale: 1.3, alpha: 0.8, tint: [0.35, 0.94, 0.98] });
       if (ctx.isSanctuary()) ctx.Audio.playSunkenBellToll(110.0, 3.0, 0.095);
       else ctx.Audio.playMuffledBellEcho(98.0, 3.0, 0.055);
     } else {
-      extraRings.push({ x: sx, z: sz, life: 1.2, decay: 0.65, tint: [0.22, 0.92, 0.88] });
-      extraRings.push({ x: sx + 0.3, z: sz - 0.25, life: 1.0, decay: 0.75, tint: [0.95, 0.88, 0.35] });
       if (ctx.isSanctuary()) ctx.Audio.playSunkenBellToll(130.81, 2.8, 0.095);
       else ctx.Audio.playLegendaryStir();
+    }
+    for (let bi = 0; bi < 4; bi++) {
+      particles.push({
+        x: sx + (Math.random() - 0.5) * 0.85,
+        y: 0.08,
+        z: sz + (Math.random() - 0.5) * 0.85,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: 0.85 + Math.random() * 0.45,
+        vz: (Math.random() - 0.5) * 0.25,
+        life: 0.95,
+        maxLife: 0.95,
+        sz: 0.18,
+        tint: bi % 2 === 0 ? [0.35, 0.95, 0.98] : [0.95, 0.86, 0.42],
+      });
     }
     const legBanner = ctx.isCelestialGrotto()
       ? '🌀 Uma sombra cristalina orbita o Redemoinho da Gruta Celestial...'
@@ -183,7 +195,6 @@ export function updateLegendarySystem(ctx: HotspotLegendaryContext, dt: number):
 export function updateHotspotSystem(ctx: HotspotLegendaryContext, dt: number): void {
   const { game } = ctx;
   const hs = game.hotspot as { active: boolean; x: number; z: number; timer: number; pulseTimer: number };
-  const extraRings = game.extraRings as Array<Record<string, unknown>>;
   const particles = game.particles as Array<Record<string, unknown>>;
   const step = !hs.active && game.weather.type === 'WIND' ? dt * 1.25 : dt;
   hs.timer -= step;
@@ -195,35 +206,28 @@ export function updateHotspotSystem(ctx: HotspotLegendaryContext, dt: number): v
         hs.x = ptH.x;
         hs.z = ptH.z;
       } else {
-        hs.x = -11.0 + Math.random() * 9.4;
-        hs.z = -3.4 + Math.random() * 10.6;
+        hs.x = -26.0 + Math.random() * 21.0;
+        hs.z = -11.5 + Math.random() * 22.0;
       }
       hs.timer = 26 + Math.random() * 10;
       hs.pulseTimer = 0;
-      extraRings.push({ x: hs.x, z: hs.z, life: 0.9, tint: [0.65, 0.98, 1.0] });
     }
     return;
   }
   hs.pulseTimer -= dt;
   if (hs.pulseTimer <= 0) {
-    hs.pulseTimer = 0.48;
-    extraRings.push({
-      x: hs.x + (Math.random() - 0.5) * 0.45,
-      z: hs.z + (Math.random() - 0.5) * 0.45,
-      life: 0.65,
-      decay: 1.1,
-      tint: [0.72, 0.98, 1.0],
-    });
+    hs.pulseTimer = 0.34;
     particles.push({
-      x: hs.x + (Math.random() - 0.5) * 0.5,
-      y: 0.06,
-      z: hs.z + (Math.random() - 0.5) * 0.5,
-      vx: (Math.random() - 0.5) * 0.3,
-      vy: 1.1 + Math.random() * 0.6,
-      vz: (Math.random() - 0.5) * 0.3,
-      life: 0.42,
-      maxLife: 0.42,
-      tint: [0.78, 0.98, 1.0],
+      x: hs.x + (Math.random() - 0.5) * 0.45,
+      y: 0.10,
+      z: hs.z + (Math.random() - 0.5) * 0.45,
+      vx: (Math.random() - 0.5) * 0.10,
+      vy: 0.78 + Math.random() * 0.38,
+      vz: (Math.random() - 0.5) * 0.10,
+      life: 0.85,
+      maxLife: 0.85,
+      sz: 0.16 + Math.random() * 0.06,
+      tint: Math.random() < 0.35 ? [1.0, 0.88, 0.46] : [0.46, 0.96, 1.0],
     });
   }
   if (hs.timer <= 0) {

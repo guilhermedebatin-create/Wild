@@ -273,25 +273,25 @@ window.WildApp = window.WildApp || {};
     pushBox(canyonD, -23.5, 4.55, 26.2, 25.0, 2.10, 4.4, 0.3);
     pushBox(canyonD, 12.2, 1.47, 24.6, 19.6, 4.76, 6.2, 0.3, 0, true);
     pushBox(canyonD, 13.0, 4.65, 26.4, 15.2, 2.00, 4.4, 0.3);
-    // Sculpted layered cliff buttresses & natural strata (expanded lake x in [-36..0.35], z in [-20..20])
-    pushPrism(canyonD, -36.8, -1.2, -19.2, 2.8, 2.4, 1.8, 1.5, 5.0, 6, 0.35, 0.32);
-    pushPrism(canyonD, -29.0, -1.0, -20.4, 2.6, 1.9, 1.6, 1.2, 5.2, 5, 0.2, 0.32);
-    pushPrism(canyonD, -14.0, -1.0, -20.2, 2.4, 1.7, 1.4, 1.1, 5.2, 5, 0.25, 0.32);
-    pushPrism(canyonD, 0.1, -1.0, -20.2, 2.4, 1.6, 1.4, 1.0, 5.5, 6, -0.25, 0.32);
-    pushPrism(canyonD, 5.2, -0.8, -22.4, 2.8, 1.8, 1.8, 1.2, 5.4, 5, 0.4, 0.32);
-    pushPrism(canyonD, 11.4, -0.6, -22.6, 3.2, 2.0, 2.1, 1.3, 5.6, 6, 0.15, 0.32);
-    pushPrism(canyonD, 17.6, -0.6, -22.4, 3.0, 2.0, 1.9, 1.3, 5.3, 5, -0.2, 0.32);
+    // Sculpted layered cliff buttresses & natural strata (expanded lake x in [-36..0.35], z in [-20..20]) — grounded at y=-2.2
+    pushPrism(canyonD, -36.8, -2.2, -19.2, 2.9, 2.5, 1.8, 1.5, 6.0, 6, 0.35, 0.32);
+    pushPrism(canyonD, -29.0, -2.2, -20.4, 2.7, 2.0, 1.6, 1.2, 6.4, 5, 0.2, 0.32);
+    pushPrism(canyonD, -14.0, -2.2, -20.2, 2.5, 1.8, 1.4, 1.1, 6.4, 5, 0.25, 0.32);
+    pushPrism(canyonD, 0.1, -2.2, -20.2, 2.5, 1.7, 1.4, 1.0, 6.7, 6, -0.25, 0.32);
+    pushPrism(canyonD, 5.2, -2.2, -22.4, 2.9, 1.9, 1.8, 1.2, 6.8, 5, 0.4, 0.32);
+    pushPrism(canyonD, 11.4, -2.2, -22.6, 3.3, 2.1, 2.1, 1.3, 7.2, 6, 0.15, 0.32);
+    pushPrism(canyonD, 17.6, -2.2, -22.4, 3.1, 2.1, 1.9, 1.3, 6.9, 5, -0.2, 0.32);
     // West cliff buttresses along x ~ -36.8
-    pushPrism(canyonD, -36.9, -1.4, -12.8, 2.2, 2.8, 1.3, 1.8, 4.4, 6, 0.42, 0.35);
-    pushPrism(canyonD, -37.0, -1.4, -5.0, 2.2, 3.0, 1.2, 1.9, 4.2, 5, 0.12, 0.35);
-    pushPrism(canyonD, -37.0, -1.4, 3.2, 2.3, 3.0, 1.2, 1.9, 4.1, 6, -0.22, 0.35);
-    pushPrism(canyonD, -36.8, -1.4, 11.8, 2.3, 2.9, 1.3, 1.8, 4.2, 5, 0.32, 0.35);
-    pushPrism(canyonD, -36.7, -1.2, 19.0, 2.6, 2.4, 1.6, 1.5, 4.6, 6, -0.35, 0.35);
+    pushPrism(canyonD, -36.9, -2.2, -12.8, 2.3, 2.9, 1.3, 1.8, 5.2, 6, 0.42, 0.35);
+    pushPrism(canyonD, -37.0, -2.2, -5.0, 2.3, 3.1, 1.2, 1.9, 5.0, 5, 0.12, 0.35);
+    pushPrism(canyonD, -37.0, -2.2, 3.2, 2.4, 3.1, 1.2, 1.9, 4.9, 6, -0.22, 0.35);
+    pushPrism(canyonD, -36.8, -2.2, 11.8, 2.4, 3.0, 1.3, 1.8, 5.0, 5, 0.32, 0.35);
+    pushPrism(canyonD, -36.7, -2.2, 19.0, 2.7, 2.5, 1.6, 1.5, 5.6, 6, -0.35, 0.35);
     // East NE/SE cliff buttresses framing shoreline outside camp plateau
-    pushPrism(canyonD, 1.2, -1.2, -12.6, 1.5, 2.2, 0.9, 1.4, 3.6, 5, 0.25, 0.35);
-    pushPrism(canyonD, 1.1, -1.2, -16.8, 1.6, 2.4, 1.0, 1.5, 4.0, 6, -0.2, 0.35);
-    pushPrism(canyonD, 1.2, -1.2, 12.6, 1.5, 2.2, 0.9, 1.4, 3.6, 5, -0.25, 0.35);
-    pushPrism(canyonD, 1.1, -1.2, 16.8, 1.6, 2.4, 1.0, 1.5, 4.0, 6, 0.2, 0.35);
+    pushPrism(canyonD, 1.2, -2.2, -12.6, 1.6, 2.3, 0.9, 1.4, 4.6, 5, 0.25, 0.35);
+    pushPrism(canyonD, 1.1, -2.2, -16.8, 1.7, 2.5, 1.0, 1.5, 5.0, 6, -0.2, 0.35);
+    pushPrism(canyonD, 1.2, -2.2, 12.6, 1.6, 2.3, 0.9, 1.4, 4.6, 5, -0.25, 0.35);
+    pushPrism(canyonD, 1.1, -2.2, 16.8, 1.7, 2.5, 1.0, 1.5, 5.0, 6, 0.2, 0.35);
     // Receded East cliff buttresses framing Frontier Trail corridor (all x >= 21.8, clear of camp & trail)
     pushPrism(canyonD, 22.2, 0.5, -8.8, 2.5, 2.4, 1.5, 1.4, 4.9, 6, 0.22, 0.32);
     pushPrism(canyonD, 21.8, 0.5, -4.4, 1.8, 1.6, 1.1, 1.0, 4.1, 5, -0.3, 0.32);
@@ -299,29 +299,29 @@ window.WildApp = window.WildApp || {};
     pushPrism(canyonD, 22.4, 0.5, 9.2, 2.6, 2.5, 1.6, 1.5, 4.8, 6, -0.2, 0.32);
     pushPrism(canyonD, 19.6, 0.5, 13.4, 2.8, 2.2, 1.8, 1.4, 4.7, 6, 0.4, 0.32);
     // South Gorge rocky walls narrowing the outgoing river into distance (z = 21.6..28.8)
-    pushPrism(canyonD, -5.8, -1.2, 21.6, 2.4, 2.2, 1.4, 1.3, 4.6, 6, 0.25, 0.34);
-    pushPrism(canyonD, -4.4, -1.2, 24.8, 2.3, 2.4, 1.3, 1.4, 4.9, 5, -0.3, 0.34);
-    pushPrism(canyonD, -3.5, -1.2, 28.4, 2.5, 2.5, 1.4, 1.5, 5.2, 6, 0.15, 0.34);
-    pushPrism(canyonD, 2.2, -1.2, 22.6, 2.2, 2.1, 1.3, 1.2, 4.5, 5, -0.2, 0.34);
-    pushPrism(canyonD, 1.8, -1.2, 25.6, 2.3, 2.4, 1.4, 1.4, 4.8, 6, 0.4, 0.34);
-    pushPrism(canyonD, 1.2, -1.2, 28.8, 2.5, 2.5, 1.4, 1.4, 5.1, 5, -0.15, 0.34);
-    pushPrism(canyonD, 7.2, -0.8, 23.2, 2.8, 2.0, 1.8, 1.2, 4.6, 6, 0.2, 0.34);
-    pushPrism(canyonD, 13.8, -0.8, 23.4, 3.0, 2.1, 1.9, 1.3, 4.8, 5, -0.25, 0.34);
-    pushPrism(canyonD, -26.0, -1.0, 21.4, 3.0, 2.4, 1.8, 1.5, 4.6, 6, 0.3, 0.34);
-    pushPrism(canyonD, -14.0, -1.0, 21.8, 2.8, 2.2, 1.7, 1.4, 4.7, 5, -0.25, 0.34);
+    pushPrism(canyonD, -5.8, -2.2, 21.6, 2.5, 2.3, 1.4, 1.3, 5.6, 6, 0.25, 0.34);
+    pushPrism(canyonD, -4.4, -2.2, 24.8, 2.4, 2.5, 1.3, 1.4, 5.9, 5, -0.3, 0.34);
+    pushPrism(canyonD, -3.5, -2.2, 28.4, 2.6, 2.6, 1.4, 1.5, 6.2, 6, 0.15, 0.34);
+    pushPrism(canyonD, 2.2, -2.2, 22.6, 2.3, 2.2, 1.3, 1.2, 5.5, 5, -0.2, 0.34);
+    pushPrism(canyonD, 1.8, -2.2, 25.6, 2.4, 2.5, 1.4, 1.4, 5.8, 6, 0.4, 0.34);
+    pushPrism(canyonD, 1.2, -2.2, 28.8, 2.6, 2.6, 1.4, 1.4, 6.1, 5, -0.15, 0.34);
+    pushPrism(canyonD, 7.2, -2.2, 23.2, 2.9, 2.1, 1.8, 1.2, 6.0, 6, 0.2, 0.34);
+    pushPrism(canyonD, 13.8, -2.2, 23.4, 3.1, 2.2, 1.9, 1.3, 6.2, 5, -0.25, 0.34);
+    pushPrism(canyonD, -26.0, -2.2, 21.4, 3.1, 2.5, 1.8, 1.5, 5.8, 6, 0.3, 0.34);
+    pushPrism(canyonD, -14.0, -2.2, 21.8, 2.9, 2.3, 1.7, 1.4, 5.9, 5, -0.25, 0.34);
     // East bank rocky ledges framing T-pier without blocking stairs or waterfront deck
-    pushPrism(canyonD, 3.9, -1.4, -4.4, 1.2, 2.1, 0.7, 1.4, 2.55, 5, 0.2, 0.4);
-    pushPrism(canyonD, 3.8, -1.4, -7.8, 1.4, 2.1, 0.9, 1.4, 2.58, 6, -0.4, 0.4);
-    pushPrism(canyonD, 3.9, -1.4, 4.4, 1.2, 2.1, 0.7, 1.3, 2.5, 5, 0.3, 0.4);
-    pushPrism(canyonD, 3.7, -1.4, 7.8, 1.5, 2.1, 0.9, 1.3, 2.55, 6, -0.15, 0.4);
-    // Waterline angular canyon boulders (expanded shoreline)
+    pushPrism(canyonD, 3.9, -2.2, -4.4, 1.3, 2.2, 0.7, 1.4, 3.35, 5, 0.2, 0.4);
+    pushPrism(canyonD, 3.8, -2.2, -7.8, 1.5, 2.2, 0.9, 1.4, 3.38, 6, -0.4, 0.4);
+    pushPrism(canyonD, 3.9, -2.2, 4.4, 1.3, 2.2, 0.7, 1.3, 3.3, 5, 0.3, 0.4);
+    pushPrism(canyonD, 3.7, -2.2, 7.8, 1.6, 2.2, 0.9, 1.3, 3.35, 6, -0.15, 0.4);
+    // Waterline angular canyon boulders (expanded shoreline) — grounded deep into lakebed
     [
-      [-35.6, -9.2, 1.0, 0.75], [-35.8, 4.6, 1.1, 0.65], [-31.8, 20.1, 1.5, 1.05],
-      [-17.5, 20.5, 1.5, 1.1], [-10.4, -19.2, 0.95, 0.85], [-1.2, -18.8, 0.85, 0.70],
-      [1.2, 19.4, 0.9, 0.7], [-3.8, 20.6, 0.95, 0.75], [0.5, 20.9, 0.90, 0.70],
-      [-3.1, 23.8, 0.85, 0.68], [0.1, 24.0, 0.85, 0.68], [0.7, -12.4, 0.8, 0.65], [0.7, 12.4, 0.8, 0.65]
+      [-35.6, -9.2, 1.0, 1.75], [-35.8, 4.6, 1.1, 1.65], [-31.8, 20.1, 1.5, 2.05],
+      [-17.5, 20.5, 1.5, 2.1], [-10.4, -19.2, 0.95, 1.85], [-1.2, -18.8, 0.85, 1.70],
+      [1.2, 19.4, 0.9, 1.7], [-3.8, 20.6, 0.95, 1.75], [0.5, 20.9, 0.90, 1.70],
+      [-3.1, 23.8, 0.85, 1.68], [0.1, 24.0, 0.85, 1.68], [0.7, -12.4, 0.8, 1.65], [0.7, 12.4, 0.8, 1.65]
     ].forEach(([bx, bz, br, bh]) => {
-      pushPrism(canyonD, bx, -0.45, bz, br, br * 0.85, br * 0.52, br * 0.46, bh, 5, bx * 0.4, 0.45);
+      pushPrism(canyonD, bx, -1.45, bz, br * 1.15, br * 0.95, br * 0.52, br * 0.46, bh, 5, bx * 0.4, 0.45);
     });
     // Raised Waterfall Gorge Cliffs & backing wall at (-5.2, -19.45)
     pushBox(canyonD, -10.8, 3.25, -23.2, 6.2, 7.5, 6.4, 0.3, 0, true);
@@ -337,10 +337,10 @@ window.WildApp = window.WildApp || {};
     pushBox(canyonD, -5.2, 3.1, -30.6, 5.6, 7.6, 8.4, 0.3, 0, true);
     pushBox(canyonD, -5.2, 6.6, -34.8, 12.6, 4.8, 2.6, 0.3);
     // Sculpted cliff buttresses hugging both edges of the waterfall sheet
-    pushPrism(canyonD, -8.3, -1.0, -19.85, 1.5, 1.4, 1.0, 0.9, 8.2, 6, 0.28, 0.32);
-    pushPrism(canyonD, -9.5, -0.8, -20.4, 1.8, 1.6, 1.15, 1.05, 8.5, 5, -0.22, 0.32);
-    pushPrism(canyonD, -2.05, -1.0, -19.85, 1.5, 1.4, 1.0, 0.9, 8.3, 6, -0.32, 0.32);
-    pushPrism(canyonD, -0.75, -0.8, -20.5, 1.9, 1.6, 1.2, 1.0, 8.6, 5, 0.2, 0.32);
+    pushPrism(canyonD, -8.3, -2.2, -19.85, 1.6, 1.5, 1.0, 0.9, 9.4, 6, 0.28, 0.32);
+    pushPrism(canyonD, -9.5, -2.2, -20.4, 1.9, 1.7, 1.15, 1.05, 9.9, 5, -0.22, 0.32);
+    pushPrism(canyonD, -2.05, -2.2, -19.85, 1.6, 1.5, 1.0, 0.9, 9.5, 6, -0.32, 0.32);
+    pushPrism(canyonD, -0.75, -2.2, -20.5, 2.0, 1.7, 1.2, 1.0, 10.0, 5, 0.2, 0.32);
     // Upper river gorge rim outcrops
     pushPrism(canyonD, -8.8, 6.8, -25.6, 1.8, 1.6, 1.1, 1.0, 2.4, 5, 0.35, 0.35);
     pushPrism(canyonD, -1.4, 6.8, -26.2, 1.9, 1.7, 1.2, 1.1, 2.6, 6, -0.28, 0.35);
@@ -574,7 +574,6 @@ window.WildApp = window.WildApp || {};
     const boatLantern = createMesh(boatLanternD.pos, boatLanternD.norm, boatLanternD.uv, boatLanternD.em);
 
     const rustD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(rustD, 3.2, 4.3, -10.4, 12.0, 0.22, 0.32, 0.5);
     pushBox(rustD, 0.65, 0.9, -2.35, 0.12, 0.9, 0.12, 0.5);
     const rust = createMesh(rustD.pos, rustD.norm, rustD.uv, rustD.em);
 
@@ -1462,17 +1461,8 @@ window.WildApp = window.WildApp || {};
     });
     const etherCrystals = createMesh(crysD.pos, crysD.norm, crysD.uv, crysD.em);
 
-    // 5. Continuous Shoreline & Base Foam Ribbons (including South Gorge banks)
+    // 5. Shore foam corner ribbons removed (replaced by natural water depth gradient & subtle shader contact)
     const sFoamD = { pos:[], norm:[], uv:[], em:[] };
-    pushPlane(sFoamD, -5.2, 0.045, -18.95, 3.4, 1.15, 1.0);
-    pushPlane(sFoamD, 0.32, 0.045, -8.8, 0.52, 12.6, 1.0);
-    pushPlane(sFoamD, 0.32, 0.045, 8.8, 0.52, 12.6, 1.0);
-    pushPlane(sFoamD, -3.6, 0.045, 24.0, 0.65, 8.4, 1.0);
-    pushPlane(sFoamD, 0.85, 0.045, 24.0, 0.65, 8.4, 1.0);
-    pushPlane(sFoamD, 0.65, 0.048, -2.35, 0.55, 0.55, 1.0);
-    pushPlane(sFoamD, 0.65, 0.048, 2.35, 0.55, 0.55, 1.0);
-    pushPlane(sFoamD, -35.2, 0.045, -9.2, 1.25, 1.25, 1.0);
-    pushPlane(sFoamD, -35.2, 0.045, 4.6, 1.20, 1.20, 1.0);
     const shoreFoam = createMesh(sFoamD.pos, sFoamD.norm, sFoamD.uv, sFoamD.em);
 
     // 6. Inclined Soft Sunbeam Light Shafts near Waterfall
@@ -2192,8 +2182,53 @@ window.WildApp = window.WildApp || {};
     const moonLotusPadD = mkMeshAcc();
     const moonLotusGlowD = mkMeshAcc();
 
-    // 1. Central-West Moonflow Shrine Islet at (-18.0, 2.0)
-    pushPrism(moonIsletStoneD, -18.0, -1.20, 2.0, 3.15, 3.05, 2.55, 2.45, 1.55, 8, 0.25, 0.48);
+    const pushOrganicIsland = (stoneAcc, groundAcc, cx, cz, baseY, topY, rx, rz, sides = 16, seed = 1.7) => {
+      const rMod = (ang, s) => 1.0 + 0.10 * Math.sin(ang * 2.0 + s) + 0.07 * Math.cos(ang * 3.0 - s * 0.8) + 0.04 * Math.sin(ang * 5.0 + s * 1.9);
+      const midY = Math.min(topY - 0.18, 0.06);
+      const skirtPts = [];
+      const midPts = [];
+      const rimPts = [];
+      const capPts = [];
+      for (let i = 0; i < sides; i++) {
+        const ang = (i / sides) * Math.PI * 2;
+        const m = rMod(ang, seed);
+        const mSub = rMod(ang + 0.12, seed + 0.6);
+        const c = Math.cos(ang), s = Math.sin(ang);
+        skirtPts.push([cx + c * rx * 1.18 * mSub, baseY, cz + s * rz * 1.18 * mSub]);
+        midPts.push([cx + c * rx * 0.96 * m, midY, cz + s * rz * 0.96 * m]);
+        rimPts.push([cx + c * rx * 0.88 * m, topY, cz + s * rz * 0.88 * m]);
+        capPts.push([cx + c * rx * 0.83 * m, topY + 0.02, cz + s * rz * 0.83 * m]);
+      }
+      const addSkirt = (low, high, uvS) => {
+        for (let i = 0; i < sides; i++) {
+          const j = (i + 1) % sides;
+          const u0 = (i / sides) * uvS * 6, u1 = ((i + 1) / sides) * uvS * 6;
+          const v0 = low[i][1] * uvS, v1 = high[i][1] * uvS;
+          pushTri(stoneAcc, low[i], high[j], low[j], [u0, v0], [u1, v1], [u1, v0], 0);
+          pushTri(stoneAcc, low[i], high[i], high[j], [u0, v0], [u0, v1], [u1, v1], 0);
+        }
+      };
+      addSkirt(skirtPts, midPts, 0.48);
+      addSkirt(midPts, rimPts, 0.56);
+      // Chamfered rocky top ledge under the inset sand cap
+      const innerRock = [cx, topY + 0.005, cz];
+      for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides;
+        pushTri(stoneAcc, innerRock, rimPts[j], rimPts[i], [0.5, 0.5], [(rimPts[j][0] - cx) * 0.25 + 0.5, (rimPts[j][2] - cz) * 0.25 + 0.5], [(rimPts[i][0] - cx) * 0.25 + 0.5, (rimPts[i][2] - cz) * 0.25 + 0.5], 0);
+      }
+      // Inset domed organic ground cap (zero 90-degree corners)
+      const gCenter = [cx, topY + 0.09, cz];
+      for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides;
+        const uv0 = [0.5, 0.5];
+        const uv1 = [(capPts[j][0] - cx) * 0.32 + 0.5, (capPts[j][2] - cz) * 0.32 + 0.5];
+        const uv2 = [(capPts[i][0] - cx) * 0.32 + 0.5, (capPts[i][2] - cz) * 0.32 + 0.5];
+        pushTri(groundAcc, gCenter, capPts[j], capPts[i], uv0, uv1, uv2, 0);
+      }
+    };
+
+    // 1. Central-West Moonflow Shrine Islet at (-18.0, 2.0) — grounded organic rocky island
+    pushOrganicIsland(moonIsletStoneD, moonIsletGndD, -18.0, 2.0, -2.2, 0.42, 3.15, 2.85, 16, 1.7);
     // Submerged stepped stone pier descending into water (highlights Depth Absorption + Caustics)
     pushBox(moonIsletStoneD, -15.45, -0.10, 2.0, 1.15, 0.22, 1.85, 0.58);
     pushBox(moonIsletStoneD, -14.70, -0.32, 2.0, 1.05, 0.22, 1.65, 0.58);
@@ -2204,8 +2239,6 @@ window.WildApp = window.WildApp || {};
     pushBox(moonIsletStoneD, -16.8, 0.58, 1.60, 0.48, 0.34, 0.48, 0.62);
     pushBox(moonIsletStoneD, -16.1, 0.92, 2.75, 0.24, 1.05, 0.24, 0.62);
     pushPrism(moonLotusGlowD, -16.1, 1.50, 2.75, 0.22, 0.22, 0.08, 0.08, 0.32, 6, 0.3, 1.0, 1.0);
-    // Top ground terrace
-    pushPlane(moonIsletGndD, -18.0, 0.42, 2.0, 4.10, 4.00, 1.5, 3, 3, 2.0);
     // Ancient gnarled lakeside tree on the islet (-19.1, 0.42, 2.45)
     pushRotatedBox(moonIsletTrunkD, -19.10, 1.28, 2.45, 0.42, 1.85, 0.42, 0.08, 0.2, -0.10, 0.62);
     pushRotatedBox(moonIsletTrunkD, -18.75, 2.28, 2.25, 0.28, 1.25, 0.28, -0.15, 0.3, -0.35, 0.65);
