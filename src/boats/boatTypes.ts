@@ -88,6 +88,8 @@ export interface BoatWaterConfig {
   sprayCount: number;
   sprayVelocity: number;
   sprayColor: [number, number, number];
+  /** Optional shader wake mode (1 = standard hull, 2 = twin rear turbine converging wakes) */
+  waterWakeMode?: number;
   /** Optional propulsion exhaust wash / bubble stream */
   propulsionWash?: {
     enabled: boolean;
@@ -243,9 +245,13 @@ export interface BoatAudioApiBridge {
     gainScale?: number;
     pan?: number;
     attenuation?: number;
+    dualEngine?: boolean;
+    dualDetune?: number;
+    dualStereoSpread?: number;
   }) => void;
   stopBoatEngineLoop?: () => void;
   playBoatAccelBurst?: (intensity?: number, isDecel?: boolean, pan?: number) => void;
+  playTurbineTransition?: (phase: 'start' | 'stop' | 'boost', intensity?: number, pan?: number) => void;
 }
 
 export interface BoatRuntimeSnapshot {

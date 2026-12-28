@@ -90,6 +90,7 @@ function makeMockCtx(game = makeMockGame()) {
   let oarStrokes = 0;
   let hullLaps = 0;
   let accelBursts = 0;
+  const turbineTransitions: Array<string> = [];
   const impulses: Array<{ x: number; z: number; strength: number; radius: number }> = [];
   const splashes: Array<{ x: number; y: number; z: number; count: number }> = [];
 
@@ -104,6 +105,9 @@ function makeMockCtx(game = makeMockGame()) {
     playBoatRiggingTap: () => {},
     playBoatAccelBurst: () => {
       accelBursts++;
+    },
+    playTurbineTransition: (phase) => {
+      turbineTransitions.push(phase);
     },
     setBoatEngineLoop: (params) => {
       engineCalls.push(params as unknown as Record<string, unknown>);
@@ -132,6 +136,7 @@ function makeMockCtx(game = makeMockGame()) {
       getOarStrokes: () => oarStrokes,
       getHullLaps: () => hullLaps,
       getAccelBursts: () => accelBursts,
+      turbineTransitions,
       impulses,
       splashes,
     },
@@ -384,5 +389,124 @@ describe('Modular Boat Architecture — Shared Systems & Independent Prefabs', (
     mgr.renderBoat(ctx, ident, [1, 1, 1], mockBridge, { speed: 3.2 });
     expect(customRenderSpy).toHaveBeenCalledTimes(1);
     expect(customRenderSpy.mock.calls[0][0]).toBeGreaterThan(0);
+  });
+
+  it('validates Boat 02 Wild Arms 2 redesign: higher stability, converging twin wake mode, flywheel, and dual-engine audio transitions', () => {
+    expect(TWIN_TURBINE_BOAT_PREFAB.water.waterWakeMode).toBe(2);
+    expect(TWIN_TURBINE_BOAT_PREFAB.floatation.bobIntensity).toBeLessThan(
+      WOOD_STARTER_BOAT_PREFAB.floatation.bobIntensity,
+    );
+    expect(TWIN_TURBINE_BOAT_PREFAB.floatation.anchoredMaxTilt).toBeLessThan(
+      WOOD_STARTER_BOAT_PREFAB.floatation.anchoredMaxTilt,
+    );
+    expect(
+      TWIN_TURBINE_BOAT_PREFAB.visual.parts.some(
+        (p) => p.meshKey === 'turbineBoatCopper' && p.textureKey === 'turbineCopperTex',
+      ),
+    ).toBe(true);
+
+    const mgr = new BoatManager();
+    const { ctx, stats } = makeMockCtx(makeMockGame({ selectedBoatId: 'twin_turbine' }));
+    const inst = mgr.getActiveInstance(ctx);
+    const shaderWake = mgr.getWaterShaderWakeParams(ctx, {
+      sailing: true,
+      mooredInCanyon: false,
+      boatX: -5,
+      boatZ: 2,
+      boatYaw: 0,
+      boatSpeed: 4.5,
+      mooredX: -0.08,
+      mooredZ: 5.35,
+    });
+    expect(shaderWake.activeFlag).toBe(2);
+
+    // Step sailing for startup transition + dualEngine loop + flywheel rotation
+    for (let i = 0; i < 30; i++) {
+      const t = 1.0 + i * 0.02;
+      const hydro = mgr.stepHydrodynamics(
+        ctx,
+        ctx.game.boat as never,
+        { wantX: 0, wantZ: -1, wantMag: 1, anchored: false },
+        0.02,
+        t,
+        {
+          sampleWaterField: () => ({ h: 0 }),
+          sampleWaterCurrent: () => ({ vx: 0, vz: 0, strength: 0 }),
+        },
+      );
+      mgr.updateGameplaySystems(
+        ctx,
+        0.02,
+        t,
+        {
+          x: ctx.game.boat.x,
+          y: ctx.game.boat.y,
+          z: ctx.game.boat.z,
+          vx: ctx.game.boat.vx,
+          vz: ctx.game.boat.vz,
+          speed: hydro.speed,
+          maxSpeed: inst.prefab.movement.maxSpeed,
+          throttle: 1.0,
+          yaw: ctx.game.boat.yaw,
+          yawRate: hydro.yawRate,
+          pitch: hydro.pitch,
+          roll: hydro.roll,
+          bob: hydro.bob,
+          anchored: false,
+          sailing: true,
+          inCanyonShore: false,
+        },
+        false,
+      );
+    }
+
+    const turb = mgr.getComponentState<TwinTurbineThrusterState>(ctx, 'twin_turbine_thruster')!;
+    expect(turb.flywheelAngle).toBeGreaterThan(0);
+    expect(stats.turbineTransitions).toContain('start');
+    expect(stats.engineCalls.some((c) => c.dualEngine === true && Number(c.dualStereoSpread) > 0)).toBe(true);
+
+    // Anchor / power off: coast-down transition fires and zero spray droplets spawn at rest
+    const splashesBeforeRest = stats.splashes.length;
+    mgr.setTurbinePowerOverride(ctx, false);
+    for (let i = 0; i < 12; i++) {
+      const t = 2.0 + i * 0.05;
+      const hydroA = mgr.stepHydrodynamics(
+        ctx,
+        ctx.game.boat as never,
+        { wantX: 0, wantZ: 0, wantMag: 0, anchored: true },
+        0.05,
+        t,
+        {
+          sampleWaterField: () => ({ h: 0 }),
+          sampleWaterCurrent: () => ({ vx: 0, vz: 0, strength: 0 }),
+        },
+      );
+      mgr.updateGameplaySystems(
+        ctx,
+        0.05,
+        t,
+        {
+          x: ctx.game.boat.x,
+          y: ctx.game.boat.y,
+          z: ctx.game.boat.z,
+          vx: ctx.game.boat.vx,
+          vz: ctx.game.boat.vz,
+          speed: hydroA.speed,
+          maxSpeed: inst.prefab.movement.maxSpeed,
+          throttle: 0,
+          yaw: ctx.game.boat.yaw,
+          yawRate: hydroA.yawRate,
+          pitch: hydroA.pitch,
+          roll: hydroA.roll,
+          bob: hydroA.bob,
+          anchored: true,
+          sailing: true,
+          inCanyonShore: false,
+        },
+        false,
+      );
+    }
+    expect(stats.turbineTransitions).toContain('stop');
+    expect(stats.splashes.length).toBe(splashesBeforeRest);
   });
 });

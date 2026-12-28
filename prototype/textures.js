@@ -1837,51 +1837,156 @@ window.WildApp = window.WildApp || {};
       g.stroke();
     }, false, false, true);
 
-    // Boat 02 (Twin-Turbine Waterfall Climber) dedicated hand-painted watercolor fossil-cedar & steel-blue hull planks
+    // Boat 02 (Wild Arms 2 Twin-Turbine Exploration Vessel):
+    // 1. Dark artisanal aged-oak hull planks with organic watercolor grain, crisp ink seams, brass rivets & subtle verdigris waterline trim
     const turbineHullWc = makePaintedTex(256, (g, s) => {
-      g.fillStyle = '#55463c';
+      g.fillStyle = '#3b281e';
       g.fillRect(0, 0, s, s);
       const rnd = wcRng(2207);
       const plankN = 6;
       const ph = s / plankN;
-      const tones = ['#6a5648', '#524948', '#615046', '#4a474c', '#6e5a4a', '#574c49'];
+      const tones = ['#4e3528', '#3e291e', '#473024', '#36241b', '#52382b', '#412c21'];
       for (let i = 0; i < plankN; i++) {
         const y0 = i * ph;
         g.fillStyle = tones[i % tones.length];
         g.fillRect(0, y0, s, ph);
-        for (let w = 0; w < 10; w++) {
+        for (let w = 0; w < 12; w++) {
           wcWash(
             g,
             rnd() * s,
             y0 + rnd() * ph,
-            26 + rnd() * 34,
-            7 + rnd() * 9,
-            w % 3 === 0 ? '#3b4d5e' : (w % 2 === 0 ? '#7c6552' : '#433934'),
-            0.28,
-            '#2a2422'
+            28 + rnd() * 38,
+            6 + rnd() * 8,
+            w % 4 === 0 ? '#2b1b14' : (w % 2 === 0 ? '#684736' : '#3a261d'),
+            0.30,
+            '#1d130f'
           );
         }
-        // Dark iron seam & brass rivet studs along reinforced strakes
-        g.fillStyle = '#252021';
-        g.fillRect(0, y0, s, 3);
-        g.fillStyle = 'rgba(218, 178, 108, 0.55)';
-        for (let rx = 14; rx < s; rx += 32) {
-          g.beginPath();
-          g.arc(rx, y0 + 7, 2.1, 0, Math.PI * 2);
-          g.fill();
+        // Horizontal wood fiber streaks + subtle verdigris mineral kiss on lower strake (i === 0)
+        if (i === 0) {
+          g.fillStyle = 'rgba(54, 118, 108, 0.34)';
+          g.fillRect(0, y0, s, ph * 0.55);
+        }
+        // Crisp dark ink pixel-contour plank seam
+        g.fillStyle = '#18100c';
+        g.fillRect(0, y0, s, 2.5);
+        g.fillStyle = 'rgba(130, 96, 72, 0.28)';
+        g.fillRect(0, y0 + 2.5, s, 1.5);
+        // Aged brass rivet studs along vertical butt joints
+        for (let rx = 18 + (i % 2) * 16; rx < s; rx += 42) {
+          g.fillStyle = '#241812';
+          g.fillRect(rx - 2, y0 + ph * 0.45 - 2, 5, 5);
+          g.fillStyle = '#c89e52';
+          g.fillRect(rx - 1, y0 + ph * 0.45 - 1, 3, 3);
         }
       }
-      wcPaperGrain(g, s, 2219, 0.05);
+      wcPaperGrain(g, s, 2219, 0.055);
     });
 
-    // Boat 02 dedicated cobalt-cyan & brass swallowtail pennant with Aether diamond emblem
+    // 2. Brushed steel, aged brass plates, riveted seams & ancient technological ruin trim with restrained rune band
+    const turbineMetalTex = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#5c6670';
+      g.fillRect(0, 0, s, s);
+      const rnd = wcRng(2291);
+      // Brushed horizontal steel sheen washes
+      for (let i = 0; i < 28; i++) {
+        wcWash(
+          g,
+          rnd() * s,
+          rnd() * s,
+          36 + rnd() * 54,
+          6 + rnd() * 10,
+          i % 2 === 0 ? '#74808c' : '#434b54',
+          0.26,
+          '#272d34'
+        );
+      }
+      // Steampunk panel grid with crisp dark ink contours & rivet rows
+      const cell = 64;
+      for (let py = 0; py < s; py += cell) {
+        for (let px = 0; px < s; px += cell) {
+          g.strokeStyle = '#1f242b';
+          g.lineWidth = 2.5;
+          g.strokeRect(px + 1, py + 1, cell - 2, cell - 2);
+          g.strokeStyle = 'rgba(212, 224, 234, 0.22)';
+          g.lineWidth = 1.2;
+          g.strokeRect(px + 3, py + 3, cell - 6, cell - 6);
+          // Aged brass corner rivets
+          const pts = [[px + 7, py + 7], [px + cell - 9, py + 7], [px + 7, py + cell - 9], [px + cell - 9, py + cell - 9]];
+          pts.forEach(([rx, ry]) => {
+            g.fillStyle = '#2c2214';
+            g.fillRect(rx - 1, ry - 1, 5, 5);
+            g.fillStyle = '#d4a656';
+            g.fillRect(rx, ry, 3, 3);
+          });
+          // Subtle oxidized verdigris stain near panel corners
+          g.fillStyle = 'rgba(60, 128, 118, 0.22)';
+          g.fillRect(px + 4, py + cell - 12, 16, 8);
+        }
+      }
+      // Subtle Wild Arms 2 ancient ruin geometric motif band across mid-band (v ~ 0.45..0.55)
+      g.fillStyle = '#2b323b';
+      g.fillRect(0, 112, s, 26);
+      g.fillStyle = '#c3974d';
+      g.fillRect(0, 112, s, 3);
+      g.fillRect(0, 135, s, 3);
+      g.strokeStyle = 'rgba(116, 224, 218, 0.62)';
+      g.lineWidth = 2;
+      for (let gx = 10; gx < s; gx += 32) {
+        g.beginPath();
+        g.moveTo(gx, 125);
+        g.lineTo(gx + 6, 119);
+        g.lineTo(gx + 14, 119);
+        g.lineTo(gx + 20, 125);
+        g.lineTo(gx + 14, 131);
+        g.lineTo(gx + 6, 131);
+        g.closePath();
+        g.stroke();
+        g.fillStyle = 'rgba(236, 206, 138, 0.52)';
+        g.fillRect(gx + 9, 124, 3, 3);
+      }
+      wcPaperGrain(g, s, 2309, 0.05);
+    });
+
+    // 3. Oxidized verdigris copper manifolds, boiler seams & aged bronze piping
+    const turbineCopperTex = makePaintedTex(128, (g, s) => {
+      g.fillStyle = '#9b5c3b';
+      g.fillRect(0, 0, s, s);
+      const rnd = wcRng(2333);
+      for (let i = 0; i < 18; i++) {
+        wcWash(
+          g,
+          rnd() * s,
+          rnd() * s,
+          18 + rnd() * 26,
+          8 + rnd() * 14,
+          i % 3 === 0 ? '#3f8c80' : (i % 2 === 0 ? '#b7744c' : '#6f3e26'),
+          0.34,
+          '#2f2018'
+        );
+      }
+      // Riveted copper collars + verdigris patina streaks along joints
+      for (let py = 0; py < s; py += 32) {
+        g.fillStyle = '#2c1c14';
+        g.fillRect(0, py, s, 2.5);
+        g.fillStyle = 'rgba(72, 152, 138, 0.55)';
+        g.fillRect(0, py + 2.5, s, 4);
+        for (let rx = 8; rx < s; rx += 16) {
+          g.fillStyle = '#dfb56a';
+          g.fillRect(rx, py + 7, 3, 3);
+        }
+      }
+      wcPaperGrain(g, s, 2347, 0.05);
+    });
+
+    // 4. Boat 02 Wild Arms 2 navy-cobalt, oxidized copper & brass swallowtail pennant
     const turbinePennantTex = makeTexRect(128, 64, (g, w, h) => {
       g.clearRect(0, 0, w, h);
       const drawPennantPath = () => {
         g.beginPath();
         g.moveTo(0, 4);
         g.lineTo(w - 2, 11);
-        g.lineTo(w - 32, h * 0.5);
+        g.lineTo(w - 30, h * 0.5);
         g.lineTo(w - 2, h - 11);
         g.lineTo(0, h - 4);
         g.closePath();
@@ -1889,27 +1994,38 @@ window.WildApp = window.WildApp || {};
       g.save();
       drawPennantPath();
       g.clip();
-      g.fillStyle = '#1b4d6e';
+      g.fillStyle = '#193a52';
       g.fillRect(0, 0, w, h);
       const rnd = wcRng(2237);
       for (let i = 0; i < 16; i++) {
-        wcWash(g, rnd() * w, rnd() * h, 18 + rnd() * 20, 10 + rnd() * 14, i % 2 === 0 ? '#266d94' : '#133752', 0.36, '#0d263a');
+        wcWash(g, rnd() * w, rnd() * h, 18 + rnd() * 20, 10 + rnd() * 14, i % 2 === 0 ? '#245878' : '#10283a', 0.36, '#0a1b28');
       }
-      g.fillStyle = '#d9a84e';
-      g.fillRect(0, 4, w, 8);
-      g.fillRect(0, h - 12, w, 8);
-      // Glowing cyan Aether diamond emblem near hoist
-      g.fillStyle = '#5eead4';
+      g.fillStyle = '#c89b49';
+      g.fillRect(0, 4, w, 7);
+      g.fillRect(0, h - 11, w, 7);
+      g.fillStyle = '#3c857a';
+      g.fillRect(0, 11, w, 2);
+      g.fillRect(0, h - 13, w, 2);
+      // Restrained ancient Filgaia ARM diamond crest near hoist
+      g.fillStyle = '#d4a656';
       g.beginPath();
-      g.moveTo(28, h * 0.5 - 11);
-      g.lineTo(39, h * 0.5);
-      g.lineTo(28, h * 0.5 + 11);
-      g.lineTo(17, h * 0.5);
+      g.moveTo(28, h * 0.5 - 12);
+      g.lineTo(40, h * 0.5);
+      g.lineTo(28, h * 0.5 + 12);
+      g.lineTo(16, h * 0.5);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#67e8f9';
+      g.beginPath();
+      g.moveTo(28, h * 0.5 - 7);
+      g.lineTo(35, h * 0.5);
+      g.lineTo(28, h * 0.5 + 7);
+      g.lineTo(21, h * 0.5);
       g.closePath();
       g.fill();
       wcPaperGrain(g, w, 2251, 0.05);
       g.restore();
-      g.strokeStyle = '#172536';
+      g.strokeStyle = '#121b24';
       g.lineWidth = 3.2;
       g.lineJoin = 'round';
       drawPennantPath();
@@ -4415,7 +4531,7 @@ window.WildApp = window.WildApp || {};
       octopusBody, octopusBodyTired, octopusTentacle, inkBolt, trophyKraken, trophyKrakenUrl,
       tent, tentDark, stone, stoneGray, wcFoliage, algaeTex,
       boatWoodWc, boatTrimRedWc, boatChestWood, boatPennantTex,
-      turbineHullWc, turbinePennantTex,
+      turbineHullWc, turbineMetalTex, turbineCopperTex, turbinePennantTex,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),
       robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,

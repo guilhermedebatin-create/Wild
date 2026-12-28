@@ -210,6 +210,6 @@ export function resolveBoatWaterShaderParams(
     fwdX: -Math.sin(yaw),
     fwdZ: -Math.cos(yaw),
     speedNorm,
-    activeFlag: opts.sailing || opts.mooredInCanyon ? 1.0 : 0.0,
+    activeFlag: opts.sailing || opts.mooredInCanyon ? (cfg.waterWakeMode ?? 1.0) : 0.0,
   };
 }

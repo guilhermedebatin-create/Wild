@@ -3321,6 +3321,7 @@ window.WildApp = window.WildApp || {};
 
   let boatEngineNodes = null;
   let lastBoatAccelMs = 0;
+  let lastTurbineTransMs = 0;
 
   function stopBoatEngineLoop() {
     if (!boatEngineNodes) return;
@@ -3330,15 +3331,12 @@ window.WildApp = window.WildApp || {};
       if (audioCtx) {
         const now = audioCtx.currentTime;
         nodes.gain.gain.cancelScheduledValues(now);
-        nodes.gain.gain.setTargetAtTime(0.0, now, 0.04);
+        nodes.gain.gain.setTargetAtTime(0.0, now, 0.045);
       }
       setTimeout(() => {
-        try { nodes.oscL.stop(); } catch (e) {}
-        try { nodes.oscR.stop(); } catch (e) {}
-        try { if (nodes.noiseSrc) nodes.noiseSrc.stop(); } catch (e) {}
-        try { nodes.gain.disconnect(); } catch (e) {}
-        try { if (nodes.panner) nodes.panner.disconnect(); } catch (e) {}
-      }, 180);
+        (nodes.sources || []).forEach((s) => { try { s.stop(); } catch (e) {} });
+        (nodes.disconnectables || []).forEach((d) => { try { if (d) d.disconnect(); } catch (e) {} });
+      }, 210);
     } catch (e) {}
   }
 
@@ -3350,66 +3348,183 @@ window.WildApp = window.WildApp || {};
     }
     try {
       const now = audioCtx.currentTime;
+      const dual = Boolean(params.dualEngine);
+      if (boatEngineNodes && boatEngineNodes.dual !== dual) {
+        stopBoatEngineLoop();
+      }
       if (!boatEngineNodes) {
-        const oscL = audioCtx.createOscillator();
-        const oscR = audioCtx.createOscillator();
-        const filter = audioCtx.createBiquadFilter();
+        const bus = getBus('ambience') || getBus('sfx');
         const gain = audioCtx.createGain();
-        const panner = typeof audioCtx.createStereoPanner === 'function' ? audioCtx.createStereoPanner() : null;
-        oscL.type = 'sawtooth';
-        oscR.type = 'triangle';
-        oscL.frequency.setValueAtTime(62, now);
-        oscR.frequency.setValueAtTime(94, now);
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(260, now);
-        filter.Q.value = 2.4;
         gain.gain.setValueAtTime(0.0, now);
-        oscL.connect(filter);
-        oscR.connect(filter);
+        gain.connect(bus);
+
+        const mkStereo = () => (typeof audioCtx.createStereoPanner === 'function' ? audioCtx.createStereoPanner() : null);
+
+        // Port motor sub-chain (soft mechanical sawtooth + metallic rotor triangle)
+        const oscPortMech = audioCtx.createOscillator();
+        const oscPortWhirr = audioCtx.createOscillator();
+        const lpPort = audioCtx.createBiquadFilter();
+        const panPort = mkStereo();
+        oscPortMech.type = 'sawtooth';
+        oscPortWhirr.type = 'triangle';
+        oscPortMech.frequency.setValueAtTime(58, now);
+        oscPortWhirr.frequency.setValueAtTime(116, now);
+        lpPort.type = 'lowpass';
+        lpPort.frequency.setValueAtTime(260, now);
+        lpPort.Q.value = 2.2;
+        oscPortMech.connect(lpPort);
+        oscPortWhirr.connect(lpPort);
+        if (panPort) { lpPort.connect(panPort); panPort.connect(gain); }
+        else { lpPort.connect(gain); }
+
+        // Starboard motor sub-chain (slightly differentiated frequency & stereo side)
+        const oscStbdMech = audioCtx.createOscillator();
+        const oscStbdWhirr = audioCtx.createOscillator();
+        const lpStbd = audioCtx.createBiquadFilter();
+        const panStbd = mkStereo();
+        oscStbdMech.type = 'sawtooth';
+        oscStbdWhirr.type = 'triangle';
+        oscStbdMech.frequency.setValueAtTime(61, now);
+        oscStbdWhirr.frequency.setValueAtTime(122, now);
+        lpStbd.type = 'lowpass';
+        lpStbd.frequency.setValueAtTime(275, now);
+        lpStbd.Q.value = 2.2;
+        oscStbdMech.connect(lpStbd);
+        oscStbdWhirr.connect(lpStbd);
+        if (panStbd) { lpStbd.connect(panStbd); panStbd.connect(gain); }
+        else { lpStbd.connect(gain); }
+
+        // Deep hull vibration thrum (subtle sub-octave)
+        const oscSub = audioCtx.createOscillator();
+        const subGain = audioCtx.createGain();
+        oscSub.type = 'sine';
+        oscSub.frequency.setValueAtTime(38, now);
+        subGain.gain.setValueAtTime(0.45, now);
+        oscSub.connect(subGain);
+        subGain.connect(gain);
+
+        // Churned water flow loop
         let noiseSrc = null;
+        let noiseFilter = null;
         let noiseGain = null;
+        let noisePan = null;
         const nBuf = createAmbFallbackBuffer ? createAmbFallbackBuffer('whirlpool') : getNoiseBuf();
         if (nBuf) {
           noiseSrc = audioCtx.createBufferSource();
           noiseSrc.buffer = nBuf;
           noiseSrc.loop = true;
+          noiseFilter = audioCtx.createBiquadFilter();
+          noiseFilter.type = 'bandpass';
+          noiseFilter.frequency.setValueAtTime(420, now);
+          noiseFilter.Q.value = 0.85;
           noiseGain = audioCtx.createGain();
-          noiseGain.gain.setValueAtTime(0.18, now);
-          noiseSrc.connect(noiseGain);
-          noiseGain.connect(filter);
+          noiseGain.gain.setValueAtTime(0.16, now);
+          noisePan = mkStereo();
+          noiseSrc.connect(noiseFilter);
+          noiseFilter.connect(noiseGain);
+          if (noisePan) { noiseGain.connect(noisePan); noisePan.connect(gain); }
+          else { noiseGain.connect(gain); }
           noiseSrc.start(now);
         }
-        filter.connect(gain);
-        const bus = getBus('ambience') || getBus('sfx');
-        if (panner) {
-          gain.connect(panner);
-          panner.connect(bus);
-        } else {
-          gain.connect(bus);
-        }
-        oscL.start(now);
-        oscR.start(now);
-        boatEngineNodes = { oscL, oscR, noiseSrc, noiseGain, filter, gain, panner };
+
+        oscPortMech.start(now);
+        oscPortWhirr.start(now);
+        oscStbdMech.start(now);
+        oscStbdWhirr.start(now);
+        oscSub.start(now);
+
+        boatEngineNodes = {
+          dual,
+          oscPortMech,
+          oscPortWhirr,
+          lpPort,
+          panPort,
+          oscStbdMech,
+          oscStbdWhirr,
+          lpStbd,
+          panStbd,
+          oscSub,
+          subGain,
+          noiseSrc,
+          noiseFilter,
+          noiseGain,
+          noisePan,
+          gain,
+          sources: [oscPortMech, oscPortWhirr, oscStbdMech, oscStbdWhirr, oscSub, noiseSrc].filter(Boolean),
+          disconnectables: [lpPort, panPort, lpStbd, panStbd, subGain, noiseFilter, noiseGain, noisePan, gain].filter(Boolean)
+        };
       }
+
       const intensity = Math.max(0, Math.min(1.4, Number(params.intensity ?? 0)));
       const speedNorm = Math.max(0, Math.min(1.4, Number(params.speedNorm ?? intensity)));
       const baseFreq = Math.max(32, Number(params.baseFreq ?? 58));
-      const maxFreq = Math.max(baseFreq + 10, Number(params.maxFreq ?? 168));
+      const maxFreq = Math.max(baseFreq + 10, Number(params.maxFreq ?? 172));
       const gainScale = Math.max(0, Math.min(0.12, Number(params.gainScale ?? 0.028)));
       const atten = Math.max(0, Math.min(1, Number(params.attenuation ?? 1)));
       const pan = Math.max(-0.85, Math.min(0.85, Number(params.pan ?? 0)));
+      const detune = dual ? Math.max(0.01, Math.min(0.08, Number(params.dualDetune ?? 0.028))) : 0.008;
+      const spread = dual ? Math.max(0.05, Math.min(0.35, Number(params.dualStereoSpread ?? 0.20))) : 0.0;
 
       const fTarget = baseFreq + (maxFreq - baseFreq) * Math.min(1.2, intensity * 0.65 + speedNorm * 0.35);
-      boatEngineNodes.oscL.frequency.setTargetAtTime(fTarget * 0.985, now, 0.08);
-      boatEngineNodes.oscR.frequency.setTargetAtTime(fTarget * 1.515, now, 0.08);
-      boatEngineNodes.filter.frequency.setTargetAtTime(220 + (intensity * 540 + speedNorm * 320), now, 0.09);
-      if (boatEngineNodes.noiseGain) {
-        boatEngineNodes.noiseGain.gain.setTargetAtTime(0.10 + speedNorm * 0.24, now, 0.10);
+      const cutBase = 210 + intensity * 520 + speedNorm * 340;
+      boatEngineNodes.oscPortMech.frequency.setTargetAtTime(fTarget * (1 - detune), now, 0.08);
+      boatEngineNodes.oscPortWhirr.frequency.setTargetAtTime(fTarget * 1.96 * (1 - detune), now, 0.08);
+      boatEngineNodes.lpPort.frequency.setTargetAtTime(cutBase * 0.96, now, 0.09);
+
+      boatEngineNodes.oscStbdMech.frequency.setTargetAtTime(fTarget * (1 + detune), now, 0.08);
+      boatEngineNodes.oscStbdWhirr.frequency.setTargetAtTime(fTarget * 2.02 * (1 + detune), now, 0.08);
+      boatEngineNodes.lpStbd.frequency.setTargetAtTime(cutBase * 1.04, now, 0.09);
+
+      boatEngineNodes.oscSub.frequency.setTargetAtTime(fTarget * 0.52, now, 0.09);
+
+      if (boatEngineNodes.panPort) {
+        boatEngineNodes.panPort.pan.setTargetAtTime(Math.max(-0.92, Math.min(0.92, pan - spread)), now, 0.08);
+      }
+      if (boatEngineNodes.panStbd) {
+        boatEngineNodes.panStbd.pan.setTargetAtTime(Math.max(-0.92, Math.min(0.92, pan + spread)), now, 0.08);
+      }
+      if (boatEngineNodes.noiseGain && boatEngineNodes.noiseFilter) {
+        boatEngineNodes.noiseFilter.frequency.setTargetAtTime(340 + speedNorm * 680, now, 0.10);
+        boatEngineNodes.noiseGain.gain.setTargetAtTime(0.12 + speedNorm * 0.32, now, 0.10);
+      }
+      if (boatEngineNodes.noisePan) {
+        boatEngineNodes.noisePan.pan.setTargetAtTime(pan, now, 0.08);
       }
       boatEngineNodes.gain.gain.setTargetAtTime(gainScale * atten, now, 0.09);
-      if (boatEngineNodes.panner) {
-        boatEngineNodes.panner.pan.setTargetAtTime(pan, now, 0.08);
-      }
+    } catch (e) {}
+  }
+
+  function playTurbineTransition(phase = 'start', intensity = 0.7, pan = 0) {
+    if (!audioOn || !audioCtx) return;
+    const nowMs = performance.now();
+    if (nowMs - lastTurbineTransMs < 420) return;
+    lastTurbineTransMs = nowMs;
+    const k = Math.max(0.3, Math.min(1.2, Number(intensity || 0.7)));
+    if (phase === 'start' || phase === 'boost') {
+      playTurbineRev(phase === 'boost' ? 0.82 * k : 0.62 * k);
+      return;
+    }
+    // Gentle coast-down turbine shutdown sound (differential twin rotors winding down + water settle)
+    try {
+      const now = audioCtx.currentTime;
+      [-0.20, 0.20].forEach((offsetPan, idx) => {
+        const pOut = createPanOut(Math.max(-0.9, Math.min(0.9, pan + offsetPan)), 'sfx');
+        const osc = audioCtx.createOscillator();
+        const lp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        const det = idx === 0 ? 0.974 : 1.028;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(148 * det, now);
+        osc.frequency.exponentialRampToValueAtTime(42 * det, now + 0.68);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(640, now);
+        lp.frequency.exponentialRampToValueAtTime(150, now + 0.68);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.022 * k, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+        osc.connect(lp); lp.connect(g); g.connect(pOut);
+        osc.start(now); osc.stop(now + 0.76);
+      });
     } catch (e) {}
   }
 
@@ -4863,6 +4978,7 @@ window.WildApp = window.WildApp || {};
     setBoatEngineLoop,
     stopBoatEngineLoop,
     playBoatAccelBurst,
+    playTurbineTransition,
     playSunkenBellToll,
     playMuffledBellEcho,
     playSonarCalibrate,

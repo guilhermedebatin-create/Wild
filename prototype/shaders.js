@@ -1006,46 +1006,85 @@ window.WildApp = window.WildApp || {};
       float dynFoam = 0.0;
       if (uWaterWakeMeta.w > 0.5 && dot(boatFwd, boatFwd) > 0.04) {
         vec2 relB = vWorldPos.xz - boatPos;
-        if (dot(relB, relB) < 62.0) {
+        if (dot(relB, relB) < 82.0) {
           vec2 bDir = normalize(boatFwd);
           vec2 bSide = vec2(-bDir.y, bDir.x);
           float aft = dot(relB, -bDir);
           float lat = dot(relB, bSide);
-          // Subtle hull-waterline contact ripple & delicate watercolor foam kiss (even when anchored)
-          float hullDist = length(vec2(lat / 0.78, (aft + 0.14) / 1.34));
-          if (hullDist > 0.72 && hullDist < 1.38) {
-            float ringK = exp(-pow((hullDist - 1.00) * 6.2, 2.0));
-            float rippleWave = sin(hullDist * 18.0 - uTime * (2.6 + boatSpd * 3.0)) * ringK * (0.045 + boatSpd * 0.035);
+          float isTwinJet = step(1.5, uWaterWakeMeta.w);
+          float halfHullW = mix(0.78, 0.92, isTwinJet);
+          float halfHullL = mix(1.34, 1.58, isTwinJet);
+          // Subtle hull-waterline contact ripple & delicate watercolor foam kiss (also active at rest)
+          float hullDist = length(vec2(lat / halfHullW, (aft + 0.16) / halfHullL));
+          if (hullDist > 0.72 && hullDist < 1.40) {
+            float ringK = exp(-pow((hullDist - 1.00) * 6.0, 2.0));
+            float rippleWave = sin(hullDist * 18.0 - uTime * (2.5 + boatSpd * 3.0)) * ringK * (0.042 + boatSpd * 0.036);
             vec2 rDir = normalize(relB + vec2(1e-4, 0.0));
             wNx += rDir.x * rippleWave;
             wNz += rDir.y * rippleWave;
             float nKiss = wcNoise(vWorldPos.xz * 2.6 + uTime * 0.25);
-            dynFoam = max(dynFoam, ringK * (0.14 + 0.10 * nKiss));
+            dynFoam = max(dynFoam, ringK * (0.13 + 0.09 * nKiss));
           }
           if (boatSpd > 0.04) {
-            // Subtle curved bow contact foam fillet
-            if (aft > -1.44 && aft < -0.62 && abs(lat) < 0.72) {
-              float bowQ = clamp(1.0 - abs(abs(lat) - max(0.0, (aft + 1.36) * 0.62)) / 0.26, 0.0, 1.0);
-              float bowEnv = bowQ * bowQ * smoothstep(-1.44, -1.20, aft) * (1.0 - smoothstep(-0.82, -0.62, aft)) * clamp(boatSpd, 0.0, 1.25);
-              float nBow = 0.65 + 0.35 * wcNoise(vWorldPos.xz * 2.8 - bDir * uTime * 1.4);
-              dynFoam = max(dynFoam, bowEnv * 0.58 * nBow);
-            }
-            if (aft > -1.40 && aft < 7.4) {
-              float armPos = 0.34 + max(0.0, aft + 1.25) * 0.38;
-              float armDiff = abs(lat) - armPos;
-              float armW = 0.38 + max(0.0, aft) * 0.075;
-              float armQ = clamp(1.0 - abs(armDiff) / armW, 0.0, 1.0);
-              float armEnv = armQ * armQ * (1.0 - smoothstep(1.0, 7.4, aft)) * smoothstep(-1.40, -0.25, aft) * clamp(boatSpd, 0.0, 1.35);
-              float armSlope = -armDiff * 3.8 * armEnv * sign(lat + 1e-4);
-              wNx += bSide.x * armSlope * 0.24 - bDir.x * armEnv * 0.09;
-              wNz += bSide.y * armSlope * 0.24 - bDir.y * armEnv * 0.09;
+            if (isTwinJet > 0.5) {
+              // Bow foam along sleek hydrodynamic clipper prow
+              if (aft > -1.78 && aft < -0.78 && abs(lat) < 0.86) {
+                float bowQ = clamp(1.0 - abs(abs(lat) - max(0.0, (aft + 1.72) * 0.58)) / 0.26, 0.0, 1.0);
+                float bowEnv = bowQ * bowQ * smoothstep(-1.78, -1.48, aft) * (1.0 - smoothstep(-1.02, -0.78, aft)) * clamp(boatSpd, 0.0, 1.35);
+                float nBow = 0.65 + 0.35 * wcNoise(vWorldPos.xz * 2.8 - bDir * uTime * 1.5);
+                dynFoam = max(dynFoam, bowEnv * 0.66 * nBow);
+              }
+              // Gentle lateral hull Kelvin ripples
+              if (aft > -1.68 && aft < 7.8) {
+                float armPos = 0.36 + max(0.0, aft + 1.52) * 0.34;
+                float armDiff = abs(lat) - armPos;
+                float armW = 0.36 + max(0.0, aft) * 0.070;
+                float armQ = clamp(1.0 - abs(armDiff) / armW, 0.0, 1.0);
+                float armEnv = armQ * armQ * (1.0 - smoothstep(1.4, 7.8, aft)) * smoothstep(-1.68, -0.35, aft) * clamp(boatSpd, 0.0, 1.35);
+                float armSlope = -armDiff * 3.4 * armEnv * sign(lat + 1e-4);
+                wNx += bSide.x * armSlope * 0.20 - bDir.x * armEnv * 0.07;
+                wNz += bSide.y * armSlope * 0.20 - bDir.y * armEnv * 0.07;
+                dynFoam = max(dynFoam, armEnv * 0.64);
+              }
+              // Two independent wakes aligned with rear turbines (lat = +-0.88) that progressively converge aft
+              if (aft > 0.78 && aft < 8.8) {
+                float mergeT = smoothstep(0.95, 5.2, aft);
+                float jetLat = mix(0.88, 0.16, mergeT);
+                float jetW = mix(0.24, 0.62, mergeT);
+                float jetD = min(abs(lat - jetLat), abs(lat + jetLat));
+                float jetQ = clamp(1.0 - jetD / jetW, 0.0, 1.0);
+                float jetEnv = jetQ * jetQ * smoothstep(0.78, 1.35, aft) * (1.0 - smoothstep(4.2, 8.8, aft)) * clamp(boatSpd, 0.0, 1.45);
+                float jetChop = sin(aft * 10.5 - uTime * 11.5 + jetD * 4.5) * jetEnv;
+                float nJet = 0.68 + 0.32 * wcNoise(vWorldPos.xz * 3.2 - bDir * uTime * 2.2);
+                wNx += bDir.x * jetChop * 0.16 + bSide.x * sign(lat) * jetEnv * 0.08;
+                wNz += bDir.y * jetChop * 0.16 + bSide.y * sign(lat) * jetEnv * 0.08;
+                dynFoam = max(dynFoam, clamp(jetEnv * 0.96 * nJet, 0.0, 1.05));
+              }
+            } else {
+              // Subtle curved bow contact foam fillet
+              if (aft > -1.44 && aft < -0.62 && abs(lat) < 0.72) {
+                float bowQ = clamp(1.0 - abs(abs(lat) - max(0.0, (aft + 1.36) * 0.62)) / 0.26, 0.0, 1.0);
+                float bowEnv = bowQ * bowQ * smoothstep(-1.44, -1.20, aft) * (1.0 - smoothstep(-0.82, -0.62, aft)) * clamp(boatSpd, 0.0, 1.25);
+                float nBow = 0.65 + 0.35 * wcNoise(vWorldPos.xz * 2.8 - bDir * uTime * 1.4);
+                dynFoam = max(dynFoam, bowEnv * 0.58 * nBow);
+              }
+              if (aft > -1.40 && aft < 7.4) {
+                float armPos = 0.34 + max(0.0, aft + 1.25) * 0.38;
+                float armDiff = abs(lat) - armPos;
+                float armW = 0.38 + max(0.0, aft) * 0.075;
+                float armQ = clamp(1.0 - abs(armDiff) / armW, 0.0, 1.0);
+                float armEnv = armQ * armQ * (1.0 - smoothstep(1.0, 7.4, aft)) * smoothstep(-1.40, -0.25, aft) * clamp(boatSpd, 0.0, 1.35);
+                float armSlope = -armDiff * 3.8 * armEnv * sign(lat + 1e-4);
+                wNx += bSide.x * armSlope * 0.24 - bDir.x * armEnv * 0.09;
+                wNz += bSide.y * armSlope * 0.24 - bDir.y * armEnv * 0.09;
 
-              float sternQ = clamp(1.0 - abs(lat) / 0.82, 0.0, 1.0);
-              float sternEnv = sternQ * sternQ * smoothstep(0.0, 0.72, aft) * (1.0 - smoothstep(1.1, 4.2, aft)) * clamp(boatSpd, 0.0, 1.35);
-              float sternChop = sin(aft * 9.0 - uTime * 10.5 + lat * 3.8) * sternEnv;
-              wNx += bDir.x * sternChop * 0.15;
-              wNz += bDir.y * sternChop * 0.15;
-              dynFoam = max(dynFoam, clamp(armEnv * 0.82 + sternEnv * (0.44 + 0.24 * sin(aft * 6.0 - uTime * 8.5)), 0.0, 1.05));
+                float sternQ = clamp(1.0 - abs(lat) / 0.82, 0.0, 1.0);
+                float sternEnv = sternQ * sternQ * smoothstep(0.0, 0.72, aft) * (1.0 - smoothstep(1.1, 4.2, aft)) * clamp(boatSpd, 0.0, 1.35);
+                float sternChop = sin(aft * 9.0 - uTime * 10.5 + lat * 3.8) * sternEnv;
+                wNx += bDir.x * sternChop * 0.15;
+                wNz += bDir.y * sternChop * 0.15;
+                dynFoam = max(dynFoam, clamp(armEnv * 0.82 + sternEnv * (0.44 + 0.24 * sin(aft * 6.0 - uTime * 8.5)), 0.0, 1.05));
+              }
             }
           }
         }

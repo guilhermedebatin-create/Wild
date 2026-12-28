@@ -132,7 +132,8 @@ export function buildBoatWorldMatrix(
     animCfg.oars.enabled && pose.speed > 0.25
       ? Math.sin(anim.oarPhase) * animCfg.oarRollAmp
       : 0;
-  const speedPitch = -Math.min(
+  // Positive rx lifts the bow (-Z), matching realistic planing squat during speed/acceleration
+  const speedPitch = Math.min(
     animCfg.maxSpeedTrimPitch,
     pose.speed * animCfg.speedTrimPitchGain,
   );
@@ -217,7 +218,7 @@ export function renderBoatInstance(
         lanternTint[2] * bt[2],
       ];
     } else if (part.tintMode === 'core_pulse') {
-      const glowP = 0.92 + 0.28 * Math.sin(time * 7.2);
+      const glowP = 0.78 + 0.14 * Math.sin(time * 5.0);
       tint = [bt[0] * glowP, bt[1] * glowP, bt[2] * glowP];
     } else {
       tint = [bt[0] * shadeMul, bt[1] * shadeMul, bt[2] * shadeMul];

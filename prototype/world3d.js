@@ -3048,115 +3048,235 @@ window.WildApp = window.WildApp || {};
     pushRotatedBox(branchD, -0.18, 0.08, -0.10, 0.46, 0.05, 0.05, -0.06, 0.92, -0.08, 0.70);
     const treeBranchPile = createMesh(branchD.pos, branchD.norm, branchD.uv, branchD.em);
 
-    // --- Boat 02: Independent Twin-Turbine Waterfall Climber Vessel (~2.56m x 1.68m across nacelles) ---
-    //Completely independent 3D hierarchy from Boat 01, with open central fishing deck at y=0.16 (world 0.24)
+    // --- Boat 02: Wild Arms 2 Steampunk-Wooden Twin-Rear-Turbine Exploration Vessel (~3.12m x 1.98m) ---
+    // Completely independent 3D hierarchy from Boat 01, with open central planked fishing deck at y=0.16 (world 0.24)
     const tb2HullD = mkColAcc();
     const tb2BronzeD = mkColAcc();
+    const tb2CopperD = mkColAcc();
     const tb2NacelleD = mkColAcc();
     const tb2CoreD = mkColAcc();
 
-    const tb2Z0 = -1.46, tb2Z1 = 1.08;
+    const pushCylAlongZ = (acc, cx, cy, z0, z1, r0, r1, sides, col, em = 0, ao0 = 0.85, ao1 = 0.95, uScale = 1.0) => {
+      for (let i = 0; i < sides; i++) {
+        const a0 = (i / sides) * Math.PI * 2;
+        const a1 = ((i + 1) / sides) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const p0 = [cx + c0 * r0, cy + s0 * r0, z0];
+        const p1 = [cx + c1 * r0, cy + s1 * r0, z0];
+        const p2 = [cx + c1 * r1, cy + s1 * r1, z1];
+        const p3 = [cx + c0 * r1, cy + s0 * r1, z1];
+        const u0 = (i / sides) * uScale, u1 = ((i + 1) / sides) * uScale;
+        pushColQuad2S(acc, p0, p1, p2, p3, u0, u1, 0, 1, col, em, ao0, ao1);
+      }
+    };
+
+    const pushPipeSeg = (acc, x0, y0, z0, x1, y1, z1, rad, col, ao = 0.92) => {
+      const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+      const len = Math.hypot(dx, dy, dz) + 0.025;
+      const yaw = Math.atan2(dx, dz);
+      const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+      pushColBox(acc, (x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, rad * 2, rad * 2, len, 0.8, col, 0, pitch, yaw, 0, ao);
+    };
+
+    const tb2Z0 = -1.78, tb2Z1 = 1.30;
     const tb2Station = (t) => {
       const z = tb2Z0 + t * (tb2Z1 - tb2Z0);
-      const halfW = t <= 0.001 ? 0.055 : Math.max(0.055, Math.sin(Math.pow(t, 0.66) * Math.PI * 0.80) * 0.74);
-      const botW = halfW * (0.68 + 0.10 * Math.sin(t * Math.PI));
-      const keelY = -0.06 + 0.17 * Math.pow(1 - t, 2.4) + 0.06 * Math.pow(t, 2.5);
-      const chineY = keelY + 0.16;
-      const sheerY = 0.35 + 0.19 * Math.pow(1 - t, 2.1) + 0.06 * Math.pow(t, 2.3);
+      // Sleek hydrodynamic clipper bow widening smoothly into stable aft turbine beam
+      const entry = Math.pow(t, 0.58);
+      const sternTaper = t > 0.72 ? 1.0 - Math.pow((t - 0.72) / 0.28, 1.5) * 0.16 : 1.0;
+      const halfW = t <= 0.001 ? 0.04 : Math.max(0.04, Math.sin(entry * Math.PI * 0.76) * 0.81 * sternTaper);
+      const botW = halfW * (0.58 + 0.16 * Math.sin(t * Math.PI));
+      const keelY = -0.065 + 0.20 * Math.pow(1 - t, 2.7) + 0.06 * Math.pow(t, 2.5);
+      const chineY = keelY + 0.17;
+      const sheerY = 0.36 + 0.26 * Math.pow(1 - t, 2.0) + 0.10 * Math.pow(t, 2.2);
       const midY = (chineY + sheerY) * 0.50;
-      const midW = halfW * 0.92;
+      const midW = halfW * 0.93;
       return { t, z, halfW, midW, botW, keelY, chineY, midY, sheerY };
     };
     const tb2Stations = [];
-    for (let i = 0; i <= 10; i++) tb2Stations.push(tb2Station(i / 10));
+    for (let i = 0; i <= 11; i++) tb2Stations.push(tb2Station(i / 11));
     const tb2StrakeCols = [
-      [0.70, 0.68, 0.72], // armored lower hull
-      [0.92, 0.88, 0.86], // fossil-cedar mid strake
-      [1.04, 1.00, 0.96]  // upper riveted sheer strake
+      [0.74, 0.76, 0.78], // lower dark oak + verdigris waterline kiss
+      [0.94, 0.88, 0.82], // mid artisanal dark oak strake
+      [1.04, 0.98, 0.92]  // upper gunwale strake
     ];
     for (let i = 0; i < tb2Stations.length - 1; i++) {
       const s0 = tb2Stations[i], s1 = tb2Stations[i + 1];
-      const u0 = s0.t * 2.4, u1 = s1.t * 2.4;
+      const u0 = s0.t * 2.8, u1 = s1.t * 2.8;
       [-1, 1].forEach((side) => {
         const rings = [
-          [[side * s0.botW, s0.keelY, s0.z], [side * s1.botW, s1.keelY, s1.z], [side * s1.midW, s1.chineY, s1.z], [side * s0.midW, s0.chineY, s0.z], 0.0, 0.33, 0.68, 0.84],
-          [[side * s0.midW * 1.02, s0.chineY - 0.008, s0.z], [side * s1.midW * 1.02, s1.chineY - 0.008, s1.z], [side * s1.halfW * 0.99, s1.midY, s1.z], [side * s0.halfW * 0.99, s0.midY, s0.z], 0.33, 0.66, 0.84, 0.95],
-          [[side * s0.halfW * 1.00, s0.midY - 0.008, s0.z], [side * s1.halfW * 1.00, s1.midY - 0.008, s1.z], [side * s1.halfW * 1.02, s1.sheerY, s1.z], [side * s0.halfW * 1.02, s0.sheerY, s0.z], 0.66, 1.0, 0.95, 1.0]
+          [[side * s0.botW, s0.keelY, s0.z], [side * s1.botW, s1.keelY, s1.z], [side * s1.midW, s1.chineY, s1.z], [side * s0.midW, s0.chineY, s0.z], 0.0, 0.33, 0.64, 0.82],
+          [[side * s0.midW * 1.01, s0.chineY - 0.008, s0.z], [side * s1.midW * 1.01, s1.chineY - 0.008, s1.z], [side * s1.halfW * 0.99, s1.midY, s1.z], [side * s0.halfW * 0.99, s0.midY, s0.z], 0.33, 0.66, 0.82, 0.94],
+          [[side * s0.halfW * 1.00, s0.midY - 0.008, s0.z], [side * s1.halfW * 1.00, s1.midY - 0.008, s1.z], [side * s1.halfW * 1.02, s1.sheerY, s1.z], [side * s0.halfW * 1.02, s0.sheerY, s0.z], 0.66, 1.0, 0.94, 1.0]
         ];
         rings.forEach(([p0, p1, p2, p3, v0, v1, ao0, ao1], ri) => {
           pushColQuad2S(tb2HullD, p0, p1, p2, p3, u0, u1, v0, v1, tb2StrakeCols[ri], 0, ao0, ao1);
         });
-        // Brass-rimmed gunwale cap rail
+        // Aged brass gunwale cap rail
         const gwX = (s0.halfW + s1.halfW) * 0.5 * side;
-        const gwY = (s0.sheerY + s1.sheerY) * 0.5 + 0.014;
+        const gwY = (s0.sheerY + s1.sheerY) * 0.5 + 0.015;
         const gwZ = (s0.z + s1.z) * 0.5;
         const dx = (s1.halfW - s0.halfW) * side, dy = s1.sheerY - s0.sheerY, dz = s1.z - s0.z;
         const segLen = Math.hypot(dx, dy, dz) + 0.03;
         const yaw = Math.atan2(dx, dz);
         const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
-        pushColBox(tb2BronzeD, gwX, gwY, gwZ, 0.098, 0.046, segLen, 0.65, [1.0, 0.92, 0.74], 0, pitch, yaw, 0, 0.98);
+        pushColBox(tb2BronzeD, gwX, gwY, gwZ, 0.088, 0.044, segLen, 0.65, [1.02, 0.90, 0.68], 0, pitch, yaw, 0, 0.98);
       });
+      // Internal timber frames/ribs visible along open fishing cockpit
+      if (i >= 2 && i <= 8) {
+        [-1, 1].forEach((side) => {
+          pushColBox(tb2HullD, side * (s0.halfW * 0.89), (s0.chineY + s0.sheerY) * 0.5, s0.z, 0.052, s0.sheerY - s0.chineY + 0.03, 0.052, 0.6, [0.76, 0.68, 0.62], 0, 0, 0, side * -0.14, 0.78);
+        });
+      }
       const bl0 = [-s0.botW, s0.keelY, s0.z], br0 = [s0.botW, s0.keelY, s0.z];
       const br1 = [s1.botW, s1.keelY, s1.z], bl1 = [-s1.botW, s1.keelY, s1.z];
-      pushColQuad2S(tb2HullD, bl0, br0, br1, bl1, 0, 1, u0, u1, [0.58, 0.56, 0.58], 0, 0.65, 0.65);
+      pushColQuad2S(tb2HullD, bl0, br0, br1, bl1, 0, 1, u0, u1, [0.56, 0.58, 0.60], 0, 0.62, 0.62);
     }
-    // Reinforced stern transom, armored keel spine & waterfall-breaker bronze prow
+
+    // Reinforced wooden transom & raised stern machinery platform
     const tb2StS = tb2Stations[tb2Stations.length - 1];
-    pushColBox(tb2HullD, 0, (tb2StS.keelY + tb2StS.sheerY) * 0.5, tb2StS.z, tb2StS.halfW * 2.04, tb2StS.sheerY - tb2StS.keelY + 0.02, 0.10, 0.6, [0.86, 0.84, 0.84], 0, 0, 0, 0, 0.90);
-    pushColBox(tb2BronzeD, 0, 0.28, -1.42, 0.18, 0.42, 0.24, 0.85, [1.04, 0.92, 0.70], 0, 0.34, 0, 0, 0.98);
-    pushColBox(tb2BronzeD, 0, 0.48, -1.49, 0.14, 0.26, 0.20, 0.85, [1.08, 0.96, 0.74], 0, 0.20, 0, 0, 1.0);
-    // Open central fishing deck at y = 0.16 (flush hero standing deck at world y=0.24) + brass trim strips
+    pushColBox(tb2HullD, 0, (tb2StS.keelY + tb2StS.sheerY) * 0.5, tb2StS.z, tb2StS.halfW * 2.02, tb2StS.sheerY - tb2StS.keelY + 0.03, 0.11, 0.6, [0.84, 0.80, 0.76], 0, 0, 0, 0, 0.88);
+    // Open central planked fishing deck at y = 0.16 (flush hero footing at world y = 0.24)
     for (let dx = -0.56; dx <= 0.56; dx += 0.14) {
-      const sh = 0.92 + ((Math.round((dx + 1) * 10) % 2) * 0.06);
-      pushColBox(tb2HullD, dx, 0.142, -0.08, 0.124, 0.036, 1.28, 0.55, [sh, sh * 0.96, sh * 0.92], 0, 0, 0, 0, 0.94);
+      const sh = 0.94 + ((Math.round((dx + 1) * 10) % 2) * 0.06);
+      pushColBox(tb2HullD, dx, 0.142, -0.10, 0.124, 0.036, 1.48, 0.55, [sh, sh * 0.95, sh * 0.90], 0, 0, 0, 0, 0.95);
     }
-    pushColBox(tb2HullD, 0, 0.24, -0.94, 0.98, 0.045, 0.42, 0.55, [0.94, 0.90, 0.86], 0, 0, 0, 0, 0.96);
-    pushColBox(tb2HullD, 0, 0.25, -1.24, 0.52, 0.045, 0.24, 0.55, [0.92, 0.88, 0.84], 0, 0, 0, 0, 0.98);
-    // Compact front instrument binnacle (kept forward at z=-0.88 so central deck stays completely clear)
-    pushColBox(tb2NacelleD, 0, 0.36, -0.92, 0.34, 0.22, 0.22, 0.8, [0.90, 0.94, 1.0], 0, -0.18, 0, 0, 0.95);
-    pushColBox(tb2CoreD, 0, 0.44, -0.82, 0.18, 0.08, 0.04, 1.0, [0.55, 1.0, 1.0], 1.0, -0.35, 0, 0);
+    // Raised forward clipper foredeck (z = -1.06 .. -1.66) + small deck hatch + forward equipment chests
+    pushColBox(tb2HullD, 0, 0.25, -1.06, 1.06, 0.044, 0.42, 0.55, [0.92, 0.86, 0.80], 0, 0, 0, 0, 0.96);
+    pushColBox(tb2HullD, 0, 0.29, -1.42, 0.62, 0.044, 0.36, 0.55, [0.90, 0.84, 0.78], 0, 0, 0, 0, 0.98);
+    pushColBox(tb2HullD, 0.28, 0.33, -1.02, 0.24, 0.14, 0.18, 0.65, [0.98, 0.90, 0.76], 0, 0, 0, 0, 0.92);
+    pushColBox(tb2BronzeD, 0.28, 0.39, -1.02, 0.255, 0.03, 0.195, 0.8, [1.02, 0.90, 0.68]);
+    // Forward anchor winch drum (z = -1.30)
+    pushCylAlongZ(tb2BronzeD, 0, 0.35, -1.36, -1.24, 0.075, 0.075, 8, [1.0, 0.88, 0.66], 0, 0.86, 0.94);
+    // Raised aft machinery platform & step behind central fishing cockpit (z = +0.62 .. +1.26)
+    pushColBox(tb2HullD, 0, 0.20, 0.56, 1.12, 0.10, 0.18, 0.6, [0.88, 0.82, 0.76], 0, 0, 0, 0, 0.88);
+    pushColBox(tb2HullD, 0, 0.27, 0.94, 1.16, 0.05, 0.66, 0.55, [0.92, 0.86, 0.80], 0, 0, 0, 0, 0.94);
 
-    // Twin octagonal metallic side turbine nacelles at x = +/- 0.84, y = 0.27, z = 0.24
-    [-0.84, 0.84].forEach((tx) => {
-      const sgn = tx < 0 ? -1 : 1;
-      for (let a = 0; a < 4; a++) {
-        const ang = (a * Math.PI) / 4;
-        pushColBox(tb2NacelleD, tx, 0.27, 0.24, 0.32, 0.17, 1.08, 0.85, [0.94, 0.98, 1.04], 0, 0, 0, ang, 0.92);
-        pushColBox(tb2BronzeD, tx, 0.27, -0.31, 0.36, 0.18, 0.10, 0.95, [1.04, 0.92, 0.72], 0, 0, 0, ang, 0.98);
-        pushColBox(tb2BronzeD, tx, 0.27,  0.79, 0.35, 0.18, 0.11, 0.95, [1.04, 0.92, 0.72], 0, 0, 0, ang, 0.98);
+    // Sleek Brushed-Steel Clipper Bow Sheathing & Wave-Breaker Prow Armor (z = -1.80 .. -1.20)
+    pushColBox(tb2NacelleD, 0, 0.32, -1.70, 0.16, 0.44, 0.28, 0.75, [0.94, 0.98, 1.04], 0, 0.38, 0, 0, 0.96);
+    pushColBox(tb2NacelleD, 0, 0.54, -1.77, 0.13, 0.26, 0.22, 0.75, [0.98, 1.02, 1.06], 0, 0.24, 0, 0, 1.0);
+    pushColBox(tb2BronzeD, 0, 0.44, -1.75, 0.175, 0.07, 0.26, 0.85, [1.06, 0.92, 0.66], 0, 0.30, 0, 0, 1.0);
+    // Side brushed-steel chine armor strakes + ancient Filgaia ruin rune frieze plates on bow gunwales
+    [-1, 1].forEach((side) => {
+      pushColBox(tb2NacelleD, side * 0.44, 0.35, -1.28, 0.048, 0.11, 0.56, 0.7, [0.94, 0.98, 1.02], 0, -0.06, side * 0.34, 0, 0.94);
+      pushColBox(tb2NacelleD, side * 0.66, 0.30, -0.78, 0.045, 0.11, 0.48, 0.7, [0.90, 0.94, 0.98], 0, 0, side * 0.18, 0, 0.92);
+      // Subtle restrained glowing ancient ruin rune inlays along the bow plates (zero neon excess)
+      for (let ri = 0; ri < 3; ri++) {
+        const rz = -1.44 + ri * 0.17;
+        const rx = side * (0.28 + ri * 0.095);
+        pushColBox(tb2CoreD, rx, 0.42 - ri * 0.015, rz, 0.018, 0.028, 0.085, 1.0, [0.34, 0.88, 0.92], 0.72, -0.05, side * 0.34, 0);
       }
-      // Heavy bronze mounting struts & copper pressure ducts gripping reinforced gunwale
-      pushColBox(tb2BronzeD, sgn * 0.71, 0.29, -0.02, 0.24, 0.10, 0.12, 0.9, [0.98, 0.88, 0.68]);
-      pushColBox(tb2BronzeD, sgn * 0.71, 0.29,  0.50, 0.24, 0.10, 0.12, 0.9, [0.98, 0.88, 0.68]);
-      // Recessed glowing cyan Aether thruster core inside rear exhaust nozzle (z = 0.82)
-      pushColBox(tb2CoreD, tx, 0.27, 0.82, 0.20, 0.20, 0.06, 1.0, [0.65, 1.0, 1.0], 1.0);
+      // Subtle brass bow & aft guardrails (keeping central casting zone z = -0.74..+0.50 open)
+      [-1.50, -1.16, -0.82].forEach((rz) => {
+        const sMatch = tb2Stations.reduce((best, cur) => (Math.abs(cur.z - rz) < Math.abs(best.z - rz) ? cur : best));
+        pushColBox(tb2BronzeD, side * sMatch.halfW, sMatch.sheerY + 0.075, rz, 0.028, 0.12, 0.028, 0.8, [1.02, 0.90, 0.68]);
+      });
+      pushPipeSeg(tb2BronzeD, side * 0.30, 0.61, -1.52, side * 0.68, 0.51, -0.82, 0.018, [1.04, 0.92, 0.70]);
+      [0.64, 0.96, 1.24].forEach((rz) => {
+        const sMatch = tb2Stations.reduce((best, cur) => (Math.abs(cur.z - rz) < Math.abs(best.z - rz) ? cur : best));
+        pushColBox(tb2BronzeD, side * sMatch.halfW, sMatch.sheerY + 0.075, rz, 0.028, 0.12, 0.028, 0.8, [1.02, 0.90, 0.68]);
+      });
+      pushPipeSeg(tb2BronzeD, side * 0.76, 0.50, 0.64, side * 0.62, 0.54, 1.24, 0.018, [1.04, 0.92, 0.70]);
     });
-    // Angled hydrodynamic waterfall-climbing stabilizer fins
-    pushColBox(tb2NacelleD, -0.96, 0.20, -0.26, 0.26, 0.05, 0.50, 0.85, [0.92, 0.96, 1.02], 0, 0, 0.28, -0.18);
-    pushColBox(tb2NacelleD,  0.96, 0.20, -0.26, 0.26, 0.05, 0.50, 0.85, [0.92, 0.96, 1.02], 0, 0, -0.28, 0.18);
-    // Stern pressure boiler, copper intake manifold & radiant Aether Core crystal (z = 0.74)
-    pushColPrism(tb2NacelleD, 0, 0.22, 0.74, 0.26, 0.26, 0.22, 0.22, 0.40, 8, 0.2, 0.85, [0.90, 0.94, 1.0]);
-    pushColBox(tb2BronzeD, 0, 0.48, 0.72, 1.38, 0.08, 0.09, 0.95, [1.04, 0.88, 0.64]);
-    pushColBox(tb2BronzeD, 0, 0.63, 0.74, 0.30, 0.06, 0.30, 0.95, [1.06, 0.94, 0.72]);
-    pushColBox(tb2CoreD, 0, 0.76, 0.74, 0.15, 0.22, 0.15, 1.0, [0.65, 1.0, 1.0], 1.0, 0.18, 0.78, 0.18);
-    // Starboard stern pennant mast at (+0.44, 0.36..1.00, +0.96)
-    pushColPrism(tb2BronzeD, 0.44, 0.36, 0.96, 0.032, 0.032, 0.022, 0.022, 0.64, 6, 0, 0.9, [1.02, 0.90, 0.68]);
-    pushColPrism(tb2CoreD, 0.44, 1.00, 0.96, 0.038, 0.038, 0.010, 0.010, 0.07, 6, 0, 1.0, [0.65, 1.0, 1.0], 1.0);
 
-    // Articulated bronze stern rudder for Boat 02 pivoted locally at (0, 0.22, 1.10)
+    // Aft Steampunk Helm Console (z = +0.58, compact & behind the central fishing stance so forward/side casts are unobstructed)
+    pushColBox(tb2HullD, 0, 0.39, 0.62, 0.44, 0.24, 0.26, 0.6, [0.88, 0.82, 0.74], 0, 0, 0, 0, 0.92);
+    pushColBox(tb2NacelleD, 0, 0.54, 0.61, 0.40, 0.16, 0.22, 0.75, [0.92, 0.96, 1.02], 0, 0.24, 0, 0, 0.95);
+    pushColBox(tb2BronzeD, 0, 0.64, 0.58, 0.42, 0.04, 0.18, 0.85, [1.04, 0.90, 0.66], 0, 0.18, 0, 0, 0.98);
+    // Brass helm steering wheel & glowing cyan gauge dials facing forward toward the pilot
+    pushColBox(tb2CoreD, -0.10, 0.56, 0.50, 0.065, 0.065, 0.025, 1.0, [0.42, 0.95, 0.98], 0.78);
+    pushColBox(tb2CoreD,  0.10, 0.56, 0.50, 0.065, 0.065, 0.025, 1.0, [0.96, 0.84, 0.42], 0.72);
+    pushCylAlongZ(tb2BronzeD, 0, 0.50, 0.43, 0.49, 0.11, 0.11, 8, [1.06, 0.92, 0.68], 0, 0.88, 0.96);
+
+    // Central Stern Pressurized Condenser Boiler & Sight-Glass Core (z = +1.04)
+    pushCylAlongZ(tb2NacelleD, 0, 0.42, 0.80, 1.24, 0.22, 0.20, 10, [0.90, 0.94, 1.0], 0, 0.84, 0.95);
+    pushColBox(tb2BronzeD, 0, 0.42, 0.88, 0.47, 0.47, 0.06, 0.85, [1.04, 0.90, 0.66], 0, 0, 0, Math.PI * 0.25);
+    pushColBox(tb2BronzeD, 0, 0.42, 1.16, 0.45, 0.45, 0.06, 0.85, [1.04, 0.90, 0.66], 0, 0, 0, Math.PI * 0.25);
+    pushColBox(tb2CoreD, 0, 0.54, 1.02, 0.14, 0.09, 0.14, 1.0, [0.36, 0.92, 0.96], 0.82);
+
+    // === HERO FOCAL ELEMENT: Two Symmetrical Deep-Sculpted Rear Steampunk Turbines (x = ±0.88, y = 0.44, z = 0.34..1.42) ===
+    [-0.88, 0.88].forEach((tx) => {
+      const sgn = tx < 0 ? -1 : 1;
+      const ty = 0.44;
+      const nz0 = 0.34, nz1 = 1.38;
+      // Outer 12-sided brushed-steel shrouded barrel + flared intake lip + tapered exhaust nozzle
+      pushCylAlongZ(tb2NacelleD, tx, ty, nz0 - 0.06, nz0, 0.225, 0.268, 12, [0.98, 1.02, 1.06], 0, 0.90, 0.98, 2.0);
+      pushCylAlongZ(tb2NacelleD, tx, ty, nz0, nz1, 0.268, 0.260, 12, [0.94, 0.98, 1.04], 0, 0.86, 0.94, 2.0);
+      pushCylAlongZ(tb2NacelleD, tx, ty, nz1, nz1 + 0.09, 0.258, 0.212, 12, [0.88, 0.92, 0.98], 0, 0.82, 0.90, 2.0);
+      // Recessed hollow dark interior intake & exhaust bores (gives genuine 3D nozzle depth!)
+      pushCylAlongZ(tb2NacelleD, tx, ty, nz0 - 0.06, nz0 + 0.28, 0.215, 0.182, 12, [0.32, 0.36, 0.40], 0, 0.45, 0.32, 1.0);
+      pushCylAlongZ(tb2NacelleD, tx, ty, nz1 - 0.26, nz1 + 0.09, 0.182, 0.205, 12, [0.28, 0.34, 0.38], 0, 0.32, 0.48, 1.0);
+
+      // Aged brass front/mid/rear riveted compression bands
+      pushCylAlongZ(tb2BronzeD, tx, ty, nz0 - 0.02, nz0 + 0.07, 0.278, 0.278, 12, [1.06, 0.93, 0.68], 0, 0.94, 1.0, 2.0);
+      pushCylAlongZ(tb2BronzeD, tx, ty, 0.82, 0.92, 0.276, 0.276, 12, [1.04, 0.90, 0.66], 0, 0.92, 0.98, 2.0);
+      pushCylAlongZ(tb2BronzeD, tx, ty, nz1 - 0.05, nz1 + 0.03, 0.270, 0.266, 12, [1.06, 0.93, 0.68], 0, 0.92, 0.98, 2.0);
+
+      // Heavy riveted brass mounting cradles gripping the stern hull & transom
+      pushPipeSeg(tb2BronzeD, sgn * 0.62, 0.34, 0.56, tx, ty - 0.14, 0.56, 0.048, [1.02, 0.88, 0.64]);
+      pushPipeSeg(tb2BronzeD, sgn * 0.58, 0.34, 1.12, tx, ty - 0.14, 1.12, 0.048, [1.02, 0.88, 0.64]);
+      pushPipeSeg(tb2BronzeD, sgn * 0.64, 0.24, 0.72, tx, ty, 0.86, 0.038, [0.96, 0.84, 0.62]);
+
+      // Oxidized verdigris copper overhead pressure pipe arch + hull feed manifold per turbine
+      pushPipeSeg(tb2CopperD, tx, ty + 0.25, 0.48, tx, ty + 0.34, 0.56, 0.034, [0.96, 0.98, 0.95]);
+      pushPipeSeg(tb2CopperD, tx, ty + 0.34, 0.56, tx, ty + 0.34, 1.18, 0.036, [1.0, 1.0, 0.98]);
+      pushPipeSeg(tb2CopperD, tx, ty + 0.34, 1.18, tx, ty + 0.25, 1.24, 0.034, [0.96, 0.98, 0.95]);
+      // Cross-feed oxidized copper pipe from central stern condenser into nacelle inner wall
+      pushPipeSeg(tb2CopperD, sgn * 0.18, 0.44, 0.98, tx - sgn * 0.22, ty + 0.04, 0.92, 0.036, [0.98, 1.0, 0.96]);
+      // Side oxidized copper pressure pipe sweeping forward along the outer rear quarter
+      pushPipeSeg(tb2CopperD, sgn * 0.77, 0.31, -0.08, sgn * 0.83, 0.33, 0.42, 0.028, [0.96, 0.98, 0.94]);
+      pushPipeSeg(tb2CopperD, sgn * 0.83, 0.33, 0.42, tx - sgn * 0.12, ty - 0.14, 0.66, 0.028, [0.96, 0.98, 0.94]);
+
+      // Restrained internal energy core ring recessed deep inside the rear exhaust bore (z = 1.24)
+      pushCylAlongZ(tb2CoreD, tx, ty, 1.20, 1.27, 0.142, 0.142, 10, [0.42, 0.94, 0.98], 0.85, 1.0, 1.0);
+      // Small restrained sight-glass pulse window on outer turbine casing
+      pushColBox(tb2CoreD, tx + sgn * 0.25, ty + 0.06, 0.87, 0.03, 0.075, 0.18, 1.0, [0.38, 0.92, 0.96], 0.76);
+    });
+
+    // Subtle hydro-stabilizer trim planes below stern quarters
+    pushColBox(tb2NacelleD, -0.82, 0.16, 0.26, 0.28, 0.038, 0.46, 0.8, [0.90, 0.94, 1.0], 0, 0, 0.16, -0.14);
+    pushColBox(tb2NacelleD,  0.82, 0.16, 0.26, 0.28, 0.038, 0.46, 0.8, [0.90, 0.94, 1.0], 0, 0, -0.16, 0.14);
+
+    // Starboard stern brass pennant mast at (+0.52, 0.36..1.10, +1.22)
+    pushColPrism(tb2BronzeD, 0.52, 0.36, 1.22, 0.030, 0.030, 0.020, 0.020, 0.74, 6, 0, 0.9, [1.04, 0.92, 0.68]);
+    pushColPrism(tb2CoreD, 0.52, 1.10, 1.22, 0.034, 0.034, 0.010, 0.010, 0.07, 6, 0, 1.0, [0.46, 0.96, 1.0], 0.86);
+
+    // Sculpted 8-blade pitched turbine impeller rotor + central brass spinner cone (centered at 0,0,0)
+    const tb2RotorD = mkColAcc();
+    pushCylAlongZ(tb2RotorD, 0, 0, -0.09, 0.04, 0.018, 0.068, 8, [1.06, 0.94, 0.70], 0, 0.90, 1.0);
+    pushCylAlongZ(tb2RotorD, 0, 0, 0.04, 0.08, 0.068, 0.056, 8, [0.92, 0.82, 0.62], 0, 0.86, 0.92);
+    for (let bi = 0; bi < 8; bi++) {
+      const ang = (bi / 8) * Math.PI * 2;
+      const bx = Math.cos(ang) * 0.125;
+      const by = Math.sin(ang) * 0.125;
+      pushColBox(tb2RotorD, bx, by, 0.0, 0.145, 0.036, 0.052, 0.85, bi % 2 === 0 ? [1.04, 0.94, 0.74] : [0.88, 0.92, 0.98], 0, 0.42, 0, ang, 0.96);
+    }
+    const turbineBoatRotor = mkColMesh(tb2RotorD);
+
+    // Stern pressure governor flywheel centered at (0,0,0), mounted at (0, 0.63, 1.02)
+    const tb2GovD = mkColAcc();
+    pushCylAlongZ(tb2GovD, 0, 0, -0.025, 0.025, 0.11, 0.11, 10, [1.04, 0.92, 0.68], 0, 0.9, 1.0);
+    pushColBox(tb2GovD, 0, 0, 0, 0.24, 0.028, 0.028, 0.8, [1.08, 0.96, 0.72]);
+    pushColBox(tb2GovD, 0, 0, 0, 0.028, 0.24, 0.028, 0.8, [1.08, 0.96, 0.72]);
+    const turbineBoatGovernor = mkColMesh(tb2GovD);
+
+    // Articulated bronze stern rudder for Boat 02 pivoted locally at (0, 0.22, 1.32)
     const tb2RudderD = mkColAcc();
-    pushColBox(tb2RudderD, 0, -0.04, 0.05, 0.07, 0.50, 0.09, 0.85, [0.96, 0.84, 0.62]);
-    pushColBox(tb2RudderD, 0, -0.10, 0.22, 0.055, 0.42, 0.30, 0.85, [1.04, 0.92, 0.70]);
+    pushColBox(tb2RudderD, 0, -0.04, 0.05, 0.07, 0.52, 0.09, 0.85, [0.98, 0.86, 0.64]);
+    pushColBox(tb2RudderD, 0, -0.10, 0.23, 0.055, 0.44, 0.32, 0.85, [1.04, 0.92, 0.70]);
     const turbineBoatRudder = mkColMesh(tb2RudderD);
 
-    // Articulated bow Aether headlamp pivoted locally at (0, 0.58, -1.38)
+    // Articulated bow brass crest lamp pivoted locally at (0, 0.68, -1.70)
     const tb2LampD = mkColAcc();
-    pushColBox(tb2LampD, 0, 0.0, 0.04, 0.18, 0.16, 0.18, 0.9, [0.96, 0.86, 0.66], 0.0);
-    pushColPrism(tb2LampD, 0, -0.06, -0.06, 0.085, 0.085, 0.095, 0.095, 0.12, 6, 0.2, 1.0, [1.0, 0.96, 0.78], 1.0);
+    pushColBox(tb2LampD, 0, -0.05, 0.02, 0.07, 0.12, 0.07, 0.9, [0.96, 0.84, 0.62]);
+    pushColBox(tb2LampD, 0, 0.04, 0.0, 0.16, 0.12, 0.16, 0.9, [1.04, 0.92, 0.68]);
+    pushColPrism(tb2LampD, 0, -0.02, -0.01, 0.068, 0.068, 0.076, 0.076, 0.11, 6, 0.2, 1.0, [1.0, 0.94, 0.74], 0.95);
     const turbineBoatHeadlamp = mkColMesh(tb2LampD);
 
     const turbineBoatHull = mkColMesh(tb2HullD);
     const turbineBoatBronzework = mkColMesh(tb2BronzeD);
+    const turbineBoatCopper = mkColMesh(tb2CopperD);
     const turbineBoatNacelles = mkColMesh(tb2NacelleD);
     const turbineBoatCore = mkColMesh(tb2CoreD);
 
@@ -3624,7 +3744,7 @@ window.WildApp = window.WildApp || {};
       lakeMinnow, lakeCrab,
       sancAlgae, sancLakeRelics, grottoAlgae, grottoLakeRelics,
       boatHull, boatStripe, boatChest, boatRopes, boatTrim, boatOars, boatOarL, boatOarR, boatRudder, boatLantern, boatBrokenHull,
-      turbineBoatHull, turbineBoatBronzework, turbineBoatNacelles, turbineBoatCore, turbineBoatRudder, turbineBoatHeadlamp,
+      turbineBoatHull, turbineBoatBronzework, turbineBoatCopper, turbineBoatNacelles, turbineBoatCore, turbineBoatRotor, turbineBoatGovernor, turbineBoatRudder, turbineBoatHeadlamp,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
       floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarGlow,
       canyonMoonIsletStone, canyonMoonIsletGround, canyonMoonIsletTrunk, canyonMoonIsletLeaves,
