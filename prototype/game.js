@@ -3216,7 +3216,9 @@ window.WildApp = window.WildApp || {};
     wSt.strength += (baseStr + wSt.gust * (inGrottoW ? 0.08 : 0.42) - wSt.strength) * Math.min(1, dt * 2.2);
     wSt.dirX = Math.cos(wSt.angle);
     wSt.dirZ = Math.sin(wSt.angle);
-    wSt.wmAngle = (wSt.wmAngle || 0) + dt * (0.95 + wSt.strength * 1.45);
+    const wmTargetVel = 0.72 + wSt.strength * 1.55 + Math.sin(t * 0.65) * 0.08;
+    wSt.wmVel = (wSt.wmVel ?? wmTargetVel) + (wmTargetVel - (wSt.wmVel ?? wmTargetVel)) * Math.min(1, dt * 1.4);
+    wSt.wmAngle = (wSt.wmAngle || 0) + dt * wSt.wmVel;
 
     const windMult = Math.max(0.6, 0.75 + wSt.strength * 0.95);
     game.clouds.forEach(c => { c.angle += c.speed * windMult * dt; });
@@ -5429,6 +5431,9 @@ window.WildApp = window.WildApp || {};
         [
           [4.18, 2.64, -0.88, 5.2, 2],
           [4.18, 2.64,  0.88, 5.2, 2],
+          [1.28, 1.40, -5.00, 4.8, 3],
+          [1.28, 1.40,  4.60, 4.8, 3],
+          [1.02, 1.42,  5.72, 4.6, 3],
           [7.30, 2.26,  1.84, 4.8, 3],
           [11.42, 2.24, -4.74, 4.8, 3],
           [5.14, 2.57,  5.20, 5.2, 3]
@@ -5454,9 +5459,11 @@ window.WildApp = window.WildApp || {};
             rad: dockedBoatLight.radius * 0.88, prio: 3
           });
         }
-        if (game.houseLv >= 1) {
+        if (game.houseLv <= 0) {
+          cCands.push({ x: 13.20, y: 2.08, z: 3.20, r: 0.92 * lanBoost, g: 0.62 * lanBoost, b: 0.22 * lanBoost, rad: 4.8, prio: 3 });
+        } else {
           const isH2 = game.houseLv >= 2;
-          cCands.push({ x: 15.7, y: 2.15, z: 3.5, r: (isH2 ? 0.35 : 0.95) * lanBoost, g: (isH2 ? 0.85 : 0.68) * lanBoost, b: (isH2 ? 1.0 : 0.28) * lanBoost, rad: 6.8, prio: 5 });
+          cCands.push({ x: 15.82, y: 2.84, z: 3.82, r: (isH2 ? 0.55 : 0.95) * lanBoost, g: (isH2 ? 0.82 : 0.68) * lanBoost, b: (isH2 ? 0.95 : 0.28) * lanBoost, rad: 6.8, prio: 5 });
         }
         if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) {
           cCands.push({ x: 10.8, y: 1.9, z: -4.1, r: 0.28 * etherBoost, g: 0.82 * etherBoost, b: 0.88 * etherBoost, rad: 5.8, prio: 4 });
@@ -5830,6 +5837,7 @@ window.WildApp = window.WildApp || {};
           if (meshes.campOutpostCloth) RenderMod.drawShadowCaster(rCtxSh, meshes.campOutpostCloth, idSh, lightVPMat);
           const wmShMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBlades, wmShMat, lightVPMat);
+          if (meshes.windmillBladesMetal) RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBladesMetal, wmShMat, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillSailCloth, wmShMat, lightVPMat);
           if (meshes.abyssRuins) RenderMod.drawShadowCaster(rCtxSh, meshes.abyssRuins, idSh, lightVPMat);
           if (meshes.waterfallRuins) RenderMod.drawShadowCaster(rCtxSh, meshes.waterfallRuins, idSh, lightVPMat);
@@ -5844,8 +5852,13 @@ window.WildApp = window.WildApp || {};
           if (meshes.canyonMoonWreckWood) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonWreckWood, idSh, lightVPMat);
           if (meshes.robotBody) RenderMod.drawShadowCaster(rCtxSh, meshes.robotBody, M.tr(ROBOT_POS.x, ROBOT_POS.y, ROBOT_POS.z), lightVPMat);
           if (game.houseLv >= 1) {
+            if (meshes.houseStone) RenderMod.drawShadowCaster(rCtxSh, meshes.houseStone, idSh, lightVPMat);
             RenderMod.drawShadowCaster(rCtxSh, meshes.houseWalls, idSh, lightVPMat);
             RenderMod.drawShadowCaster(rCtxSh, meshes.houseRoof, idSh, lightVPMat);
+            if (game.houseLv >= 2) {
+              if (meshes.houseLv2Walls) RenderMod.drawShadowCaster(rCtxSh, meshes.houseLv2Walls, idSh, lightVPMat);
+              if (meshes.houseLv2Roof) RenderMod.drawShadowCaster(rCtxSh, meshes.houseLv2Roof, idSh, lightVPMat);
+            }
           }
         }
         if (isSailingBoat()) {
@@ -5928,6 +5941,7 @@ window.WildApp = window.WildApp || {};
         if (meshes.windmillBlades) {
           const wmReflMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
           drawMesh(meshes.windmillBlades, tex.wood, wmReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          if (meshes.windmillBladesMetal) drawMesh(meshes.windmillBladesMetal, tex.rust, wmReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
           if (meshes.windmillSailCloth) drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
         }
         if (meshes.canyonMoonIsletStone) drawMesh(meshes.canyonMoonIsletStone, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
@@ -5935,7 +5949,14 @@ window.WildApp = window.WildApp || {};
         if (meshes.canyonMoonIsletLeaves) drawMesh(meshes.canyonMoonIsletLeaves, tex.desertCanopy || tex.pine, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
         if (meshes.canyonMoonArches) drawMesh(meshes.canyonMoonArches, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
         if (meshes.canyonMoonWreckWood) drawMesh(meshes.canyonMoonWreckWood, tex.wood, idRefl, 1, 0, 0, [0, 0], [0.85, 0.80, 0.75], 0, null, 'wood');
-        if (game.houseLv >= 1 && meshes.houseWalls) drawMesh(meshes.houseWalls, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        if (game.houseLv >= 1) {
+          if (meshes.houseWalls) drawMesh(meshes.houseWalls, tex.housePlankTex || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          if (meshes.houseRoof) drawMesh(meshes.houseRoof, tex.houseShingleTex || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          if (game.houseLv >= 2) {
+            if (meshes.houseLv2Walls) drawMesh(meshes.houseLv2Walls, tex.housePlankTex || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+            if (meshes.houseLv2Roof) drawMesh(meshes.houseLv2Roof, tex.houseShingleTex || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          }
+        }
       }
       if (isSailingBoat()) {
         const reflBoatMat = M.mul(M.tr(game.boat.x, game.boat.y + (game.boat.physBob || 0), game.boat.z), M.ry(game.boat.yaw || 0));
@@ -6428,7 +6449,9 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.runes, tex.runes, id);
       drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint, 0, null, 'crystal');
       drawMesh(meshes.pier, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.pierWetWood) drawMesh(meshes.pierWetWood, tex.pierWetWoodTex || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.30, 0.04, 0.48, 0.84]);
       if (meshes.pierPlanks) drawMesh(meshes.pierPlanks, tex.plank || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.pierRocks) drawMesh(meshes.pierRocks, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
       drawMesh(meshes.pierRope, tex.rope, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
       if (meshes.pierMoorRope && !game.canyonBoatMode && game.woodBoatRepaired) {
         drawMesh(meshes.pierMoorRope, tex.rope, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
@@ -6544,9 +6567,14 @@ window.WildApp = window.WildApp || {};
       if (!(game.houseLv >= 1 && meshes.houseWalls)) {
         drawMesh(meshes.houseLotMarkers, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       } else {
-        drawMesh(meshes.houseFloor, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        drawMesh(meshes.houseFloor, tex.plank || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       }
       gl.disable(gl.POLYGON_OFFSET_FILL);
+      if (!(game.houseLv >= 1 && meshes.houseWalls)) {
+        if (meshes.houseLotStone) drawMesh(meshes.houseLotStone, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.houseLotTools) drawMesh(meshes.houseLotTools, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+        if (meshes.houseLotGlow) drawMesh(meshes.houseLotGlow, tex.lantern, id, 1, 0, 0, [0, 0], [0.90 + 0.35 * lc.nightK, 0.80 + 0.16 * lc.nightK, 0.62 - 0.12 * lc.nightK]);
+      }
       if (meshes.campMounds) drawMesh(meshes.campMounds, tex.sand, id, 1, 0, 0, [0, 0], [1.08, 0.96, 0.88], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
       if (meshes.smallPebble) {
         const pebbles = getTrailPebbles();
@@ -6577,16 +6605,30 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.campPathTrim, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       if (game.houseLv >= 1 && meshes.houseWalls) {
         const isHouseLv2 = game.houseLv >= 2;
-        drawMesh(meshes.houseWalls, tex.wood, id, 1, 0, 0, [0, 0], isHouseLv2 ? [0.92, 0.98, 1.05] : [1, 1, 1], 0, null, 'wood');
-        drawMesh(meshes.houseRoof, isHouseLv2 ? (tex.ralineMetal || tex.stone) : tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, isHouseLv2 ? 'metal' : 'stone');
-        drawMesh(meshes.houseDoor, tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        if (meshes.houseStone) drawMesh(meshes.houseStone, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        drawMesh(meshes.houseWalls, tex.housePlankTex || tex.wood, id, 1, 0, 0, [0, 0], isHouseLv2 ? [0.94, 0.98, 1.04] : [1, 1, 1], 0, null, 'wood');
+        if (meshes.housePeelTrim) drawMesh(meshes.housePeelTrim, tex.housePlankTex || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood', 'peeling_paint');
+        drawMesh(meshes.houseRoof, isHouseLv2 ? (tex.ralineMetal || tex.houseShingleTex || tex.stone) : (tex.houseShingleTex || tex.stone), id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, isHouseLv2 ? 'metal' : 'stone');
+        drawMesh(meshes.houseDoor, tex.wood, id, 1, 0, 0, [0, 0], [0.92, 0.84, 0.74], 0, null, 'wood');
         const winTint = isHouseLv2
           ? [0.48, 1.18, 1.32]
           : (phaseNow === 'NIGHT'
-            ? [1.25, 0.96, 0.48]
-            : (game.weather.type === 'ETHER_RAIN' ? [0.65, 0.92, 1.30] : [1.05, 1.0, 0.78]));
+            ? [1.28, 0.98, 0.50]
+            : (game.weather.type === 'ETHER_RAIN' ? [0.65, 0.92, 1.30] : [1.08, 1.02, 0.80]));
         drawMesh(meshes.houseWindow, tex.lantern, id, 1, 0, 0, [0, 0], winTint, 0, null, null, 'interior_mapping');
-        drawMesh(meshes.houseChimney, isHouseLv2 ? (tex.ralinePipe || tex.ancientBronze) : tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, isHouseLv2 ? 'metal' : 'rust');
+        drawMesh(meshes.houseChimney, isHouseLv2 ? (tex.ralinePipe || tex.ancientBronze) : tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, isHouseLv2 ? 'metal' : 'rust', isHouseLv2 ? null : 'peeling_paint');
+        if (meshes.houseProps) drawMesh(meshes.houseProps, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        if (isHouseLv2) {
+          if (meshes.houseLv2Stone) drawMesh(meshes.houseLv2Stone, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+          if (meshes.houseLv2Walls) drawMesh(meshes.houseLv2Walls, tex.housePlankTex || tex.wood, id, 1, 0, 0, [0, 0], [0.94, 0.98, 1.05], 0, null, 'wood');
+          if (meshes.houseLv2Roof) drawMesh(meshes.houseLv2Roof, tex.ralineMetal || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+          if (meshes.houseLv2Window) drawMesh(meshes.houseLv2Window, tex.lantern, id, 1, 0, 0, [0, 0], [0.46, 1.22, 1.38], 0, null, null, 'interior_mapping');
+          if (meshes.houseLv2Metal) drawMesh(meshes.houseLv2Metal, tex.ralinePipe || tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+          if (meshes.houseWeathervane) {
+            const vaneYaw = -(game.wind.angle || 0) + Math.sin(t * 2.2) * (0.08 + (game.wind.gust || 0) * 0.20);
+            drawMesh(meshes.houseWeathervane, tex.ancientBronze, M.mul(M.tr(15.70, 5.88, 5.60), M.ry(vaneYaw)), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+          }
+        }
         if (isHouseLv2 && meshes.relicCrystal) {
           const cPulse = 0.85 + 0.15 * Math.sin(t * 2.6);
           const cMatL = M.mul(M.tr(HOUSE_DOOR_POS.x - 1.15, HOUSE_DOOR_POS.y + 0.65, HOUSE_DOOR_POS.z - 0.15), M.mul(M.ry(t * 0.9), M.sc(0.62, 0.72, 0.62)));
@@ -6816,10 +6858,12 @@ window.WildApp = window.WildApp || {};
       if (meshes.windmillWindow) {
         drawMesh(meshes.windmillWindow, tex.lantern, id, 1, 0, 0, [0, 0], [0.82 + 0.38 * lc.nightK, 0.72 + 0.24 * lc.nightK, 0.52 + 0.12 * lc.nightK], 0, null, null, 'interior_mapping');
       }
-      drawMesh(meshes.windmillMetal, tex.ancientBronze, id);
+      drawMesh(meshes.windmillMetal, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       const wmHubMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
-      drawMesh(meshes.windmillBlades, tex.wood, wmHubMat);
-      drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmHubMat);
+      drawMesh(meshes.windmillBlades, tex.wood, wmHubMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.windmillBladesMetal) drawMesh(meshes.windmillBladesMetal, tex.ancientBronze, wmHubMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+      if (meshes.windmillBladesRope) drawMesh(meshes.windmillBladesRope, tex.rope, wmHubMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+      drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmHubMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
       drawMesh(meshes.waterfallRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.golemPit, tex.vaultAbyss, id);
       drawMesh(meshes.leverBase, tex.ruinStone, id);
@@ -8178,13 +8222,28 @@ window.WildApp = window.WildApp || {};
           [4.18, 2.64,  0.88, 1.32, 0.22],
           [7.30, 2.26,  1.84, 1.05, 0.24],
           [11.42, 2.24, -4.74, 1.05, 0.24],
-          [5.14, 2.57,  5.20, 1.20, 0.24]
+          [5.14, 2.57,  5.20, 1.20, 0.24],
+          [1.28, 1.40, -5.00, 1.45, 0.30],
+          [1.28, 1.40,  4.60, 1.45, 0.30],
+          [1.02, 1.42,  5.72, 1.55, 0.32]
         ].forEach(([ox, oy, oz, sc, baseA]) => {
           const pO = proxFactor(ox, oz, 3.0);
           if (lc.nightK > 0.15 || pO > 0.05) {
             drawSkyBill(meshes.skyQuad, tex.glowOrb, ox, oy, oz, sc + pO * 0.35, sc + pO * 0.35, (0.08 + baseA * lc.nightK + pO * 0.18) * flicker, [1.0, 0.76, 0.30]);
           }
         });
+        if (game.houseLv < 1) {
+          const pLot = proxFactor(13.20, 3.20, 3.2);
+          if (lc.nightK > 0.15 || pLot > 0.05) {
+            drawSkyBill(meshes.skyQuad, tex.glowOrb, 13.20, 2.08, 3.20, 1.30 + pLot * 0.35, 1.30 + pLot * 0.35, (0.10 + 0.28 * lc.nightK + pLot * 0.20) * flicker, [1.0, 0.74, 0.28]);
+          }
+        } else {
+          const pPorch = proxFactor(15.82, 3.82, 3.6);
+          if (lc.nightK > 0.15 || pPorch > 0.05) {
+            const pCol = game.houseLv >= 2 ? [0.45, 0.94, 1.0] : [1.0, 0.76, 0.32];
+            drawSkyBill(meshes.skyQuad, tex.glowOrb, 15.82, 2.84, 3.82, 1.45 + pPorch * 0.4, 1.45 + pPorch * 0.4, (0.12 + 0.30 * lc.nightK + pPorch * 0.22) * flicker, pCol);
+          }
+        }
       }
       // Shipyard glowing beacons (Stage 6 work lamp, Stage 9 bow headlamp — hidden once Turbo Boat is launched)
       {
@@ -8509,6 +8568,14 @@ window.WildApp = window.WildApp || {};
     triggerSearchPulse, triggerAreaTitleCard,
     getGlbMeshKeys: () => Object.keys(game.glbMeshes || {}),
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
+    setCamState: (c = {}) => {
+      if (c.camYaw !== undefined) camYaw = c.camYaw;
+      if (c.camPitch !== undefined) camPitch = c.camPitch;
+      if (c.camDist !== undefined) camDist = c.camDist;
+      if (Array.isArray(c.camTarget)) camTarget = [c.camTarget[0], c.camTarget[1], c.camTarget[2]];
+      if (c.fpMode !== undefined) fpMode = c.fpMode;
+      game.camRestoreTimer = 0;
+    },
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
     setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; },
     boatManager,

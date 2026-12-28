@@ -620,6 +620,85 @@ window.WildApp = window.WildApp || {};
       wcPaperGrain(g, s, 1117, 0.055);
     });
 
+    const housePlankTex = makePaintedTex(256, (g, s) => {
+      // Frontier western siding: sun-bleached ochre/terracotta/cream boards with localized worn pigment
+      g.fillStyle = '#ba8552'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1151);
+      const boardCols = ['#c99560', '#b77f4d', '#cf9f6e', '#a97245', '#c28c59'];
+      const rowH = 32;
+      for (let r = 0; r < 8; r++) {
+        const y = r * rowH;
+        g.fillStyle = boardCols[r % boardCols.length];
+        g.fillRect(0, y, s, rowH);
+        // Localized faded western cream/ochre paint patches (peels cleanly under peeling_paint shader too)
+        if (r % 2 === 0 || rnd() > 0.35) {
+          wcWash(g, rnd() * s, y + rowH * 0.5, 58 + rnd() * 34, 11, '#dec096', 0.34, '#8b5b34', s);
+        }
+        wcWash(g, rnd() * s, y + rowH * 0.5, 36 + rnd() * 26, 9, '#935c35', 0.28, '#5b341b', s);
+        for (let k = 0; k < 4; k++) {
+          const gx = rnd() * s, gy = y + 6 + rnd() * (rowH - 12);
+          wcStroke(g, gx, gy, gx + 28, gy + (rnd() - 0.5) * 4, gx + 58, gy, 1.2, '#7d4d2a', 0.24, s);
+        }
+        // Overlap lip highlight + shadow line
+        wcStroke(g, 0, y + 2, s * 0.5, y + 2.5, s, y + 2, 1.8, '#edd0a4', 0.34, s);
+        wcInkLine(g, 0, y, s, y, '#59341c', 1.9, 0.56, 1160 + r, s);
+        const seamX = (r * 73 + 28) % s;
+        wcInkLine(g, seamX, y + 1, seamX, y + rowH - 1, '#59341c', 1.5, 0.48, 1180 + r, s);
+        g.fillStyle = 'rgba(54, 30, 16, 0.68)';
+        [y + 7, y + rowH - 7].forEach(ny => {
+          g.beginPath(); g.arc((seamX + 7) % s, ny, 1.7, 0, Math.PI * 2); g.fill();
+        });
+      }
+      wcPaperGrain(g, s, 1193, 0.055);
+    });
+
+    const houseShingleTex = makePaintedTex(256, (g, s) => {
+      // Overlapping aged western cedar & slate shakes with warm terracotta & lichen weathering
+      g.fillStyle = '#604b43'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1195);
+      const shakeCols = ['#6c5349', '#594740', '#765b4c', '#4e413c', '#685046', '#7a6152'];
+      const rows = 8;
+      const rowH = s / rows;
+      for (let r = 0; r < rows; r++) {
+        const y0 = Math.round(r * rowH);
+        const h = Math.round((r + 1) * rowH) - y0;
+        const offset = (r % 2) * 20;
+        for (let x = -offset; x < s; x += 40) {
+          const sx = Math.max(0, x);
+          const sw = Math.min(s, x + 40) - sx;
+          if (sw <= 0) continue;
+          const col = shakeCols[(r * 5 + Math.floor((x + 40) / 40)) % shakeCols.length];
+          g.fillStyle = col;
+          g.fillRect(sx, y0, sw, h);
+          wcWash(g, sx + sw * 0.5, y0 + h * 0.45, sw * 0.45, h * 0.4, rnd() > 0.35 ? '#876b59' : '#4a3d38', 0.30, '#362925', s);
+          if (rnd() > 0.72) {
+            wcWash(g, sx + sw * 0.65, y0 + h * 0.68, 12, 8, '#5a6b42', 0.24, '#3b4829', s);
+          }
+          wcInkLine(g, sx, y0, sx, y0 + h, '#31231e', 1.7, 0.55, 1210 + r * 17 + x, s);
+        }
+        wcStroke(g, 0, y0 + 2, s * 0.5, y0 + 2, s, y0 + 2, 1.5, '#a38977', 0.22, s);
+        wcInkLine(g, 0, y0 + h - 1, s, y0 + h - 1, '#291c18', 2.4, 0.65, 1250 + r, s);
+      }
+      wcPaperGrain(g, s, 1261, 0.06);
+    });
+
+    const pierWetWoodTex = makePaintedTex(256, (g, s) => {
+      // Moisture-darkened harbor timber & mossy waterline algae wash
+      g.fillStyle = '#5c4633'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1271);
+      const cols = ['#664e38', '#4f3c2c', '#574a35', '#42362a'];
+      for (let i = 0; i < 6; i++) {
+        const y = Math.round((i / 6) * s);
+        const h = Math.round(((i + 1) / 6) * s) - y;
+        g.fillStyle = cols[i % cols.length];
+        g.fillRect(0, y, s, h);
+        wcWash(g, rnd() * s, y + h * 0.5, 48, 9, '#394f42', 0.34, '#24352c', s);
+        wcStroke(g, 0, y + 6, s * 0.5, y + 7, s, y + 6, 1.5, '#7c6248', 0.22, s);
+        wcInkLine(g, 0, y, s, y, '#291d14', 1.8, 0.58, 1280 + i, s);
+      }
+      wcPaperGrain(g, s, 1291, 0.06);
+    });
+
     const rust = makePaintedTex(128, (g, s) => {
       g.fillStyle = '#683a28'; g.fillRect(0, 0, s, s);
       const rnd = wcRng(1201);
@@ -4606,6 +4685,9 @@ window.WildApp = window.WildApp || {};
       campSandstoneTex,
       campAwningTex,
       campCartoMapTex,
+      housePlankTex,
+      houseShingleTex,
+      pierWetWoodTex,
       guildFlagTex,
       dropTex,
       starSpark,

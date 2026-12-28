@@ -286,6 +286,49 @@ window.WildApp = window.WildApp || {};
       });
     }
 
+    const mkColAcc = () => ({ pos:[], norm:[], uv:[], em:[], ao:[], color:[] });
+    const pushColTri = (a, p0, p1, p2, uv0, uv1, uv2, col, em = 0, ao0 = 1, ao1 = 1, ao2 = 1) => {
+      const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
+      const vx = p2[0]-p0[0], vy = p2[1]-p0[1], vz = p2[2]-p0[2];
+      let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      const pts = [p0, p1, p2], uvs = [uv0, uv1, uv2], aos = [ao0, ao1, ao2];
+      for (let i = 0; i < 3; i++) {
+        a.pos.push(pts[i][0], pts[i][1], pts[i][2]);
+        a.norm.push(nx, ny, nz);
+        a.uv.push(uvs[i][0], uvs[i][1]);
+        a.em.push(em);
+        a.ao.push(aos[i]);
+        a.color.push(col[0], col[1], col[2]);
+      }
+    };
+    const pushColQuad2S = (a, p0, p1, p2, p3, u0, u1, v0, v1, col, em = 0, aoBot = 0.85, aoTop = 1.0) => {
+      pushColTri(a, p0, p1, p2, [u0, v0], [u1, v0], [u1, v1], col, em, aoBot, aoBot, aoTop);
+      pushColTri(a, p0, p2, p3, [u0, v0], [u1, v1], [u0, v1], col, em, aoBot, aoTop, aoTop);
+      pushColTri(a, p0, p2, p1, [u0, v0], [u1, v1], [u1, v0], col, em, aoBot, aoTop, aoBot);
+      pushColTri(a, p0, p3, p2, [u0, v0], [u0, v1], [u1, v1], col, em, aoBot, aoTop, aoTop);
+    };
+    const pushColBox = (a, cx, cy, cz, sx, sy, sz, uvS, col, em = 0, rx = 0, ry = 0, rz = 0, ao = 1.0) => {
+      const start = a.pos.length / 3;
+      if (rx || ry || rz) pushRotatedBox(a, cx, cy, cz, sx, sy, sz, rx, ry, rz, uvS, em);
+      else pushBox(a, cx, cy, cz, sx, sy, sz, uvS, em);
+      const added = a.pos.length / 3 - start;
+      for (let i = 0; i < added; i++) { a.ao.push(ao); a.color.push(col[0], col[1], col[2]); }
+    };
+    const pushColPlank = (a, cx, cy, cz, sx, sy, sz, col, rx = 0, ry = 0, rz = 0, em = 0, ao = 1.0) => {
+      const start = a.pos.length / 3;
+      pushSinglePlankBox(a, cx, cy, cz, sx, sy, sz, rx, ry, rz, em);
+      const added = a.pos.length / 3 - start;
+      for (let i = 0; i < added; i++) { a.ao.push(ao); a.color.push(col[0], col[1], col[2]); }
+    };
+    const pushColPrism = (a, cx, y0, cz, rx0, rz0, rx1, rz1, h, sides, rotY, uvS, col, em = 0, ao = 1.0) => {
+      const start = a.pos.length / 3;
+      pushPrism(a, cx, y0, cz, rx0, rz0, rx1, rz1, h, sides, rotY, uvS, em);
+      const added = a.pos.length / 3 - start;
+      for (let i = 0; i < added; i++) { a.ao.push(ao); a.color.push(col[0], col[1], col[2]); }
+    };
+    const mkColMesh = (a) => createMesh(a.pos, a.norm, a.uv, a.em, null, a.ao, a.color);
+
     const canyonD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(canyonD, -10.0, -2.85, 0.0, 132, 0.5, 132, 0.22);
     // North canyon walls (receded to z ~ -23, grounded at y=-2.2 to seal sculpted lakebed)
@@ -429,73 +472,143 @@ window.WildApp = window.WildApp || {};
     pushBox(runeD, -34.2, 0.1, 6.2, 1.0, 2.6, 1.0, 0.6, 1.0);
     const runes = createMesh(runeD.pos, runeD.norm, runeD.uv, runeD.em);
 
-    // T-Shaped Frontier Pier (wide waterfront deck x in [0.40..2.05], z in [-2.55..2.55] + gangway & stairs)
+    // T-Shaped Frontier Pier (wide waterfront deck x in [0.40..2.05], z in [-2.55..2.55] + gangway, lookouts & boat berth)
     const pierD = { pos:[], norm:[], uv:[], em:[] };
-    const pierPlanksD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(pierD, 1.225, 0.45, 0.0, 1.65, 0.18, 5.10, 0.45);
-    pushBox(pierD, 2.48, 0.45, 0.0, 0.96, 0.18, 2.2, 0.45);
-    // Dedicated single-plank overlays across the T-head & gangway (1 piece = 1 sun-bleached board)
-    for (let pz = -2.35; pz <= 2.35; pz += 0.39) {
-      const jitX = Math.sin(pz * 8.0) * 0.03;
-      pushSinglePlankBox(pierPlanksD, 1.22 + jitX, 0.548, pz, 1.56 + Math.cos(pz * 6.0) * 0.05, 0.032, 0.29, 0, Math.sin(pz * 11) * 0.02, 0);
-    }
-    for (let px = 2.08; px <= 2.80; px += 0.36) {
-      const jitZ = Math.sin(px * 9.0) * 0.04;
-      pushSinglePlankBox(pierPlanksD, px, 0.548, jitZ, 0.28, 0.032, 2.06, 0, Math.sin(px * 13) * 0.025, 0);
-    }
-    [[0.65, -2.35], [0.65, 2.35], [0.65, -0.85], [0.65, 0.85], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85]].forEach(([bx, bz]) => {
-      pushBox(pierD, bx, -0.44, bz, 0.24, 2.22, 0.24, 0.5);
+    const pierPlanksD = mkColAcc();
+    const pierWetWoodD = mkColAcc();
+    const plankTones = [
+      [1.06, 0.99, 0.88],
+      [0.92, 0.84, 0.74],
+      [0.85, 0.83, 0.78],
+      [1.00, 0.92, 0.80],
+      [0.88, 0.79, 0.68]
+    ];
+    const pushPierPiling = (bx, bz, topY = 0.88, rad = 0.125, castDock = true) => {
+      // Deep submerged timber shaft (-1.65 -> 0.06) + damp mossy waterline band (0.04 -> 0.36)
+      pushColPrism(pierWetWoodD, bx, -1.65, bz, rad * 1.12, rad * 1.12, rad * 1.04, rad * 1.04, 1.71, 8, 0.2, 0.65, [0.44, 0.49, 0.46], 0, 0.76);
+      pushColPrism(pierWetWoodD, bx,  0.04, bz, rad * 1.04, rad * 1.04, rad * 0.98, rad * 0.98, 0.33, 8, 0.2, 0.65, [0.58, 0.66, 0.56], 0, 0.88);
+      // Upper sun-dried piling & chamfered mooring head
+      if (topY > 0.36) {
+        pushPrism(pierD, bx, 0.36, bz, rad * 0.98, rad * 0.98, rad * 0.94, rad * 0.94, topY - 0.36, 8, 0.2, 0.62);
+        pushPrism(pierD, bx, topY, bz, rad * 1.06, rad * 1.06, rad * 0.72, rad * 0.72, 0.055, 8, 0.2, 0.68);
+      }
+      if (castDock) {
+        pushBox(pierD, bx, 0.45, bz, rad * 1.9, 0.16, rad * 1.9, 0.5);
+      }
+    };
+
+    // Under-deck structural stringers & cross-beams (dry upper frame + damp lower joist skirts)
+    pushBox(pierD, 1.225, 0.45, 0.0, 1.62, 0.16, 5.06, 0.45);
+    pushBox(pierD, 2.48,  0.45, 0.0, 0.96, 0.16, 2.16, 0.45);
+    pushColBox(pierWetWoodD, 0.56, 0.32, 0.0, 0.12, 0.12, 4.92, 0.5, [0.60, 0.66, 0.58], 0, 0, 0, 0, 0.84);
+    pushColBox(pierWetWoodD, 1.88, 0.32, 0.0, 0.12, 0.12, 4.92, 0.5, [0.58, 0.62, 0.56], 0, 0, 0, 0, 0.84);
+
+    // Waterfront timber boat-berth fenders along x = 0.36..0.41 (cushioning boats without altering deck bounds)
+    pushColBox(pierWetWoodD, 0.39, 0.14, 0.0, 0.09, 0.12, 4.65, 0.55, [0.54, 0.62, 0.52], 0, 0, 0, 0, 0.86);
+    pushBox(pierD, 0.39, 0.36, 0.0, 0.10, 0.11, 4.72, 0.55);
+    [-1.72, -0.86, 0.0, 0.86, 1.72].forEach((fz) => {
+      pushColBox(pierWetWoodD, 0.36, 0.06, fz, 0.08, 0.52, 0.11, 0.55, [0.55, 0.64, 0.54], 0, 0, 0, 0, 0.85);
+      pushBox(pierD, 0.36, 0.40, fz, 0.08, 0.22, 0.11, 0.62);
     });
+
+    // Varied-length & multi-tone hand-laid planks across T-head & gangway (surface preserved at y ~ 0.548)
+    let pIdx = 0;
+    for (let pz = -2.42; pz <= 2.42; pz += 0.345) {
+      const jitX = Math.sin(pz * 7.7) * 0.045;
+      const lenVar = 1.54 + Math.cos(pz * 5.9) * 0.10;
+      const yawVar = Math.sin(pz * 11.3) * 0.022;
+      const tone = plankTones[(pIdx++) % plankTones.length];
+      pushColPlank(pierPlanksD, 1.22 + jitX, 0.546 + (pIdx % 2) * 0.004, pz, lenVar, 0.034, 0.275, tone, 0, yawVar, 0, 0, 0.96);
+      // Damp mist darkening strip on outer west board tip near boat berth
+      pushColPlank(pierPlanksD, 0.49 + jitX * 0.4, 0.544, pz, 0.20, 0.032, 0.27, [0.76, 0.78, 0.72], 0, yawVar, 0, 0, 0.88);
+    }
+    for (let px = 2.06; px <= 2.86; px += 0.335) {
+      const jitZ = Math.sin(px * 9.3) * 0.045;
+      const lenVar = 2.06 + Math.cos(px * 6.4) * 0.09;
+      const tone = plankTones[(pIdx++) % plankTones.length];
+      pushColPlank(pierPlanksD, px, 0.546 + (pIdx % 2) * 0.004, jitZ, 0.27, 0.034, lenVar, tone, 0, Math.sin(px * 12.1) * 0.022, 0, 0, 0.96);
+    }
+
+    // Deep cylindrical pilings + underwater X cross-bracing
+    [[0.65, -2.35, 0.90], [0.65, 2.35, 0.90], [0.65, -0.85, 0.84], [0.65, 0.85, 0.84],
+     [1.90, -2.35, 0.88], [1.90, 2.35, 0.88], [2.75, -0.85, 0.84], [2.75, 0.85, 0.84]].forEach(([bx, bz, ty]) => {
+      pushPierPiling(bx, bz, ty, 0.125, false);
+    });
+    // Submerged diagonal X cross-braces between pilings (-1.65..0.28)
+    [-2.35, -0.85, 0.85, 2.35].forEach((bz) => {
+      pushColBox(pierWetWoodD, 1.275, -0.10, bz, 1.38, 0.075, 0.075, 0.5, [0.46, 0.54, 0.48], 0, 0, 0, 0.46, 0.78);
+      pushColBox(pierWetWoodD, 1.275, -0.10, bz, 1.38, 0.075, 0.075, 0.5, [0.46, 0.54, 0.48], 0, 0, 0, -0.46, 0.78);
+    });
+    [-1.60, 1.60].forEach((cz) => {
+      pushColBox(pierWetWoodD, 0.65, -0.08, cz, 0.075, 0.075, 1.62, 0.5, [0.48, 0.56, 0.50], 0, 0.44, 0, 0, 0.78);
+      pushColBox(pierWetWoodD, 0.65, -0.08, cz, 0.075, 0.075, 1.62, 0.5, [0.48, 0.56, 0.50], 0, -0.44, 0, 0, 0.78);
+    });
+
+    // Main Staircase (z = 0, x = 2.95..4.08) with angled structural stringers, thick beveled treads & double handrails
     [
       [3.07, 0.58, 0.22], [3.30, 0.74, 0.22], [3.53, 0.89, 0.22], [3.76, 1.05, 0.22], [3.98, 1.19, 0.22]
-    ].forEach(([sx, sy, sh]) => {
-      pushBox(pierD, sx, sy - 0.01, 0.0, 0.24, sh, 1.9, 0.5);
-      pushSinglePlankBox(pierPlanksD, sx, sy + sh * 0.5 + 0.015, 0.0, 0.26, 0.032, 1.94);
+    ].forEach(([sx, sy, sh], si) => {
+      pushBox(pierD, sx, sy - 0.01, 0.0, 0.24, sh, 1.90, 0.5);
+      pushColPlank(pierPlanksD, sx, sy + sh * 0.5 + 0.016, (si % 2 === 0 ? 0.015 : -0.015), 0.27, 0.038, 1.96, plankTones[si % plankTones.length], 0, 0, 0, 0, 0.98);
     });
-    pushBox(pierD, 3.55, -0.25, -0.88, 0.22, 2.2, 0.22, 0.5);
-    pushBox(pierD, 3.55, -0.25, 0.88, 0.22, 2.2, 0.22, 0.5);
+    [-0.90, 0.90].forEach((sz) => {
+      pushRotatedBox(pierD, 3.52, 0.90, sz, 1.32, 0.14, 0.10, 0, 0, 0.58, 0.65);
+    });
+    pushPierPiling(3.55, -0.88, 0.50, 0.115, false);
+    pushPierPiling(3.55,  0.88, 0.50, 0.115, false);
     [-0.98, 0.98].forEach(rz => {
-      pushBox(pierD, 2.96, 0.82, rz, 0.10, 0.76, 0.10, 0.5);
-      pushBox(pierD, 3.53, 1.15, rz, 0.10, 0.76, 0.10, 0.5);
-      pushBox(pierD, 4.08, 1.48, rz, 0.10, 0.76, 0.10, 0.5);
-      pushSinglePlankBox(pierPlanksD, 3.24, 1.38, rz, 0.62, 0.10, 0.10);
-      pushSinglePlankBox(pierPlanksD, 3.80, 1.68, rz, 0.62, 0.10, 0.10);
+      pushBox(pierD, 2.96, 0.84, rz, 0.11, 0.80, 0.11, 0.55);
+      pushBox(pierD, 3.53, 1.17, rz, 0.11, 0.80, 0.11, 0.55);
+      pushBox(pierD, 4.08, 1.50, rz, 0.11, 0.80, 0.11, 0.55);
+      pushBox(pierD, 3.52, 1.54, rz, 1.32, 0.08, 0.09, 0.62); // angled top rail
+      pushRotatedBox(pierD, 3.52, 1.54, rz, 1.34, 0.075, 0.09, 0, 0, 0.58, 0.65);
+      pushRotatedBox(pierD, 3.52, 1.24, rz, 1.34, 0.055, 0.07, 0, 0, 0.58, 0.65);
     });
-    // North & South Lookouts (Mirantes z=-4.50 & z=4.10) connecting camp plateau to new waterfront fishing spots
-    [-4.50, 4.10].forEach(mz => {
+
+    // North & South Lookouts (Mirantes z=-4.50 & z=4.10) with pilings, stringers & varied planks
+    [-4.50, 4.10].forEach((mz, mi) => {
       pushBox(pierD, 2.05, 0.45, mz, 1.80, 0.18, 1.25, 0.45);
-      for (let lx = 1.28; lx <= 2.82; lx += 0.38) {
-        pushSinglePlankBox(pierPlanksD, lx, 0.548, mz, 0.29, 0.032, 1.20);
+      pushColBox(pierWetWoodD, 2.05, 0.33, mz - 0.54, 1.65, 0.09, 0.09, 0.5, [0.58, 0.65, 0.56], 0, 0, 0, 0, 0.82);
+      pushColBox(pierWetWoodD, 2.05, 0.33, mz + 0.54, 1.65, 0.09, 0.09, 0.5, [0.58, 0.65, 0.56], 0, 0, 0, 0, 0.82);
+      let lIdx = mi * 3;
+      for (let lx = 1.26; lx <= 2.86; lx += 0.33) {
+        const tone = plankTones[(lIdx++) % plankTones.length];
+        pushColPlank(pierPlanksD, lx, 0.548 + (lIdx % 2) * 0.004, Math.sin(lx * 8.1) * 0.025, 0.27, 0.034, 1.22 + Math.cos(lx * 5.2) * 0.06, tone, 0, Math.sin(lx * 9) * 0.02, 0, 0, 0.96);
       }
-      pushBox(pierD, 1.28, -0.44, mz - 0.50, 0.20, 2.20, 0.20, 0.5);
-      pushBox(pierD, 1.28, -0.44, mz + 0.50, 0.20, 2.20, 0.20, 0.5);
-      pushBox(pierD, 2.82, -0.44, mz - 0.50, 0.20, 2.20, 0.20, 0.5);
-      pushBox(pierD, 2.82, -0.44, mz + 0.50, 0.20, 2.20, 0.20, 0.5);
+      pushPierPiling(1.28, mz - 0.50, 0.88, 0.105, false);
+      pushPierPiling(1.28, mz + 0.50, 0.88, 0.105, false);
+      pushPierPiling(2.82, mz - 0.50, 0.86, 0.105, false);
+      pushPierPiling(2.82, mz + 0.50, 0.86, 0.105, false);
       [
         [3.07, 0.58, 0.22], [3.30, 0.74, 0.22], [3.53, 0.89, 0.22], [3.76, 1.05, 0.22], [3.98, 1.19, 0.22]
-      ].forEach(([sx, sy, sh]) => {
+      ].forEach(([sx, sy, sh], si) => {
         pushBox(pierD, sx, sy - 0.01, mz, 0.24, sh, 1.20, 0.5);
-        pushSinglePlankBox(pierPlanksD, sx, sy + sh * 0.5 + 0.015, mz, 0.26, 0.032, 1.24);
+        pushColPlank(pierPlanksD, sx, sy + sh * 0.5 + 0.015, mz, 0.26, 0.034, 1.24, plankTones[(si + mi) % plankTones.length], 0, 0, 0, 0, 0.98);
       });
-      pushBox(pierD, 3.00, 0.88, mz - 0.58, 0.09, 0.72, 0.09, 0.5);
-      pushBox(pierD, 3.00, 0.88, mz + 0.58, 0.09, 0.72, 0.09, 0.5);
+      pushBox(pierD, 3.00, 0.88, mz - 0.58, 0.09, 0.74, 0.09, 0.55);
+      pushBox(pierD, 3.00, 0.88, mz + 0.58, 0.09, 0.74, 0.09, 0.55);
+      pushRotatedBox(pierD, 3.52, 0.90, mz - 0.54, 1.26, 0.12, 0.08, 0, 0, 0.58, 0.65);
+      pushRotatedBox(pierD, 3.52, 0.90, mz + 0.54, 1.26, 0.12, 0.08, 0, 0, 0.58, 0.65);
     });
+
     // Coastal boardwalks connecting T-pier to North & South lookouts + South boat mooring deck
     pushBox(pierD, 1.60, 0.45, -3.225, 0.96, 0.16, 1.48, 0.45);
     pushBox(pierD, 1.60, 0.45, 3.05, 0.96, 0.16, 1.25, 0.45);
     pushBox(pierD, 1.50, 0.45, 5.25, 1.15, 0.16, 1.20, 0.45);
     pushBox(pierD, 0.88, 0.28, 5.35, 0.36, 0.14, 0.86, 0.45);
+    pushColBox(pierWetWoodD, 0.72, 0.18, 5.35, 0.10, 0.16, 0.92, 0.5, [0.54, 0.62, 0.52], 0, 0, 0, 0, 0.85);
     [[1.20, -3.22], [2.00, -3.22], [1.20, 3.05], [2.00, 3.05], [1.02, 5.72], [1.98, 5.72]].forEach(([bx, bz]) => {
-      pushBox(pierD, bx, -0.44, bz, 0.20, 2.20, 0.20, 0.5);
+      pushPierPiling(bx, bz, (bx === 1.02 && bz === 5.72) ? 0.94 : 0.82, 0.105, false);
     });
-    pushBox(pierD, 1.02, 0.78, 5.72, 0.22, 0.32, 0.22, 0.6);
-    for (let bz = -3.80; bz <= -2.65; bz += 0.38) {
-      pushSinglePlankBox(pierPlanksD, 1.60, 0.542, bz, 0.90, 0.028, 0.28, 0, Math.sin(bz * 9) * 0.02, 0);
+    for (let bz = -3.80; bz <= -2.65; bz += 0.34) {
+      pushColPlank(pierPlanksD, 1.60 + Math.sin(bz * 5.2) * 0.03, 0.542, bz, 0.92, 0.030, 0.265, plankTones[(Math.abs(Math.round(bz * 3))) % plankTones.length], 0, Math.sin(bz * 9) * 0.02, 0, 0, 0.95);
     }
-    for (let bz = 2.65; bz <= 5.65; bz += 0.38) {
+    for (let bz = 2.62; bz <= 5.65; bz += 0.34) {
       if (bz > 3.50 && bz < 4.65) continue;
-      pushSinglePlankBox(pierPlanksD, 1.56, 0.542, bz, 0.96, 0.028, 0.28, 0, Math.sin(bz * 8) * 0.02, 0);
+      pushColPlank(pierPlanksD, 1.56 + Math.sin(bz * 4.8) * 0.03, 0.542, bz, 0.98, 0.030, 0.265, plankTones[(Math.abs(Math.round(bz * 3))) % plankTones.length], 0, Math.sin(bz * 8) * 0.02, 0, 0, 0.95);
     }
+    // Lower damp boarding plank at south boat step (0.88, 0.36, 5.35)
+    pushColPlank(pierPlanksD, 0.88, 0.356, 5.35, 0.34, 0.030, 0.84, [0.74, 0.75, 0.70], 0, 0, 0, 0, 0.86);
     // East Camp Frontier Gate & Wooden Fences at x = 19.85, y = 1.31 (pass z in [-1.0..1.5], fence z in [-10.2..10.2])
     pushBox(pierD, 19.85, 2.51, -1.00, 0.26, 2.40, 0.26, 0.5);
     pushBox(pierD, 19.85, 2.51, 1.50, 0.26, 2.40, 0.26, 0.5);
@@ -533,28 +646,63 @@ window.WildApp = window.WildApp || {};
     pushBox(pierD, 19.42, 1.88, -1.68, 0.11, 1.18, 0.11, 0.65);
     pushSinglePlankBox(pierPlanksD, 19.40, 2.12, -2.06, 0.07, 0.62, 0.92);
     pushSinglePlankBox(pierPlanksD, 19.37, 2.48, -2.06, 0.24, 0.08, 1.06);
-    const pier = createMesh(pierD.pos, pierD.norm, pierD.uv, pierD.em, null, buildBaseAo(pierD, 1.31, 0.44, 0.60));
-    const pierPlanks = createMesh(pierPlanksD.pos, pierPlanksD.norm, pierPlanksD.uv, pierPlanksD.em, null, buildBaseAo(pierPlanksD, 1.31, 0.44, 0.60));
+    const pier = createMesh(pierD.pos, pierD.norm, pierD.uv, pierD.em, null, buildBaseAo(pierD, 0.42, 0.44, 0.64));
+    const pierPlanks = mkColMesh(pierPlanksD);
+    const pierWetWood = mkColMesh(pierWetWoodD);
 
-    // Braided ropes around T-pier bollards, South mooring bollard, Frontier Gate lashings & shoreline stones
+    // Multi-turn braided hemp ropes around pier bollards, stairway swags, coiled deck ropes & East Gate lashings
     const pierRopeD = { pos:[], norm:[], uv:[], em:[] };
-    [[0.65, -2.35], [0.65, 2.35], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85], [1.28, -5.00], [1.28, -4.00], [1.28, 3.60], [1.28, 4.60], [1.02, 5.72]].forEach(([bx, bz]) => {
-      pushBox(pierRopeD, bx, 0.61, bz, 0.29, 0.08, 0.29, 1.0);
-      pushBox(pierRopeD, bx, 0.42, bz, 0.27, 0.07, 0.27, 1.0);
+    const pushRopeCoilPost = (bx, bz, yBase = 0.57, r = 0.148, turns = 3) => {
+      for (let ti = 0; ti < turns; ti++) {
+        const y = yBase + ti * 0.048;
+        const rr = r + (ti % 2) * 0.008;
+        pushPrism(pierRopeD, bx, y, bz, rr, rr, rr * 0.98, rr * 0.98, 0.042, 8, ti * 0.35, 1.0);
+      }
+      // Hanging loose rope tail end on south/east side of piling
+      pushRotatedBox(pierRopeD, bx + r * 0.85, yBase - 0.06, bz + 0.04, 0.045, 0.18, 0.045, 0.12, 0, -0.18, 1.0);
+    };
+    [[0.65, -2.35], [0.65, 2.35], [1.90, -2.35], [1.90, 2.35], [2.75, -0.85], [2.75, 0.85],
+     [1.28, -5.00], [1.28, -4.00], [1.28, 3.60], [1.28, 4.60], [1.02, 5.72]].forEach(([bx, bz]) => {
+      pushRopeCoilPost(bx, bz, 0.57, 0.145, 3);
     });
-    pushBox(pierRopeD, 19.85, 3.55, -1.00, 0.30, 0.12, 0.30, 1.0);
-    pushBox(pierRopeD, 19.85, 3.55, 1.50, 0.30, 0.12, 0.30, 1.0);
-    pushRotatedBox(pierRopeD, 1.35, 0.56, 2.25, 0.55, 0.05, 0.22, 0, 0.45, 0, 1.0);
-    pushBox(pierRopeD, 2.96, 1.15, -0.98, 0.14, 0.08, 0.14, 1.0);
-    pushBox(pierRopeD, 2.96, 1.15, 0.98, 0.14, 0.08, 0.14, 1.0);
+    // Frontier Gate crossbeam lashings
+    [0.57, 0.72].forEach((off, li) => {
+      pushPrism(pierRopeD, 19.85, 3.45 + li * 0.10, -1.00, 0.18, 0.18, 0.18, 0.18, 0.06, 8, li * 0.4, 1.0);
+      pushPrism(pierRopeD, 19.85, 3.45 + li * 0.10,  1.50, 0.18, 0.18, 0.18, 0.18, 0.06, 8, li * 0.4, 1.0);
+    });
+    // Neatly coiled spare ropes lying on T-head pier deck near bollards
+    [[1.36, 0.562, 2.18], [1.46, 0.562, -2.08]].forEach(([cx, cy, cz]) => {
+      for (let ci = 0; ci < 8; ci++) {
+        const a = (ci / 8) * Math.PI * 2;
+        pushBox(pierRopeD, cx + Math.cos(a) * 0.14, cy, cz + Math.sin(a) * 0.14, 0.08, 0.045, 0.08, 1.0);
+      }
+      pushBox(pierRopeD, cx, cy, cz, 0.14, 0.04, 0.14, 1.0);
+    });
+    // Stairway post bindings & slack draped handrail cords
+    [-0.98, 0.98].forEach((rz) => {
+      pushRopeCoilPost(2.96, rz, 1.12, 0.082, 2);
+      pushRopeCoilPost(3.53, rz, 1.44, 0.082, 2);
+      pushRopeCoilPost(4.08, rz, 1.76, 0.082, 2);
+      pushRotatedBox(pierRopeD, 3.24, 1.24, rz, 0.58, 0.04, 0.04, 0, 0, 0.56, 1.0);
+      pushRotatedBox(pierRopeD, 3.80, 1.56, rz, 0.58, 0.04, 0.04, 0, 0, 0.56, 1.0);
+    });
     const pierRope = createMesh(pierRopeD.pos, pierRopeD.norm, pierRopeD.uv, pierRopeD.em);
     const pierMoorRopeD = { pos:[], norm:[], uv:[], em:[] };
     pushRotatedBox(pierMoorRopeD, 0.46, 0.36, 5.48, 1.04, 0.05, 0.05, 0.0, 0.22, -0.32, 1.0);
     const pierMoorRope = createMesh(pierMoorRopeD.pos, pierMoorRopeD.norm, pierMoorRopeD.uv, pierMoorRopeD.em);
 
+    // Shoreline stones + natural earth-to-wood sandstone stair threshold pads bridging x=3.95..4.34
     const pierRockD = { pos:[], norm:[], uv:[], em:[] };
     [[0.65, -0.25, -2.35, 0.36, 0.45], [0.65, -0.25, 2.35, 0.36, 0.45], [2.75, -0.20, -0.95, 0.52, 0.58], [2.75, -0.20, 0.95, 0.55, 0.58], [3.35, -0.05, -1.15, 0.65, 0.72], [3.35, -0.05, 1.15, 0.62, 0.70]].forEach(([rx, ry, rz, rad, h]) => {
       pushPrism(pierRockD, rx, ry, rz, rad, rad * 0.9, rad * 0.55, rad * 0.5, h, 5, rx * 0.7, 0.6);
+    });
+    // Embedded sandstone stairhead sills bridging camp dirt smoothly onto top stair tread (z=0, -4.50, 4.10)
+    [-4.50, 0.0, 4.10].forEach((mz) => {
+      const wZ = mz === 0 ? 2.02 : 1.30;
+      pushBox(pierRockD, 4.12, 1.295, mz, 0.42, 0.08, wZ, 0.65);
+      pushBox(pierRockD, 4.38, 1.305, mz, 0.32, 0.045, wZ * 0.88, 0.65);
+      pushPrism(pierRockD, 4.22, 1.28, mz - wZ * 0.54, 0.28, 0.22, 0.19, 0.16, 0.14, 5, 0.4, 0.6);
+      pushPrism(pierRockD, 4.22, 1.28, mz + wZ * 0.54, 0.28, 0.22, 0.19, 0.16, 0.14, 5, 1.9, 0.6);
     });
     // Trail border stones leading out through the Frontier Gate (x = 20.4 to 24.8) into East horizon
     [
@@ -572,42 +720,6 @@ window.WildApp = window.WildApp || {};
 
     // --- Reworked Starter Fishing Boat (+35% curved lapstrake wooden vessel, ~2.44m x 1.38m) ---
     // Local space: bow points -Z, stern transom at z=+1.00, open fishing deck at y=0.16 (world 0.24 at boat.y=0.08)
-    const mkColAcc = () => ({ pos:[], norm:[], uv:[], em:[], ao:[], color:[] });
-    const pushColTri = (a, p0, p1, p2, uv0, uv1, uv2, col, em = 0, ao0 = 1, ao1 = 1, ao2 = 1) => {
-      const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
-      const vx = p2[0]-p0[0], vy = p2[1]-p0[1], vz = p2[2]-p0[2];
-      let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
-      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-      const pts = [p0, p1, p2], uvs = [uv0, uv1, uv2], aos = [ao0, ao1, ao2];
-      for (let i = 0; i < 3; i++) {
-        a.pos.push(pts[i][0], pts[i][1], pts[i][2]);
-        a.norm.push(nx, ny, nz);
-        a.uv.push(uvs[i][0], uvs[i][1]);
-        a.em.push(em);
-        a.ao.push(aos[i]);
-        a.color.push(col[0], col[1], col[2]);
-      }
-    };
-    const pushColQuad2S = (a, p0, p1, p2, p3, u0, u1, v0, v1, col, em = 0, aoBot = 0.85, aoTop = 1.0) => {
-      pushColTri(a, p0, p1, p2, [u0, v0], [u1, v0], [u1, v1], col, em, aoBot, aoBot, aoTop);
-      pushColTri(a, p0, p2, p3, [u0, v0], [u1, v1], [u0, v1], col, em, aoBot, aoTop, aoTop);
-      pushColTri(a, p0, p2, p1, [u0, v0], [u1, v1], [u1, v0], col, em, aoBot, aoTop, aoBot);
-      pushColTri(a, p0, p3, p2, [u0, v0], [u0, v1], [u1, v1], col, em, aoBot, aoTop, aoTop);
-    };
-    const pushColBox = (a, cx, cy, cz, sx, sy, sz, uvS, col, em = 0, rx = 0, ry = 0, rz = 0, ao = 1.0) => {
-      const start = a.pos.length / 3;
-      if (rx || ry || rz) pushRotatedBox(a, cx, cy, cz, sx, sy, sz, rx, ry, rz, uvS, em);
-      else pushBox(a, cx, cy, cz, sx, sy, sz, uvS, em);
-      const added = a.pos.length / 3 - start;
-      for (let i = 0; i < added; i++) { a.ao.push(ao); a.color.push(col[0], col[1], col[2]); }
-    };
-    const pushColPrism = (a, cx, y0, cz, rx0, rz0, rx1, rz1, h, sides, rotY, uvS, col, em = 0, ao = 1.0) => {
-      const start = a.pos.length / 3;
-      pushPrism(a, cx, y0, cz, rx0, rz0, rx1, rz1, h, sides, rotY, uvS, em);
-      const added = a.pos.length / 3 - start;
-      for (let i = 0; i < added; i++) { a.ao.push(ao); a.color.push(col[0], col[1], col[2]); }
-    };
-    const mkColMesh = (a) => createMesh(a.pos, a.norm, a.uv, a.em, null, a.ao, a.color);
 
     const boatZ0 = -1.34, boatZ1 = 1.00;
     const hullStation = (t) => {
@@ -769,11 +881,21 @@ window.WildApp = window.WildApp || {};
     const boatTrim = mkColMesh(boatTrimD);
 
     const rustD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(rustD, 0.65, 0.9, -2.35, 0.12, 0.9, 0.12, 0.5);
-    const rust = createMesh(rustD.pos, rustD.norm, rustD.uv, rustD.em);
-
     const lanternD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(lanternD, 0.65, 1.42, -2.35, 0.24, 0.28, 0.24, 1.0, 1.0);
+    [
+      [0.65, -2.35, 1.42, 0.22],
+      [1.28, -5.00, 1.40, 0.18],
+      [1.28,  4.60, 1.40, 0.18],
+      [1.02,  5.72, 1.42, 0.19]
+    ].forEach(([lx, lz, ly, sz]) => {
+      pushBox(rustD, lx, 1.06, lz, 0.10, 0.42, 0.10, 0.55); // iron stanchion shaft above piling
+      pushBox(rustD, lx, 0.88, lz, 0.27, 0.06, 0.27, 0.85); // iron bollard collar band
+      pushBox(rustD, lx, ly + sz * 0.56, lz, sz * 1.24, 0.045, sz * 1.24, 0.8); // lantern roof cap
+      pushBox(rustD, lx, ly - sz * 0.58, lz, sz * 1.08, 0.035, sz * 1.08, 0.8); // lantern base tray
+      pushPrism(rustD, lx, ly + sz * 0.58, lz, sz * 0.42, sz * 0.42, 0.02, 0.02, 0.07, 4, Math.PI * 0.25, 0.8);
+      pushBox(lanternD, lx, ly, lz, sz, sz * 1.08, sz, 1.0, 1.0);
+    });
+    const rust = createMesh(rustD.pos, rustD.norm, rustD.uv, rustD.em);
     const lantern = createMesh(lanternD.pos, lanternD.norm, lanternD.uv, lanternD.em);
 
     const cactiD = { pos:[], norm:[], uv:[], em:[] };
@@ -1165,26 +1287,54 @@ window.WildApp = window.WildApp || {};
     const pathLanternPosts = createMesh(pLanPostD.pos, pLanPostD.norm, pLanPostD.uv, pLanPostD.em, null, buildBaseAo(pLanPostD, 1.31, 0.34, 0.65));
     const pathLanternOrbs = createMesh(pLanOrbD.pos, pLanOrbD.norm, pLanOrbD.uv, pLanOrbD.em);
 
-    // Reserved Player House Lot (houseLv === 0): Reddish sandstone corner plinths, frontier surveyor batter-boards & spare timber stack
-    const houseLotD = { pos:[], norm:[], uv:[], em:[] };
+    // Reserved Player House Lot (houseLv === 0): Reddish sandstone foundation in progress, timber sills, sawhorse tools, stacked lumber & construction lantern
+    const houseLotD = mkColAcc();
+    const houseLotStoneD = { pos:[], norm:[], uv:[], em:[] };
+    const houseLotToolsD = { pos:[], norm:[], uv:[], em:[] };
+    const houseLotGlowD  = { pos:[], norm:[], uv:[], em:[] };
+    // Reddish sandstone perimeter foundation footing wall & corner piers (y: 1.31..1.47)
+    pushBox(houseLotStoneD, 15.70, 1.385, 3.82, 4.18, 0.16, 0.32, 0.65);
+    pushBox(houseLotStoneD, 15.70, 1.385, 7.46, 4.18, 0.16, 0.32, 0.65);
+    pushBox(houseLotStoneD, 13.72, 1.385, 5.64, 0.32, 0.16, 3.76, 0.65);
+    pushBox(houseLotStoneD, 17.68, 1.385, 5.64, 0.32, 0.16, 3.76, 0.65);
+    // Front sandstone foundation step apron
+    pushBox(houseLotStoneD, 15.25, 1.355, 3.44, 1.24, 0.09, 0.48, 0.65);
     [[13.20, 3.20], [18.20, 3.20], [13.20, 8.20], [18.20, 8.20]].forEach(([hx, hz]) => {
-      pushBox(outpostStoneD, hx, 1.39, hz, 0.36, 0.18, 0.36, 0.8);
-      pushBox(houseLotD, hx, 1.66, hz, 0.12, 0.56, 0.12, 0.7);
-      pushBox(houseLotD, hx, 1.94, hz, 0.18, 0.06, 0.18, 0.8);
+      pushBox(houseLotStoneD, hx, 1.41, hz, 0.38, 0.22, 0.38, 0.8);
+      pushColBox(houseLotD, hx, 1.68, hz, 0.12, 0.56, 0.12, 0.7, [0.94, 0.84, 0.72]);
+      pushColBox(houseLotD, hx, 1.96, hz, 0.18, 0.06, 0.18, 0.8, [1.02, 0.92, 0.80]);
     });
-    // Batter-boards & rope guidelines framing the surveyed foundation
-    [[13.65, 3.20], [14.15, 3.20], [16.50, 3.20], [17.15, 3.20], [17.75, 3.20],
-     [13.20, 4.10], [13.20, 5.10], [13.20, 6.20], [13.20, 7.25],
-     [18.20, 4.10], [18.20, 5.10], [18.20, 6.20], [18.20, 7.25],
-     [14.15, 8.20], [15.15, 8.20], [16.20, 8.20], [17.25, 8.20]].forEach(([sx, sz]) => {
-      pushPrism(outpostStoneD, sx, 1.30, sz, 0.22, 0.18, 0.15, 0.13, 0.12, 5, sx * 0.7, 0.75);
+    // Timber floor joists laid across the east half + sill beams
+    pushColBox(houseLotD, 15.70, 1.50, 3.82, 4.12, 0.08, 0.14, 0.75, [0.96, 0.86, 0.74]);
+    pushColBox(houseLotD, 15.70, 1.50, 7.46, 4.12, 0.08, 0.14, 0.75, [0.96, 0.86, 0.74]);
+    [14.20, 15.20, 16.20, 17.20].forEach((jx) => {
+      pushColBox(houseLotD, jx, 1.48, 5.64, 0.11, 0.07, 3.55, 0.75, [0.90, 0.80, 0.68]);
     });
-    // Stacked weathered lumber rack on back-right corner waiting for construction
-    [0, 0.11].forEach((oy, li) => {
-      pushRotatedBox(houseLotD, 16.95, 1.40 + oy, 7.35, 1.45, 0.10, 0.42, 0, 0.08 - li * 0.04, 0, 0.72);
+    // Stacked seasoned lumber rack on back-right & carpenter sawhorse with saw on front-right
+    [0, 0.105, 0.21].forEach((oy, li) => {
+      pushColBox(houseLotD, 16.85, 1.42 + oy, 6.95, 1.48, 0.09, 0.44 - li * 0.04, 0.72, [1.04 - li * 0.05, 0.94 - li * 0.04, 0.80], 0, 0, 0.06 - li * 0.03, 0);
     });
-    pushPlane(houseLotD, 15.70, 1.352, 5.70, 4.65, 4.65, 3.0, 2, 2);
-    const houseLotMarkers = createMesh(houseLotD.pos, houseLotD.norm, houseLotD.uv, houseLotD.em);
+    // Carpenter sawhorse & workbench crate at (16.45, 1.31, 4.65)
+    pushColBox(houseLotD, 16.45, 1.78, 4.65, 1.04, 0.09, 0.20, 0.76, [0.98, 0.88, 0.75]);
+    [-0.38, 0.38].forEach((lx) => {
+      pushColBox(houseLotD, 16.45 + lx, 1.54, 4.56, 0.07, 0.48, 0.07, 0.75, [0.88, 0.78, 0.66], 0, 0.22, 0, 0);
+      pushColBox(houseLotD, 16.45 + lx, 1.54, 4.74, 0.07, 0.48, 0.07, 0.75, [0.88, 0.78, 0.66], 0, -0.22, 0, 0);
+    });
+    // Hand-saw blade, carpenter mallet & tool chest beside sawhorse
+    pushBox(houseLotToolsD, 16.22, 1.84, 4.65, 0.36, 0.02, 0.10, 0.92);
+    pushColBox(houseLotD, 16.02, 1.85, 4.65, 0.11, 0.04, 0.08, 0.8, [0.82, 0.62, 0.46]);
+    pushColBox(houseLotD, 14.35, 1.52, 4.65, 0.52, 0.36, 0.40, 0.72, [0.92, 0.82, 0.68]);
+    pushBox(houseLotToolsD, 14.35, 1.54, 4.65, 0.55, 0.06, 0.43, 0.92);
+    // Construction post lantern at front-left corner plinth (13.20, 2.12, 3.20)
+    pushBox(houseLotToolsD, 13.20, 2.18, 3.20, 0.19, 0.04, 0.19, 0.92);
+    pushBox(houseLotToolsD, 13.20, 1.98, 3.20, 0.15, 0.03, 0.15, 0.92);
+    pushBox(houseLotGlowD,  13.20, 2.08, 3.20, 0.12, 0.15, 0.12, 1.0, 1.0);
+    // Surveyor lines & compacted soil bed
+    pushColBox(houseLotD, 15.70, 1.352, 5.70, 4.50, 0.008, 4.50, 2.4, [0.88, 0.80, 0.70]);
+    const houseLotMarkers = mkColMesh(houseLotD);
+    const houseLotStone = createMesh(houseLotStoneD.pos, houseLotStoneD.norm, houseLotStoneD.uv, houseLotStoneD.em, null, buildBaseAo(houseLotStoneD, 1.31, 0.28, 0.64));
+    const houseLotTools = createMesh(houseLotToolsD.pos, houseLotToolsD.norm, houseLotToolsD.uv, houseLotToolsD.em);
+    const houseLotGlow = createMesh(houseLotGlowD.pos, houseLotGlowD.norm, houseLotGlowD.uv, houseLotGlowD.em);
 
     // --- ZONE 6 & PERIMETER: Cliff-Rim Reddish Sandstone Coping, Rustic Timber Fence & Pier Gateway Arch ---
     [
@@ -1906,104 +2056,164 @@ window.WildApp = window.WildApp || {};
     pushBox(guildPoleD, 5.55, 3.43, 3.85, 0.14, 0.14, 0.14, 1.0);
     const guildPole = createMesh(guildPoleD.pos, guildPoleD.norm, guildPoleD.uv, guildPoleD.em);
 
-    // 2.6 Detailed Filgaia Windmill at (8.90, 1.31, 7.60); blade hub mounted by game.js at (8.14, 4.55, 7.60)
+    // 2.6 Detailed Western Filgaia Windmill at (8.90, 1.31, 7.60); blade hub mounted by game.js at (8.14, 4.55, 7.60)
     const wmX = 8.90, wmY = 1.31, wmZ = 7.60;
     const wmStoneD = { pos:[], norm:[], uv:[], em:[] };
     const wmTowerD = { pos:[], norm:[], uv:[], em:[] };
     const wmMetalD = { pos:[], norm:[], uv:[], em:[] };
 
-    // Stone base plinth, stepped sandstone apron & corner foundation blocks
-    pushPrism(wmStoneD, wmX, wmY, wmZ, 1.32, 1.32, 1.18, 1.18, 0.10, 8, Math.PI / 8, 0.50);
-    pushBox(wmStoneD, wmX, wmY + 0.05, wmZ - 1.18, 0.98, 0.10, 0.44, 0.58);
-    pushPrism(wmStoneD, wmX, wmY + 0.08, wmZ, 1.10, 1.10, 0.94, 0.94, 0.52, 8, Math.PI / 8, 0.55);
-    pushPrism(wmStoneD, wmX, wmY + 0.58, wmZ, 0.98, 0.98, 0.88, 0.88, 0.14, 8, Math.PI / 8, 0.65);
+    // Stepped octagonal sandstone base plinth, battered masonry drum & carved threshold steps facing -Z
+    pushPrism(wmStoneD, wmX, wmY, wmZ, 1.34, 1.34, 1.22, 1.22, 0.12, 8, Math.PI / 8, 0.52);
+    pushBox(wmStoneD, wmX, wmY + 0.04, wmZ - 1.26, 1.06, 0.08, 0.34, 0.58);
+    pushBox(wmStoneD, wmX, wmY + 0.11, wmZ - 1.04, 0.96, 0.12, 0.34, 0.58);
+    pushPrism(wmStoneD, wmX, wmY + 0.10, wmZ, 1.12, 1.12, 0.94, 0.94, 0.50, 8, Math.PI / 8, 0.55);
+    pushPrism(wmStoneD, wmX, wmY + 0.58, wmZ, 0.99, 0.99, 0.87, 0.87, 0.16, 8, Math.PI / 8, 0.65);
     [[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.78], [0.78, 0.78]].forEach(([ox, oz]) => {
-      pushBox(wmStoneD, wmX + ox, wmY + 0.32, wmZ + oz, 0.32, 0.62, 0.32, 0.6);
+      pushBox(wmStoneD, wmX + ox, wmY + 0.30, wmZ + oz, 0.34, 0.60, 0.34, 0.6);
+      pushBox(wmStoneD, wmX + ox, wmY + 0.62, wmZ + oz, 0.38, 0.07, 0.38, 0.68);
     });
     const windmillStone = createMesh(wmStoneD.pos, wmStoneD.norm, wmStoneD.uv, wmStoneD.em, null, buildBaseAo(wmStoneD, 1.31, 0.42, 0.60));
 
-    // Timber frame tower: 4 inclined corner pillars from stone plinth (y=1.98) up to gearhouse deck (y=4.22)
+    // Heavy battered timber western frame: 4 corner posts + mortise tenon collars & lower knee-braces
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-      const px = wmX + sx * 0.56, pz = wmZ + sz * 0.56;
-      pushRotatedBox(wmTowerD, px, wmY + 1.82, pz, 0.14, 2.52, 0.14, sz * 0.11, 0, -sx * 0.11, 0.65);
+      const px = wmX + sx * 0.57, pz = wmZ + sz * 0.57;
+      pushRotatedBox(wmTowerD, px, wmY + 1.82, pz, 0.15, 2.56, 0.15, sz * 0.11, 0, -sx * 0.11, 0.65);
+      // Lower mortise plinth collars seated on stone corners
+      pushBox(wmTowerD, wmX + sx * 0.68, wmY + 0.74, wmZ + sz * 0.68, 0.24, 0.12, 0.24, 0.72);
+      // Diagonal knee-braces supporting gearhouse deck corners
+      pushRotatedBox(wmTowerD, wmX + sx * 0.42, wmY + 2.74, wmZ + sz * 0.42, 0.10, 0.46, 0.10, sz * 0.55, 0, -sx * 0.55, 0.72);
     });
-    // Horizontal ring girts at 2 levels + X cross-braces on all 4 sides
+    // Horizontal ring girts at 2 levels + doubled X-bracing with notched lap joints
     [1.45, 2.25].forEach((ly, li) => {
-      const hw = li === 0 ? 0.56 : 0.46;
-      pushBox(wmTowerD, wmX, wmY + ly, wmZ - hw, hw * 2.1, 0.10, 0.10, 0.7);
-      pushBox(wmTowerD, wmX, wmY + ly, wmZ + hw, hw * 2.1, 0.10, 0.10, 0.7);
-      pushBox(wmTowerD, wmX - hw, wmY + ly, wmZ, 0.10, 0.10, hw * 2.1, 0.7);
-      pushBox(wmTowerD, wmX + hw, wmY + ly, wmZ, 0.10, 0.10, hw * 2.1, 0.7);
+      const hw = li === 0 ? 0.57 : 0.47;
+      pushBox(wmTowerD, wmX, wmY + ly, wmZ - hw, hw * 2.15, 0.11, 0.11, 0.7);
+      pushBox(wmTowerD, wmX, wmY + ly, wmZ + hw, hw * 2.15, 0.11, 0.11, 0.7);
+      pushBox(wmTowerD, wmX - hw, wmY + ly, wmZ, 0.11, 0.11, hw * 2.15, 0.7);
+      pushBox(wmTowerD, wmX + hw, wmY + ly, wmZ, 0.11, 0.11, hw * 2.15, 0.7);
     });
-    // Diagonal X-bracing struts
-    [-0.50, 0.50].forEach(sz => {
-      pushRotatedBox(wmTowerD, wmX, wmY + 1.85, wmZ + sz, 1.32, 0.08, 0.07, 0, 0, 0.68, 0.75);
-      pushRotatedBox(wmTowerD, wmX, wmY + 1.85, wmZ + sz, 1.32, 0.08, 0.07, 0, 0, -0.68, 0.75);
+    [-0.51, 0.51].forEach(sz => {
+      pushRotatedBox(wmTowerD, wmX, wmY + 1.85, wmZ + sz, 1.34, 0.085, 0.075, 0, 0, 0.68, 0.75);
+      pushRotatedBox(wmTowerD, wmX, wmY + 1.85, wmZ + sz, 1.34, 0.085, 0.075, 0, 0, -0.68, 0.75);
     });
-    [-0.50, 0.50].forEach(sx => {
-      pushRotatedBox(wmTowerD, wmX + sx, wmY + 1.85, wmZ, 0.07, 0.08, 1.32, 0.68, 0, 0, 0.75);
-      pushRotatedBox(wmTowerD, wmX + sx, wmY + 1.85, wmZ, 0.07, 0.08, 1.32, -0.68, 0, 0, 0.75);
+    [-0.51, 0.51].forEach(sx => {
+      pushRotatedBox(wmTowerD, wmX + sx, wmY + 1.85, wmZ, 0.075, 0.085, 1.34, 0.68, 0, 0, 0.75);
+      pushRotatedBox(wmTowerD, wmX + sx, wmY + 1.85, wmZ, 0.075, 0.085, 1.34, -0.68, 0, 0, 0.75);
     });
-    // Central vertical support column, miller's recessed front door & upper wooden gearhouse cabin
-    pushBox(wmTowerD, wmX, wmY + 1.85, wmZ, 0.24, 2.35, 0.24, 0.65);
-    pushBox(wmTowerD, wmX, wmY + 1.06, wmZ - 0.62, 0.56, 0.88, 0.10, 0.52); // Plank door panel facing camp
-    pushBox(wmTowerD, wmX - 0.30, wmY + 1.08, wmZ - 0.64, 0.09, 0.94, 0.12, 0.74); // Door jamb L
-    pushBox(wmTowerD, wmX + 0.30, wmY + 1.08, wmZ - 0.64, 0.09, 0.94, 0.12, 0.74); // Door jamb R
-    pushRotatedBox(wmTowerD, wmX, wmY + 1.56, wmZ - 0.72, 0.82, 0.07, 0.34, 0.30, 0, 0, 0.70); // Door eave hood
-    pushBox(wmTowerD, wmX, wmY + 2.98, wmZ, 1.12, 0.14, 1.12, 0.7); // Deck floor (y = 4.29)
-    pushBox(wmTowerD, wmX, wmY + 3.26, wmZ, 0.96, 0.56, 0.92, 0.6); // Cabin body (center y = 4.57)
-    // Pitched roof over gearhouse
-    pushRotatedBox(wmTowerD, wmX, wmY + 3.66, wmZ - 0.28, 1.16, 0.10, 0.66, 0.42, 0, 0, 0.7);
-    pushRotatedBox(wmTowerD, wmX, wmY + 3.66, wmZ + 0.28, 1.16, 0.10, 0.66, -0.42, 0, 0, 0.7);
-    // Tail vane rudder boom & slatted fin pointing toward +X
-    pushBox(wmTowerD, wmX + 0.92, wmY + 3.24, wmZ, 1.05, 0.10, 0.10, 0.7);
-    pushBox(wmTowerD, wmX + 1.48, wmY + 3.28, wmZ, 0.46, 0.68, 0.06, 0.8);
+    // Central shaft column, artisan exterior maintenance ladder (-Z/+X side) & recessed miller's plank doorway
+    pushBox(wmTowerD, wmX, wmY + 1.85, wmZ, 0.25, 2.38, 0.25, 0.65);
+    pushBox(wmTowerD, wmX, wmY + 1.08, wmZ - 0.62, 0.56, 0.88, 0.10, 0.52);
+    pushBox(wmTowerD, wmX - 0.30, wmY + 1.10, wmZ - 0.64, 0.095, 0.94, 0.13, 0.74);
+    pushBox(wmTowerD, wmX + 0.30, wmY + 1.10, wmZ - 0.64, 0.095, 0.94, 0.13, 0.74);
+    pushBox(wmTowerD, wmX, wmY + 1.54, wmZ - 0.64, 0.72, 0.10, 0.14, 0.74);
+    pushRotatedBox(wmTowerD, wmX, wmY + 1.62, wmZ - 0.74, 0.84, 0.075, 0.36, 0.30, 0, 0, 0.70);
+    // Ladder rails & rungs on east side climbing from stone plinth to upper deck
+    [-0.14, 0.14].forEach(lz => pushRotatedBox(wmTowerD, wmX + 0.56, wmY + 1.86, wmZ + lz, 0.055, 2.30, 0.055, 0, 0, 0.12, 0.72));
+    for (let ry = 0.92; ry <= 2.72; ry += 0.30) {
+      const rx = wmX + 0.66 - (ry - 0.92) * 0.11;
+      pushBox(wmTowerD, rx, wmY + ry, wmZ, 0.045, 0.045, 0.30, 0.8);
+    }
+    // Upper gearhouse deck, perimeter safety railing, timber cabin, exposed rafters & tail vane rudder
+    pushBox(wmTowerD, wmX, wmY + 2.98, wmZ, 1.18, 0.14, 1.18, 0.7);
+    [[-0.54, -0.54], [0.54, -0.54], [-0.54, 0.54], [0.54, 0.54]].forEach(([rx, rz]) => {
+      pushBox(wmTowerD, wmX + rx, wmY + 3.18, wmZ + rz, 0.06, 0.28, 0.06, 0.75);
+    });
+    pushBox(wmTowerD, wmX, wmY + 3.28, wmZ + 0.54, 1.12, 0.045, 0.05, 0.75);
+    pushBox(wmTowerD, wmX, wmY + 3.28, wmZ - 0.54, 1.12, 0.045, 0.05, 0.75);
+    pushBox(wmTowerD, wmX, wmY + 3.26, wmZ, 0.96, 0.58, 0.92, 0.6);
+    pushRotatedBox(wmTowerD, wmX, wmY + 3.68, wmZ - 0.29, 1.24, 0.11, 0.70, 0.44, 0, 0, 0.7);
+    pushRotatedBox(wmTowerD, wmX, wmY + 3.68, wmZ + 0.29, 1.24, 0.11, 0.70, -0.44, 0, 0, 0.7);
+    // Tail vane rudder boom, brace strut & slatted western fin pointing +X
+    pushBox(wmTowerD, wmX + 0.94, wmY + 3.24, wmZ, 1.10, 0.11, 0.11, 0.7);
+    pushRotatedBox(wmTowerD, wmX + 0.82, wmY + 3.08, wmZ, 0.66, 0.07, 0.07, 0, 0, 0.50, 0.72);
+    pushBox(wmTowerD, wmX + 1.50, wmY + 3.28, wmZ, 0.48, 0.72, 0.055, 0.8);
     const windmillTower = createMesh(wmTowerD.pos, wmTowerD.norm, wmTowerD.uv, wmTowerD.em);
 
-    // Small illuminated cabin windows on upper gearhouse (for Interior Mapping)
+    // Illuminated cabin windows on upper gearhouse (for Interior Mapping)
     const wmWinD = { pos: [], norm: [], uv: [], em: [] };
     pushBox(wmWinD, wmX, wmY + 3.28, wmZ + 0.472, 0.36, 0.30, 0.02, 1.0);
     pushBox(wmWinD, wmX, wmY + 3.28, wmZ - 0.472, 0.36, 0.30, 0.02, 1.0);
     pushBox(wmWinD, wmX + 0.492, wmY + 3.28, wmZ, 0.02, 0.30, 0.34, 1.0);
     const windmillWindow = createMesh(wmWinD.pos, wmWinD.norm, wmWinD.uv, wmWinD.em);
 
-    // Upper brass gearhouse hardware, forward axle shaft (x = 8.90 -> 8.14 at y = 4.55), collar, ridge cap & door hardware
-    pushBox(wmMetalD, wmX - 0.54, 4.55, wmZ, 0.52, 0.18, 0.18, 0.9); // Main horizontal axle to hub at x=8.14
-    pushBox(wmMetalD, wmX - 0.48, 4.55, wmZ, 0.14, 0.56, 0.56, 0.9); // Brass bearing collar ring
-    pushBox(wmMetalD, wmX, 4.55, wmZ, 1.02, 0.12, 0.98, 0.9);        // Gearhouse brass trim band
-    pushBox(wmMetalD, wmX, wmY + 3.00, wmZ, 1.18, 0.08, 1.18, 0.9);  // Deck brass rim
-    pushBox(wmMetalD, wmX, wmY + 3.84, wmZ, 1.18, 0.08, 0.12, 0.92); // Roof ridge brass spine
-    pushBox(wmMetalD, wmX - 0.50, wmY + 3.96, wmZ, 0.08, 0.22, 0.08, 0.95); // Finial spike
-    pushBox(wmMetalD, wmX + 0.18, wmY + 1.04, wmZ - 0.68, 0.06, 0.06, 0.04, 0.95); // Miller door brass ring handle
-    pushBox(wmMetalD, wmX + 0.50, 4.55, wmZ, 0.12, 0.24, 0.24, 0.9); // Tail vane brass pivot bracket
-    pushBox(wmMetalD, wmX + 1.24, wmY + 3.24, wmZ, 0.08, 0.18, 0.14, 0.9);
+    // Central metallic axle, bolted bearing flanges, riveted gusset straps, door strap hinges & ridge finial
+    pushRotatedBox(wmMetalD, wmX - 0.46, 4.55, wmZ, 0.74, 0.19, 0.19, 0.35, 0, 0, 0.92); // Heavy main drive shaft -> hub (8.14)
+    pushBox(wmMetalD, wmX - 0.49, 4.55, wmZ, 0.15, 0.58, 0.58, 0.92); // Front cast-iron bearing collar
+    pushBox(wmMetalD, wmX - 0.58, 4.55, wmZ, 0.06, 0.42, 0.42, 0.95); // Flanged journal seal ring
+    pushBox(wmMetalD, wmX, 4.55, wmZ, 1.04, 0.12, 1.00, 0.9);        // Gearhouse brass trim band
+    pushBox(wmMetalD, wmX, wmY + 3.00, wmZ, 1.22, 0.08, 1.22, 0.9);  // Deck iron rim
+    pushBox(wmMetalD, wmX, wmY + 3.87, wmZ, 1.26, 0.09, 0.13, 0.92); // Roof ridge cap
+    pushBox(wmMetalD, wmX - 0.52, wmY + 4.00, wmZ, 0.09, 0.24, 0.09, 0.95); // Finial mast
+    pushBox(wmMetalD, wmX - 0.52, wmY + 4.14, wmZ, 0.26, 0.05, 0.04, 0.95); // Finial arrow bar
+    // Corner riveted steel gusset brackets on both ring girt levels
+    [1.45, 2.25].forEach((ly, li) => {
+      const hw = li === 0 ? 0.57 : 0.47;
+      [[-hw, -hw], [hw, -hw], [-hw, hw], [hw, hw]].forEach(([gx, gz]) => {
+        pushBox(wmMetalD, wmX + gx, wmY + ly, wmZ + gz, 0.18, 0.16, 0.18, 0.94);
+        pushBox(wmMetalD, wmX + gx * 1.08, wmY + ly + 0.04, wmZ + gz * 1.08, 0.06, 0.05, 0.06, 0.98);
+      });
+    });
+    // Miller door wrought-iron strap hinges & ring handle
+    pushBox(wmMetalD, wmX - 0.14, wmY + 1.30, wmZ - 0.675, 0.26, 0.05, 0.025, 0.94);
+    pushBox(wmMetalD, wmX - 0.14, wmY + 0.86, wmZ - 0.675, 0.26, 0.05, 0.025, 0.94);
+    pushBox(wmMetalD, wmX + 0.18, wmY + 1.05, wmZ - 0.68,  0.07, 0.07, 0.04,  0.96);
+    pushBox(wmMetalD, wmX + 0.50, 4.55, wmZ, 0.14, 0.26, 0.26, 0.92); // Tail vane brass pivot housing
+    pushBox(wmMetalD, wmX + 1.24, wmY + 3.24, wmZ, 0.10, 0.20, 0.16, 0.92);
     const windmillMetal = createMesh(wmMetalD.pos, wmMetalD.norm, wmMetalD.uv, wmMetalD.em);
 
-    // Rotating 4-arm wooden blade frame (local pivot (0,0,0); game.js places at (8.14, 4.55, 7.60) with ry(-PI/2)*rz(ang))
-    const wmBladesD = { pos:[], norm:[], uv:[], em:[] };
+    // Rotating 4-arm wooden blade rotor (local pivot (0,0,0); game.js places at (8.14, 4.55, 7.60) with ry(-PI/2)*rz(ang))
+    const wmBladesD = mkColAcc();
+    const wmBladesMetD = { pos:[], norm:[], uv:[], em:[] };
+    const wmBladesRopeD = { pos:[], norm:[], uv:[], em:[] };
     const wmSailD = { pos:[], norm:[], uv:[], em:[], wind:[] };
-    pushBox(wmBladesD, 0, 0, 0, 0.26, 0.26, 0.22, 0.8);
+    // Sculpted thick octagonal wooden hub + cap
+    pushColBox(wmBladesD, 0, 0, 0.02, 0.30, 0.30, 0.26, 0.78, [0.90, 0.82, 0.72], 0, 0, 0, Math.PI * 0.25, 0.92);
+    pushColBox(wmBladesD, 0, 0, 0.16, 0.22, 0.22, 0.08, 0.82, [0.84, 0.75, 0.65], 0, 0, 0, 0, 0.95);
+    // Metallic hub spider plate & 8 corner rivets
+    pushBox(wmBladesMetD, 0, 0, 0.21, 0.24, 0.24, 0.04, 0.94);
+    pushRotatedBox(wmBladesMetD, 0, 0, 0.21, 0.26, 0.26, 0.035, 0, 0, Math.PI * 0.25, 0.94);
     for (let i = 0; i < 4; i++) {
       const ang = (i * Math.PI) / 2;
       const ca = Math.cos(ang), sa = Math.sin(ang);
       const localPt = (lx, ly) => [lx * ca - ly * sa, lx * sa + ly * ca];
-      // Main radial timber spar (length 1.95m)
-      const sp = localPt(1.00, 0);
-      pushRotatedBox(wmBladesD, sp[0], sp[1], 0.03, 1.92, 0.11, 0.07, 0, 0, ang, 0.75);
-      // Outer parallel lattice rail & 4 cross rungs
-      const rail = localPt(1.22, 0.34);
-      pushRotatedBox(wmBladesD, rail[0], rail[1], 0.03, 1.44, 0.05, 0.04, 0, 0, ang, 0.8);
-      [0.54, 0.96, 1.38, 1.84].forEach(r => {
+      // Two-stage tapered wooden radial spar with real bevel thickness (0.09m deep)
+      const spIn = localPt(0.58, 0);
+      pushColBox(wmBladesD, spIn[0], spIn[1], 0.035, 1.06, 0.135, 0.095, 0.75, [0.94, 0.86, 0.76], 0, 0, 0, ang, 0.96);
+      const spOut = localPt(1.48, 0);
+      pushColBox(wmBladesD, spOut[0], spOut[1], 0.035, 0.94, 0.105, 0.080, 0.75, [1.02, 0.94, 0.84], 0, 0, 0, ang, 0.98);
+      // Inner diagonal root brace & outer parallel lattice rails
+      const br = localPt(0.42, 0.14);
+      pushColBox(wmBladesD, br[0], br[1], 0.025, 0.36, 0.06, 0.055, 0.8, [0.88, 0.80, 0.70], 0, 0, 0, ang + 0.62, 0.92);
+      const rail = localPt(1.22, 0.35);
+      pushColBox(wmBladesD, rail[0], rail[1], 0.030, 1.46, 0.062, 0.052, 0.8, [0.96, 0.88, 0.78], 0, 0, 0, ang, 0.95);
+      const innerRail = localPt(1.22, 0.06);
+      pushColBox(wmBladesD, innerRail[0], innerRail[1], 0.022, 1.38, 0.045, 0.040, 0.8, [0.92, 0.84, 0.74], 0, 0, 0, ang, 0.94);
+      // 5 mortised cross rungs + bronze/iron riveted strap plates + rope lashing knots
+      [0.52, 0.85, 1.18, 1.51, 1.84].forEach((r, ri) => {
         const rung = localPt(r, 0.19);
-        pushRotatedBox(wmBladesD, rung[0], rung[1], 0.03, 0.05, 0.34, 0.04, 0, 0, ang, 0.8);
+        pushColBox(wmBladesD, rung[0], rung[1], 0.028, 0.060, 0.36, 0.048, 0.8, [0.95, 0.87, 0.76], 0, 0, 0, ang, 0.95);
+        // Riveted iron joint straps & raised rivet studs along main spar
+        const strap = localPt(r, 0.0);
+        pushRotatedBox(wmBladesMetD, strap[0], strap[1], 0.038, 0.085, 0.15, 0.105, 0, 0, ang, 0.95);
+        const studA = localPt(r - 0.022, 0.032), studB = localPt(r + 0.022, -0.032);
+        pushBox(wmBladesMetD, studA[0], studA[1], 0.092, 0.028, 0.028, 0.024, 0.98);
+        pushBox(wmBladesMetD, studB[0], studB[1], 0.092, 0.028, 0.028, 0.024, 0.98);
+        // Braided hemp rope lashings binding sail canvas to outer/inner lattice bars
+        if (ri % 2 === 0 || ri === 4) {
+          const rOut = localPt(r, 0.35);
+          const rIn  = localPt(r, 0.05);
+          pushRotatedBox(wmBladesRopeD, rOut[0], rOut[1], 0.026, 0.08, 0.075, 0.07, 0, 0, ang, 1.0);
+          pushRotatedBox(wmBladesRopeD, rIn[0],  rIn[1],  0.024, 0.075, 0.07, 0.065, 0, 0, ang, 1.0);
+        }
       });
-      // Cream/beige canvas sail cloth attached to the arm frame (same local origin (0,0,0))
+      // Watercolor canvas sail cloth tied between rungs
       const sStart = wmSailD.pos.length / 3;
-      const sail = localPt(1.20, 0.20);
-      pushRotatedBox(wmSailD, sail[0], sail[1], 0.015, 1.38, 0.34, 0.02, 0, 0, ang, 0.9);
+      const sail = localPt(1.19, 0.21);
+      pushRotatedBox(wmSailD, sail[0], sail[1], 0.014, 1.34, 0.33, 0.024, 0, 0, ang, 0.9);
       fillWindSpan(wmSailD, sStart, (vx, vy) => Math.min(0.28, Math.hypot(vx, vy) * 0.14));
     }
-    const windmillBlades = createMesh(wmBladesD.pos, wmBladesD.norm, wmBladesD.uv, wmBladesD.em);
+    const windmillBlades = mkColMesh(wmBladesD);
+    const windmillBladesMetal = createMesh(wmBladesMetD.pos, wmBladesMetD.norm, wmBladesMetD.uv, wmBladesMetD.em);
+    const windmillBladesRope = createMesh(wmBladesRopeD.pos, wmBladesRopeD.norm, wmBladesRopeD.uv, wmBladesRopeD.em);
     const windmillSailCloth = createMesh(wmSailD.pos, wmSailD.norm, wmSailD.uv, wmSailD.em, wmSailD.wind);
 
     // Showcase Wooden Weighing Gantry (anchored at ground y=0, hook hangs at local x=0)
@@ -2710,128 +2920,136 @@ window.WildApp = window.WildApp || {};
     });
     const oldWoodPile = createMesh(woodPileD.pos, woodPileD.norm, woodPileD.uv, woodPileD.em);
 
-    // 4.2 Casa do Jogador — Exterior sobre HOUSE_LOT centrado em (15.70, 1.31, 5.70), frente para -Z
-    const hFloorD = mkMeshAcc();
-    const hWallsD = mkMeshAcc();
-    const hRoofD = mkMeshAcc();
-    const hDoorD = mkMeshAcc();
+    // 4.2 Casa do Jogador — Arquitetura Progressiva Velho Oeste (Nv.1 Cabana de Fronteira -> Nv.2 Posto & Sótão de Cristais)
+    const hStoneD = mkMeshAcc();
+    const hFloorD = mkColAcc();
+    const hWallsD = mkColAcc();
+    const hPeelD  = mkColAcc();
+    const hRoofD  = mkMeshAcc();
+    const hDoorD  = mkMeshAcc();
     const hWindowD = mkMeshAcc();
-    const hChimneyD = mkMeshAcc();
+    const hChimneyD = mkColAcc();
+    const hPropsD = mkColAcc();
 
-    const hCX = 15.70, hY0 = 1.31, hYDeck = 1.48;
-    const hWallTop = 3.35, hRidgeY = 4.48, hWallCZ = 5.725;
+    const hCX = 15.70, hY0 = 1.31, hYDeck = 1.50;
+    const hWallTop = 3.36, hRidgeY = 4.48, hWallCZ = 5.725;
 
-    // Deck / Base de madeira (x: 13.65..17.75, z: 3.70..7.55, y: 1.31..1.48)
-    pushBox(hFloorD, hCX, (hY0 + hYDeck) * 0.5, 5.625, 4.10, hYDeck - hY0, 3.85, 0.72);
-    // Subtle perimeter deck fascia & corner footing blocks
-    pushBox(hFloorD, hCX, 1.465, 3.71, 4.16, 0.05, 0.08, 0.85);
-    pushBox(hFloorD, hCX, 1.465, 7.54, 4.16, 0.05, 0.08, 0.85);
-    pushBox(hFloorD, 13.66, 1.465, 5.625, 0.08, 0.05, 3.90, 0.85);
-    pushBox(hFloorD, 17.74, 1.465, 5.625, 0.08, 0.05, 3.90, 0.85);
-    // Two slender porch corner posts framing the facade without blocking door/window
-    pushBox(hFloorD, 13.84, 2.34, 3.82, 0.14, 1.72, 0.14, 0.75);
-    pushBox(hFloorD, 17.56, 2.34, 3.82, 0.14, 1.72, 0.14, 0.75);
-    pushBox(hFloorD, hCX, 3.22, 3.82, 3.86, 0.12, 0.14, 0.78);
-    // 2 degraus frontais centrados em (15.25, 1.31..1.48, 3.45)
-    pushBox(hFloorD, 15.25, 1.3525, 3.33, 1.24, 0.085, 0.24, 0.76);
-    pushBox(hFloorD, 15.25, 1.395,  3.57, 1.24, 0.170, 0.24, 0.76);
-    // Porch railings flanking the front steps + short side returns
-    pushBox(hFloorD, 14.23, 2.22, 3.82, 0.80, 0.07, 0.10, 0.78);
-    pushBox(hFloorD, 14.23, 1.62, 3.82, 0.80, 0.05, 0.08, 0.76);
-    pushBox(hFloorD, 14.60, 1.90, 3.82, 0.11, 0.82, 0.11, 0.76);
-    [14.04, 14.23, 14.42].forEach(bx => pushBox(hFloorD, bx, 1.92, 3.82, 0.05, 0.56, 0.05, 0.74));
-    pushBox(hFloorD, 16.72, 2.22, 3.82, 1.70, 0.07, 0.10, 0.78);
-    pushBox(hFloorD, 16.72, 1.62, 3.82, 1.70, 0.05, 0.08, 0.76);
-    pushBox(hFloorD, 15.90, 1.90, 3.82, 0.11, 0.82, 0.11, 0.76);
-    [16.14, 16.38, 16.62, 16.86, 17.10, 17.34].forEach(bx => pushBox(hFloorD, bx, 1.92, 3.82, 0.05, 0.56, 0.05, 0.74));
+    // 1. Stone Foundation Plinth, Porch Piers & 3 Carved Sandstone Steps (preserved at x=15.25, z=3.22..3.68)
+    pushBox(hStoneD, hCX, 1.40, hWallCZ, 3.84, 0.22, 3.48, 0.62);
+    pushBox(hStoneD, 15.25, 1.35, 3.24, 1.28, 0.08, 0.22, 0.68);
+    pushBox(hStoneD, 15.25, 1.40, 3.45, 1.28, 0.14, 0.22, 0.68);
+    pushBox(hStoneD, 15.25, 1.45, 3.66, 1.28, 0.20, 0.22, 0.68);
+    [[15.25, 2.98, 1.14, 0.24], [15.05, 2.66, 0.94, 0.24], [14.78, 2.34, 0.84, 0.24]].forEach(([sx, sz, sw, sd]) => {
+      pushBox(hStoneD, sx, 1.324, sz, sw, 0.030, sd, 0.68);
+    });
+    [[13.84, 3.82], [14.60, 3.82], [15.90, 3.82], [17.56, 3.82], [13.84, 7.52], [17.56, 7.52]].forEach(([px, pz]) => {
+      pushBox(hStoneD, px, 1.42, pz, 0.30, 0.22, 0.30, 0.78);
+    });
+    pushBox(hStoneD, 17.65, 1.47, 5.70, 0.50, 0.32, 0.50, 0.72); // Stone chimney pedestal
+
+    // 2. Front Porch Deck, Chamfered Columns, 45deg Knee-Braces, Exposed Porch Rafters & Balustrade
+    pushColBox(hFloorD, hCX, (hY0 + hYDeck) * 0.5 + 0.02, 5.625, 4.10, hYDeck - hY0, 3.86, 0.72, [0.92, 0.84, 0.74], 0, 0, 0, 0, 0.85);
+    pushColBox(hFloorD, hCX, 1.49, 3.71, 4.18, 0.06, 0.09, 0.85, [0.84, 0.74, 0.64]);
+    pushColBox(hFloorD, hCX, 1.49, 7.54, 4.18, 0.06, 0.09, 0.85, [0.84, 0.74, 0.64]);
+    [13.84, 17.56].forEach((px) => {
+      pushColBox(hFloorD, px, 2.38, 3.82, 0.15, 1.72, 0.15, 0.75, [0.96, 0.88, 0.76]);
+      // Knee braces tying porch columns cleanly into overhead header beam
+      const dir = px < hCX ? 1 : -1;
+      pushColBox(hFloorD, px + dir * 0.22, 3.04, 3.82, 0.40, 0.09, 0.09, 0.75, [0.88, 0.78, 0.66], 0, 0, 0, -dir * 0.76);
+    });
+    pushColBox(hFloorD, hCX, 3.24, 3.82, 3.92, 0.14, 0.15, 0.78, [0.94, 0.85, 0.74]);
+    // Exposed sloped porch rafters visibly carrying porch awning from main wall (z=4.12) out to beam (z=3.70)
+    [13.95, 14.65, 15.35, 16.05, 16.75, 17.45].forEach((rx) => {
+      pushColBox(hFloorD, rx, 3.30, 3.90, 0.08, 0.09, 0.56, 0.78, [0.88, 0.78, 0.66], 0, -0.26, 0, 0);
+    });
+    // Porch railings flanking front steps
+    pushColBox(hFloorD, 14.23, 2.22, 3.82, 0.80, 0.075, 0.10, 0.78, [0.95, 0.87, 0.75]);
+    pushColBox(hFloorD, 14.23, 1.62, 3.82, 0.80, 0.055, 0.08, 0.76, [0.88, 0.78, 0.66]);
+    pushColBox(hFloorD, 14.60, 1.92, 3.82, 0.12, 0.82, 0.12, 0.76, [0.92, 0.82, 0.70]);
+    [14.04, 14.23, 14.42].forEach(bx => pushColBox(hFloorD, bx, 1.92, 3.82, 0.055, 0.56, 0.055, 0.74, [0.96, 0.88, 0.76]));
+    pushColBox(hFloorD, 16.72, 2.22, 3.82, 1.70, 0.075, 0.10, 0.78, [0.95, 0.87, 0.75]);
+    pushColBox(hFloorD, 16.72, 1.62, 3.82, 1.70, 0.055, 0.08, 0.76, [0.88, 0.78, 0.66]);
+    pushColBox(hFloorD, 15.90, 1.92, 3.82, 0.12, 0.82, 0.12, 0.76, [0.92, 0.82, 0.70]);
+    [16.14, 16.38, 16.62, 16.86, 17.10, 17.34].forEach(bx => pushColBox(hFloorD, bx, 1.92, 3.82, 0.055, 0.56, 0.055, 0.74, [0.96, 0.88, 0.76]));
     [13.84, 17.56].forEach(sx => {
-      pushBox(hFloorD, sx, 2.22, 3.96, 0.08, 0.06, 0.30, 0.78);
-      pushBox(hFloorD, sx, 1.62, 3.96, 0.06, 0.05, 0.30, 0.76);
-    });
-    // Entrance water barrel (left of steps) & wooden porch crate/step box (right of steps)
-    pushPrism(hFloorD, 14.18, 1.31, 3.44, 0.21, 0.21, 0.18, 0.18, 0.44, 8, 0.2, 0.72);
-    pushBox(hFloorD, 14.18, 1.76, 3.44, 0.32, 0.04, 0.32, 0.76);
-    pushBox(hFloorD, 16.32, 1.44, 3.46, 0.44, 0.26, 0.30, 0.70);
-    pushBox(hFloorD, 16.32, 1.58, 3.46, 0.48, 0.04, 0.34, 0.78);
-    // Frontier porch bench under front window & timber window planter box
-    pushBox(hFloorD, 16.88, 1.67, 3.96, 0.84, 0.05, 0.22, 0.76);
-    pushBox(hFloorD, 16.52, 1.57, 3.96, 0.08, 0.18, 0.18, 0.70);
-    pushBox(hFloorD, 17.24, 1.57, 3.96, 0.08, 0.18, 0.18, 0.70);
-    pushBox(hFloorD, 16.55, 1.94, 4.00, 0.84, 0.13, 0.16, 0.74);
-    pushBox(hFloorD, 16.55, 1.99, 4.00, 0.76, 0.05, 0.12, 0.50);
-    // Low timber-framed flagstone approach pads from front steps to trail
-    [[15.25, 3.12, 1.18, 0.22], [15.10, 2.84, 0.96, 0.22], [14.86, 2.54, 0.86, 0.24], [14.56, 2.24, 0.82, 0.24]].forEach(([sx, sz, sw, sd]) => {
-      pushBox(hFloorD, sx, 1.322, sz, sw, 0.024, sd, 0.62);
+      pushColBox(hFloorD, sx, 2.22, 3.96, 0.08, 0.06, 0.30, 0.78, [0.94, 0.86, 0.74]);
+      pushColBox(hFloorD, sx, 1.62, 3.96, 0.06, 0.05, 0.30, 0.76, [0.88, 0.78, 0.66]);
     });
 
-    // Paredes rústicas Wild Arms 2 (x: 13.90..17.50, z: 4.10..7.35, y: 1.48..3.35)
-    pushBox(hWallsD, hCX, (hYDeck + hWallTop) * 0.5, hWallCZ, 3.60, hWallTop - hYDeck, 3.25, 0.65);
-    // Rodapé de pedra/madeira escura
-    pushBox(hWallsD, hCX, hYDeck + 0.18, hWallCZ, 3.68, 0.36, 3.33, 0.52);
-    // Molduras/pilares verticais nos cantos
-    [[13.92, 4.12], [17.48, 4.12], [13.92, 7.33], [17.48, 7.33]].forEach(([px, pz]) => {
-      pushBox(hWallsD, px, (hYDeck + hWallTop) * 0.5 + 0.01, pz, 0.15, hWallTop - hYDeck + 0.04, 0.15, 0.80);
+    // 3. Cabin Walls, Structural Timbers & Authentic Stepped Wild-West False-Front Silhouette
+    pushColBox(hWallsD, hCX, (hYDeck + hWallTop) * 0.5, hWallCZ, 3.60, hWallTop - hYDeck, 3.25, 0.68, [1.0, 0.96, 0.90]);
+    // Stepped Wild West false-front parapet wall rising cleanly above porch roof (z = 4.02)
+    pushColBox(hWallsD, hCX, 3.66, 4.03, 3.64, 0.64, 0.14, 0.70, [0.98, 0.92, 0.84]);
+    pushColBox(hWallsD, hCX, 4.10, 4.03, 2.02, 0.36, 0.14, 0.70, [1.02, 0.95, 0.86]);
+    // Exposed vertical structural posts, horizontal waist girts & header beams
+    [[13.90, 4.10], [17.50, 4.10], [13.90, 7.35], [17.50, 7.35], [14.68, 4.03], [16.72, 4.03]].forEach(([px, pz]) => {
+      const top = pz < 4.06 ? 4.30 : hWallTop + 0.04;
+      pushColBox(hWallsD, px, (hYDeck + top) * 0.5, pz, 0.15, top - hYDeck, 0.15, 0.80, [0.76, 0.64, 0.52]);
     });
-    // Friso intermediário e viga superior de madeira
-    pushBox(hWallsD, hCX, hYDeck + 0.37, hWallCZ, 3.70, 0.07, 3.35, 0.82);
-    pushBox(hWallsD, hCX, hWallTop - 0.05, hWallCZ, 3.70, 0.10, 3.35, 0.82);
-    // Empenas triangulares (gables) nas laterais oeste e leste sob o telhado
+    pushColBox(hWallsD, hCX, hYDeck + 0.38, hWallCZ, 3.72, 0.08, 3.36, 0.82, [0.74, 0.62, 0.50]);
+    pushColBox(hWallsD, hCX, hWallTop - 0.04, hWallCZ, 3.72, 0.11, 3.36, 0.82, [0.74, 0.62, 0.50]);
+    pushColBox(hWallsD, hCX, 4.30, 4.01, 2.16, 0.10, 0.20, 0.85, [0.72, 0.60, 0.48]); // False-front center cornice cap
+    pushColBox(hWallsD, 14.30, 3.98, 4.01, 0.86, 0.09, 0.18, 0.85, [0.72, 0.60, 0.48]); // Left shoulder cornice cap
+    pushColBox(hWallsD, 17.10, 3.98, 4.01, 0.86, 0.09, 0.18, 0.85, [0.72, 0.60, 0.48]); // Right shoulder cornice cap
+    // Triangular side gables
     const gZ0 = 4.10, gZ1 = 7.35, gY0 = hWallTop, gY1 = hRidgeY - 0.06;
-    [
-      { x: 13.90, flip: true },
-      { x: 17.50, flip: false }
-    ].forEach(({ x, flip }) => {
+    [{ x: 13.90, flip: true }, { x: 17.50, flip: false }].forEach(({ x, flip }) => {
       const pA = [x, gY0, gZ0], pB = [x, gY0, gZ1], pC = [x, gY1, hWallCZ];
-      if (flip) {
-        pushTri(hWallsD, pB, pA, pC, [0, 0.8], [1.6, 0.8], [0.8, 0]);
-      } else {
-        pushTri(hWallsD, pA, pB, pC, [0, 0.8], [1.6, 0.8], [0.8, 0]);
-      }
+      const start = hWallsD.pos.length / 3;
+      if (flip) pushTri(hWallsD, pB, pA, pC, [0, 0.8], [1.6, 0.8], [0.8, 0]);
+      else pushTri(hWallsD, pA, pB, pC, [0, 0.8], [1.6, 0.8], [0.8, 0]);
+      for (let i = start; i < hWallsD.pos.length / 3; i++) { hWallsD.ao.push(0.90); hWallsD.color.push(0.94, 0.88, 0.80); }
     });
 
-    // Telhado de duas águas com beirais proeminentes e cumeeira ao longo do eixo X
-    const rLenX = 4.52;
-    const rFrontZ = 3.52, rBackZ = 7.93, rEaveY = 3.16;
-    const rDz = hWallCZ - rFrontZ;
-    const rDy = hRidgeY - rEaveY;
-    const rSlopeLen = Math.hypot(rDz, rDy);
-    const rPitch = Math.atan2(rDy, rDz);
-    // Front (-Z) and back (+Z) roof planes
-    pushRotatedBox(hRoofD, hCX, (hRidgeY + rEaveY) * 0.5, (rFrontZ + hWallCZ) * 0.5, rLenX, 0.14, rSlopeLen, -rPitch, 0, 0, 0.72);
-    pushRotatedBox(hRoofD, hCX, (hRidgeY + rEaveY) * 0.5, (rBackZ + hWallCZ) * 0.5,  rLenX, 0.14, rSlopeLen,  rPitch, 0, 0, 0.72);
-    // Central ridge cap beam along X & carved ridge-end finials
-    pushBox(hRoofD, hCX, hRidgeY + 0.04, hWallCZ, rLenX + 0.08, 0.16, 0.24, 0.88);
+    // 4. Localized Peeling-Paint Western Trim: Faded Dado Boards, Window Shutters & False-Front Signboard
+    pushColBox(hPeelD, hCX, hYDeck + 0.19, hWallCZ, 3.66, 0.36, 3.31, 0.65, [0.94, 0.82, 0.68]); // Painted lower wainscot dado
+    pushColBox(hPeelD, hCX, 3.68, 3.94, 1.76, 0.40, 0.04, 0.75, [0.96, 0.86, 0.72]); // Western signboard panel on false-front
+    // Shutters flanking front window (16.55) & west window (13.88, 5.70)
+    [16.03, 17.07].forEach((sx) => pushColBox(hPeelD, sx, 2.40, 4.05, 0.20, 0.66, 0.05, 0.85, [0.76, 0.64, 0.56]));
+    [5.18, 6.22].forEach((sz) => pushColBox(hPeelD, 13.85, 2.40, sz, 0.05, 0.66, 0.20, 0.85, [0.76, 0.64, 0.56]));
+
+    // 5. Aged Shingle/Plank Gable Roof + Front Porch Roof Extension + Exposed King-Post Gable Trusses
+    const rLenX = 4.52, rFrontZ = 3.60, rBackZ = 7.93, rEaveY = 3.22;
+    const rDz = hWallCZ - rFrontZ, rDy = hRidgeY - rEaveY;
+    const rSlopeLen = Math.hypot(rDz, rDy), rPitch = Math.atan2(rDy, rDz);
+    pushRotatedBox(hRoofD, hCX, (hRidgeY + rEaveY) * 0.5, (rFrontZ + hWallCZ) * 0.5, rLenX, 0.13, rSlopeLen, -rPitch, 0, 0, 0.88);
+    pushRotatedBox(hRoofD, hCX, (hRidgeY + rEaveY) * 0.5, (rBackZ + hWallCZ) * 0.5,  rLenX, 0.13, rSlopeLen,  rPitch, 0, 0, 0.88);
+    // Porch sloped timber/shingle roof plane above front deck (z = 3.62..4.12)
+    pushRotatedBox(hRoofD, hCX, 3.31, 3.86, 4.18, 0.09, 0.62, -0.26, 0, 0, 0.86);
+    pushBox(hRoofD, hCX, hRidgeY + 0.04, hWallCZ, rLenX + 0.10, 0.16, 0.24, 0.88);
     pushBox(hRoofD, 13.40, hRidgeY + 0.10, hWallCZ, 0.12, 0.24, 0.18, 0.90);
     pushBox(hRoofD, 18.00, hRidgeY + 0.10, hWallCZ, 0.12, 0.24, 0.18, 0.90);
-    // Front & back eave fascia trim
-    pushBox(hRoofD, hCX, rEaveY - 0.02, rFrontZ - 0.01, rLenX + 0.04, 0.09, 0.08, 0.86);
     pushBox(hRoofD, hCX, rEaveY - 0.02, rBackZ + 0.01, rLenX + 0.04, 0.09, 0.08, 0.86);
-    // Gable fascia trim rafters & decorative king-post beams
     [13.48, 17.92].forEach((fx) => {
       pushRotatedBox(hRoofD, fx, (hRidgeY + rEaveY) * 0.5, (rFrontZ + hWallCZ) * 0.5, 0.08, 0.20, rSlopeLen + 0.04, -rPitch, 0, 0, 0.86);
       pushRotatedBox(hRoofD, fx, (hRidgeY + rEaveY) * 0.5, (rBackZ + hWallCZ) * 0.5,  0.08, 0.20, rSlopeLen + 0.04,  rPitch, 0, 0, 0.86);
     });
     [13.87, 17.53].forEach((gx) => {
-      pushBox(hRoofD, gx, 3.62, hWallCZ, 0.07, 0.09, 2.20, 0.84);
-      pushBox(hRoofD, gx, 3.98, hWallCZ, 0.07, 0.72, 0.09, 0.84);
+      pushBox(hRoofD, gx, 3.62, hWallCZ, 0.075, 0.09, 2.20, 0.84);
+      pushBox(hRoofD, gx, 3.98, hWallCZ, 0.075, 0.72, 0.09, 0.84);
     });
 
-    // Porta emoldurada voltada para -Z em (15.25, 1.48..2.90, 4.08) com maçaneta de latão
+    // 6. Framed Oak Door with Hinges, Escutcheon, Kickplate & Brass Doorknob (15.25, 4.08)
     pushBox(hDoorD, 15.25, 2.18, 4.08, 0.80, 1.38, 0.08, 0.78);
-    // Raised plank panels
     pushBox(hDoorD, 15.25, 2.50, 4.035, 0.62, 0.48, 0.03, 0.84);
     pushBox(hDoorD, 15.25, 1.88, 4.035, 0.62, 0.48, 0.03, 0.84);
-    // Frame jambs & lintel
     pushBox(hDoorD, 14.80, 2.20, 4.055, 0.11, 1.46, 0.11, 0.70);
     pushBox(hDoorD, 15.70, 2.20, 4.055, 0.11, 1.46, 0.11, 0.70);
     pushBox(hDoorD, 15.25, 2.92, 4.045, 1.06, 0.12, 0.13, 0.72);
-    // Brass doorknob
-    pushBox(hDoorD, 15.53, 2.12, 4.00, 0.08, 0.08, 0.09, 0.95, 0.08);
+    // Brass doorknob, keyhole plate, long T-strap hinges & brass kickplate (on hChimneyD bronze/brass metal)
+    pushColBox(hChimneyD, 15.53, 2.12, 3.99, 0.08, 0.08, 0.09, 0.95, [1.06, 0.92, 0.56], 0.08);
+    pushColBox(hChimneyD, 15.53, 2.08, 4.02, 0.05, 0.15, 0.02, 0.95, [0.98, 0.84, 0.50]);
+    pushColBox(hChimneyD, 15.04, 2.56, 4.02, 0.36, 0.05, 0.03, 0.94, [0.78, 0.68, 0.48]);
+    pushColBox(hChimneyD, 14.86, 2.56, 4.01, 0.04, 0.13, 0.04, 0.94, [0.82, 0.72, 0.50]);
+    pushColBox(hChimneyD, 15.04, 1.82, 4.02, 0.36, 0.05, 0.03, 0.94, [0.78, 0.68, 0.48]);
+    pushColBox(hChimneyD, 14.86, 1.82, 4.01, 0.04, 0.13, 0.04, 0.94, [0.82, 0.72, 0.50]);
+    pushColBox(hChimneyD, 15.25, 1.56, 4.03, 0.72, 0.11, 0.025, 0.94, [0.96, 0.82, 0.48]);
+    // Brass fishhook crest on false-front signboard
+    pushColBox(hChimneyD, 15.70, 3.68, 3.91, 0.44, 0.07, 0.04, 0.95, [1.04, 0.88, 0.46]);
+    pushColBox(hChimneyD, 15.70, 3.74, 3.91, 0.12, 0.24, 0.04, 0.95, [1.04, 0.88, 0.46]);
 
-    // Janelas com caixilho de madeira e vidro emissivo (cor modulada pelo horário em game.js)
-    // Frontal -Z em (16.55, 2.05..2.75, 4.07)
+    // 7. Warm Interior-Mapped Windows + Overhead Porch Lantern
     pushBox(hWindowD, 16.55, 2.40, 4.07, 0.72, 0.62, 0.05, 1.0, 1.0);
-    // Hanging porch lantern glowing core (suspended under porch header at 15.82, 3.82)
     pushBox(hWindowD, 15.82, 2.84, 3.82, 0.12, 0.16, 0.12, 1.0, 1.0);
     pushBox(hWindowD, 16.55, 2.75, 4.045, 0.88, 0.08, 0.09, 0.78);
     pushBox(hWindowD, 16.55, 2.04, 4.035, 0.92, 0.09, 0.12, 0.78);
@@ -2839,7 +3057,7 @@ window.WildApp = window.WildApp || {};
     pushBox(hWindowD, 16.94, 2.40, 4.045, 0.08, 0.70, 0.09, 0.78);
     pushBox(hWindowD, 16.55, 2.40, 4.038, 0.05, 0.62, 0.06, 0.80);
     pushBox(hWindowD, 16.55, 2.40, 4.038, 0.72, 0.05, 0.06, 0.80);
-    // Oeste -X em (13.88, 2.05..2.75, 5.70)
+    // West wall window
     pushBox(hWindowD, 13.88, 2.40, 5.70, 0.05, 0.62, 0.72, 1.0, 1.0);
     pushBox(hWindowD, 13.855, 2.75, 5.70, 0.09, 0.08, 0.88, 0.78);
     pushBox(hWindowD, 13.845, 2.04, 5.70, 0.12, 0.09, 0.92, 0.78);
@@ -2848,40 +3066,113 @@ window.WildApp = window.WildApp || {};
     pushBox(hWindowD, 13.848, 2.40, 5.70, 0.06, 0.62, 0.05, 0.80);
     pushBox(hWindowD, 13.848, 2.40, 5.70, 0.06, 0.05, 0.72, 0.80);
 
-    // Chaminé metálica externa no lado leste (17.65, 1.31..4.65, 5.70) + ferragens da varanda e barril
-    // Hanging porch lantern chain & iron cap/base
-    pushBox(hChimneyD, 15.82, 3.06, 3.82, 0.03, 0.22, 0.03, 0.88);
-    pushBox(hChimneyD, 15.82, 2.94, 3.82, 0.18, 0.05, 0.18, 0.92);
-    pushBox(hChimneyD, 15.82, 2.74, 3.82, 0.14, 0.04, 0.14, 0.92);
-    // Entrance barrel metal hoops
-    pushPrism(hChimneyD, 14.18, 1.39, 3.44, 0.215, 0.215, 0.21, 0.21, 0.035, 8, 0.2, 0.92);
-    pushPrism(hChimneyD, 14.18, 1.62, 3.44, 0.195, 0.195, 0.19, 0.19, 0.035, 8, 0.2, 0.92);
-    // Base pad & footing collar
-    pushBox(hChimneyD, 17.65, 1.395, 5.70, 0.42, 0.17, 0.42, 0.82);
-    // Cano vertical metálico principal
-    pushPrism(hChimneyD, 17.65, 1.48, 5.70, 0.145, 0.145, 0.14, 0.14, 2.98, 8, 0.2, 0.88);
-    // Cotovelo ligando à parede leste (x: 17.42..17.65, y: 2.35)
-    pushBox(hChimneyD, 17.535, 2.35, 5.70, 0.25, 0.24, 0.24, 0.90);
-    pushBox(hChimneyD, 17.50,  2.35, 5.70, 0.06, 0.32, 0.32, 0.95, 0.04);
-    // Braçadeiras de latão e ancoragens na parede
+    // 8. Personal Fisherman Details, Organized Crates, Tools, Porch Bench & Chimney Pipe
+    // Water barrel (left of steps), wooden tackle crate (right of steps), porch bench & herb planter
+    pushColPrism(hPropsD, 14.18, 1.31, 3.44, 0.21, 0.21, 0.18, 0.18, 0.44, 8, 0.2, 0.72, [0.84, 0.68, 0.52]);
+    pushColBox(hPropsD, 14.18, 1.76, 3.44, 0.32, 0.04, 0.32, 0.76, [0.92, 0.78, 0.62]);
+    pushColBox(hPropsD, 16.32, 1.44, 3.46, 0.44, 0.26, 0.30, 0.70, [0.86, 0.74, 0.58]);
+    pushColBox(hPropsD, 16.32, 1.58, 3.46, 0.48, 0.04, 0.34, 0.78, [0.94, 0.82, 0.66]);
+    pushColBox(hPropsD, 16.88, 1.67, 3.96, 0.86, 0.05, 0.24, 0.76, [0.92, 0.80, 0.66]);
+    pushColBox(hPropsD, 16.52, 1.57, 3.96, 0.08, 0.18, 0.18, 0.70, [0.80, 0.68, 0.54]);
+    pushColBox(hPropsD, 17.24, 1.57, 3.96, 0.08, 0.18, 0.18, 0.70, [0.80, 0.68, 0.54]);
+    pushColBox(hPropsD, 16.55, 1.94, 4.00, 0.84, 0.13, 0.16, 0.74, [0.82, 0.68, 0.54]);
+    pushColBox(hPropsD, 16.55, 1.99, 4.00, 0.76, 0.05, 0.12, 0.50, [0.46, 0.66, 0.34]); // Herb greenery
+    // Leaning bamboo fishing rod with reel in porch corner (17.34, 3.96) + wicker creel on left rail (14.28, 3.74)
+    pushColBox(hPropsD, 17.36, 2.22, 3.94, 0.036, 1.48, 0.036, 0.8, [0.96, 0.84, 0.54], 0, 0.14, 0, -0.10);
+    pushColBox(hChimneyD, 17.33, 1.88, 3.92, 0.07, 0.07, 0.07, 0.94, [0.95, 0.80, 0.44]); // Brass reel on rod
+    pushColBox(hPropsD, 14.26, 1.96, 3.73, 0.24, 0.22, 0.15, 0.8, [0.92, 0.74, 0.46]); // Wicker creel basket
+    pushColBox(hPropsD, 14.26, 2.08, 3.73, 0.26, 0.04, 0.17, 0.8, [0.76, 0.46, 0.30]);
+    // Hanging red-white fishing bobber float on rail + fisherman's brimmed hat sitting on porch bench + landing net beside barrel
+    pushColBox(hPropsD, 14.48, 1.92, 3.73, 0.06, 0.07, 0.06, 1.0, [0.95, 0.24, 0.18]);
+    pushColBox(hPropsD, 16.96, 1.72, 3.95, 0.22, 0.03, 0.22, 0.8, [0.58, 0.38, 0.26]); // Hat brim on bench
+    pushColBox(hPropsD, 16.96, 1.77, 3.95, 0.13, 0.07, 0.13, 0.8, [0.64, 0.42, 0.28]); // Hat crown
+    // Landing net & spare stacked planks beside west eave (13.68, 6.25) + carpenter's saw leaning against front crate
+    pushColBox(hPropsD, 14.48, 1.82, 3.95, 0.035, 0.68, 0.035, 0.8, [0.88, 0.74, 0.56], 0, 0.12, 0, 0.18);
+    pushColBox(hPropsD, 14.40, 2.15, 3.95, 0.18, 0.18, 0.03, 0.8, [0.78, 0.76, 0.70]);
+    pushColBox(hChimneyD, 16.50, 1.66, 3.44, 0.025, 0.38, 0.11, 0.92, [0.76, 0.80, 0.84], 0, 0.18, 0.10, -0.24); // Carpenter hand saw
+    pushColBox(hPropsD, 16.46, 1.84, 3.42, 0.04, 0.09, 0.10, 0.8, [0.76, 0.46, 0.28]); // Saw handle
+    [0, 0.095].forEach((oy, li) => {
+      pushColBox(hPropsD, 13.70, 1.40 + oy, 6.55, 0.34, 0.08, 1.15, 0.72, [0.96 - li * 0.06, 0.86, 0.72]);
+    });
+    // Hanging porch lantern iron rig, barrel hoops & full east metal stovepipe chimney
+    pushColBox(hChimneyD, 15.82, 3.06, 3.82, 0.03, 0.22, 0.03, 0.88, [0.68, 0.66, 0.64]);
+    pushColBox(hChimneyD, 15.82, 2.94, 3.82, 0.18, 0.05, 0.18, 0.92, [0.78, 0.72, 0.62]);
+    pushColBox(hChimneyD, 15.82, 2.74, 3.82, 0.14, 0.04, 0.14, 0.92, [0.78, 0.72, 0.62]);
+    pushColPrism(hChimneyD, 14.18, 1.39, 3.44, 0.215, 0.215, 0.21, 0.21, 0.035, 8, 0.2, 0.92, [0.74, 0.72, 0.70]);
+    pushColPrism(hChimneyD, 14.18, 1.62, 3.44, 0.195, 0.195, 0.19, 0.19, 0.035, 8, 0.2, 0.92, [0.74, 0.72, 0.70]);
+    pushColPrism(hChimneyD, 17.65, 1.56, 5.70, 0.15, 0.15, 0.145, 0.145, 2.90, 8, 0.2, 0.88, [0.76, 0.72, 0.68]);
+    pushColBox(hChimneyD, 17.535, 2.35, 5.70, 0.25, 0.24, 0.24, 0.90, [0.74, 0.70, 0.66]);
+    pushColBox(hChimneyD, 17.50,  2.35, 5.70, 0.06, 0.32, 0.32, 0.95, [0.94, 0.84, 0.56], 0.04);
     [2.02, 2.74, 3.44, 4.10].forEach((by) => {
-      pushPrism(hChimneyD, 17.65, by, 5.70, 0.175, 0.175, 0.175, 0.175, 0.075, 8, 0.2, 0.95, 0.06);
+      pushColPrism(hChimneyD, 17.65, by, 5.70, 0.175, 0.175, 0.175, 0.175, 0.075, 8, 0.2, 0.95, [0.96, 0.86, 0.52], 0.06);
       if (by > 2.5 && by < 3.6) {
-        pushBox(hChimneyD, 17.54, by + 0.037, 5.70, 0.16, 0.055, 0.18, 0.95, 0.05);
+        pushColBox(hChimneyD, 17.54, by + 0.037, 5.70, 0.16, 0.055, 0.18, 0.95, [0.96, 0.86, 0.52], 0.05);
       }
     });
-    // Suportes e chapéu de chuva no topo em y = 4.65
     [[-0.10, -0.10], [0.10, -0.10], [-0.10, 0.10], [0.10, 0.10]].forEach(([ox, oz]) => {
-      pushBox(hChimneyD, 17.65 + ox, 4.505, 5.70 + oz, 0.03, 0.11, 0.03, 0.90);
+      pushColBox(hChimneyD, 17.65 + ox, 4.505, 5.70 + oz, 0.03, 0.11, 0.03, 0.90, [0.78, 0.74, 0.70]);
     });
-    pushPrism(hChimneyD, 17.65, 4.55, 5.70, 0.27, 0.27, 0.05, 0.05, 0.10, 8, 0.2, 0.92);
+    pushColPrism(hChimneyD, 17.65, 4.55, 5.70, 0.27, 0.27, 0.05, 0.05, 0.10, 8, 0.2, 0.92, [0.80, 0.74, 0.68]);
 
-    const houseFloor = createMesh(hFloorD.pos, hFloorD.norm, hFloorD.uv, hFloorD.em, null, buildBaseAo(hFloorD, 1.31, 0.26, 0.66));
-    const houseWalls = createMesh(hWallsD.pos, hWallsD.norm, hWallsD.uv, hWallsD.em, null, buildBaseAo(hWallsD, 1.48, 0.42, 0.62, 3.35));
-    const houseRoof = createMesh(hRoofD.pos, hRoofD.norm, hRoofD.uv, hRoofD.em);
-    const houseDoor = createMesh(hDoorD.pos, hDoorD.norm, hDoorD.uv, hDoorD.em, null, buildBaseAo(hDoorD, 1.48, 0.34, 0.68, 3.10));
-    const houseWindow = createMesh(hWindowD.pos, hWindowD.norm, hWindowD.uv, hWindowD.em);
-    const houseChimney = createMesh(hChimneyD.pos, hChimneyD.norm, hChimneyD.uv, hChimneyD.em);
+    // 9. LEVEL 2 ARCHITECTURAL EXPANSION (houseLv >= 2): Upper Watchtower Dormer Loft + Covered East Workshop Wing + Spinning Weathervane
+    const h2StoneD  = mkMeshAcc();
+    const h2WallsD  = mkColAcc();
+    const h2RoofD   = mkMeshAcc();
+    const h2WindowD = mkMeshAcc();
+    const h2MetalD  = mkColAcc();
+    const hVaneD    = mkColAcc();
+
+    // Extended sandstone foundation apron on East Workshop Wing (x: 17.50..18.42, z: 4.35..6.95)
+    pushBox(h2StoneD, 17.96, 1.41, 5.65, 0.96, 0.22, 2.66, 0.68);
+    // East Workshop Wing timber posts, framing wall, workbench, anvil & corrugated raline roof
+    pushColBox(h2WallsD, 17.95, 2.15, 5.65, 0.86, 1.38, 2.48, 0.68, [0.92, 0.96, 1.02]);
+    [[18.38, 4.42], [18.38, 6.88]].forEach(([wx, wz]) => {
+      pushColBox(h2WallsD, wx, 2.25, wz, 0.13, 1.62, 0.13, 0.8, [0.74, 0.68, 0.62]);
+    });
+    pushRotatedBox(h2RoofD, 18.02, 3.06, 5.65, 1.18, 0.11, 2.86, 0, 0, -0.34, 0.88);
+    pushBox(h2WindowD, 18.39, 2.28, 5.15, 0.04, 0.56, 0.64, 1.0, 1.0); // Workshop luminous window (+X)
+    pushBox(h2WindowD, 18.00, 2.28, 4.40, 0.54, 0.52, 0.04, 1.0, 1.0); // Workshop front window (-Z)
+    // Upper Watchtower Loft / Dormer rising above main roof ridge (x: 14.88..16.52, y: 3.92..5.18, z: 4.75..6.45)
+    pushColBox(h2WallsD, hCX, 4.54, 5.60, 1.64, 1.24, 1.70, 0.70, [0.94, 0.98, 1.04]);
+    [[14.90, 4.77], [16.50, 4.77], [14.90, 6.43], [16.50, 6.43]].forEach(([lx, lz]) => {
+      pushColBox(h2WallsD, lx, 4.56, lz, 0.13, 1.28, 0.13, 0.82, [0.74, 0.66, 0.56]);
+    });
+    pushRotatedBox(h2RoofD, hCX - 0.46, 5.34, 5.60, 1.08, 0.11, 1.98, 0, 0, 0.44, 0.90);
+    pushRotatedBox(h2RoofD, hCX + 0.46, 5.34, 5.60, 1.08, 0.11, 1.98, 0, 0, -0.44, 0.90);
+    pushBox(h2RoofD, hCX, 5.58, 5.60, 0.20, 0.12, 2.04, 0.92);
+    // Upper loft crystal-lit lookout window (-Z & +Z) + small front balcony overhang
+    pushBox(h2WindowD, hCX, 4.62, 4.74, 0.72, 0.56, 0.05, 1.0, 1.0);
+    pushBox(h2WindowD, hCX, 4.62, 6.46, 0.62, 0.50, 0.05, 1.0, 1.0);
+    pushColBox(h2WallsD, hCX, 4.02, 4.55, 1.38, 0.08, 0.42, 0.8, [0.84, 0.78, 0.72]);
+    // Copper conduits, reinforced eave straps, workshop exhaust vent & roof weathervane spindle
+    pushColBox(h2MetalD, hCX, 5.68, 5.60, 0.08, 0.42, 0.08, 0.95, [0.96, 0.86, 0.58]); // Weathervane post (base of rotating vane)
+    pushColBox(h2MetalD, 17.56, 3.24, 4.60, 0.12, 1.25, 0.12, 0.92, [0.76, 0.88, 0.82]); // Runic copper conduit pipe
+    pushColBox(h2MetalD, 18.04, 3.22, 6.45, 0.22, 0.90, 0.22, 0.90, [0.78, 0.78, 0.76]); // East wing vent stack
+    pushColBox(h2MetalD, 18.04, 3.70, 6.45, 0.34, 0.06, 0.34, 0.92, [0.84, 0.82, 0.78]); // Vent cap
+    // Porch crystal sconces flanking Level 2 entrance
+    [14.55, 15.95].forEach((cx) => {
+      pushColBox(h2MetalD, cx, 2.38, 4.00, 0.12, 0.24, 0.12, 0.95, [0.96, 0.88, 0.56]);
+    });
+    // Spinning Level 2 copper weathervane (local pivot (0,0,0) -> mounted at (15.70, 5.88, 5.60))
+    pushColBox(hVaneD, 0, 0, 0, 0.72, 0.035, 0.035, 0.95, [1.04, 0.88, 0.46]);
+    pushColBox(hVaneD, 0.30, 0.03, 0, 0.16, 0.18, 0.02, 0.95, [0.92, 0.74, 0.42]); // Tail vane fin
+    pushColBox(hVaneD, -0.34, 0, 0, 0.10, 0.09, 0.03, 0.95, [1.08, 0.94, 0.52]); // Arrow pointer
+
+    const houseStone   = createMesh(hStoneD.pos, hStoneD.norm, hStoneD.uv, hStoneD.em, null, buildBaseAo(hStoneD, 1.31, 0.28, 0.62));
+    const houseFloor   = mkColMesh(hFloorD);
+    const houseWalls   = mkColMesh(hWallsD);
+    const housePeelTrim = mkColMesh(hPeelD);
+    const houseRoof    = createMesh(hRoofD.pos, hRoofD.norm, hRoofD.uv, hRoofD.em);
+    const houseDoor    = createMesh(hDoorD.pos, hDoorD.norm, hDoorD.uv, hDoorD.em, null, buildBaseAo(hDoorD, 1.48, 0.34, 0.68, 3.10));
+    const houseWindow  = createMesh(hWindowD.pos, hWindowD.norm, hWindowD.uv, hWindowD.em);
+    const houseChimney = mkColMesh(hChimneyD);
+    const houseProps   = mkColMesh(hPropsD);
+    const houseLv2Stone = createMesh(h2StoneD.pos, h2StoneD.norm, h2StoneD.uv, h2StoneD.em, null, buildBaseAo(h2StoneD, 1.31, 0.26, 0.64));
+    const houseLv2Walls = mkColMesh(h2WallsD);
+    const houseLv2Roof  = createMesh(h2RoofD.pos, h2RoofD.norm, h2RoofD.uv, h2RoofD.em);
+    const houseLv2Window = createMesh(h2WindowD.pos, h2WindowD.norm, h2WindowD.uv, h2WindowD.em);
+    const houseLv2Metal = mkColMesh(h2MetalD);
+    const houseWeathervane = mkColMesh(hVaneD);
 
     // ─── BIOME 3: GRUTA CELESTIAL (celestial_grotto) ───
     const gFloorD = mkMeshAcc();
@@ -3938,7 +4229,8 @@ window.WildApp = window.WildApp || {};
       canyonMoonIsletStone, canyonMoonIsletGround, canyonMoonIsletTrunk, canyonMoonIsletLeaves,
       canyonMoonArches, canyonMoonWreckWood, canyonMoonWreckProps, canyonMoonLotusPads, canyonMoonLotusGlow,
       oldWoodPile,
-      houseFloor, houseWalls, houseRoof, houseDoor, houseWindow, houseChimney,
+      houseStone, houseFloor, houseWalls, housePeelTrim, houseRoof, houseDoor, houseWindow, houseChimney, houseProps,
+      houseLv2Stone, houseLv2Walls, houseLv2Roof, houseLv2Window, houseLv2Metal, houseWeathervane,
       hiFloor, hiRug, hiWalls, hiBeams, hiWinFrame, hiWinPane, hiLightShaft, hiFloorLight,
       hiFrameWood, hiFrameBack, hiFrameTrim, hiShelf,
       hiBedWood, hiBedStraw, hiBedBlanket, hiBedPillow, hiSideTable,
@@ -3966,11 +4258,11 @@ window.WildApp = window.WildApp || {};
       sancIslandTent, sancIslandTentInt, sancIslandTentPoles,
       sancIslandFireStone, sancIslandFireLogs, sancIslandTripod, sancIslandPot, sancIslandBoard,
       cacti, trunks, leaves, desertGrass, water,
-      campPath, campPathTrim, pathLanternPosts, pathLanternOrbs, houseLotMarkers,
+      campPath, campPathTrim, pathLanternPosts, pathLanternOrbs, houseLotMarkers, houseLotStone, houseLotTools, houseLotGlow,
       campOutpostWood, campOutpostStone, campOutpostMetal, campOutpostCopper, campOutpostCloth, campOutpostMap, campOutpostGlow,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
       campfireTripod, campfirePot,
-      windmillStone, windmillTower, windmillWindow, windmillMetal, windmillBlades, windmillSailCloth, etherCrystals,
+      windmillStone, windmillTower, windmillWindow, windmillMetal, windmillBlades, windmillBladesMetal, windmillBladesRope, windmillSailCloth, etherCrystals,
       showcaseGantryWood, showcaseGantryMetal,
       flameQuad: pushQuad(0.88, 1.05, 1.0),
       robotBody, robotGlow, robotScarf,
@@ -3978,7 +4270,7 @@ window.WildApp = window.WildApp || {};
       leverBase, leverArm, leverOrb,
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
       skyDome, horizonMesas, horizonMonuments, canyonHorizonMid, canyonHorizonFar, canyonBuriedGolem, canyonHorizonGlow, canyonDistWaterfalls, mossRocks, abyssRuins,
-      pierRope, pierMoorRope, pierPlanks, pierRocks, shoreFoam, lightShaft,
+      pierRope, pierMoorRope, pierPlanks, pierWetWood, pierRocks, shoreFoam, lightShaft,
       trophyPosts, trophyBoard, trophyTrim,
       campBarrel, campBarrelTrim, campBarrel2,
       arkBoiler, arkBoilerGlow,

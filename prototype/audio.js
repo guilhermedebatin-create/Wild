@@ -1090,17 +1090,19 @@ window.WildApp = window.WildApp || {};
     try {
       const now = audioCtx.currentTime;
       const out = createPanOut(pan, 'ambience');
-      const dur = 0.46 + Math.random() * 0.22;
-      const peak = (0.012 + Math.random() * 0.010) * k;
+      const dur = 0.48 + Math.random() * 0.24;
+      const peak = (0.011 + Math.random() * 0.009) * k;
 
       const osc = audioCtx.createOscillator();
       const brass = audioCtx.createOscillator();
+      const subWood = audioCtx.createOscillator();
       const bp = audioCtx.createBiquadFilter();
       const g = audioCtx.createGain();
       const brassG = audioCtx.createGain();
+      const subG = audioCtx.createGain();
 
       osc.type = 'sawtooth';
-      const f0 = 132 + Math.random() * 34;
+      const f0 = 128 + Math.random() * 34;
       osc.frequency.setValueAtTime(f0, now);
       osc.frequency.linearRampToValueAtTime(f0 * (0.85 + Math.random() * 0.04), now + dur * 0.56);
       osc.frequency.linearRampToValueAtTime(f0 * (0.91 + Math.random() * 0.04), now + dur);
@@ -1110,11 +1112,16 @@ window.WildApp = window.WildApp || {};
       brass.frequency.linearRampToValueAtTime(f0 * 1.76, now + dur * 0.62);
       brass.frequency.linearRampToValueAtTime(f0 * 1.88, now + dur);
 
+      subWood.type = 'triangle';
+      subWood.frequency.setValueAtTime(76 + Math.random() * 14, now);
+      subWood.frequency.linearRampToValueAtTime(64, now + dur);
+
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(260 + Math.random() * 160, now);
+      bp.frequency.setValueAtTime(255 + Math.random() * 155, now);
       bp.Q.value = 2.6 + Math.random() * 0.8;
 
       brassG.gain.setValueAtTime(0.28, now);
+      subG.gain.setValueAtTime(0.42, now);
 
       g.gain.setValueAtTime(0.0001, now);
       g.gain.linearRampToValueAtTime(peak, now + 0.11);
@@ -1124,10 +1131,32 @@ window.WildApp = window.WildApp || {};
       osc.connect(bp);
       brass.connect(brassG);
       brassG.connect(bp);
+      subWood.connect(subG);
+      subG.connect(bp);
       bp.connect(g);
       g.connect(out);
-      osc.start(now); brass.start(now);
-      osc.stop(now + dur + 0.03); brass.stop(now + dur + 0.03);
+      osc.start(now); brass.start(now); subWood.start(now);
+      osc.stop(now + dur + 0.03); brass.stop(now + dur + 0.03); subWood.stop(now + dur + 0.03);
+
+      // Discreet wooden gear-tooth / bronze axle latch tick synchronized near the creak crest
+      [0.14, 0.34].forEach((off, ti) => {
+        if (ti === 1 && Math.random() > 0.6) return;
+        const clickT = now + off + Math.random() * 0.04;
+        const clk = audioCtx.createOscillator();
+        const clkBp = audioCtx.createBiquadFilter();
+        const clkG = audioCtx.createGain();
+        clk.type = 'triangle';
+        clk.frequency.setValueAtTime(520 + Math.random() * 240, clickT);
+        clk.frequency.exponentialRampToValueAtTime(210, clickT + 0.045);
+        clkBp.type = 'bandpass';
+        clkBp.frequency.setValueAtTime(760, clickT);
+        clkBp.Q.value = 2.2;
+        clkG.gain.setValueAtTime(0.0001, clickT);
+        clkG.gain.linearRampToValueAtTime(peak * 0.55, clickT + 0.006);
+        clkG.gain.exponentialRampToValueAtTime(0.0001, clickT + 0.05);
+        clk.connect(clkBp); clkBp.connect(clkG); clkG.connect(out);
+        clk.start(clickT); clk.stop(clickT + 0.06);
+      });
     } catch (e) {}
   }
 
@@ -1485,12 +1514,13 @@ window.WildApp = window.WildApp || {};
       }
     }
     if (!isSanc && !isGrotto && wmAtt > 0.02 && !state.isTitle && !state.isFighting) {
-      windmillCreakTimer -= dt;
+      const wSpdK = Math.max(0.25, Math.min(1.6, gustK || 0.45));
+      windmillCreakTimer -= dt * (0.65 + wSpdK * 0.55);
       if (windmillCreakTimer <= 0) {
         windmillCreakTimer = weather === 'WIND'
-          ? (1.9 + Math.random() * 1.7)
-          : (3.2 + Math.random() * 3.0);
-        playWindmillCreak(wmPan, wmAtt * duck);
+          ? (1.7 + Math.random() * 1.4)
+          : (2.9 + Math.random() * 2.6);
+        playWindmillCreak(wmPan, Math.min(1.0, wmAtt * (0.72 + wSpdK * 0.34)) * duck);
       }
     }
     if (!isGrotto && !state.isTitle && !state.isFighting && gustK > 0.58) {

@@ -520,9 +520,9 @@ window.WildApp = window.WildApp || {};
           const glide = (pass === 0 && mvLen <= 0.5) ? Math.min(0.25, Math.max(Math.abs(tDot), mvLen * 0.72)) : 0;
           x = sx0 + tx * sgn * glide; z = sz0 + tz * sgn * glide;
         }
-        // Solid cabin walls when Player House is built (steps & door z < 3.74 remain walkable)
+        // Solid cabin walls when Player House is built (steps & door z < 3.74 remain walkable; Lv.2 east wing reaches 18.48)
         if (game.houseLv >= 1) {
-          const hx0 = 13.52, hx1 = 17.90, hz0 = 3.76, hz1 = 7.62;
+          const hx0 = 13.52, hx1 = game.houseLv >= 2 ? 18.48 : 17.90, hz0 = 3.76, hz1 = 7.62;
           if (x > hx0 && x < hx1 && z > hz0 && z < hz1) {
             const dL = Math.abs(x - hx0), dR = Math.abs(hx1 - x);
             const dF = Math.abs(z - hz0), dB = Math.abs(hz1 - z);
