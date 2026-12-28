@@ -3259,7 +3259,7 @@ window.WildApp = window.WildApp || {};
     if (game.mistTimer <= 0) {
       game.mistTimer = 0.18;
       game.particles.push({
-        x: -2.2 + (Math.random() - 0.5) * 2.1, y: 0.18 + Math.random() * 0.25, z: -9.05 + (Math.random() - 0.5) * 0.65,
+        x: WATERFALL_POS.x + (Math.random() - 0.5) * 2.4, y: 0.18 + Math.random() * 0.25, z: WATERFALL_POS.z + 0.45 + (Math.random() - 0.5) * 0.65,
         vx: (Math.random() - 0.5) * 0.45, vy: 0.65 + Math.random() * 0.45, vz: 0.45 + Math.random() * 0.35,
         life: 0.9 + Math.random() * 0.4, maxLife: 1.3, mist: true, tint: [0.78, 0.97, 1.0]
       });
@@ -3267,7 +3267,7 @@ window.WildApp = window.WildApp || {};
     game.currentTimer -= dt;
     if (game.currentTimer <= 0) {
       game.currentTimer = 1.25;
-      game.extraRings.push({ x: -2.2 + (Math.random() - 0.5) * 1.4, z: -8.6, life: 1.1, decay: 0.65, vz: 1.4, tint: [0.72, 0.95, 1.0] });
+      game.extraRings.push({ x: WATERFALL_POS.x + (Math.random() - 0.5) * 1.8, z: WATERFALL_POS.z + 0.90, life: 1.1, decay: 0.65, vz: 1.4, tint: [0.72, 0.95, 1.0] });
     }
 
     // Casting lure trail particles
@@ -5862,6 +5862,10 @@ window.WildApp = window.WildApp || {};
             RenderMod.drawShadowCaster(rCtxSh, meshes.trophyPosts, trShMat, lightVPMat);
             if (meshes.trophyRoofShingles) RenderMod.drawShadowCaster(rCtxSh, meshes.trophyRoofShingles, trShMat, lightVPMat);
           }
+          if (meshes.campPathTrim) RenderMod.drawShadowCaster(rCtxSh, meshes.campPathTrim, idSh, lightVPMat);
+          if (meshes.campfireTripod) RenderMod.drawShadowCaster(rCtxSh, meshes.campfireTripod, idSh, lightVPMat);
+          if (meshes.campfirePot) RenderMod.drawShadowCaster(rCtxSh, meshes.campfirePot, idSh, lightVPMat);
+          if (meshes.pierPlanks) RenderMod.drawShadowCaster(rCtxSh, meshes.pierPlanks, idSh, lightVPMat);
           if (game.houseLv >= 1) {
             if (meshes.houseStone) RenderMod.drawShadowCaster(rCtxSh, meshes.houseStone, idSh, lightVPMat);
             RenderMod.drawShadowCaster(rCtxSh, meshes.houseWalls, idSh, lightVPMat);
@@ -5946,7 +5950,23 @@ window.WildApp = window.WildApp || {};
         if (meshes.canyon) drawMesh(meshes.canyon, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'terrain_splat');
         if (meshes.waterfall) drawMesh(meshes.waterfall, tex.waterfall, idRefl, 0.94, 0, 0, [0, -t * 1.4], [1, 1, 1], 4);
         if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'sand');
+        if (meshes.pier) drawMesh(meshes.pier, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        if (meshes.pierWetWood) drawMesh(meshes.pierWetWood, tex.plank || tex.wood, idRefl, 1, 0, 0, [0, 0], [0.92, 0.88, 0.84], 0, null, [0.22, 0.0, 0.65, 0.92]);
+        if (meshes.pierPlanks) drawMesh(meshes.pierPlanks, tex.plank || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
         if (meshes.tent) drawMesh(meshes.tent, tex.tent, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+        if (meshes.campOutpostStone) drawMesh(meshes.campOutpostStone, tex.campSandstoneTex || tex.stone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.campOutpostWood) drawMesh(meshes.campOutpostWood, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        if (meshes.campOutpostCloth) drawMesh(meshes.campOutpostCloth, tex.campAwningTex || tex.tent, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+        if (meshes.trophyPosts) {
+          const trReflMat = M.mul(M.tr(TROPHY_POS.x, TROPHY_POS.y, TROPHY_POS.z), M.ry(-Math.PI / 2));
+          drawMesh(meshes.trophyPosts, tex.wood, trReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          if (meshes.trophyRoofShingles) drawMesh(meshes.trophyRoofShingles, tex.houseShingleTex || tex.wood, trReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        }
+        if (meshes.robotBody) {
+          const roboReflMat = M.mul(M.tr(ROBOT_POS.x, ROBOT_POS.y + 0.13, ROBOT_POS.z), M.ry(-0.85));
+          drawMesh(meshes.robotBody, tex.robot, roboReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+          if (meshes.robotScarf) drawMesh(meshes.robotScarf, tex.tent, roboReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+        }
         if (meshes.windmillStone) drawMesh(meshes.windmillStone, tex.stone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
         if (meshes.windmillTower) drawMesh(meshes.windmillTower, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
         if (meshes.windmillBlades) {
@@ -6488,27 +6508,60 @@ window.WildApp = window.WildApp || {};
           yaw: 0.06
         });
       }
-      if (!game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
-        game.floatingPlanks.forEach((p, pi) => {
+      if (!game.woodBoatRepaired && Array.isArray(game.floatingPlanks) && meshes.floatingPlank) {
+        const plankInst = new Array(game.floatingPlanks.length);
+        for (let pi = 0; pi < game.floatingPlanks.length; pi++) {
+          const p = game.floatingPlanks[pi];
           const pBob = p.bob !== undefined ? p.bob : Math.sin(t * 2.6 + (p.phase || pi)) * 0.032;
           const pPitch = p.pitch || 0;
           const pRoll = p.roll !== undefined ? p.roll : Math.sin(t * 2.1 + pi) * 0.08;
-          const pMat = M.mul(M.tr(p.x, 0.04 + pBob, p.z), M.mul(M.ry(p.rot || 0), M.mul(M.rx(pPitch), M.rz(pRoll))));
-          drawMesh(meshes.floatingPlank, tex.plank || tex.wood, pMat, 1, 0, 0, [0, 0], [1.12, 0.96, 0.74]);
-        });
+          plankInst[pi] = {
+            mat: M.mul(M.tr(p.x, 0.04 + pBob, p.z), M.mul(M.ry(p.rot || 0), M.mul(M.rx(pPitch), M.rz(pRoll)))),
+            tint: [1.12, 0.96, 0.74]
+          };
+        }
+        if (plankInst.length > 0) {
+          if (RenderMod.drawInstancedBatch) {
+            RenderMod.drawInstancedBatch(_renderCtx(), 'floatingPlanks', meshes.floatingPlank, tex.plank || tex.wood, plankInst, { pbr: 'wood' });
+          } else {
+            plankInst.forEach(it => drawMesh(meshes.floatingPlank, tex.plank || tex.wood, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'wood'));
+          }
+        }
       }
-      getAmbientFloaters('canyon').forEach(fl => {
-        if (fl.collected) return;
-        const fMat = M.mul(M.tr(fl.x, 0.04 + (fl.bob || 0), fl.z), M.mul(M.ry(fl.rot || 0), M.mul(M.rx(fl.pitch || 0), M.rz(fl.roll || 0))));
-        drawMesh(fl.kind === 'plank' ? meshes.floatingPlank : (meshes.driftwoodFloat || meshes.floatingPlank), tex.plank || tex.wood, fMat, 1, 0, 0, [0, 0], [1.02, 0.92, 0.76]);
-      });
+      {
+        const canyonFloaters = getAmbientFloaters('canyon');
+        const flPlankInst = [];
+        const flDriftInst = [];
+        for (let fi = 0; fi < canyonFloaters.length; fi++) {
+          const fl = canyonFloaters[fi];
+          if (fl.collected) continue;
+          const fMat = M.mul(M.tr(fl.x, 0.04 + (fl.bob || 0), fl.z), M.mul(M.ry(fl.rot || 0), M.mul(M.rx(fl.pitch || 0), M.rz(fl.roll || 0))));
+          const item = { mat: fMat, tint: [1.02, 0.92, 0.76] };
+          if (fl.kind === 'plank' || !meshes.driftwoodFloat) flPlankInst.push(item);
+          else flDriftInst.push(item);
+        }
+        if (flPlankInst.length > 0 && meshes.floatingPlank) {
+          if (RenderMod.drawInstancedBatch) {
+            RenderMod.drawInstancedBatch(_renderCtx(), 'ambientFloatPlanks', meshes.floatingPlank, tex.plank || tex.wood, flPlankInst, { pbr: 'wood' });
+          } else {
+            flPlankInst.forEach(it => drawMesh(meshes.floatingPlank, tex.plank || tex.wood, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'wood'));
+          }
+        }
+        if (flDriftInst.length > 0 && meshes.driftwoodFloat) {
+          if (RenderMod.drawInstancedBatch) {
+            RenderMod.drawInstancedBatch(_renderCtx(), 'ambientDriftwood', meshes.driftwoodFloat, tex.plank || tex.wood, flDriftInst, { pbr: 'wood' });
+          } else {
+            flDriftInst.forEach(it => drawMesh(meshes.driftwoodFloat, tex.plank || tex.wood, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'wood'));
+          }
+        }
+      }
       // Pilares da Passagem Sul -> Area 1.1 (sempre visíveis na garganta sul)
       [[CANYON_SOUTH_PASSAGE.x - 1.65, CANYON_SOUTH_PASSAGE.z], [CANYON_SOUTH_PASSAGE.x + 1.65, CANYON_SOUTH_PASSAGE.z]].forEach(([px, pz], pi) => {
         if (meshes.passagePillarStone) {
           const pMat = M.tr(px, 0.0, pz);
-          drawMesh(meshes.passagePillarStone, tex.ruinStone, pMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+          drawMesh(meshes.passagePillarStone, tex.ruinStone, pMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
           const gPulseP = game.woodBoatRepaired ? (0.88 + 0.24 * Math.sin(t * 3.4 + pi)) : 0.42;
-          drawMesh(meshes.passagePillarGlow, tex.robotCore, pMat, 1, 0, 0, [0, 0], [0.38 * gPulseP, 1.15 * gPulseP, 1.25 * gPulseP]);
+          drawMesh(meshes.passagePillarGlow, tex.robotCore, pMat, 1, 0, 0, [0, 0], [0.38 * gPulseP, 1.15 * gPulseP, 1.25 * gPulseP], 0, null, 'crystal');
         }
       });
       if (game.woodBoatRepaired) {
@@ -6519,9 +6572,9 @@ window.WildApp = window.WildApp || {};
           const bBob = Math.sin(t * 2.5 + bi * 1.4) * 0.04 * wK;
           const bTilt = Math.sin(t * 1.9 + bi) * 0.06 * wK;
           const bMat = M.mul(M.tr(bx, 0.08 + bBob, bz), M.mul(M.rx(Math.cos(t * 1.7 + bi) * 0.04 * wK), M.rz(bTilt)));
-          drawMesh(meshes.passageBuoyWood, tex.wood, bMat);
+          drawMesh(meshes.passageBuoyWood, tex.wood, bMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
           const gPulse = 0.88 + 0.24 * Math.sin(t * 4.2 + bi);
-          drawMesh(meshes.passageBuoyGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.38 * gPulse, 1.15 * gPulse, 1.25 * gPulse]);
+          drawMesh(meshes.passageBuoyGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.38 * gPulse, 1.15 * gPulse, 1.25 * gPulse], 0, null, 'crystal');
         });
       }
       // Moonflow-inspired Area 1.0 Landmarks (Shrine Islet, Cloth Banner, Arches, West Wreck, Lotus & Pyreflies)
@@ -6573,8 +6626,8 @@ window.WildApp = window.WildApp || {};
       }
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(-2.0, -2.0);
-      drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id, 1, 1);
-      if (meshes.campSoilPatches) drawMesh(meshes.campSoilPatches, tex.campDirtTex || tex.ground, id, 1, 0, 0, [0, 0], [0.86, 0.80, 0.74]);
+      drawMesh(meshes.campPath, tex.campPathTex || tex.stone, id, 1, 1, 0, [0, 0], [1, 1, 1], 0, null, [0.86, 0.0, 0.22, isRain ? 0.68 : 0.14], 'terrain_splat');
+      if (meshes.campSoilPatches) drawMesh(meshes.campSoilPatches, tex.campDirtTex || tex.ground, id, 1, 0, 0, [0, 0], [0.86, 0.80, 0.74], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
       if (!(game.houseLv >= 1 && meshes.houseWalls)) {
         drawMesh(meshes.houseLotMarkers, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       } else {
@@ -6669,17 +6722,35 @@ window.WildApp = window.WildApp || {};
       }
       if (meshes.oldWoodPile) {
         const cWood = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
-        OLD_WOOD_SPOTS.forEach((ws, wi) => {
-          if (cWood.includes(wi)) return;
-          drawMesh(meshes.oldWoodPile, tex.wood, M.mul(M.tr(ws[0], ws[1], ws[2]), M.ry(wi * 0.7)));
-        });
+        const woodInst = [];
+        for (let wi = 0; wi < OLD_WOOD_SPOTS.length; wi++) {
+          if (cWood.includes(wi)) continue;
+          const ws = OLD_WOOD_SPOTS[wi];
+          woodInst.push({ mat: M.mul(M.tr(ws[0], ws[1], ws[2]), M.ry(wi * 0.7)), tint: [1, 1, 1] });
+        }
+        if (woodInst.length > 0) {
+          if (RenderMod.drawInstancedBatch) {
+            RenderMod.drawInstancedBatch(_renderCtx(), 'oldWoodPiles', meshes.oldWoodPile, tex.wood, woodInst, { pbr: 'wood' });
+          } else {
+            woodInst.forEach(it => drawMesh(meshes.oldWoodPile, tex.wood, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'wood'));
+          }
+        }
       }
       if (meshes.treeBranchPile) {
         const cBr = Array.isArray(game.collectedBranches) ? game.collectedBranches : [];
-        TREE_BRANCH_SPOTS.forEach((bs, bi) => {
-          if (cBr.includes(bi)) return;
-          drawMesh(meshes.treeBranchPile, tex.wood, M.mul(M.tr(bs[0], bs[1], bs[2]), M.ry(bi * 1.15)));
-        });
+        const brInst = [];
+        for (let bi = 0; bi < TREE_BRANCH_SPOTS.length; bi++) {
+          if (cBr.includes(bi)) continue;
+          const bs = TREE_BRANCH_SPOTS[bi];
+          brInst.push({ mat: M.mul(M.tr(bs[0], bs[1], bs[2]), M.ry(bi * 1.15)), tint: [1, 1, 1] });
+        }
+        if (brInst.length > 0) {
+          if (RenderMod.drawInstancedBatch) {
+            RenderMod.drawInstancedBatch(_renderCtx(), 'treeBranchPiles', meshes.treeBranchPile, tex.wood, brInst, { pbr: 'wood' });
+          } else {
+            brInst.forEach(it => drawMesh(meshes.treeBranchPile, tex.wood, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'wood'));
+          }
+        }
       }
       drawMesh(meshes.pathLanternPosts, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       drawMesh(meshes.pathLanternOrbs, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.72 - 0.14 * lc.nightK]);
@@ -6767,28 +6838,28 @@ window.WildApp = window.WildApp || {};
 
       // Etapa B: Evolução Visual do Acampamento / Oficina do Ark
       if (game.upgrades.bucketLv >= 2) {
-        drawMesh(meshes.campBarrel, tex.wood, id);
-        drawMesh(meshes.campBarrelTrim, tex.ancientBronze, id);
+        drawMesh(meshes.campBarrel, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        drawMesh(meshes.campBarrelTrim, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       }
       if (game.upgrades.bucketLv >= 3) {
-        drawMesh(meshes.campBarrel2, tex.rust, id);
+        drawMesh(meshes.campBarrel2, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
       }
       if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) {
-        drawMesh(meshes.arkBoiler, tex.rust, id);
+        drawMesh(meshes.arkBoiler, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
         const bPulse = 0.78 + 0.22 * Math.sin(t * (3.5 + game.upgrades.reelLv));
-        drawMesh(meshes.arkBoilerGlow, tex.robotCore, id, 1, 0, 0, [0, 0], [0.25 * bPulse + 0.2, 0.98 * bPulse, 0.95 * bPulse]);
+        drawMesh(meshes.arkBoilerGlow, tex.robotCore, id, 1, 0, 0, [0, 0], [0.25 * bPulse + 0.2, 0.98 * bPulse, 0.95 * bPulse], 0, null, 'crystal');
       }
       if (game.upgrades.valueLv >= 1) {
-        drawMesh(meshes.merchantChest, tex.wood, id);
-        drawMesh(meshes.merchantChestTrim, tex.ancientBronze, id);
+        drawMesh(meshes.merchantChest, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        drawMesh(meshes.merchantChestTrim, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       }
       if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
-        drawMesh(meshes.arkLanternPost, tex.wood, id);
+        drawMesh(meshes.arkLanternPost, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
         const lGlow = lc.nightK > 0.5 ? [1.1, 0.95, 0.65] : [0.55 + 0.35 * lc.nightK, 0.95, 0.98 - 0.18 * lc.nightK];
-        drawMesh(meshes.arkLanternOrb, tex.lantern, id, 1, 0, 0, [0, 0], lGlow);
+        drawMesh(meshes.arkLanternOrb, tex.lantern, id, 1, 0, 0, [0, 0], lGlow, 0, null, 'crystal');
       }
       if (game.rankLv >= 4) {
-        drawMesh(meshes.guildPole, tex.ancientBronze, id);
+        drawMesh(meshes.guildPole, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
         if (RenderMod.stepAndDrawCloth) {
           RenderMod.stepAndDrawCloth(_renderCtx(), 'guildFlag', tex.guildFlagTex, {
             cols: 5, rows: 3, width: 0.72, height: 0.42,
@@ -6823,56 +6894,56 @@ window.WildApp = window.WildApp || {};
           return syMat;
         };
         if (bStage < 10) {
-          drawMesh(meshes.shipyardBase, tex.wood, syMat);
+          drawMesh(meshes.shipyardBase, tex.wood, syMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
           const bpTint = [0.55, 0.88, 1.08];
-        drawMesh(meshes.shipyardBlueprint, tex.robotCore, syMat, 1, 0, 0, [0, 0], bpTint);
-        if (bStage >= 1) drawMesh(meshes.tbStage1Keel, tex.wood, partMat(1));
-        if (bStage >= 2) drawMesh(meshes.tbStage2Hull, tex.wood, partMat(2));
-        if (bStage >= 3) drawMesh(meshes.tbStage3Prow, tex.ancientBronze, partMat(3));
-        if (bStage >= 4) {
-          const m4 = partMat(4);
-          drawMesh(meshes.tbStage4HelmWood, tex.wood, m4);
-          drawMesh(meshes.tbStage4HelmMetal, tex.ancientBronze, m4);
-        }
-        if (bStage >= 5) {
-          const m5 = partMat(5);
-          drawMesh(meshes.tbStage5TurbL, tex.stone, m5, 1, 0, 0, [0, 0], [0.78, 0.88, 1.02]);
-          drawMesh(meshes.tbStage5TurbLTrim, tex.ancientBronze, m5);
-        }
-        if (bStage >= 6) {
-          const m6 = partMat(6);
-          drawMesh(meshes.tbStage6TurbR, tex.stone, m6, 1, 0, 0, [0, 0], [0.78, 0.88, 1.02]);
-          drawMesh(meshes.tbStage6TurbRTrim, tex.ancientBronze, m6);
-          const wlTint = lc.nightK > 0.3 ? [1.2, 1.05, 0.72] : [0.75, 0.96, 1.02];
-          drawMesh(meshes.tbStage6LampOrb, tex.lantern, m6, 1, 0, 0, [0, 0], wlTint);
-        }
-        if (bStage >= 7) {
-          const rAng = sf.rotorAngle || 0;
-          [-0.88, 0.88].forEach((tx, idx) => {
-            const dir = idx === 0 ? 1 : -1;
-            const rotIn = M.mul(syMat, M.mul(M.tr(tx, 0.64, -0.14), M.rz(rAng * dir)));
-            const rotOut = M.mul(syMat, M.mul(M.tr(tx, 0.64, 0.89), M.rz(-rAng * dir)));
-            drawMesh(meshes.tbStage7Rotor, tex.ancientBronze, rotIn);
-            drawMesh(meshes.tbStage7Rotor, tex.ancientBronze, rotOut);
-          });
-        }
-        if (bStage >= 8) {
-          const m8 = partMat(8);
-          drawMesh(meshes.tbStage8Boiler, tex.stone, m8, 1, 0, 0, [0, 0], [0.74, 0.82, 0.94]);
-          drawMesh(meshes.tbStage8Pipes, tex.ancientBronze, m8);
-        }
-        if (bStage >= 9) {
-          const m9 = partMat(9);
-          drawMesh(meshes.tbStage9Fins, tex.ancientBronze, m9);
-          const hlPulse = 0.88 + 0.22 * Math.sin(t * 4.5);
-          drawMesh(meshes.tbStage9Lamp, tex.lantern, m9, 1, 0, 0, [0, 0], [1.15 * hlPulse, 0.92 * hlPulse, 0.45]);
-        }
-        if (bStage >= 10) {
-          const m10 = partMat(10);
-          const cPulse = 0.85 + 0.28 * Math.sin(t * (sf.revTimer > 0 ? 18.0 : 5.5));
-          const cTint = sf.revTimer > 0 ? [0.65 * cPulse, 1.25 * cPulse, 1.35 * cPulse] : [0.35 * cPulse + 0.25, 1.05 * cPulse, 1.18 * cPulse];
-          drawMesh(meshes.tbStage10Core, tex.robotCore, m10, 1, 0, 0, [0, 0], cTint);
-        }
+          drawMesh(meshes.shipyardBlueprint, tex.robotCore, syMat, 1, 0, 0, [0, 0], bpTint, 0, null, 'crystal');
+          if (bStage >= 1) drawMesh(meshes.tbStage1Keel, tex.wood, partMat(1), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          if (bStage >= 2) drawMesh(meshes.tbStage2Hull, tex.wood, partMat(2), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          if (bStage >= 3) drawMesh(meshes.tbStage3Prow, tex.ancientBronze, partMat(3), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+          if (bStage >= 4) {
+            const m4 = partMat(4);
+            drawMesh(meshes.tbStage4HelmWood, tex.wood, m4, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+            drawMesh(meshes.tbStage4HelmMetal, tex.ancientBronze, m4, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+          }
+          if (bStage >= 5) {
+            const m5 = partMat(5);
+            drawMesh(meshes.tbStage5TurbL, tex.stone, m5, 1, 0, 0, [0, 0], [0.78, 0.88, 1.02], 0, null, 'metal', 'peeling_paint');
+            drawMesh(meshes.tbStage5TurbLTrim, tex.ancientBronze, m5, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+          }
+          if (bStage >= 6) {
+            const m6 = partMat(6);
+            drawMesh(meshes.tbStage6TurbR, tex.stone, m6, 1, 0, 0, [0, 0], [0.78, 0.88, 1.02], 0, null, 'metal', 'peeling_paint');
+            drawMesh(meshes.tbStage6TurbRTrim, tex.ancientBronze, m6, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+            const wlTint = lc.nightK > 0.3 ? [1.2, 1.05, 0.72] : [0.75, 0.96, 1.02];
+            drawMesh(meshes.tbStage6LampOrb, tex.lantern, m6, 1, 0, 0, [0, 0], wlTint, 0, null, 'crystal');
+          }
+          if (bStage >= 7) {
+            const rAng = sf.rotorAngle || 0;
+            [-0.88, 0.88].forEach((tx, idx) => {
+              const dir = idx === 0 ? 1 : -1;
+              const rotIn = M.mul(syMat, M.mul(M.tr(tx, 0.64, -0.14), M.rz(rAng * dir)));
+              const rotOut = M.mul(syMat, M.mul(M.tr(tx, 0.64, 0.89), M.rz(-rAng * dir)));
+              drawMesh(meshes.tbStage7Rotor, tex.ancientBronze, rotIn, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+              drawMesh(meshes.tbStage7Rotor, tex.ancientBronze, rotOut, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+            });
+          }
+          if (bStage >= 8) {
+            const m8 = partMat(8);
+            drawMesh(meshes.tbStage8Boiler, tex.stone, m8, 1, 0, 0, [0, 0], [0.74, 0.82, 0.94], 0, null, 'metal', 'peeling_paint');
+            drawMesh(meshes.tbStage8Pipes, tex.ancientBronze, m8, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+          }
+          if (bStage >= 9) {
+            const m9 = partMat(9);
+            drawMesh(meshes.tbStage9Fins, tex.ancientBronze, m9, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+            const hlPulse = 0.88 + 0.22 * Math.sin(t * 4.5);
+            drawMesh(meshes.tbStage9Lamp, tex.lantern, m9, 1, 0, 0, [0, 0], [1.15 * hlPulse, 0.92 * hlPulse, 0.45], 0, null, 'crystal');
+          }
+          if (bStage >= 10) {
+            const m10 = partMat(10);
+            const cPulse = 0.85 + 0.28 * Math.sin(t * (sf.revTimer > 0 ? 18.0 : 5.5));
+            const cTint = sf.revTimer > 0 ? [0.65 * cPulse, 1.25 * cPulse, 1.35 * cPulse] : [0.35 * cPulse + 0.25, 1.05 * cPulse, 1.18 * cPulse];
+            drawMesh(meshes.tbStage10Core, tex.robotCore, m10, 1, 0, 0, [0, 0], cTint, 0, null, 'crystal');
+          }
         }
       }
 
@@ -6880,13 +6951,13 @@ window.WildApp = window.WildApp || {};
       getActiveExploreRelics().forEach(rel => {
         const ry = (rel.spot.y || 0.54) + 0.52 + Math.sin(t * 2.8) * 0.11;
         const rMat = M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(t * 1.45));
-        drawMesh(meshes.relicCrystal, tex.robotCore, rMat, 1, 0, 0, [0, 0], [1.18, 0.78, 1.35]);
-        drawMesh(meshes.relicRing, tex.ancientBronze, M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(-t * 1.9)));
+        drawMesh(meshes.relicCrystal, tex.robotCore, rMat, 1, 0, 0, [0, 0], [1.18, 0.78, 1.35], 0, null, 'crystal');
+        drawMesh(meshes.relicRing, tex.ancientBronze, M.mul(M.tr(rel.spot.x, ry, rel.spot.z), M.ry(-t * 1.9)), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       });
 
-      drawMesh(meshes.campfireStone, tex.stone, id);
-      drawMesh(meshes.campfireLogs, tex.wood, id);
-      drawMesh(meshes.campfireTripod, tex.ancientBronze, id);
+      drawMesh(meshes.campfireStone, tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+      drawMesh(meshes.campfireLogs, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      drawMesh(meshes.campfireTripod, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       drawMesh(meshes.campfirePot, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
       drawMesh(meshes.windmillStone, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
       drawMesh(meshes.windmillTower, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
@@ -6900,26 +6971,26 @@ window.WildApp = window.WildApp || {};
       if (meshes.windmillBladesRope) drawMesh(meshes.windmillBladesRope, tex.rope, wmHubMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
       drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, wmHubMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
       drawMesh(meshes.waterfallRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
-      drawMesh(meshes.golemPit, tex.vaultAbyss, id);
-      drawMesh(meshes.leverBase, tex.ruinStone, id);
+      drawMesh(meshes.golemPit, tex.vaultAbyss, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+      drawMesh(meshes.leverBase, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       const leverMat = M.mul(M.tr(LEVER_POS.x, LEVER_POS.y, LEVER_POS.z), M.rz(game.golemEvent.leverAngle));
-      drawMesh(meshes.leverArm, tex.ancientBronze, leverMat);
+      drawMesh(meshes.leverArm, tex.ancientBronze, leverMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       const leverOrbTint = game.golemEvent.phase === 'DORMANT' ? [0.25, 0.95, 0.9] : [1.0, 0.85, 0.35];
-      drawMesh(meshes.leverOrb, tex.robotCore, leverMat, 1, 0, 0, [0, 0], leverOrbTint);
+      drawMesh(meshes.leverOrb, tex.robotCore, leverMat, 1, 0, 0, [0, 0], leverOrbTint, 0, null, 'crystal');
       const dOpen = game.golemEvent.doorOpen;
-      drawMesh(meshes.golemDoorL, tex.ruinStone, M.tr(GOLEM_POS.x - 0.71 - dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z));
-      drawMesh(meshes.golemDoorR, tex.ruinStone, M.tr(GOLEM_POS.x + 0.71 + dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z));
+      drawMesh(meshes.golemDoorL, tex.ruinStone, M.tr(GOLEM_POS.x - 0.71 - dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+      drawMesh(meshes.golemDoorR, tex.ruinStone, M.tr(GOLEM_POS.x + 0.71 + dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       if (game.golemEvent.phase === 'RISING' || game.golemEvent.phase === 'AWAKENED') {
         const rT = game.golemEvent.riseT;
         const gFloat = game.golemEvent.phase === 'AWAKENED' ? Math.sin(t * 1.1) * 0.05 : Math.sin(t * 11) * 0.025;
         const golemY = -3.15 + rT * 3.10 + gFloat;
         const gMat = M.mul(M.tr(GOLEM_POS.x, golemY, GOLEM_POS.z), M.ry(0.55));
-        drawMesh(meshes.ancientGolemBody, tex.ruinStone, gMat);
-        drawMesh(meshes.ancientGolemTrim, tex.ancientBronze, gMat);
+        drawMesh(meshes.ancientGolemBody, tex.ruinStone, gMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+        drawMesh(meshes.ancientGolemTrim, tex.ancientBronze, gMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
         const rg = game.golemEvent.runeGlow;
-        drawMesh(meshes.ancientGolemRunes, tex.robotCore, gMat, 1, 0, 0, [0, 0], [0.22 * rg + 0.15, 0.98 * rg + 0.15, 0.95 * rg + 0.15]);
+        drawMesh(meshes.ancientGolemRunes, tex.robotCore, gMat, 1, 0, 0, [0, 0], [0.22 * rg + 0.15, 0.98 * rg + 0.15, 0.95 * rg + 0.15], 0, null, 'crystal');
       }
-      drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4], [1, 1, 1], 4);
+      drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4], [1, 1, 1], 4, null, 'water');
       if (meshes.upperRiver) {
         drawMesh(meshes.upperRiver, tex.water, id, 0.92, 0, 0.04, [0, -t * 0.55], lc.waterTint, 4);
       }
@@ -7982,6 +8053,9 @@ window.WildApp = window.WildApp || {};
     if (gpuParticlesReady) {
       const gpFogS = isOctopusArena() ? 18.0 : (inGrotto ? 18.0 : (isSanctuary() ? (isRain ? 13.0 : 18.0) : (isRain ? 13.0 : 22.0)));
       const gpFogE = isOctopusArena() ? 54.0 : (inGrotto ? 62.0 : (isSanctuary() ? (isRain ? 36.0 : 52.0) : (isRain ? 44.0 : 82.0)));
+      const pathDustAlpha = (isCanyon() && !inGrotto && !game.inHouse && !isRain)
+        ? Math.min(0.62, 0.16 + (game.wind ? game.wind.strength : 0.4) * 0.42)
+        : 0.0;
       RenderMod.drawGpuParticles(_renderCtx(), meshes.particle, {
         viewMat,
         projMat,
@@ -7998,6 +8072,7 @@ window.WildApp = window.WildApp || {};
         rainAlpha: isRain ? 0.72 : 0.0,
         moteAlpha: phaseNow === 'NIGHT' ? 0.0 : 0.62,
         fireflyAlpha: (phaseNow === 'NIGHT' || phaseNow === 'DUSK') ? 0.85 : 0.0,
+        pathDustAlpha,
       });
     }
     if (RenderMod.spawnVoronoiFracture) {
@@ -8637,6 +8712,96 @@ window.WildApp = window.WildApp || {};
     waterField, sampleWaterField, injectWaterFieldImpulse,
     triggerSearchPulse, triggerAreaTitleCard,
     getGlbMeshKeys: () => Object.keys(game.glbMeshes || {}),
+    getRenderAudit: () => {
+      const fboStatus = (f) => (f ? { width: f.width, height: f.height, complete: f.complete !== false } : null);
+      const isPs1Audit = game.gfxMode === 'PS1_CLASSIC';
+      const inGrottoAudit = isCelestialGrotto();
+      const activePostPipe = (!isPs1Audit && RenderMod.ensurePostPipeline)
+        ? RenderMod.ensurePostPipeline(gl, canvas.width, canvas.height)
+        : null;
+      const glbKeys = Object.keys(game.glbMeshes || {});
+      const meshKeys = Object.keys(meshes || {});
+      let totalVerts = 0;
+      for (let i = 0; i < meshKeys.length; i++) {
+        const m = meshes[meshKeys[i]];
+        if (m && typeof m.count === 'number') totalVerts += m.count;
+      }
+      const texKeys = Object.keys(tex || {});
+      const activePhase = getTimePhase ? getTimePhase() : 'DAY';
+      const rainOn = game.weather && (game.weather.type === 'RAIN' || game.weather.type === 'ETHER_RAIN');
+      const perfMem = (typeof performance !== 'undefined' && performance.memory)
+        ? {
+            usedJSHeapMB: +(performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(2),
+            totalJSHeapMB: +(performance.memory.totalJSHeapSize / (1024 * 1024)).toFixed(2),
+          }
+        : null;
+      return {
+        webgl: gfx.auditInfo || {
+          webglVersion: 'WebGL 1.0',
+          instancing: !!instExt,
+          hasVertexTex: !!hasVertexTex,
+          gpuParticles: !!(gpuParticleProg && instExt),
+          shaderErrors: [],
+        },
+        fbo: activePostPipe ? {
+          sceneFbo: fboStatus(activePostPipe.sceneFbo),
+          reflFbo: fboStatus(activePostPipe.reflFbo),
+          shadowFbo: fboStatus(activePostPipe.shadowFbo),
+          bloomFboA: fboStatus(activePostPipe.bloomFboA),
+          bloomFboB: fboStatus(activePostPipe.bloomFboB),
+        } : null,
+        state: {
+          gfxMode: game.gfxMode,
+          phase: activePhase,
+          weather: game.weather ? game.weather.type : 'CLEAR',
+          biome: game.biome || 'canyon',
+          inHouse: !!game.inHouse,
+        },
+        resources: {
+          meshCount: meshKeys.length,
+          glbMeshCount: glbKeys.length,
+          totalStaticVertices: totalVerts,
+          textureCount: texKeys.length,
+          activeCpuParticles: Array.isArray(game.particles) ? game.particles.length : 0,
+        },
+        effects: {
+          gerstnerWaves: true,
+          depthAbsorption: true,
+          caustics: true,
+          planarReflection: !!(activePostPipe && activePostPipe.reflFbo && !isOctopusArena()),
+          raymarchedClouds: !!(gfx.cloudProg && gfx.cloudLoc && !game.inHouse && !inGrottoAudit),
+          atmosphericScattering: !game.inHouse,
+          gpuParticles: !!(RenderMod.drawGpuParticles && gpuParticleProg && !game.inHouse),
+          gpuPathDust: !!(RenderMod.drawGpuParticles && gpuParticleProg && isCanyon() && !inGrottoAudit && !game.inHouse && !rainOn),
+          gpuInstancing: !!(RenderMod.drawInstancedBatch && instProg && instExt),
+          clothSimulation: !!(RenderMod.stepAndDrawCloth),
+          proceduralTextures: true,
+          peelingPaint: true,
+          interiorMapping: !game.inHouse,
+          displacementMapping: !game.inHouse,
+          textureSplatting: true,
+          alphaMask: true,
+          decalProjection: true,
+          pbr: true,
+          softShadows: !!(activePostPipe && activePostPipe.shadowFbo && !isOctopusArena() && activePhase !== 'NIGHT'),
+          emissiveBloom: !!(activePostPipe && RenderMod.runBloomAndGodRaysPass),
+          bioluminescence: true,
+          waterfallFlowMap: isCanyon() && !inGrottoAudit,
+          volumetricGodRays: !!(activePostPipe && RenderMod.runBloomAndGodRaysPass && !inGrottoAudit),
+          fractalLightning: !!((rainOn || (game.fight && game.fight.shockActive)) && RenderMod.drawFractalLightning),
+          voronoiFracture: !!RenderMod.spawnVoronoiFracture,
+          bossIK: !!(isOctopusArena() && RenderMod.solveFabrikChain),
+        },
+        fallbacks: {
+          vertexWaterFallback: !hasVertexTex,
+          instancingFallback: !instExt,
+          cloudFallback: !(gfx.cloudProg && gfx.cloudLoc),
+          gpuParticleFallback: !(gpuParticleProg && instExt),
+          postPipelineActive: !!activePostPipe,
+        },
+        memory: perfMem,
+      };
+    },
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setCamState: (c = {}) => {
       if (c.camYaw !== undefined) camYaw = c.camYaw;

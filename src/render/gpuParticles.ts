@@ -6,7 +6,8 @@ const STRIDE_BYTES = GPU_PARTICLE_FLOATS * 4;
 export const GPU_MOTE_COUNT = 100;
 export const GPU_RAIN_COUNT = 120;
 export const GPU_FIREFLY_COUNT = 40;
-export const GPU_AMBIENT_COUNT = GPU_MOTE_COUNT + GPU_RAIN_COUNT + GPU_FIREFLY_COUNT;
+export const GPU_DUST_COUNT = 64;
+export const GPU_AMBIENT_COUNT = GPU_MOTE_COUNT + GPU_RAIN_COUNT + GPU_FIREFLY_COUNT + GPU_DUST_COUNT;
 export const GPU_BURST_CAPACITY = 256;
 export const GPU_TOTAL_PARTICLES = GPU_AMBIENT_COUNT + GPU_BURST_CAPACITY;
 
@@ -48,6 +49,7 @@ export interface GpuParticleFrame {
   rainAlpha: number;
   moteAlpha: number;
   fireflyAlpha: number;
+  pathDustAlpha?: number;
 }
 
 const _gpuStateMap = new WeakMap<WebGLRenderingContext, GpuParticleState>();
@@ -115,7 +117,25 @@ export function createInitialGpuParticleBuffer(): Float32Array {
     data[b + 12] = 0.52;
   }
 
-  // 260..515: Ballistic burst ring buffer (kind = 3, initially expired spawnTime = -999)
+  // 260..323: Camp plateau & trail low-lying wind dust (kind = 4)
+  for (let i = 0; i < GPU_DUST_COUNT; i++, idx++) {
+    const b = idx * GPU_PARTICLE_FLOATS;
+    data[b + 0] = 4.9 + seededRand(3000 + i * 3 + 1) * 13.6;
+    data[b + 1] = 1.36 + seededRand(3000 + i * 3 + 2) * 0.34;
+    data[b + 2] = -6.0 + seededRand(3000 + i * 3 + 3) * 13.2;
+    data[b + 3] = seededRand(3000 + i * 5 + 1);
+    data[b + 4] = seededRand(3000 + i * 5 + 2);
+    data[b + 5] = seededRand(3000 + i * 5 + 3);
+    data[b + 6] = 0;
+    data[b + 7] = 1;
+    data[b + 8] = 0.34 + seededRand(3000 + i * 7 + 4) * 0.32;
+    data[b + 9] = 4; // kind 4 = camp path ground dust
+    data[b + 10] = 0.92;
+    data[b + 11] = 0.78;
+    data[b + 12] = 0.59;
+  }
+
+  // Ballistic burst ring buffer (kind = 3, initially expired spawnTime = -999)
   for (let i = 0; i < GPU_BURST_CAPACITY; i++, idx++) {
     const b = idx * GPU_PARTICLE_FLOATS;
     data[b + 6] = -999;
@@ -218,7 +238,13 @@ export function drawGpuParticles(
   if (gpuParticleLoc.uFogEnd) gl.uniform1f(gpuParticleLoc.uFogEnd, frame.fogEnd);
   gl.uniform1f(gpuParticleLoc.uAlpha, 1.0);
   if (gpuParticleLoc.uGpuPWeather) {
-    gl.uniform4f(gpuParticleLoc.uGpuPWeather, frame.rainAlpha, frame.moteAlpha, frame.fireflyAlpha, 0.0);
+    gl.uniform4f(
+      gpuParticleLoc.uGpuPWeather,
+      frame.rainAlpha,
+      frame.moteAlpha,
+      frame.fireflyAlpha,
+      frame.pathDustAlpha ?? 0.0,
+    );
   }
 
   // Bind quad vertex geometry

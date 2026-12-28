@@ -482,10 +482,10 @@ window.WildApp = window.WildApp || {};
         float ashMask = smoothstep(1.55, 0.35, dFire) * step(0.15, vWorldPos.y);
         texColor.rgb = mix(texColor.rgb, vec3(0.22, 0.17, 0.14), ashMask * 0.55);
 
-        // Decal 2: Wet rain puddles in low depressions when wet/raining
+        // Decal 2: Wet rain puddles on flat terrain & camp trails when wet/raining
         if (uMatPbr.w > 0.25) {
           float puddleN = wcNoise(vWorldPos.xz * 0.95 + vec2(4.2, -3.1));
-          float puddleMask = smoothstep(0.60, 0.74, puddleN) * smoothstep(1.1, 0.2, vWorldPos.y) * smoothstep(0.25, 0.7, uMatPbr.w);
+          float puddleMask = smoothstep(0.60, 0.74, puddleN) * smoothstep(1.75, 1.32, vWorldPos.y) * smoothstep(0.65, 0.92, abs(n.y)) * smoothstep(0.25, 0.7, uMatPbr.w);
           texColor.rgb = mix(texColor.rgb, texColor.rgb * vec3(0.62, 0.68, 0.74), puddleMask * 0.65);
           decalWetBoost = puddleMask * 0.85;
         }
@@ -902,6 +902,8 @@ window.WildApp = window.WildApp || {};
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.90, 2.35), 0.32, cFlow * 0.25, lapWave, boatPos, boatSpd) * 0.55);
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -5.00), 0.30, cFlow * 0.70, lapWave, boatPos, boatSpd) * 0.55);
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, -4.00), 0.30, cFlow * 0.65, lapWave, boatPos, boatSpd) * 0.55);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, 3.60), 0.30, cFlow * 0.45, lapWave, boatPos, boatSpd) * 0.55);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.28, 4.60), 0.30, cFlow * 0.40, lapWave, boatPos, boatSpd) * 0.55);
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.02, 5.72), 0.34, vec2(0.0, 0.25), lapWave, boatPos, boatSpd) * 0.55);
         } else if (vWorldPos.x < -14.0 && vWorldPos.z < -13.0) {
           structFoam = waterCollar(vWorldPos.xz, vec2(-18.60, -17.80), 2.10, vec2(0.45, 0.65), lapWave, boatPos, boatSpd) * 0.45 * wcNoise(vWorldPos.xz * 1.4);
@@ -1527,7 +1529,7 @@ window.WildApp = window.WildApp || {};
         centerPos.z += cos(uTime * 1.1 + aPVel.z * 6.28) * 0.85;
         float blink = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * 3.4 + spawnT * 6.28), 2.0);
         pAlpha *= blink;
-      } else {
+      } else if (kind < 3.5) {
         // Kind 3: Ballistic GPU burst particles (splashes, sparks, smoke)
         float age = uTime - spawnT;
         if (age < 0.0 || age >= life) {
@@ -1541,6 +1543,25 @@ window.WildApp = window.WildApp || {};
         sx = size * scFade;
         sy = size * scFade;
         pAlpha = 1.0 - u * u;
+      } else {
+        // Kind 4: Soft wind-blown path dust skimming camp trails and plateau ground
+        pAlpha = uGpuPWeather.w;
+        if (pAlpha <= 0.01) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+        vec3 boxMin = vec3(4.9, 1.35, -6.0);
+        vec3 boxSpan = vec3(13.6, 0.42, 13.2);
+        vec3 drift = vec3(windDir.x * windSpd * 0.72, 0.0, windDir.y * windSpd * 0.72) * uTime;
+        centerPos = boxMin + mod(aPOrigin - boxMin + drift, boxSpan);
+        centerPos.y += abs(sin(uTime * 0.95 + aPVel.x * 6.28)) * 0.14;
+        float dCam = length(centerPos - uCamPos);
+        float distFade = 1.0 - smoothstep(10.0, 23.0, dCam);
+        float pulse = 0.55 + 0.45 * sin(uTime * 1.1 + aPVel.y * 6.28);
+        float wPulse = 0.85 + 0.25 * sin(uTime * 0.75 + aPVel.z * 6.28);
+        sx = size * wPulse;
+        sy = size * 0.48 * wPulse;
+        pAlpha *= distFade * pulse;
       }
 
       if (uPlanetCurve > 0.0001) {
@@ -1555,7 +1576,6 @@ window.WildApp = window.WildApp || {};
         ? normalize(vec3(-windDir.x * windSpd * 0.16, 1.0, -windDir.y * windSpd * 0.16))
         : vec3(uView[0][1], uView[1][1], uView[2][1]);
       vec3 worldPos = centerPos + camRight * (aPos.x * sx) + camUp * (aPos.y * sy);
-
       vec4 viewPos = uView * vec4(worldPos, 1.0);
       vec4 clipPos = uProj * viewPos;
 
@@ -1611,6 +1631,10 @@ window.WildApp = window.WildApp || {};
         // Soft glowing firefly orb
         float r = length(p);
         shapeA = exp(-r * r * 3.6);
+      } else if (vKind > 3.5) {
+        // Soft diffused wind-blown camp dust puff
+        float r = length(p);
+        shapeA = exp(-r * r * 2.3) * 0.52;
       } else {
         // Soft diamond/circle mote or spark
         float r = length(p);
@@ -1773,20 +1797,32 @@ window.WildApp = window.WildApp || {};
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
     if (!gl) return null;
 
-    function compile(type, src) {
+    const shaderErrors = [];
+    let programCount = 0;
+
+    function compile(type, src, label) {
       const s = gl.createShader(type);
       gl.shaderSource(s, src);
       gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(s) || 'Unknown shader compile error';
+        shaderErrors.push(`${label || (type === gl.VERTEX_SHADER ? 'VS' : 'FS')}: ${log}`);
+        console.error(log);
+      }
       return s;
     }
 
-    function buildProg(fsSrc, extraUniNames = [], vsSrc = VS_SOURCE, extraAttribNames = []) {
+    function buildProg(fsSrc, extraUniNames = [], vsSrc = VS_SOURCE, extraAttribNames = [], label = 'prog') {
       const p = gl.createProgram();
-      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
-      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+      programCount += 1;
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc, `${label}:VS`));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc, `${label}:FS`));
       gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        const log = gl.getProgramInfoLog(p) || 'Unknown program link error';
+        shaderErrors.push(`${label}:LINK: ${log}`);
+        console.error(log);
+      }
       const l = {};
       ['aPos','aNormal','aUv','aEmissive','aWind','aAo','aColor','aFishFlex'].concat(extraAttribNames).forEach(k => l[k] = gl.getAttribLocation(p, k));
       [
@@ -1803,30 +1839,54 @@ window.WildApp = window.WildApp || {};
       return { p, l };
     }
 
-    function buildSimpleProg(vsSrc, fsSrc, attribNames, uniNames) {
+    function buildSimpleProg(vsSrc, fsSrc, attribNames, uniNames, label = 'simple') {
       const p = gl.createProgram();
-      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
-      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+      programCount += 1;
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc, `${label}:VS`));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc, `${label}:FS`));
       gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        const log = gl.getProgramInfoLog(p) || 'Unknown program link error';
+        shaderErrors.push(`${label}:LINK: ${log}`);
+        console.error(log);
+      }
       const l = {};
       attribNames.forEach(k => l[k] = gl.getAttribLocation(p, k));
       uniNames.forEach(k => l[k] = gl.getUniformLocation(p, k));
       return { p, l };
     }
 
-    const main = buildProg(FS_SOURCE);
-    const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos', 'uReflTex', 'uReflStrength', 'uResolution']);
+    const main = buildProg(FS_SOURCE, [], VS_SOURCE, [], 'main');
+    const water = buildProg(FS_WATER, ['uWaterWake', 'uWaterWakeMeta', 'uLeylinePos', 'uReflTex', 'uReflStrength', 'uResolution'], VS_SOURCE, [], 'water');
     water.l.uWaterImpulses = gl.getUniformLocation(water.p, 'uWaterImpulses[0]');
-    const clouds = buildProg(FS_CLOUDS, ['uCloudParams', 'uCloudQuality']);
+    const clouds = buildProg(FS_CLOUDS, ['uCloudParams', 'uCloudQuality'], VS_SOURCE, [], 'clouds');
     const instExt = gl.getExtension('ANGLE_instanced_arrays');
-    const inst = instExt ? buildProg(FS_SOURCE, [], VS_INSTANCED_SOURCE, ['aInstCol0', 'aInstCol1', 'aInstCol2', 'aInstCol3', 'aInstTint']) : null;
-    const gpuParticles = instExt ? buildProg(FS_GPU_PARTICLES, ['uGpuPWeather'], VS_GPU_PARTICLES, ['aPOrigin', 'aPVel', 'aPMeta', 'aPColor']) : null;
-    const shadow = buildSimpleProg(VS_SHADOW, FS_SHADOW, ['aPos', 'aUv'], ['uModel', 'uLightVP', 'uTex', 'uAlphaTest']);
-    const bright = buildSimpleProg(VS_POST, FS_BRIGHT_GODRAYS, ['aPos'], ['uSceneTex', 'uPostParams', 'uSunScreenPos', 'uWfScreenPos', 'uSunColor']);
-    const blur = buildSimpleProg(VS_POST, FS_BLUR, ['aPos'], ['uTex', 'uBlurDir']);
-    const composite = buildSimpleProg(VS_POST, FS_COMPOSITE, ['aPos'], ['uSceneTex', 'uBloomTex', 'uBloomStrength']);
-    const hasVertexTex = (gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) || 0) > 0;
+    const inst = instExt ? buildProg(FS_SOURCE, [], VS_INSTANCED_SOURCE, ['aInstCol0', 'aInstCol1', 'aInstCol2', 'aInstCol3', 'aInstTint'], 'instanced') : null;
+    const gpuParticles = instExt ? buildProg(FS_GPU_PARTICLES, ['uGpuPWeather'], VS_GPU_PARTICLES, ['aPOrigin', 'aPVel', 'aPMeta', 'aPColor'], 'gpuParticles') : null;
+    const shadow = buildSimpleProg(VS_SHADOW, FS_SHADOW, ['aPos', 'aUv'], ['uModel', 'uLightVP', 'uTex', 'uAlphaTest'], 'shadow');
+    const bright = buildSimpleProg(VS_POST, FS_BRIGHT_GODRAYS, ['aPos'], ['uSceneTex', 'uPostParams', 'uSunScreenPos', 'uWfScreenPos', 'uSunColor'], 'bright');
+    const blur = buildSimpleProg(VS_POST, FS_BLUR, ['aPos'], ['uTex', 'uBlurDir'], 'blur');
+    const composite = buildSimpleProg(VS_POST, FS_COMPOSITE, ['aPos'], ['uSceneTex', 'uBloomTex', 'uBloomStrength'], 'composite');
+    const maxVertexTexUnits = gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) || 0;
+    const hasVertexTex = maxVertexTexUnits > 0;
+    const uintExt = gl.getExtension('OES_element_index_uint');
+    const derivExt = gl.getExtension('OES_standard_derivatives');
+    const auditInfo = {
+      webglVersion: gl.getParameter(gl.VERSION) || 'WebGL 1.0',
+      glslVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION) || '',
+      renderer: gl.getParameter(gl.RENDERER) || '',
+      vendor: gl.getParameter(gl.VENDOR) || '',
+      maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0,
+      maxVertexTexUnits,
+      hasVertexTex,
+      instancing: !!instExt,
+      gpuParticles: !!(gpuParticles && instExt),
+      uintIndices: !!uintExt,
+      standardDerivatives: !!derivExt,
+      programCount,
+      shaderErrors,
+      supportedExtensions: gl.getSupportedExtensions() || []
+    };
 
     gl.useProgram(main.p);
     return {
@@ -1850,7 +1910,8 @@ window.WildApp = window.WildApp || {};
       compositeProg: composite.p,
       compositeLoc: composite.l,
       instExt: instExt || null,
-      hasVertexTex
+      hasVertexTex,
+      auditInfo
     };
   }
 

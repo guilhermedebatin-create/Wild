@@ -117,9 +117,11 @@ describe('GPU Particle System', () => {
       rainAlpha: 0.0,
       moteAlpha: 0.65,
       fireflyAlpha: 0.0,
+      pathDustAlpha: 0.42,
     });
 
     expect(ok).toBe(true);
+    expect(gl.uniform4f).toHaveBeenCalledWith(6, 0.0, 0.65, 0.0, 0.42);
     expect(drawArraysInstancedANGLE).toHaveBeenCalledTimes(1);
     expect(drawArraysInstancedANGLE).toHaveBeenCalledWith(gl.TRIANGLES, 0, 6, GPU_TOTAL_PARTICLES);
     expect(vertexAttribDivisorANGLE).toHaveBeenCalledWith(4, 1);

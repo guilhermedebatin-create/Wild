@@ -6,6 +6,7 @@ export interface FboTarget {
   depthRb: WebGLRenderbuffer | null;
   width: number;
   height: number;
+  complete: boolean;
 }
 
 export interface PostPipelineState {
@@ -62,9 +63,24 @@ export function createFboTarget(
     }
   }
 
+  let complete = true;
+  if (typeof gl.checkFramebufferStatus === 'function') {
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    complete = status === gl.FRAMEBUFFER_COMPLETE;
+    if (!complete) {
+      console.warn('[PostPipeline] Incomplete FBO:', status, width, height, withDepth);
+    }
+  }
+
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.bindTexture(gl.TEXTURE_2D, null);
-  return { fbo, tex, depthRb, width, height };
+  if (!complete) {
+    if (typeof gl.deleteFramebuffer === 'function') gl.deleteFramebuffer(fbo);
+    if (typeof gl.deleteTexture === 'function') gl.deleteTexture(tex);
+    if (depthRb && typeof gl.deleteRenderbuffer === 'function') gl.deleteRenderbuffer(depthRb);
+    return null;
+  }
+  return { fbo, tex, depthRb, width, height, complete };
 }
 
 export function ensurePostPipeline(
