@@ -1417,11 +1417,11 @@ window.WildApp = window.WildApp || {};
       }
       return null;
     }
-    const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 0.95, ROBOT_POS.z, 0.95);
+    const tRobot = raySphere(ray, ROBOT_POS.x, ROBOT_POS.y + 1.08, ROBOT_POS.z, 1.02);
     const tShipyard = !isTurbineBoatComplete() ? raySphere(ray, SHIPYARD_POS.x, SHIPYARD_POS.y + 0.72, SHIPYARD_POS.z, 1.38) : null;
-    const tCarto = isCartographerPresent() ? raySphere(ray, CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.85, CARTOGRAPHER_POS.z, 0.85) : null;
+    const tCarto = isCartographerPresent() ? raySphere(ray, CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.85, CARTOGRAPHER_POS.z, 0.92) : null;
     const tFire = raySphere(ray, CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.35, CAMPFIRE_POS.z, 0.85);
-    const tTrophy = raySphere(ray, TROPHY_POS.x, TROPHY_POS.y + 0.85, TROPHY_POS.z, 0.90);
+    const tTrophy = raySphere(ray, TROPHY_POS.x, TROPHY_POS.y + 0.90, TROPHY_POS.z, 1.22);
     const tBoat = raySphere(ray, BOAT_POS.x, BOAT_POS.y + 0.32, BOAT_POS.z, 1.28);
     const campHits = [];
     if (tRobot !== null) campHits.push({ t: tRobot, res: { hitType: 'robot', x: ROBOT_POS.x - 1.05, z: ROBOT_POS.z + 0.45 } });
@@ -5468,6 +5468,8 @@ window.WildApp = window.WildApp || {};
         if (game.upgrades.reelLv >= 1 || game.upgrades.lineLv >= 1 || game.storyStep >= 1) {
           cCands.push({ x: 10.8, y: 1.9, z: -4.1, r: 0.28 * etherBoost, g: 0.82 * etherBoost, b: 0.88 * etherBoost, rad: 5.8, prio: 4 });
         }
+        const arkProx = proxFactor(ROBOT_POS.x, ROBOT_POS.z, 3.6);
+        cCands.push({ x: ROBOT_POS.x, y: ROBOT_POS.y + 0.55, z: ROBOT_POS.z, r: 0.20 * etherBoost * (1 + arkProx * 0.28), g: 0.68 * etherBoost * (1 + arkProx * 0.28), b: 0.80 * etherBoost * (1 + arkProx * 0.28), rad: 4.0, prio: 2 + arkProx * 4 });
         const abyssProx = proxFactor(-13.6, 0.4, 5.2);
         cCands.push({ x: -13.6, y: 1.5, z: 0.4, r: 0.30 * etherBoost * (1 + abyssProx * 0.48), g: 0.80 * etherBoost * (1 + abyssProx * 0.48), b: 1.0 * etherBoost * (1 + abyssProx * 0.48), rad: 7.5 + abyssProx * 1.8, prio: 3 + abyssProx * 8 });
         if (game.woodBoatRepaired) {
@@ -5850,7 +5852,16 @@ window.WildApp = window.WildApp || {};
           if (meshes.canyonMoonIsletLeaves) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletLeaves, idSh, lightVPMat);
           if (meshes.canyonMoonArches) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonArches, idSh, lightVPMat);
           if (meshes.canyonMoonWreckWood) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonWreckWood, idSh, lightVPMat);
-          if (meshes.robotBody) RenderMod.drawShadowCaster(rCtxSh, meshes.robotBody, M.tr(ROBOT_POS.x, ROBOT_POS.y, ROBOT_POS.z), lightVPMat);
+          const roboShMat = M.mul(M.tr(ROBOT_POS.x, ROBOT_POS.y + 0.13, ROBOT_POS.z), M.ry(-0.85));
+          if (meshes.robotBody) RenderMod.drawShadowCaster(rCtxSh, meshes.robotBody, roboShMat, lightVPMat);
+          if (meshes.robotHead) RenderMod.drawShadowCaster(rCtxSh, meshes.robotHead, M.mul(roboShMat, M.tr(0, 1.36, 0.02)), lightVPMat);
+          if (meshes.robotArmL) RenderMod.drawShadowCaster(rCtxSh, meshes.robotArmL, M.mul(roboShMat, M.tr(-0.50, 1.22, 0.0)), lightVPMat);
+          if (meshes.robotArmR) RenderMod.drawShadowCaster(rCtxSh, meshes.robotArmR, M.mul(roboShMat, M.tr(0.50, 1.22, 0.0)), lightVPMat);
+          if (meshes.trophyPosts) {
+            const trShMat = M.mul(M.tr(TROPHY_POS.x, TROPHY_POS.y, TROPHY_POS.z), M.ry(-Math.PI / 2));
+            RenderMod.drawShadowCaster(rCtxSh, meshes.trophyPosts, trShMat, lightVPMat);
+            if (meshes.trophyRoofShingles) RenderMod.drawShadowCaster(rCtxSh, meshes.trophyRoofShingles, trShMat, lightVPMat);
+          }
           if (game.houseLv >= 1) {
             if (meshes.houseStone) RenderMod.drawShadowCaster(rCtxSh, meshes.houseStone, idSh, lightVPMat);
             RenderMod.drawShadowCaster(rCtxSh, meshes.houseWalls, idSh, lightVPMat);
@@ -6603,6 +6614,8 @@ window.WildApp = window.WildApp || {};
         }
       }
       drawMesh(meshes.campPathTrim, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.campSignFaces) drawMesh(meshes.campSignFaces, tex.campSignTex || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.campSignBrass) drawMesh(meshes.campSignBrass, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       if (game.houseLv >= 1 && meshes.houseWalls) {
         const isHouseLv2 = game.houseLv >= 2;
         if (meshes.houseStone) drawMesh(meshes.houseStone, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
@@ -6687,6 +6700,15 @@ window.WildApp = window.WildApp || {};
       if (meshes.campOutpostCloth) drawMesh(meshes.campOutpostCloth, tex.campAwningTex || tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
       if (meshes.campOutpostMap) drawMesh(meshes.campOutpostMap, tex.campCartoMapTex || tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       if (meshes.campOutpostGlow) drawMesh(meshes.campOutpostGlow, tex.lantern, id, 1, 0, 0, [0, 0], [0.88 + 0.34 * lc.nightK, 0.82 + 0.14 * lc.nightK, 0.66 - 0.14 * lc.nightK]);
+      if (meshes.arkPlatformRunes) drawMesh(meshes.arkPlatformRunes, tex.arkRunePlinthTex || tex.runes, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+      if (meshes.arkPlatformGlow) {
+        const arkRPulse = 0.62 + 0.18 * Math.sin(t * 2.4) + 0.25 * lc.nightK;
+        drawMesh(meshes.arkPlatformGlow, tex.robotCore, id, 1, 0, 0, [0, 0], [0.32 * arkRPulse, 0.90 * arkRPulse, 0.96 * arkRPulse], 0, null, 'crystal');
+      }
+      if (meshes.vesperCompassNeedle) {
+        const compMat = M.mul(M.tr(6.78, 2.112, 1.48), M.ry(Math.sin(t * 1.25) * 0.16 + Math.sin(t * 3.1) * 0.03));
+        drawMesh(meshes.vesperCompassNeedle, tex.ancientBronze, compMat, 1, 0, 0, [0, 0], [1.12, 0.92, 0.56], 0, null, 'brass');
+      }
       const windMulF = 0.72 + game.wind.strength * 0.75 + game.wind.gust * 0.45;
       if (RenderMod.stepAndDrawCloth) {
         RenderMod.stepAndDrawCloth(_renderCtx(), 'tentFlag', tex.tentFlagTex, {
@@ -6706,29 +6728,42 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.tentFlag, tex.tentFlagTex, flagMat, 1, 1);
       }
 
-      // Etapa B: Mural de Troféus (TROPHY_POS) rotacionado de frente para o lago (-X)
+      // Etapa B: Galeria Física do Bestiário (TROPHY_POS) rotacionada de frente para o lago (-X)
       const trophyYaw = -Math.PI / 2;
       const trC = Math.cos(trophyYaw), trS = Math.sin(trophyYaw);
       const trMat = M.mul(M.tr(TROPHY_POS.x, TROPHY_POS.y, TROPHY_POS.z), M.ry(trophyYaw));
-      drawMesh(meshes.trophyPosts, tex.wood, trMat);
-      drawMesh(meshes.trophyBoard, tex.trophyPlaqueTex, trMat);
-      drawMesh(meshes.trophyTrim, tex.ancientBronze, trMat);
-      const trSlots = [[-0.36, 1.04], [0.36, 1.04], [-0.36, 0.64], [0.36, 0.64]];
-      mountedTrophies = getDisplayTrophies();
-      mountedTrophies.forEach((trItem, idx) => {
+      drawMesh(meshes.trophyPosts, tex.wood, trMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      drawMesh(meshes.trophyBoard, tex.trophyPlaqueTex, trMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      drawMesh(meshes.trophyTrim, tex.ancientBronze, trMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+      if (meshes.trophyRoofShingles) drawMesh(meshes.trophyRoofShingles, tex.houseShingleTex || tex.wood, trMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+      if (meshes.trophyFramesWood) drawMesh(meshes.trophyFramesWood, tex.housePlankTex || tex.wood, trMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.trophyFramesBrass) drawMesh(meshes.trophyFramesBrass, tex.ancientBronze, trMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+      const trSlots = [[-0.64, 1.08], [0.00, 1.08], [0.64, 1.08], [-0.64, 0.62], [0.00, 0.62], [0.64, 0.62]];
+      mountedTrophies = getDisplayTrophies(6);
+      for (let idx = 0; idx < trSlots.length; idx++) {
         const [lx, ly] = trSlots[idx];
-        const lz = 0.14;
-        const wx = TROPHY_POS.x + lx * trC + lz * trS;
-        const wy = TROPHY_POS.y + ly;
-        const wz = TROPHY_POS.z - lx * trS + lz * trC;
-        const fa = getFishAsset(trItem.sp);
-        const tTint = trItem.isLegendary ? [0.98, 1.12, 1.12] : (trItem.isTrophy ? [1.12, 1.06, 0.90] : [1.02, 1.02, 1.02]);
-        const tSc = trItem.isLegendary ? 0.56 : (trItem.isTrophy ? 0.50 : 0.45);
-        const trFishMat = M.mul(M.tr(wx + trS * 0.04, wy, wz + trC * 0.04), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, tSc)));
-        if (!drawFish3D(trItem.sp, trFishMat, { tint: tTint, t, flexAmp: 0 })) {
-          drawMesh(meshes.fishCenter, fa ? fa.caught0 : trItem.sp.caughtTex, M.mul(M.tr(wx, wy, wz), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, 1))), 1, 1, 0, [0, 0], tTint);
+        const trItem = mountedTrophies[idx];
+        if (trItem) {
+          const lz = 0.135;
+          const wx = TROPHY_POS.x + lx * trC + lz * trS;
+          const wy = TROPHY_POS.y + ly;
+          const wz = TROPHY_POS.z - lx * trS + lz * trC;
+          const fa = getFishAsset(trItem.sp);
+          const tTint = trItem.isLegendary ? [0.98, 1.12, 1.12] : (trItem.isTrophy ? [1.12, 1.06, 0.90] : [1.02, 1.02, 1.02]);
+          const spLen = (trItem.sp.scale && trItem.sp.scale[0]) ? trItem.sp.scale[0] : 1.0;
+          const tSc = Math.min(0.36, Math.max(0.18, 0.32 / Math.max(0.85, spLen)));
+          const trFishMat = M.mul(M.tr(wx + trS * 0.03, wy, wz + trC * 0.03), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, tSc)));
+          if (!drawFish3D(trItem.sp, trFishMat, { tint: tTint, t, flexAmp: 0 })) {
+            drawMesh(meshes.fishCenter, fa ? fa.caught0 : trItem.sp.caughtTex, M.mul(M.tr(wx, wy, wz), M.mul(M.ry(trophyYaw), M.sc(tSc, tSc, 1))), 1, 1, 0, [0, 0], tTint);
+          }
+        } else if (meshes.trophySlotQuad) {
+          const lzLock = 0.085;
+          const lxW = TROPHY_POS.x + lx * trC + lzLock * trS;
+          const lyW = TROPHY_POS.y + ly;
+          const lzW = TROPHY_POS.z - lx * trS + lzLock * trC;
+          drawMesh(meshes.trophySlotQuad, tex.trophyLockedTex || tex.trophyPlaqueTex, M.mul(M.tr(lxW, lyW, lzW), M.ry(trophyYaw)), 1, 1, 0, [0, 0], [0.92, 0.90, 0.88]);
         }
-      });
+      }
 
       // Etapa B: Evolução Visual do Acampamento / Oficina do Ark
       if (game.upgrades.bucketLv >= 2) {
@@ -6925,24 +6960,55 @@ window.WildApp = window.WildApp || {};
       const fSc = 0.92 + Math.sin(t * 16) * 0.08;
       drawMesh(meshes.flameQuad, flameTex, M.mul(M.tr(CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.16, CAMPFIRE_POS.z), M.mul(M.ry(fireYaw), M.sc(fSc, fSc, 1))), 1, 1);
 
-      // Wild ARMs 2 Golem/Robot Shopkeeper with reactive greet/cheer/steam personality
+      // Wild ARMs 2 Golem/Robot Shopkeeper with articulated head/arms/posture & reactive greet/cheer/steam personality
       const raRender = game.robotAnim;
       const isCheering = raRender.cheerT > 0;
       const isWaving = raRender.waveT > 0;
-      const roboYaw = Math.atan2(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z) * 0.55 - 0.85 + (isWaving ? Math.sin(t * 12) * 0.14 : 0);
-      const roboBob = Math.sin(t * 2.6) * 0.025 + (isCheering ? Math.abs(Math.sin(t * 13)) * 0.13 : 0);
-      const roboRoll = isCheering ? Math.sin(t * 13) * 0.08 : (isWaving ? Math.sin(t * 10) * 0.06 : 0);
-      const roboMat = M.mul(M.tr(ROBOT_POS.x, ROBOT_POS.y + roboBob, ROBOT_POS.z), M.mul(M.ry(roboYaw), M.rz(roboRoll)));
+      const playerAngR = Math.atan2(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
+      const roboDistR = Math.hypot(game.player.x - ROBOT_POS.x, game.player.z - ROBOT_POS.z);
+      const roboYaw = playerAngR * 0.45 - 0.85 + (isWaving ? Math.sin(t * 10) * 0.10 : 0);
+      const roboBob = Math.sin(t * 2.1) * 0.018 + (isCheering ? Math.abs(Math.sin(t * 13)) * 0.12 : 0);
+      const roboPitch = (roboDistR < 4.5 ? 0.035 : 0.0) + Math.sin(t * 1.35) * 0.016;
+      const roboRoll = isCheering ? Math.sin(t * 13) * 0.07 : (isWaving ? Math.sin(t * 9) * 0.045 : Math.sin(t * 1.1) * 0.014);
+      const roboBaseY = ROBOT_POS.y + 0.13 + roboBob;
+      const roboMat = M.mul(M.tr(ROBOT_POS.x, roboBaseY, ROBOT_POS.z), M.mul(M.ry(roboYaw), M.mul(M.rx(roboPitch), M.rz(roboRoll))));
       const coreTintR = isCheering ? [1.25, 1.15, 0.72] : (isWaving ? [0.75, 1.18, 1.22] : [1, 1, 1]);
       drawMesh(meshes.robotBody, tex.robotArmor, roboMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
       drawMesh(meshes.robotGlow, tex.robotCore, roboMat, 1, 0, 0, [0, 0], coreTintR, 0, null, 'crystal');
       drawMesh(meshes.robotScarf, tex.robotScarf, roboMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+      // Articulated Head (subtle scan, nod & player look-at)
+      let headRelYaw = ((playerAngR - roboYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      headRelYaw = Math.max(-0.48, Math.min(0.48, headRelYaw * 0.65)) + Math.sin(t * 0.85) * 0.08;
+      const headPitch = Math.sin(t * 1.9) * 0.05 + (isCheering ? -0.14 : (isWaving ? -0.06 : 0));
+      const headRoll = Math.sin(t * 1.25) * 0.035;
+      if (meshes.robotHead) {
+        const headMat = M.mul(roboMat, M.mul(M.tr(0, 1.36, 0.02), M.mul(M.ry(headRelYaw), M.mul(M.rx(headPitch), M.rz(headRoll)))));
+        drawMesh(meshes.robotHead, tex.robotArmor, headMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+        if (meshes.robotHeadGlow) drawMesh(meshes.robotHeadGlow, tex.robotCore, headMat, 1, 0, 0, [0, 0], coreTintR, 0, null, 'crystal');
+      }
+      // Articulated Left & Right Arms (subtle mechanical posture sway, friendly wave, cheer raise)
+      const armLPitch = isCheering ? (-1.25 + Math.sin(t * 14) * 0.28) : (-0.08 + Math.sin(t * 1.65) * 0.07);
+      const armLRoll = isCheering ? -0.26 : (-0.04 + Math.sin(t * 1.15) * 0.03);
+      if (meshes.robotArmL) {
+        const armLMat = M.mul(roboMat, M.mul(M.tr(-0.50, 1.22, 0.0), M.mul(M.rx(armLPitch), M.rz(armLRoll))));
+        drawMesh(meshes.robotArmL, tex.robotArmor, armLMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+        if (meshes.robotArmLGlow) drawMesh(meshes.robotArmLGlow, tex.robotCore, armLMat, 1, 0, 0, [0, 0], coreTintR, 0, null, 'crystal');
+      }
+      const armRPitch = isCheering
+        ? (-1.25 - Math.sin(t * 14) * 0.28)
+        : (isWaving ? (-1.05 + Math.sin(t * 12) * 0.34) : (-0.05 + Math.cos(t * 1.55) * 0.07));
+      const armRRoll = isCheering ? 0.26 : (isWaving ? (0.38 + Math.sin(t * 12) * 0.16) : (0.04 - Math.sin(t * 1.15) * 0.03));
+      if (meshes.robotArmR) {
+        const armRMat = M.mul(roboMat, M.mul(M.tr(0.50, 1.22, 0.0), M.mul(M.rx(armRPitch), M.rz(armRRoll))));
+        drawMesh(meshes.robotArmR, tex.robotArmor, armRMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+        if (meshes.robotArmRGlow) drawMesh(meshes.robotArmRGlow, tex.robotCore, armRMat, 1, 0, 0, [0, 0], coreTintR, 0, null, 'crystal');
+      }
 
       // Floating upgrade / quest (!) prompt icon above Ark (revealed by Sonar F)
       const sonarHitsC = Array.isArray(game.searchMarkers) ? game.searchMarkers : [];
       if (sonarHitsC.some(m => Math.hypot(m.x - ROBOT_POS.x, m.z - ROBOT_POS.z) < 2.2)) {
         const arkBang = shouldShowArkBang();
-        const iconY = ROBOT_POS.y + (arkBang ? 2.22 : 2.08) + Math.sin(t * (arkBang ? 5.2 : 3.4)) * (arkBang ? 0.12 : 0.07);
+        const iconY = ROBOT_POS.y + (arkBang ? 2.36 : 2.22) + Math.sin(t * (arkBang ? 5.2 : 3.4)) * (arkBang ? 0.12 : 0.07);
         const iconYaw = Math.atan2(ex - ROBOT_POS.x, ez - ROBOT_POS.z);
         const iconSc = arkBang ? (1.18 + Math.sin(t * 5.2) * 0.08) : 1.0;
         drawMesh(meshes.shopIcon, arkBang ? tex.questBangIcon : tex.shopIcon, M.mul(M.tr(ROBOT_POS.x, iconY, ROBOT_POS.z), M.mul(M.ry(iconYaw), M.sc(iconSc, iconSc, 1))), 1, 1);
@@ -8302,6 +8368,10 @@ window.WildApp = window.WildApp || {};
         if (game.upgrades.lureLv >= 1 || game.rankLv >= 2) {
           drawSkyBill(meshes.skyQuad, tex.glowOrb, 8.70, 2.60, -6.58, 2.15, 2.15, 0.44 * nk * flicker, [0.35, 0.96, 0.95]);
         }
+        const arkRuneP = 0.20 + 0.08 * Math.sin(t * 2.2);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, ROBOT_POS.x, ROBOT_POS.y + 0.24, ROBOT_POS.z, 1.85, 1.85, arkRuneP * (0.45 + 0.55 * nk), [0.34, 0.92, 0.96]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, 9.32, 1.66, -5.12, 0.78, 0.78, 0.34 * nk, [0.36, 0.92, 0.98]);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.08, 1.66, -3.38, 0.78, 0.78, 0.34 * nk, [0.36, 0.92, 0.98]);
         if (mountedTrophies.some(tr => tr.isTrophy || tr.isLegendary)) {
           drawSkyBill(meshes.skyQuad, tex.glowOrb, TROPHY_POS.x, TROPHY_POS.y + 0.92, TROPHY_POS.z, 1.55, 1.55, 0.24 * nk, [1.0, 0.86, 0.32]);
         }

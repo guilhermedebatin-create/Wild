@@ -1182,18 +1182,32 @@ window.WildApp = window.WildApp || {};
     pushOrganicTrail(15.25, 0.95, 15.25, 3.40, 1.80, 1.358, 5, 4.8, 0.28);
     const campPath = createMesh(campPathD.pos, campPathD.norm, campPathD.uv, campPathD.em);
 
-    // Rustic wooden junction signposts with weathered sandstone plinths
+    // Rustic wooden junction signposts with weathered sandstone plinths, painted directional faces & brass finials
+    const trailStonesD = { pos:[], norm:[], uv:[], em:[] };
     const campPathTrimD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(campPathTrimD, 8.05, 1.88, -1.15, 0.11, 1.14, 0.11, 0.7);
-    pushBox(campPathTrimD, 8.05, 2.28, -1.08, 0.56, 0.18, 0.06, 0.8);
-    pushRotatedBox(campPathTrimD, 8.12, 2.04, -1.15, 0.44, 0.14, 0.06, 0, Math.PI * 0.5, 0, 0.8);
-    pushBox(campPathTrimD, 14.28, 1.88, 1.62, 0.11, 1.14, 0.11, 0.7);
-    pushBox(campPathTrimD, 14.28, 2.28, 1.55, 0.58, 0.18, 0.06, 0.8);
-    pushRotatedBox(campPathTrimD, 14.34, 2.04, 1.62, 0.42, 0.14, 0.06, 0, 0.35, 0, 0.8);
+    const campSignFacesD = { pos:[], norm:[], uv:[], em:[] };
+    const campSignBrassD = { pos:[], norm:[], uv:[], em:[] };
+    const addSignpost = (sx, sz, arms) => {
+      pushPrism(trailStonesD, sx, 1.29, sz, 0.24, 0.24, 0.19, 0.19, 0.16, 6, 0.3, 0.72);
+      pushBox(campPathTrimD, sx, 1.94, sz, 0.11, 1.26, 0.11, 0.72);
+      pushBox(campSignBrassD, sx, 2.59, sz, 0.15, 0.06, 0.15, 0.9);
+      pushBox(campSignBrassD, sx, 1.46, sz, 0.15, 0.05, 0.15, 0.9);
+      arms.forEach(([dy, yaw, len]) => {
+        const yArm = 1.31 + dy;
+        const dx = Math.sin(yaw) * 0.12, dz = Math.cos(yaw) * 0.12;
+        pushRotatedBox(campPathTrimD, sx + dx, yArm, sz + dz, len, 0.18, 0.05, 0, yaw, 0, 0.8);
+        pushRotatedBox(campSignFacesD, sx + dx * 1.04, yArm, sz + dz * 1.04, len * 0.86, 0.14, 0.062, 0, yaw, 0, 1.0);
+        pushRotatedBox(campSignBrassD, sx + dx * 1.06, yArm, sz + dz * 1.06, 0.05, 0.16, 0.072, 0, yaw, 0, 0.9);
+      });
+    };
+    addSignpost(8.05, -1.15, [[1.06, 0.0, 0.64], [0.82, Math.PI * 0.5, 0.54]]);
+    addSignpost(14.28, 1.62, [[1.06, 0.0, 0.64], [0.82, 0.42, 0.52]]);
+    addSignpost(5.85, 0.95,  [[1.04, -0.35, 0.58], [0.80, Math.PI * 0.5, 0.50]]);
     const campPathTrim = createMesh(campPathTrimD.pos, campPathTrimD.norm, campPathTrimD.uv, campPathTrimD.em);
+    const campSignFaces = createMesh(campSignFacesD.pos, campSignFacesD.norm, campSignFacesD.uv, campSignFacesD.em);
+    const campSignBrass = createMesh(campSignBrassD.pos, campSignBrassD.norm, campSignBrassD.uv, campSignBrassD.em);
 
     // 2.2b Static tree/fence base stones + reusable 3D reactive trail pebble mesh
-    const trailStonesD = { pos:[], norm:[], uv:[], em:[] };
     const addFlatStone = (x, y, z, rx, rz, h = 0.09, rot = 0) => {
       pushPrism(trailStonesD, x, y - 0.02, z, rx, rz, rx * 0.74, rz * 0.74, h, 6, rot, 0.75);
     };
@@ -1385,10 +1399,30 @@ window.WildApp = window.WildApp || {};
     pushRotatedBox(outpostWoodD, 2.58, 0.69, -0.82, 0.44, 0.30, 0.34, 0, 0.18, 0, 0.72);
     pushRotatedBox(outpostMetalD, 2.58, 0.69, -0.82, 0.46, 0.06, 0.36, 0, 0.18, 0, 0.9);
 
-    // --- ZONE 2: Ark's Golem Engineering & Mission Outpost (around ROBOT_POS 10.20, -4.25) ---
-    // Flush sandstone workshop apron under Ark & boiler
-    pushBox(outpostStoneD, 11.00, 1.320, -3.95, 3.35, 0.04, 3.10, 0.5);
-    pushBox(outpostCopperD, 10.20, 1.345, -4.25, 0.92, 0.02, 0.92, 0.8);
+    // --- ZONE 2: Ark's Golem Runic Sanctuary & Engineering Platform (around ROBOT_POS 10.20, -4.25) ---
+    const arkRunesD = { pos:[], norm:[], uv:[], em:[] };
+    const arkGlowD  = { pos:[], norm:[], uv:[], em:[] };
+    // Two-tier octagonal sandstone platform centered under Ark (top y = 1.44, grounded at y = 1.31) + stepped approach & apron
+    pushBox(outpostStoneD, 11.12, 1.320, -3.95, 3.25, 0.04, 3.15, 0.5);
+    pushPrism(outpostStoneD, 10.20, 1.31, -4.25, 1.24, 1.24, 1.18, 1.18, 0.075, 8, Math.PI / 8, 0.65);
+    pushPrism(outpostStoneD, 10.20, 1.38, -4.25, 1.06, 1.06, 1.02, 1.02, 0.065, 8, Math.PI / 8, 0.65);
+    pushBox(outpostStoneD, 9.38, 1.345, -3.32, 0.88, 0.07, 0.44, 0.65);
+    // Engraved Arm/Rune circular medallion inlay & octagonal oxidized bronze collar on top of dais
+    pushPlane(arkRunesD, 10.20, 1.447, -4.25, 1.42, 1.42, 1, 1, 1);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      const rx = 10.20 + Math.cos(a) * 0.96, rz = -4.25 + Math.sin(a) * 0.96;
+      pushRotatedBox(outpostCopperD, rx, 1.448, rz, 0.78, 0.032, 0.07, 0, -a + Math.PI * 0.5, 0, 0.85);
+      pushRotatedBox(arkGlowD, rx * 0.96 + 10.20 * 0.04, 1.452, rz * 0.96 - 4.25 * 0.04, 0.38, 0.018, 0.025, 0, -a + Math.PI * 0.5, 0, 1.0, 1.0);
+    }
+    // 4 Corner Carved Rune Pylons with metal straps & discreet cyan runic bands (clear of walk path)
+    [[9.32, -5.12], [11.08, -5.12], [11.08, -3.38], [9.32, -3.38]].forEach(([px, pz], idx) => {
+      pushBox(outpostStoneD, px, 1.54, pz, 0.24, 0.32, 0.24, 0.7);
+      pushBox(outpostMetalD, px, 1.71, pz, 0.27, 0.05, 0.27, 0.9);
+      pushBox(outpostCopperD, px, 1.43, pz, 0.28, 0.05, 0.28, 0.9);
+      pushBox(arkRunesD, px, 1.58, pz, 0.25, 0.14, 0.25, 0.8);
+      if (idx % 2 === 0) pushBox(arkGlowD, px, 1.62, pz, 0.258, 0.035, 0.258, 1.0, 1.0);
+    });
     // Timber & faded terracotta awning shelter over Ark's crates & boiler (posts at 12.55, -4.35 & 12.55, -2.35)
     pushBox(outpostStoneD, 12.55, 1.38, -4.35, 0.30, 0.16, 0.30, 0.75);
     pushBox(outpostStoneD, 12.55, 1.38, -2.35, 0.30, 0.16, 0.30, 0.75);
@@ -1400,9 +1434,10 @@ window.WildApp = window.WildApp || {};
     const arkAwningStart = outpostClothD.pos.length / 3;
     pushRotatedBox(outpostClothD, 12.05, 3.06, -3.35, 1.24, 0.05, 2.28, 0, 0, -0.22, 0.9);
     fillWindSpan(outpostClothD, arkAwningStart, (vx) => vx < 11.75 ? 0.16 : 0.02);
-    // Oxidized copper steam manifold connecting boiler (11.80, -3.55) down to workshop pedestal
+    // Oxidized copper steam manifold connecting boiler (11.80, -3.55) down to workshop pedestal + spare gear cog
     pushBox(outpostCopperD, 11.48, 1.94, -3.55, 0.64, 0.09, 0.09, 0.8);
     pushBox(outpostCopperD, 11.18, 1.64, -3.55, 0.09, 0.62, 0.09, 0.8);
+    pushRotatedBox(outpostMetalD, 10.68, 1.56, -5.06, 0.42, 0.42, 0.08, 0.18, 0.25, 0.22, 0.9);
     // Mission Contract Ledger Table (11.18, 1.31, -4.88)
     pushBox(outpostWoodD, 11.18, 1.68, -4.88, 0.68, 0.74, 0.48, 0.72);
     pushBox(outpostWoodD, 11.18, 2.08, -4.88, 0.76, 0.07, 0.56, 0.76);
@@ -1410,23 +1445,66 @@ window.WildApp = window.WildApp || {};
     pushBox(outpostCopperD, 11.42, 2.16, -4.74, 0.10, 0.10, 0.10, 0.9);
     pushBox(outpostGlowD, 11.42, 2.24, -4.74, 0.08, 0.10, 0.08, 1.0, 1.0);
 
-    // --- ZONE 3: Vesper's Cartography & Frontier Survey Station (beside CARTOGRAPHER_POS 6.45, 2.05) ---
-    // Flush reddish sandstone survey pad with brass compass-rose center
-    pushBox(outpostStoneD, 6.95, 1.320, 2.30, 2.10, 0.04, 1.85, 0.5);
-    pushBox(outpostCopperD, 6.45, 1.345, 2.05, 0.72, 0.018, 0.72, 0.8);
-    // Slanted wooden drafting table at (7.45, 1.31, 2.15)
-    pushBox(outpostWoodD, 7.22, 1.68, 1.88, 0.09, 0.74, 0.09, 0.72);
-    pushBox(outpostWoodD, 7.22, 1.68, 2.42, 0.09, 0.74, 0.09, 0.72);
-    pushBox(outpostWoodD, 7.68, 1.72, 1.88, 0.09, 0.82, 0.09, 0.72);
-    pushBox(outpostWoodD, 7.68, 1.72, 2.42, 0.09, 0.82, 0.09, 0.72);
-    pushRotatedBox(outpostWoodD, 7.45, 2.10, 2.15, 0.68, 0.07, 0.84, 0, 0, 0.18, 0.76);
-    pushRotatedBox(outpostMapD, 7.44, 2.145, 2.14, 0.50, 0.02, 0.62, 0, 0, 0.18, 1.0);
-    // Rolled scroll bin beside drafting table & desk lantern
-    pushBox(outpostWoodD, 7.56, 1.48, 2.66, 0.28, 0.34, 0.28, 0.75);
-    pushRotatedBox(outpostMapD, 7.52, 1.70, 2.62, 0.07, 0.28, 0.07, 0.15, 0.3, -0.2, 1.0);
-    pushRotatedBox(outpostMapD, 7.60, 1.68, 2.70, 0.07, 0.26, 0.07, -0.18, 0.5, 0.15, 1.0);
+    // --- ZONE 3: Vesper's Cartography & Frontier Exploration Post (around CARTOGRAPHER_POS 6.45, 2.05) ---
+    const vesperNeedleD = { pos:[], norm:[], uv:[], em:[] };
+    // Flush reddish sandstone survey pad & ornamental bronze compass-rose floor medallion
+    pushBox(outpostStoneD, 7.36, 1.320, 2.24, 2.48, 0.04, 2.24, 0.5);
+    pushBox(outpostCopperD, 6.45, 1.344, 2.05, 0.76, 0.018, 0.76, 0.8);
+    // 4-Post Frontier Exploration Pavilion Canopy (open-west toward Vesper at 6.45, 2.05)
+    [[7.14, 1.42], [8.25, 1.42], [7.14, 3.12], [8.25, 3.12]].forEach(([px, pz]) => {
+      pushBox(outpostStoneD, px, 1.38, pz, 0.26, 0.16, 0.26, 0.75);
+      pushBox(outpostWoodD, px, 2.28, pz, 0.11, 1.76, 0.11, 0.7);
+      pushBox(outpostMetalD, px, 3.16, pz, 0.14, 0.05, 0.14, 0.9);
+    });
+    pushBox(outpostWoodD, 7.14, 3.06, 2.27, 0.10, 0.10, 1.82, 0.7);
+    pushBox(outpostWoodD, 8.25, 3.12, 2.27, 0.10, 0.10, 1.82, 0.7);
+    pushRotatedBox(outpostWoodD, 7.70, 3.09, 1.42, 1.24, 0.08, 0.09, 0, 0, -0.06, 0.72);
+    pushRotatedBox(outpostWoodD, 7.70, 3.09, 3.12, 1.24, 0.08, 0.09, 0, 0, -0.06, 0.72);
+    pushRotatedBox(outpostWoodD, 7.14, 2.86, 1.56, 0.08, 0.08, 0.34, 0.62, 0, 0, 0.7);
+    pushRotatedBox(outpostWoodD, 7.14, 2.86, 2.98, 0.08, 0.08, 0.34, -0.62, 0, 0, 0.7);
+    const vesperAwningStart = outpostClothD.pos.length / 3;
+    pushRotatedBox(outpostClothD, 7.68, 3.16, 2.27, 1.38, 0.05, 1.94, 0, 0, -0.06, 0.9);
+    fillWindSpan(outpostClothD, vesperAwningStart, (vx) => vx < 7.22 ? 0.14 : 0.02);
+    // Wider slanted wooden drafting / map table at (7.48, 1.31, 2.15) + pinned parchment + brass weights
+    pushBox(outpostWoodD, 7.24, 1.68, 1.82, 0.09, 0.74, 0.09, 0.72);
+    pushBox(outpostWoodD, 7.24, 1.68, 2.48, 0.09, 0.74, 0.09, 0.72);
+    pushBox(outpostWoodD, 7.72, 1.72, 1.82, 0.09, 0.82, 0.09, 0.72);
+    pushBox(outpostWoodD, 7.72, 1.72, 2.48, 0.09, 0.82, 0.09, 0.72);
+    pushBox(outpostWoodD, 7.48, 1.48, 2.15, 0.44, 0.06, 0.68, 0.72);
+    pushRotatedBox(outpostWoodD, 7.48, 2.10, 2.15, 0.74, 0.07, 0.96, 0, 0, 0.16, 0.76);
+    pushRotatedBox(outpostMapD, 7.46, 2.145, 2.14, 0.56, 0.02, 0.74, 0, 0, 0.16, 1.0);
+    pushRotatedBox(outpostCopperD, 7.62, 2.185, 1.84, 0.06, 0.03, 0.06, 0, 0, 0.16, 0.9);
+    pushRotatedBox(outpostCopperD, 7.62, 2.185, 2.44, 0.06, 0.03, 0.06, 0, 0, 0.16, 0.9);
     pushBox(outpostMetalD, 7.30, 2.18, 1.84, 0.12, 0.04, 0.12, 0.9);
     pushBox(outpostGlowD, 7.30, 2.26, 1.84, 0.09, 0.12, 0.09, 1.0, 1.0);
+    // Ornamental Brass Compass Pedestal at (6.78, 1.31, 1.48) with animated compass needle
+    pushPrism(outpostStoneD, 6.78, 1.31, 1.48, 0.24, 0.24, 0.20, 0.20, 0.16, 8, 0.2, 0.7);
+    pushBox(outpostWoodD, 6.78, 1.74, 1.48, 0.20, 0.58, 0.20, 0.72);
+    pushPrism(outpostCopperD, 6.78, 2.02, 1.48, 0.22, 0.22, 0.24, 0.24, 0.07, 8, 0.2, 0.9);
+    pushPlane(outpostMapD, 6.78, 2.095, 1.48, 0.30, 0.30, 1, 1, 1);
+    pushBox(vesperNeedleD, 0.0, 0.0, 0.0, 0.035, 0.025, 0.24, 0.9);
+    pushBox(vesperNeedleD, 0.0, 0.01, 0.0, 0.055, 0.03, 0.055, 0.9);
+    // Field Instrument Chest on stand at (7.82, 1.31, 1.56) with sextant arc, brass dividers & specimen vial
+    pushBox(outpostWoodD, 7.82, 1.50, 1.56, 0.48, 0.38, 0.34, 0.72);
+    pushBox(outpostMetalD, 7.82, 1.52, 1.56, 0.50, 0.05, 0.36, 0.9);
+    pushRotatedBox(outpostWoodD, 7.98, 1.80, 1.56, 0.05, 0.26, 0.34, 0, 0, 0.28, 0.72);
+    pushBox(outpostCopperD, 7.80, 1.73, 1.50, 0.16, 0.05, 0.14, 0.9);
+    pushBox(outpostGlowD, 7.72, 1.75, 1.64, 0.06, 0.09, 0.06, 1.0, 1.0);
+    // Vertical Map & Chart Rack along rear right at (8.15, 1.31, 2.30) with rolled scroll tubes & hanging wall map
+    pushBox(outpostWoodD, 8.15, 1.98, 2.04, 0.08, 1.34, 0.08, 0.7);
+    pushBox(outpostWoodD, 8.15, 1.98, 2.56, 0.08, 1.34, 0.08, 0.7);
+    [1.62, 2.02, 2.44].forEach((sy) => {
+      pushBox(outpostWoodD, 8.15, sy, 2.30, 0.28, 0.05, 0.54, 0.74);
+    });
+    [[2.16, 1.69], [2.30, 1.69], [2.44, 1.69], [2.22, 2.09], [2.38, 2.09]].forEach(([sz, sy], si) => {
+      pushRotatedBox(outpostMapD, 8.13, sy, sz, 0.26, 0.065, 0.065, 0, si * 0.12, 0.04, 1.0);
+    });
+    pushBox(outpostMapD, 8.09, 2.30, 2.30, 0.03, 0.36, 0.40, 1.0);
+    // Rolled scroll bin beside drafting table at (7.62, 1.31, 2.75)
+    pushBox(outpostWoodD, 7.62, 1.49, 2.75, 0.30, 0.36, 0.30, 0.75);
+    pushRotatedBox(outpostMapD, 7.57, 1.72, 2.70, 0.07, 0.30, 0.07, 0.15, 0.3, -0.2, 1.0);
+    pushRotatedBox(outpostMapD, 7.66, 1.70, 2.79, 0.07, 0.28, 0.07, -0.18, 0.5, 0.15, 1.0);
+    pushRotatedBox(outpostMapD, 7.60, 1.71, 2.81, 0.065, 0.27, 0.065, 0.10, -0.4, 0.18, 1.0);
     // Tripod brass & oxidized-copper survey telescope at (6.95, 1.31, 2.98) aiming west over lagoon
     [[0.18, 0.14], [-0.18, 0.14], [0.0, -0.20]].forEach(([ox, oz]) => {
       const yaw = Math.atan2(-ox, -oz);
@@ -1434,25 +1512,15 @@ window.WildApp = window.WildApp || {};
     });
     pushBox(outpostMetalD, 6.95, 2.18, 2.98, 0.14, 0.08, 0.14, 0.9);
     pushRotatedBox(outpostCopperD, 6.88, 2.28, 2.98, 0.56, 0.09, 0.09, 0, 0.15, 0.12, 0.9);
-    // Open rear-posted frontier sun-canopy over Vesper's drafting table (posts at 8.15, 1.65 & 8.15, 2.95)
-    pushBox(outpostStoneD, 8.15, 1.38, 1.65, 0.28, 0.16, 0.28, 0.75);
-    pushBox(outpostStoneD, 8.15, 1.38, 2.95, 0.28, 0.16, 0.28, 0.75);
-    pushBox(outpostWoodD, 8.15, 2.18, 1.65, 0.12, 1.66, 0.12, 0.7);
-    pushBox(outpostWoodD, 8.15, 2.18, 2.95, 0.12, 1.66, 0.12, 0.7);
-    pushRotatedBox(outpostWoodD, 7.60, 2.94, 1.65, 1.24, 0.08, 0.09, 0, 0, -0.18, 0.72);
-    pushRotatedBox(outpostWoodD, 7.60, 2.94, 2.95, 1.24, 0.08, 0.09, 0, 0, -0.18, 0.72);
-    const vesperAwningStart = outpostClothD.pos.length / 3;
-    pushRotatedBox(outpostClothD, 7.60, 3.00, 2.30, 1.32, 0.05, 1.54, 0, 0, -0.18, 0.9);
-    fillWindSpan(outpostClothD, vesperAwningStart, (vx) => vx < 7.20 ? 0.15 : 0.02);
 
-    // --- ZONE 4: Bestiary & Guild Pavilion additions (TROPHY_POS 5.55, 5.20 & GUILD_POLE_POS 5.55, 3.85) ---
-    pushBox(outpostStoneD, 5.72, 1.325, 4.68, 1.48, 0.05, 2.48, 0.55);
+    // --- ZONE 4: Bestiary & Guild Pavilion foundation & lectern (TROPHY_POS 5.55, 5.20 & GUILD_POLE_POS 5.55, 3.85) ---
+    pushBox(outpostStoneD, 5.66, 1.325, 5.05, 1.60, 0.05, 3.05, 0.55);
     pushBox(outpostStoneD, 5.55, 1.40, 3.85, 0.34, 0.18, 0.34, 0.8);
-    // Bestiary Ledger Podium & Specimen Box at (6.18, 1.31, 4.35)
-    pushBox(outpostWoodD, 6.18, 1.70, 4.35, 0.42, 0.78, 0.36, 0.72);
-    pushRotatedBox(outpostWoodD, 6.18, 2.12, 4.35, 0.52, 0.06, 0.44, 0, 0, 0.24, 0.76);
-    pushBox(outpostMapD, 6.16, 2.165, 4.35, 0.36, 0.02, 0.30, 1.0);
-    // Hanging copper lantern glowing core on front overhang of Bestiary shelter (maps under trophyTrim cap)
+    // Bestiary Field Ledger Podium & Specimen Box at (6.32, 1.31, 4.18)
+    pushBox(outpostWoodD, 6.32, 1.70, 4.18, 0.42, 0.78, 0.36, 0.72);
+    pushRotatedBox(outpostWoodD, 6.32, 2.12, 4.18, 0.52, 0.06, 0.44, 0, 0, 0.24, 0.76);
+    pushBox(outpostMapD, 6.30, 2.165, 4.18, 0.36, 0.02, 0.30, 1.0);
+    // Hanging copper lantern glowing core on front overhang of Bestiary shelter (world ~5.14, 2.57, 5.20)
     pushBox(outpostGlowD, 5.14, 2.57, 5.20, 0.10, 0.12, 0.10, 1.0, 1.0);
 
     // --- ZONE 5: Windmill Decorative Millstones, Grain Sacks & Timber Doorway (around 8.90, 7.60) ---
@@ -1471,6 +1539,9 @@ window.WildApp = window.WildApp || {};
     const campOutpostCloth = createMesh(outpostClothD.pos, outpostClothD.norm, outpostClothD.uv, outpostClothD.em, outpostClothD.wind, buildBaseAo(outpostClothD, 1.31, 0.28, 0.72));
     const campOutpostMap = createMesh(outpostMapD.pos, outpostMapD.norm, outpostMapD.uv, outpostMapD.em);
     const campOutpostGlow = createMesh(outpostGlowD.pos, outpostGlowD.norm, outpostGlowD.uv, outpostGlowD.em);
+    const arkPlatformRunes = createMesh(arkRunesD.pos, arkRunesD.norm, arkRunesD.uv, arkRunesD.em);
+    const arkPlatformGlow = createMesh(arkGlowD.pos, arkGlowD.norm, arkGlowD.uv, arkGlowD.em);
+    const vesperCompassNeedle = createMesh(vesperNeedleD.pos, vesperNeedleD.norm, vesperNeedleD.uv, vesperNeedleD.em);
 
     // Tent at (12.60, 1.31, -6.10) rotated toward campfire/pier (-0.72 rad)
     const tentD = { pos:[], norm:[], uv:[], em:[] };
@@ -1600,37 +1671,45 @@ window.WildApp = window.WildApp || {};
     pushPrism(potD, fxC, 1.96, fzC, 0.29, 0.29, 0.25, 0.25, 0.06, 8, 0.2, 0.8);
     const campfirePot = createMesh(potD.pos, potD.norm, potD.uv, potD.em);
 
-    // Wild ARMs 2 Golem/Automaton Shopkeeper (local space around 0,0,0, +Z forward)
+    // Wild ARMs 2 Golem/Automaton Shopkeeper (local space around 0,0,0, +Z forward, articulated head & arms)
     const roboBodyD = { pos:[], norm:[], uv:[], em:[] };
     const roboGlowD = { pos:[], norm:[], uv:[], em:[] };
     const roboScarfD = { pos:[], norm:[], uv:[], em:[] };
+    const roboHeadD = { pos:[], norm:[], uv:[], em:[] };
+    const roboHeadGlowD = { pos:[], norm:[], uv:[], em:[] };
+    const roboArmLD = { pos:[], norm:[], uv:[], em:[] };
+    const roboArmLGlowD = { pos:[], norm:[], uv:[], em:[] };
+    const roboArmRD = { pos:[], norm:[], uv:[], em:[] };
+    const roboArmRGlowD = { pos:[], norm:[], uv:[], em:[] };
     // Feet & legs
     pushBox(roboBodyD, -0.20, 0.08, 0.04, 0.22, 0.16, 0.34, 0.8);
     pushBox(roboBodyD, 0.20, 0.08, 0.04, 0.22, 0.16, 0.34, 0.8);
     pushBox(roboBodyD, -0.20, 0.38, 0.0, 0.18, 0.44, 0.20, 0.8);
     pushBox(roboBodyD, 0.20, 0.38, 0.0, 0.18, 0.44, 0.20, 0.8);
-    // Waist & armored Golem chest
+    // Waist, armored Golem chest & neck collar socket
     pushBox(roboBodyD, 0, 0.66, 0.0, 0.48, 0.14, 0.36, 0.8);
     pushBox(roboBodyD, 0, 1.02, 0.0, 0.78, 0.58, 0.50, 0.6);
     pushBox(roboBodyD, 0, 1.04, -0.30, 0.44, 0.46, 0.20, 0.8);
-    // Shoulder pauldrons & heavy mechanical arms/gauntlets
-    pushBox(roboBodyD, -0.50, 1.22, 0.0, 0.28, 0.28, 0.34, 0.8);
-    pushBox(roboBodyD, 0.50, 1.22, 0.0, 0.28, 0.28, 0.34, 0.8);
-    pushBox(roboBodyD, -0.52, 0.90, 0.08, 0.18, 0.36, 0.20, 0.8);
-    pushBox(roboBodyD, 0.52, 0.90, 0.08, 0.18, 0.36, 0.20, 0.8);
-    pushBox(roboBodyD, -0.48, 0.66, 0.18, 0.22, 0.18, 0.24, 0.8);
-    pushBox(roboBodyD, 0.48, 0.66, 0.18, 0.22, 0.18, 0.24, 0.8);
-    // Helm, crown ridge & Wild ARMs 2 twin ear-antennae
-    pushBox(roboBodyD, 0, 1.48, 0.02, 0.44, 0.34, 0.42, 0.7);
-    pushBox(roboBodyD, 0, 1.68, 0.0, 0.14, 0.10, 0.38, 0.7);
-    pushBox(roboBodyD, -0.25, 1.64, -0.02, 0.06, 0.28, 0.06, 1.0);
-    pushBox(roboBodyD, 0.25, 1.64, -0.02, 0.06, 0.28, 0.06, 1.0);
-    // Glowing cyan Rune core, optical visor, shoulder vents & ARM tablet
+    pushBox(roboBodyD, 0, 1.33, 0.02, 0.24, 0.08, 0.24, 0.7);
+    // Chest glowing cyan Rune core
     pushBox(roboGlowD, 0, 1.02, 0.265, 0.24, 0.24, 0.04, 1.0, 1.0);
-    pushBox(roboGlowD, 0, 1.49, 0.24, 0.34, 0.10, 0.04, 1.0, 1.0);
-    pushBox(roboGlowD, -0.50, 1.22, 0.18, 0.10, 0.08, 0.04, 1.0, 1.0);
-    pushBox(roboGlowD, 0.50, 1.22, 0.18, 0.10, 0.08, 0.04, 1.0, 1.0);
-    pushBox(roboGlowD, -0.46, 0.74, 0.32, 0.18, 0.22, 0.03, 1.0, 1.0);
+    // Articulated Helm, crown ridge, twin ear-antennae & optical visor (pivot at 0, 1.36, 0.02)
+    pushBox(roboHeadD, 0, 0.12, 0.0, 0.44, 0.34, 0.42, 0.7);
+    pushBox(roboHeadD, 0, 0.32, -0.02, 0.14, 0.10, 0.38, 0.7);
+    pushBox(roboHeadD, -0.25, 0.28, -0.04, 0.06, 0.28, 0.06, 1.0);
+    pushBox(roboHeadD, 0.25, 0.28, -0.04, 0.06, 0.28, 0.06, 1.0);
+    pushBox(roboHeadGlowD, 0, 0.13, 0.22, 0.34, 0.10, 0.04, 1.0, 1.0);
+    // Left Shoulder/Arm/Gauntlet + A.R.M. tablet (pivot at -0.50, 1.22, 0.0)
+    pushBox(roboArmLD, 0.0, 0.0, 0.0, 0.28, 0.28, 0.34, 0.8);
+    pushBox(roboArmLD, -0.02, -0.32, 0.08, 0.18, 0.36, 0.20, 0.8);
+    pushBox(roboArmLD, 0.02, -0.56, 0.18, 0.22, 0.18, 0.24, 0.8);
+    pushBox(roboArmLGlowD, 0.0, 0.0, 0.18, 0.10, 0.08, 0.04, 1.0, 1.0);
+    pushBox(roboArmLGlowD, 0.04, -0.48, 0.32, 0.18, 0.22, 0.03, 1.0, 1.0);
+    // Right Shoulder/Arm/Gauntlet (pivot at 0.50, 1.22, 0.0)
+    pushBox(roboArmRD, 0.0, 0.0, 0.0, 0.28, 0.28, 0.34, 0.8);
+    pushBox(roboArmRD, 0.02, -0.32, 0.08, 0.18, 0.36, 0.20, 0.8);
+    pushBox(roboArmRD, -0.02, -0.56, 0.18, 0.22, 0.18, 0.24, 0.8);
+    pushBox(roboArmRGlowD, 0.0, 0.0, 0.18, 0.10, 0.08, 0.04, 1.0, 1.0);
     // Crimson frontier scarf / poncho collar
     pushBox(roboScarfD, 0, 1.31, 0.02, 0.68, 0.11, 0.56, 0.8);
     pushBox(roboScarfD, 0.19, 1.12, 0.26, 0.22, 0.34, 0.05, 0.8);
@@ -1638,6 +1717,12 @@ window.WildApp = window.WildApp || {};
     const robotBody = createMesh(roboBodyD.pos, roboBodyD.norm, roboBodyD.uv, roboBodyD.em);
     const robotGlow = createMesh(roboGlowD.pos, roboGlowD.norm, roboGlowD.uv, roboGlowD.em);
     const robotScarf = createMesh(roboScarfD.pos, roboScarfD.norm, roboScarfD.uv, roboScarfD.em);
+    const robotHead = createMesh(roboHeadD.pos, roboHeadD.norm, roboHeadD.uv, roboHeadD.em);
+    const robotHeadGlow = createMesh(roboHeadGlowD.pos, roboHeadGlowD.norm, roboHeadGlowD.uv, roboHeadGlowD.em);
+    const robotArmL = createMesh(roboArmLD.pos, roboArmLD.norm, roboArmLD.uv, roboArmLD.em);
+    const robotArmLGlow = createMesh(roboArmLGlowD.pos, roboArmLGlowD.norm, roboArmLGlowD.uv, roboArmLGlowD.em);
+    const robotArmR = createMesh(roboArmRD.pos, roboArmRD.norm, roboArmRD.uv, roboArmRD.em);
+    const robotArmRGlow = createMesh(roboArmRGlowD.pos, roboArmRGlowD.norm, roboArmRGlowD.uv, roboArmRGlowD.em);
 
     const waterD = { pos:[], norm:[], uv:[], em:[] };
     const segs = 64, wS = 68, st = wS / segs;
@@ -1977,35 +2062,53 @@ window.WildApp = window.WildApp || {};
     addShaft(-8.0, 5.0, -18.1, -6.4, 0.2, -17.0, 1.05);
     const lightShaft = createMesh(shaftD.pos, shaftD.norm, shaftD.uv, shaftD.em);
 
-    // 7. Etapa B: Trophy Rack (local space around 0,0,0 facing +Z, placed at TROPHY_POS with M.ry)
-    const trPostD = { pos:[], norm:[], uv:[], em:[] };
+    // 7. Etapa B: Physical Bestiary Gallery Pavilion (local space around 0,0,0 facing +Z, placed at TROPHY_POS with M.ry)
+    const trPostD = mkColAcc();
     const trBoardD = { pos:[], norm:[], uv:[], em:[] };
     const trTrimD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(trPostD, -0.78, 0.68, 0.0, 0.12, 1.36, 0.12, 0.7);
-    pushBox(trPostD,  0.78, 0.68, 0.0, 0.12, 1.36, 0.12, 0.7);
-    pushBox(trPostD,  0.00, 1.36, 0.02, 1.78, 0.12, 0.22, 0.7);
-    // Frontier timber shelter overhang & diagonal eave struts (clear of +Z trophy slots)
-    pushBox(trPostD, -0.78, 1.48, 0.08, 0.12, 0.08, 0.84, 0.68);
-    pushBox(trPostD,  0.78, 1.48, 0.08, 0.12, 0.08, 0.84, 0.68);
-    pushBox(trPostD,  0.00, 1.56, 0.24, 1.88, 0.07, 0.42, 0.66, 0, -0.26, 0);
-    pushBox(trPostD,  0.00, 1.56, -0.14, 1.88, 0.07, 0.40, 0.62, 0, 0.26, 0);
-    pushBox(trPostD,  0.00, 1.63, 0.05, 1.92, 0.07, 0.10, 0.74);
-    pushBox(trPostD, -0.78, 1.24, 0.20, 0.08, 0.07, 0.34, 0.64, 0, -0.62, 0);
-    pushBox(trPostD,  0.78, 1.24, 0.20, 0.08, 0.07, 0.34, 0.64, 0, -0.62, 0);
-    // Decorative oak board & guild brass accents
-    pushBox(trBoardD, 0.00, 0.80, 0.02, 1.44, 0.96, 0.08, 0.8);
-    pushBox(trTrimD,  0.00, 1.29, 0.05, 0.56, 0.10, 0.12, 1.0);
-    // Brass lantern bracket hanging from front ridge (maps to world ~5.14, 2.57, 5.20)
-    pushBox(trTrimD,  0.00, 1.46, 0.23, 0.05, 0.05, 0.38, 0.92);
-    pushBox(trTrimD,  0.00, 1.38, 0.41, 0.03, 0.14, 0.03, 0.94);
-    pushBox(trTrimD,  0.00, 1.34, 0.41, 0.14, 0.03, 0.14, 1.0);
-    pushBox(trTrimD,  0.00, 1.19, 0.41, 0.12, 0.025, 0.12, 1.0);
-    [[-0.36, 1.00], [0.36, 1.00], [-0.36, 0.56], [0.36, 0.56]].forEach(([px, py]) => {
-      pushBox(trTrimD, px, py, 0.07, 0.08, 0.06, 0.04, 1.0);
+    const trShingleD = mkColAcc();
+    const trFramesWoodD = mkColAcc();
+    const trFramesBrassD = { pos:[], norm:[], uv:[], em:[] };
+    // Heavy chamfered oak main posts, sill rail & header cross-beam (matching House & Windmill timber)
+    pushColBox(trPostD, -1.10, 0.78, 0.0, 0.14, 1.56, 0.14, 0.7, [0.92, 0.82, 0.70]);
+    pushColBox(trPostD,  1.10, 0.78, 0.0, 0.14, 1.56, 0.14, 0.7, [0.92, 0.82, 0.70]);
+    pushColBox(trPostD,  0.00, 0.20, 0.02, 2.26, 0.12, 0.18, 0.7, [0.88, 0.78, 0.66]);
+    pushColBox(trPostD,  0.00, 1.48, 0.02, 2.40, 0.13, 0.22, 0.7, [0.96, 0.86, 0.74]);
+    // Frontier timber shelter overhang, knee braces & pitched shingled roof slopes
+    pushColBox(trPostD, -1.10, 1.60, 0.08, 0.12, 0.08, 0.92, 0.68, [0.94, 0.84, 0.72]);
+    pushColBox(trPostD,  1.10, 1.60, 0.08, 0.12, 0.08, 0.92, 0.68, [0.94, 0.84, 0.72]);
+    pushColBox(trPostD, -1.10, 1.32, 0.24, 0.08, 0.07, 0.40, 0.64, [0.88, 0.78, 0.66], 0, -0.64, 0, 0);
+    pushColBox(trPostD,  1.10, 1.32, 0.24, 0.08, 0.07, 0.40, 0.64, [0.88, 0.78, 0.66], 0, -0.64, 0, 0);
+    pushColBox(trPostD,  0.00, 1.75, 0.05, 2.52, 0.08, 0.12, 0.74, [0.96, 0.86, 0.74]);
+    pushColBox(trShingleD, 0.00, 1.68, 0.27, 2.54, 0.08, 0.48, 1.0, [0.96, 0.94, 0.92], 0, -0.28, 0, 0);
+    pushColBox(trShingleD, 0.00, 1.68, -0.17, 2.54, 0.08, 0.46, 1.0, [0.90, 0.88, 0.86], 0, 0.28, 0, 0);
+    // Gallery oak backing board & Filgaia Guild brass crest & lantern bracket (world ~5.14, 2.57, 5.20)
+    pushBox(trBoardD, 0.00, 0.86, 0.02, 2.08, 1.12, 0.08, 0.8);
+    pushBox(trTrimD,  0.00, 1.41, 0.06, 0.74, 0.11, 0.12, 1.0);
+    pushBox(trTrimD, -1.10, 0.12, 0.0, 0.20, 0.10, 0.20, 0.9);
+    pushBox(trTrimD,  1.10, 0.12, 0.0, 0.20, 0.10, 0.20, 0.9);
+    pushBox(trTrimD,  0.00, 1.56, 0.23, 0.05, 0.05, 0.38, 0.92);
+    pushBox(trTrimD,  0.00, 1.48, 0.41, 0.03, 0.14, 0.03, 0.94);
+    pushBox(trTrimD,  0.00, 1.44, 0.41, 0.15, 0.03, 0.15, 1.0);
+    pushBox(trTrimD,  0.00, 1.28, 0.41, 0.13, 0.025, 0.13, 1.0);
+    // 6 Individual Sculpted Wood & Brass Specimen Display Frames (3x2 grid)
+    [[-0.64, 1.08], [0.00, 1.08], [0.64, 1.08], [-0.64, 0.62], [0.00, 0.62], [0.64, 0.62]].forEach(([fx, fy]) => {
+      pushColBox(trFramesWoodD, fx, fy + 0.19, 0.075, 0.54, 0.045, 0.05, 0.8, [1.02, 0.92, 0.78]);
+      pushColBox(trFramesWoodD, fx, fy - 0.19, 0.075, 0.54, 0.045, 0.05, 0.8, [0.96, 0.86, 0.72]);
+      pushColBox(trFramesWoodD, fx - 0.25, fy, 0.075, 0.045, 0.42, 0.05, 0.8, [0.98, 0.88, 0.74]);
+      pushColBox(trFramesWoodD, fx + 0.25, fy, 0.075, 0.045, 0.42, 0.05, 0.8, [0.98, 0.88, 0.74]);
+      // Brass corner brackets & engraved nameplate plaque below each frame
+      [[-0.24, 0.18], [0.24, 0.18], [-0.24, -0.18], [0.24, -0.18]].forEach(([cx, cy]) => {
+        pushBox(trFramesBrassD, fx + cx, fy + cy, 0.095, 0.06, 0.06, 0.03, 0.9);
+      });
+      pushBox(trFramesBrassD, fx, fy - 0.19, 0.10, 0.24, 0.04, 0.025, 0.9);
     });
-    const trophyPosts = createMesh(trPostD.pos, trPostD.norm, trPostD.uv, trPostD.em);
+    const trophyPosts = mkColMesh(trPostD);
     const trophyBoard = createMesh(trBoardD.pos, trBoardD.norm, trBoardD.uv, trBoardD.em);
     const trophyTrim = createMesh(trTrimD.pos, trTrimD.norm, trTrimD.uv, trTrimD.em);
+    const trophyRoofShingles = mkColMesh(trShingleD);
+    const trophyFramesWood = mkColMesh(trFramesWoodD);
+    const trophyFramesBrass = createMesh(trFramesBrassD.pos, trFramesBrassD.norm, trFramesBrassD.uv, trFramesBrassD.em);
 
     // 8. Etapa B: Ark Camp Visual Evolution Props (3x camp layout at y = 1.31)
     const barrelD = { pos:[], norm:[], uv:[], em:[] };
@@ -4258,20 +4361,21 @@ window.WildApp = window.WildApp || {};
       sancIslandTent, sancIslandTentInt, sancIslandTentPoles,
       sancIslandFireStone, sancIslandFireLogs, sancIslandTripod, sancIslandPot, sancIslandBoard,
       cacti, trunks, leaves, desertGrass, water,
-      campPath, campPathTrim, pathLanternPosts, pathLanternOrbs, houseLotMarkers, houseLotStone, houseLotTools, houseLotGlow,
+      campPath, campPathTrim, campSignFaces, campSignBrass, pathLanternPosts, pathLanternOrbs, houseLotMarkers, houseLotStone, houseLotTools, houseLotGlow,
       campOutpostWood, campOutpostStone, campOutpostMetal, campOutpostCopper, campOutpostCloth, campOutpostMap, campOutpostGlow,
+      arkPlatformRunes, arkPlatformGlow, vesperCompassNeedle,
       tent, tentInterior, tentPoles, campfireStone, campfireLogs,
       campfireTripod, campfirePot,
       windmillStone, windmillTower, windmillWindow, windmillMetal, windmillBlades, windmillBladesMetal, windmillBladesRope, windmillSailCloth, etherCrystals,
       showcaseGantryWood, showcaseGantryMetal,
       flameQuad: pushQuad(0.88, 1.05, 1.0),
-      robotBody, robotGlow, robotScarf,
+      robotBody, robotGlow, robotScarf, robotHead, robotHeadGlow, robotArmL, robotArmLGlow, robotArmR, robotArmRGlow,
       waterfallRuins, golemPit, golemDoorL, golemDoorR,
       leverBase, leverArm, leverOrb,
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
       skyDome, horizonMesas, horizonMonuments, canyonHorizonMid, canyonHorizonFar, canyonBuriedGolem, canyonHorizonGlow, canyonDistWaterfalls, mossRocks, abyssRuins,
       pierRope, pierMoorRope, pierPlanks, pierWetWood, pierRocks, shoreFoam, lightShaft,
-      trophyPosts, trophyBoard, trophyTrim,
+      trophyPosts, trophyBoard, trophyTrim, trophyRoofShingles, trophyFramesWood, trophyFramesBrass, trophySlotQuad: pushCenteredQuad(0.42, 0.34, 1.0),
       campBarrel, campBarrelTrim, campBarrel2,
       arkBoiler, arkBoilerGlow,
       merchantChest, merchantChestTrim,

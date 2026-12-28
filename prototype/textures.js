@@ -3264,7 +3264,7 @@ window.WildApp = window.WildApp || {};
     }, false);
 
     const trophyPlaqueTex = makePaintedTex(128, (g, s) => {
-      // Hand-painted oak & brass Bestiary Hunter's Board with Filgaia Guild header
+      // Hand-painted oak & brass Bestiary Hunter's Board with 6 mounting bays & Filgaia Guild header
       g.fillStyle = '#3a2214'; g.fillRect(0, 0, s, s);
       const rnd = wcRng(3221);
       for (let row = 0; row < 5; row++) {
@@ -3275,19 +3275,95 @@ window.WildApp = window.WildApp || {};
         g.fillStyle = '#24140b'; g.fillRect(6, y0 + 21, s - 12, 2);
       }
       // Brass rim frame & corner rivets
-      g.strokeStyle = '#c6913a'; g.lineWidth = 5; g.strokeRect(4, 4, s - 8, s - 8);
-      g.strokeStyle = '#24140b'; g.lineWidth = 2; g.strokeRect(7, 7, s - 14, s - 14);
+      g.strokeStyle = '#c6913a'; g.lineWidth = 4; g.strokeRect(4, 4, s - 8, s - 8);
+      g.strokeStyle = '#24140b'; g.lineWidth = 1.5; g.strokeRect(7, 7, s - 14, s - 14);
       // Filgaia Guild Crest Banner at top center
-      g.fillStyle = '#153252'; g.fillRect(26, 11, 76, 18);
-      g.strokeStyle = '#e0b354'; g.lineWidth = 2; g.strokeRect(26, 11, 76, 18);
+      g.fillStyle = '#153252'; g.fillRect(28, 9, 72, 16);
+      g.strokeStyle = '#e0b354'; g.lineWidth = 2; g.strokeRect(28, 9, 72, 16);
       g.fillStyle = '#facc15';
-      g.beginPath(); g.moveTo(64, 14); g.lineTo(72, 20); g.lineTo(64, 26); g.lineTo(56, 20); g.closePath(); g.fill();
-      // Mounting plaque felt backings for the 4 trophy fish slots
-      [[34, 48], [94, 48], [34, 92], [94, 92]].forEach(([px, py]) => {
-        g.fillStyle = '#331c11'; g.fillRect(px - 18, py - 14, 36, 28);
-        g.strokeStyle = '#9c6e2f'; g.lineWidth = 2; g.strokeRect(px - 18, py - 14, 36, 28);
+      g.beginPath(); g.moveTo(64, 11); g.lineTo(71, 17); g.lineTo(64, 23); g.lineTo(57, 17); g.closePath(); g.fill();
+      // Mounting plaque felt backings for the 6 trophy fish frames (3x2 grid)
+      [28, 64, 100].forEach((px) => {
+        [47, 91].forEach((py) => {
+          g.fillStyle = '#2c1910'; g.fillRect(px - 14, py - 14, 28, 28);
+          g.strokeStyle = '#9c6e2f'; g.lineWidth = 1.5; g.strokeRect(px - 14, py - 14, 28, 28);
+        });
       });
       wcPaperGrain(g, s, 3233, 0.05);
+    }, false);
+
+    const trophyLockedTex = makePaintedTex(128, (g, s) => {
+      // Undiscovered Bestiary plaque: dark smoked cedar backing, brass keyhole rim & muted fish silhouette
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = '#251712'; g.fillRect(6, 10, s - 12, s - 20);
+      wcWash(g, 64, 64, 48, 36, '#36221a', 0.48, '#1a100c');
+      g.strokeStyle = '#8b6327'; g.lineWidth = 4; g.strokeRect(8, 12, s - 16, s - 24);
+      g.strokeStyle = '#180e0a'; g.lineWidth = 1.5; g.strokeRect(11, 15, s - 22, s - 30);
+      // Muted fish silhouette outline (locked species)
+      g.fillStyle = '#130c09';
+      g.beginPath();
+      g.ellipse(58, 64, 28, 14, 0, 0, Math.PI * 2);
+      g.moveTo(82, 64); g.lineTo(100, 50); g.lineTo(96, 64); g.lineTo(100, 78); g.closePath();
+      g.fill();
+      g.strokeStyle = '#5c4632'; g.lineWidth = 2; g.stroke();
+      // Subtle "?" parchment seal & brass padlock indicator at bottom center
+      g.fillStyle = '#cfa04e';
+      g.beginPath(); g.arc(64, 63, 10, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#24140b';
+      g.font = 'bold 14px Georgia, serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('?', 64, 64);
+      wcPaperGrain(g, s, 3249, 0.045);
+    }, false);
+
+    const arkRunePlinthTex = makePaintedTex(256, (g, s) => {
+      // Ark's Golem sandstone dais with engraved Filgaia Arm concentric rune ring & brass corner inlays
+      g.fillStyle = '#995035'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(3261);
+      for (let i = 0; i < 16; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 36 + rnd() * 34, 28 + rnd() * 28, i % 2 === 0 ? '#b46542' : '#7e3f28', 0.44, '#4e2417', s);
+      }
+      // Concentric engraved Filgaia stone-and-ether ring
+      g.strokeStyle = '#381d15'; g.lineWidth = 6;
+      g.beginPath(); g.arc(128, 128, 92, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = '#4ecbc4'; g.lineWidth = 2.6;
+      g.beginPath(); g.arc(128, 128, 86, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = '#c4913f'; g.lineWidth = 3;
+      g.beginPath(); g.arc(128, 128, 62, 0, Math.PI * 2); g.stroke();
+      // 8 cardinal rune notches & corner brass plates
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const x0 = 128 + Math.cos(a) * 68, y0 = 128 + Math.sin(a) * 68;
+        const x1 = 128 + Math.cos(a) * 84, y1 = 128 + Math.sin(a) * 84;
+        g.strokeStyle = k % 2 === 0 ? '#67e8f9' : '#e0b254';
+        g.lineWidth = 3;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      }
+      [[18, 18], [226, 18], [18, 226], [226, 226]].forEach(([rx, ry]) => {
+        g.fillStyle = '#a87933'; g.fillRect(rx - 8, ry - 8, 28, 28);
+        g.strokeStyle = '#361e12'; g.lineWidth = 2; g.strokeRect(rx - 8, ry - 8, 28, 28);
+      });
+      wcPaperGrain(g, s, 3271, 0.055);
+    }, false);
+
+    const campSignTex = makePaintedTex(128, (g, s) => {
+      // Frontier wooden wayfinding plank with ochre border & carved directional trim
+      g.fillStyle = '#6f4428'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(3283);
+      for (let i = 0; i < 8; i++) {
+        wcWash(g, rnd() * s, 18 + i * 14, 48, 8, i % 2 === 0 ? '#875736' : '#59341d', 0.4, '#361d10', s);
+        wcInkLine(g, 4, 14 + i * 15, s - 4, 14 + i * 15, '#3b2112', 1.4, 0.35, 3290 + i, s);
+      }
+      g.strokeStyle = '#d4a349'; g.lineWidth = 4; g.strokeRect(6, 6, s - 12, s - 12);
+      g.strokeStyle = '#24140b'; g.lineWidth = 2; g.strokeRect(10, 10, s - 20, s - 20);
+      // Center frontier diamond badge + horizontal painted guide bands
+      g.fillStyle = '#183758'; g.fillRect(22, 42, s - 44, 44);
+      g.strokeStyle = '#facc15'; g.lineWidth = 2; g.strokeRect(22, 42, s - 44, 44);
+      g.fillStyle = '#facc15';
+      g.beginPath(); g.moveTo(64, 48); g.lineTo(78, 64); g.lineTo(64, 80); g.lineTo(50, 64); g.closePath(); g.fill();
+      g.fillStyle = '#22d3ee';
+      g.beginPath(); g.moveTo(64, 54); g.lineTo(72, 64); g.lineTo(64, 74); g.lineTo(56, 64); g.closePath(); g.fill();
+      wcPaperGrain(g, s, 3299, 0.05);
     }, false);
 
     const guildFlagTex = makeTexRect(32, 16, (g) => {
@@ -4682,6 +4758,9 @@ window.WildApp = window.WildApp || {};
       bobberFloat,
       tentFlagTex,
       trophyPlaqueTex,
+      trophyLockedTex,
+      arkRunePlinthTex,
+      campSignTex,
       campSandstoneTex,
       campAwningTex,
       campCartoMapTex,

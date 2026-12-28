@@ -1294,7 +1294,7 @@ window.WildApp = window.WildApp || {};
         trophies: entries.filter(e => e && e.trophy).length
       };
     }
-    function getDisplayTrophies() {
+    function getDisplayTrophies(limit = 4) {
       const list = [];
       SPECIES.forEach(sp => {
         const rec = game.bestiary[sp.id];
@@ -1305,7 +1305,7 @@ window.WildApp = window.WildApp || {};
         list.push({ sp, isTrophy, isLegendary: isLeg, score });
       });
       list.sort((a, b) => b.score - a.score);
-      return list.slice(0, 4);
+      return list.slice(0, Math.max(1, limit));
     }
     function checkBestiaryMilestones() {
       const counts = getBestiaryCounts();
