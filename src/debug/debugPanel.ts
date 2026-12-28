@@ -123,6 +123,10 @@ function applyUrlPresets(dbg: WildDebugApi): void {
     dbg.game.trophyTokens = (dbg.game.trophyTokens || 0) + tokens;
     dbg.updateHUD?.();
   }
+  const boatParam = params.get('boat');
+  if (boatParam && dbg.selectBoat) {
+    dbg.selectBoat(boatParam, true);
+  }
 }
 
 export function initDebugTools(): void {
@@ -144,6 +148,30 @@ export function initDebugTools(): void {
         <button type="button" data-biome="sanctuary">1.1 Santuário</button>
         <button type="button" data-biome="celestial_grotto">Gruta Celestial</button>
         <button type="button" data-action="house">Cabana</button>
+      </div>
+    </div>
+    <div class="dbg-sec">
+      <div class="dbg-lbl">⛵ Embarcações (Sistema Modular)</div>
+      <select id="dbgBoatSelect"></select>
+      <div class="dbg-grid" style="margin-bottom:6px;">
+        <button type="button" data-action="switchBoat">⚓ Ativar Barco</button>
+        <button type="button" data-action="embarkNow">🌊 Embarcar</button>
+        <button type="button" data-action="turbAuto">Turb: Auto</button>
+        <button type="button" data-action="turbOff">Turb: Off</button>
+      </div>
+      <div style="font-size:10px;color:#cbd5e1;display:grid;gap:3px;">
+        <label style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Vel. Máx (<b id="dbgValSpd">5.4</b>)</span>
+          <input id="dbgRangeSpd" type="range" min="2.5" max="10.0" step="0.1" value="5.4" style="width:130px;">
+        </label>
+        <label style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Flutuação (<b id="dbgValBob">1.00</b>)</span>
+          <input id="dbgRangeBob" type="range" min="0.2" max="2.2" step="0.05" value="1.0" style="width:130px;">
+        </label>
+        <label style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Água/Esteira (<b id="dbgValWake">1.00</b>)</span>
+          <input id="dbgRangeWake" type="range" min="0.3" max="2.2" step="0.05" value="1.0" style="width:130px;">
+        </label>
       </div>
     </div>
     <div class="dbg-sec">
@@ -201,7 +229,72 @@ export function initDebugTools(): void {
   document.body.appendChild(panel);
 
   const select = panel.querySelector<HTMLSelectElement>('#dbgSpeciesSelect');
+  const boatSelect = panel.querySelector<HTMLSelectElement>('#dbgBoatSelect');
+  const rangeSpd = panel.querySelector<HTMLInputElement>('#dbgRangeSpd');
+  const rangeBob = panel.querySelector<HTMLInputElement>('#dbgRangeBob');
+  const rangeWake = panel.querySelector<HTMLInputElement>('#dbgRangeWake');
+  const valSpd = panel.querySelector<HTMLElement>('#dbgValSpd');
+  const valBob = panel.querySelector<HTMLElement>('#dbgValBob');
+  const valWake = panel.querySelector<HTMLElement>('#dbgValWake');
   const statEl = panel.querySelector<HTMLDivElement>('#dbgLiveStat');
+
+  const syncBoatControls = () => {
+    const dbg = getDbg();
+    if (!dbg || !boatSelect) return;
+    const boats = dbg.listBoats?.() ?? [];
+    if (boatSelect.options.length !== boats.length) {
+      boatSelect.innerHTML = '';
+      for (const b of boats) {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = `${b.icon} ${b.shortName}`;
+        boatSelect.appendChild(opt);
+      }
+    }
+    const activeId = dbg.getActiveBoatId?.() ?? 'wood_starter';
+    boatSelect.value = activeId;
+    const cfg = dbg.getActiveBoatConfig?.() as {
+      movement?: { maxSpeed?: number };
+      floatation?: { bobIntensity?: number };
+      water?: { wakeIntensity?: number };
+    } | null;
+    if (cfg) {
+      if (rangeSpd && valSpd && cfg.movement?.maxSpeed !== undefined) {
+        rangeSpd.value = String(cfg.movement.maxSpeed);
+        valSpd.textContent = cfg.movement.maxSpeed.toFixed(1);
+      }
+      if (rangeBob && valBob && cfg.floatation?.bobIntensity !== undefined) {
+        rangeBob.value = String(cfg.floatation.bobIntensity);
+        valBob.textContent = cfg.floatation.bobIntensity.toFixed(2);
+      }
+      if (rangeWake && valWake && cfg.water?.wakeIntensity !== undefined) {
+        rangeWake.value = String(cfg.water.wakeIntensity);
+        valWake.textContent = cfg.water.wakeIntensity.toFixed(2);
+      }
+    }
+  };
+
+  panel.addEventListener('input', (ev) => {
+    const dbg = getDbg();
+    const cfg = dbg?.getActiveBoatConfig?.() as {
+      movement?: { maxSpeed: number };
+      floatation?: { bobIntensity: number };
+      water?: { wakeIntensity: number };
+    } | null;
+    if (!cfg) return;
+    const el = ev.target as HTMLInputElement | null;
+    if (!el) return;
+    if (el === rangeSpd && rangeSpd && cfg.movement) {
+      cfg.movement.maxSpeed = Number(rangeSpd.value);
+      if (valSpd) valSpd.textContent = cfg.movement.maxSpeed.toFixed(1);
+    } else if (el === rangeBob && rangeBob && cfg.floatation) {
+      cfg.floatation.bobIntensity = Number(rangeBob.value);
+      if (valBob) valBob.textContent = cfg.floatation.bobIntensity.toFixed(2);
+    } else if (el === rangeWake && rangeWake && cfg.water) {
+      cfg.water.wakeIntensity = Number(rangeWake.value);
+      if (valWake) valWake.textContent = cfg.water.wakeIntensity.toFixed(2);
+    }
+  });
 
   const syncSpeciesOptions = () => {
     const dbg = getDbg();
@@ -218,8 +311,12 @@ export function initDebugTools(): void {
     const dbg = getDbg();
     if (!dbg || !statEl || panel.classList.contains('hidden')) return;
     const g = dbg.game;
+    const bId = dbg.getActiveBoatId?.() ?? 'wood_starter';
+    const turb = (dbg.getTurbineState as (() => { poweredOn?: boolean; intensity?: number } | null) | undefined)?.();
+    const turbTxt = turb ? ` | Turb: ${turb.poweredOn ? `${Math.round((turb.intensity || 0) * 100)}%` : 'OFF'}` : '';
     statEl.textContent =
       `Bioma: ${g.biome} | Estado: ${g.state}\n` +
+      `Barco: ${bId} (${g.boat.speed.toFixed(2)} m/s)${turbTxt}\n` +
       `Player: (${g.player.x.toFixed(2)}, ${g.player.y.toFixed(2)}, ${g.player.z.toFixed(2)})\n` +
       `Moedas: ${g.coins} | 🏅 Selos: ${g.trophyTokens || 0} | Gfx: ${g.gfxMode}`;
   };
@@ -230,6 +327,7 @@ export function initDebugTools(): void {
     panel.classList.toggle('hidden', !willOpen);
     if (willOpen) {
       syncSpeciesOptions();
+      syncBoatControls();
       refreshLiveStat();
       if (statTimer === null) {
         statTimer = window.setInterval(refreshLiveStat, 250);
@@ -329,6 +427,23 @@ export function initDebugTools(): void {
         [dbg.game.player.x, Math.max(0.8, dbg.game.player.y + 0.8), dbg.game.player.z - 1.5],
         { count: 18, speed: 4.2, scale: 0.38, tint: [0.45, 0.92, 1.0] },
       );
+    } else if (action === 'switchBoat') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      if (boatSelect?.value) {
+        dbg.selectBoat?.(boatSelect.value, true);
+        syncBoatControls();
+      }
+    } else if (action === 'embarkNow') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      (dbg.game as unknown as Record<string, unknown>).woodBoatRepaired = true;
+      if (boatSelect?.value) dbg.selectBoat?.(boatSelect.value, true);
+      const board = dbg.boardCanyonBoat as (() => void) | undefined;
+      board?.();
+      syncBoatControls();
+    } else if (action === 'turbAuto') {
+      dbg.setTurbinePowerOverride?.(null);
+    } else if (action === 'turbOff') {
+      dbg.setTurbinePowerOverride?.(false);
     } else if (action === 'catchMin' || action === 'catchMax') {
       const sp = dbg.SPECIES.find((s) => s.id === select?.value);
       if (sp && dbg.recordBestiary) {
@@ -337,6 +452,15 @@ export function initDebugTools(): void {
         dbg.updateHUD?.();
       }
     }
+    refreshLiveStat();
+  });
+
+  boatSelect?.addEventListener('change', () => {
+    const dbg = getDbg();
+    if (!dbg || !boatSelect.value) return;
+    if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+    dbg.selectBoat?.(boatSelect.value, true);
+    syncBoatControls();
     refreshLiveStat();
   });
 

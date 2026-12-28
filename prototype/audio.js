@@ -3215,15 +3215,17 @@ window.WildApp = window.WildApp || {};
   let lastBoatRigTapMs = 0;
   let lastBoatHullLapMs = 0;
 
-  function playBoatWoodCreak(intensity = 0.5, pan = 0) {
+  function playBoatWoodCreak(intensity = 0.5, pan = 0, pitchMul = 1.0, volMul = 1.0) {
     if (!audioOn || !audioCtx) return;
     const nowMs = performance.now();
-    if (nowMs - lastBoatCreakMs < 1800) return;
+    if (nowMs - lastBoatCreakMs < 1600) return;
     lastBoatCreakMs = nowMs;
     try {
       const now = audioCtx.currentTime;
       const out = createPanOut ? createPanOut(pan, 'sfx') : getBus('sfx');
       const k = Math.max(0.15, Math.min(1.0, intensity));
+      const pMul = Math.max(0.5, Math.min(2.0, pitchMul));
+      const vMul = Math.max(0.0, Math.min(2.0, volMul));
       const dur = 0.26 + Math.random() * 0.16;
       const osc = audioCtx.createOscillator();
       const osc2 = audioCtx.createOscillator();
@@ -3231,7 +3233,7 @@ window.WildApp = window.WildApp || {};
       const g = audioCtx.createGain();
       osc.type = 'sawtooth';
       osc2.type = 'triangle';
-      const baseF = 118 + Math.random() * 28;
+      const baseF = (118 + Math.random() * 28) * pMul;
       osc.frequency.setValueAtTime(baseF, now);
       osc.frequency.linearRampToValueAtTime(baseF * 1.38, now + dur * 0.45);
       osc.frequency.linearRampToValueAtTime(baseF * 0.88, now + dur);
@@ -3239,13 +3241,13 @@ window.WildApp = window.WildApp || {};
       osc2.frequency.linearRampToValueAtTime(baseF * 2.52, now + dur * 0.5);
       osc2.frequency.linearRampToValueAtTime(baseF * 1.65, now + dur);
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(280 + Math.random() * 80, now);
-      bp.frequency.linearRampToValueAtTime(420, now + dur * 0.5);
+      bp.frequency.setValueAtTime((280 + Math.random() * 80) * pMul, now);
+      bp.frequency.linearRampToValueAtTime(420 * pMul, now + dur * 0.5);
       bp.Q.value = 3.8;
-      const peak = 0.012 + k * 0.018;
+      const peak = (0.012 + k * 0.018) * vMul;
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(peak, now + dur * 0.18);
-      g.gain.linearRampToValueAtTime(peak * 0.65, now + dur * 0.55);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, peak), now + dur * 0.18);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, peak * 0.65), now + dur * 0.55);
       g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(bp); osc2.connect(bp); bp.connect(g); g.connect(out);
       osc.start(now); osc2.start(now);
@@ -3253,20 +3255,23 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
-  function playBoatRiggingTap(intensity = 0.4, pan = 0) {
+  function playBoatRiggingTap(intensity = 0.4, pan = 0, pitchMul = 1.0, volMul = 1.0) {
     if (!audioOn || !audioCtx) return;
     const nowMs = performance.now();
-    if (nowMs - lastBoatRigTapMs < 1500) return;
+    if (nowMs - lastBoatRigTapMs < 1400) return;
     lastBoatRigTapMs = nowMs;
     try {
       const now = audioCtx.currentTime;
       const out = createPanOut ? createPanOut(pan, 'sfx') : getBus('sfx');
       const k = Math.max(0.15, Math.min(1.0, intensity));
+      const pMul = Math.max(0.5, Math.min(2.2, pitchMul));
+      const vMul = Math.max(0.0, Math.min(2.0, volMul));
       const hits = [
-        [540 + Math.random() * 90, 0.0, 0.065, 0.009 + k * 0.012],
-        [1060 + Math.random() * 140, 0.075 + Math.random() * 0.03, 0.085, 0.006 + k * 0.009]
+        [(540 + Math.random() * 90) * pMul, 0.0, 0.065, (0.009 + k * 0.012) * vMul],
+        [(1060 + Math.random() * 140) * pMul, 0.075 + Math.random() * 0.03, 0.085, (0.006 + k * 0.009) * vMul]
       ];
       hits.forEach(([fr, delay, dur, vol]) => {
+        if (vol <= 0.0002) return;
         const osc = audioCtx.createOscillator();
         const g = audioCtx.createGain();
         osc.type = 'triangle';
@@ -3281,10 +3286,10 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
-  function playBoatHullLap(speedNorm = 0.3, pan = 0) {
+  function playBoatHullLap(speedNorm = 0.3, pan = 0, pitchMul = 1.0, volMul = 1.0) {
     if (!audioOn || !audioCtx) return;
     const nowMs = performance.now();
-    if (nowMs - lastBoatHullLapMs < 550) return;
+    if (nowMs - lastBoatHullLapMs < 480) return;
     lastBoatHullLapMs = nowMs;
     try {
       const now = audioCtx.currentTime;
@@ -3292,22 +3297,158 @@ window.WildApp = window.WildApp || {};
       const nb = getNoiseBuf();
       if (!nb) return;
       const k = Math.max(0.0, Math.min(1.2, speedNorm));
+      const pMul = Math.max(0.5, Math.min(2.0, pitchMul));
+      const vMul = Math.max(0.0, Math.min(2.0, volMul));
       const dur = 0.24 + k * 0.16 + Math.random() * 0.08;
       const src = audioCtx.createBufferSource();
       src.buffer = nb;
       const f = audioCtx.createBiquadFilter();
       f.type = 'bandpass';
-      f.frequency.setValueAtTime(300 + k * 90, now);
-      f.frequency.linearRampToValueAtTime(520 + k * 160, now + dur * 0.42);
-      f.frequency.exponentialRampToValueAtTime(200, now + dur);
+      f.frequency.setValueAtTime((300 + k * 90) * pMul, now);
+      f.frequency.linearRampToValueAtTime((520 + k * 160) * pMul, now + dur * 0.42);
+      f.frequency.exponentialRampToValueAtTime(200 * pMul, now + dur);
       f.Q.value = 1.6;
       const g = audioCtx.createGain();
-      const peak = 0.013 + k * 0.022;
+      const peak = (0.013 + k * 0.022) * vMul;
+      if (peak <= 0.0002) return;
       g.gain.setValueAtTime(0.0001, now);
       g.gain.linearRampToValueAtTime(peak, now + dur * 0.25);
       g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       src.connect(f); f.connect(g); g.connect(out);
       src.start(now); src.stop(now + dur + 0.03);
+    } catch (e) {}
+  }
+
+  let boatEngineNodes = null;
+  let lastBoatAccelMs = 0;
+
+  function stopBoatEngineLoop() {
+    if (!boatEngineNodes) return;
+    const nodes = boatEngineNodes;
+    boatEngineNodes = null;
+    try {
+      if (audioCtx) {
+        const now = audioCtx.currentTime;
+        nodes.gain.gain.cancelScheduledValues(now);
+        nodes.gain.gain.setTargetAtTime(0.0, now, 0.04);
+      }
+      setTimeout(() => {
+        try { nodes.oscL.stop(); } catch (e) {}
+        try { nodes.oscR.stop(); } catch (e) {}
+        try { if (nodes.noiseSrc) nodes.noiseSrc.stop(); } catch (e) {}
+        try { nodes.gain.disconnect(); } catch (e) {}
+        try { if (nodes.panner) nodes.panner.disconnect(); } catch (e) {}
+      }, 180);
+    } catch (e) {}
+  }
+
+  function setBoatEngineLoop(params = {}) {
+    const active = Boolean(params.active);
+    if (!active || !audioOn || !audioCtx) {
+      if (boatEngineNodes) stopBoatEngineLoop();
+      return;
+    }
+    try {
+      const now = audioCtx.currentTime;
+      if (!boatEngineNodes) {
+        const oscL = audioCtx.createOscillator();
+        const oscR = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
+        const panner = typeof audioCtx.createStereoPanner === 'function' ? audioCtx.createStereoPanner() : null;
+        oscL.type = 'sawtooth';
+        oscR.type = 'triangle';
+        oscL.frequency.setValueAtTime(62, now);
+        oscR.frequency.setValueAtTime(94, now);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(260, now);
+        filter.Q.value = 2.4;
+        gain.gain.setValueAtTime(0.0, now);
+        oscL.connect(filter);
+        oscR.connect(filter);
+        let noiseSrc = null;
+        let noiseGain = null;
+        const nBuf = createAmbFallbackBuffer ? createAmbFallbackBuffer('whirlpool') : getNoiseBuf();
+        if (nBuf) {
+          noiseSrc = audioCtx.createBufferSource();
+          noiseSrc.buffer = nBuf;
+          noiseSrc.loop = true;
+          noiseGain = audioCtx.createGain();
+          noiseGain.gain.setValueAtTime(0.18, now);
+          noiseSrc.connect(noiseGain);
+          noiseGain.connect(filter);
+          noiseSrc.start(now);
+        }
+        filter.connect(gain);
+        const bus = getBus('ambience') || getBus('sfx');
+        if (panner) {
+          gain.connect(panner);
+          panner.connect(bus);
+        } else {
+          gain.connect(bus);
+        }
+        oscL.start(now);
+        oscR.start(now);
+        boatEngineNodes = { oscL, oscR, noiseSrc, noiseGain, filter, gain, panner };
+      }
+      const intensity = Math.max(0, Math.min(1.4, Number(params.intensity ?? 0)));
+      const speedNorm = Math.max(0, Math.min(1.4, Number(params.speedNorm ?? intensity)));
+      const baseFreq = Math.max(32, Number(params.baseFreq ?? 58));
+      const maxFreq = Math.max(baseFreq + 10, Number(params.maxFreq ?? 168));
+      const gainScale = Math.max(0, Math.min(0.12, Number(params.gainScale ?? 0.028)));
+      const atten = Math.max(0, Math.min(1, Number(params.attenuation ?? 1)));
+      const pan = Math.max(-0.85, Math.min(0.85, Number(params.pan ?? 0)));
+
+      const fTarget = baseFreq + (maxFreq - baseFreq) * Math.min(1.2, intensity * 0.65 + speedNorm * 0.35);
+      boatEngineNodes.oscL.frequency.setTargetAtTime(fTarget * 0.985, now, 0.08);
+      boatEngineNodes.oscR.frequency.setTargetAtTime(fTarget * 1.515, now, 0.08);
+      boatEngineNodes.filter.frequency.setTargetAtTime(220 + (intensity * 540 + speedNorm * 320), now, 0.09);
+      if (boatEngineNodes.noiseGain) {
+        boatEngineNodes.noiseGain.gain.setTargetAtTime(0.10 + speedNorm * 0.24, now, 0.10);
+      }
+      boatEngineNodes.gain.gain.setTargetAtTime(gainScale * atten, now, 0.09);
+      if (boatEngineNodes.panner) {
+        boatEngineNodes.panner.pan.setTargetAtTime(pan, now, 0.08);
+      }
+    } catch (e) {}
+  }
+
+  function playBoatAccelBurst(intensity = 0.7, isDecel = false, pan = 0) {
+    if (!audioOn || !audioCtx) return;
+    const nowMs = performance.now();
+    if (nowMs - lastBoatAccelMs < 950) return;
+    lastBoatAccelMs = nowMs;
+    try {
+      const now = audioCtx.currentTime;
+      const out = createPanOut ? createPanOut(pan, 'sfx') : getBus('sfx');
+      const k = Math.max(0.2, Math.min(1.2, intensity));
+      const dur = isDecel ? 0.32 : 0.42;
+      const nb = getNoiseBuf();
+      if (nb) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = nb;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(isDecel ? 860 : 340, now);
+        bp.frequency.exponentialRampToValueAtTime(isDecel ? 260 : (920 + k * 340), now + dur);
+        bp.Q.value = 2.1;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.016 * k, now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(now); src.stop(now + dur + 0.02);
+      }
+      const osc = audioCtx.createOscillator();
+      const og = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isDecel ? 185 : 82, now);
+      osc.frequency.exponentialRampToValueAtTime(isDecel ? 74 : (195 + k * 65), now + dur);
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.linearRampToValueAtTime(0.014 * k, now + 0.06);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(og); og.connect(out);
+      osc.start(now); osc.stop(now + dur + 0.02);
     } catch (e) {}
   }
 
@@ -4719,6 +4860,9 @@ window.WildApp = window.WildApp || {};
     playBoatWoodCreak,
     playBoatRiggingTap,
     playBoatHullLap,
+    setBoatEngineLoop,
+    stopBoatEngineLoop,
+    playBoatAccelBurst,
     playSunkenBellToll,
     playMuffledBellEcho,
     playSonarCalibrate,

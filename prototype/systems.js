@@ -221,6 +221,7 @@ window.WildApp = window.WildApp || {};
             : [],
           unlockedCluePacks: Math.max(0, Math.min(FRAGMENT_CLUE_PACKS.length, Math.floor(game.unlockedCluePacks || 0))),
           canyonBoatMode: Boolean(game.canyonBoatMode),
+          selectedBoatId: game.selectedBoatId || null,
           biome: game.biome,
           boatX: game.boat.x,
           boatZ: game.boat.z,
@@ -393,6 +394,14 @@ window.WildApp = window.WildApp || {};
           game.boat.z = isCelestialGrotto() ? 9.4 : (isSanctuary() ? 10.6 : BOAT_POS.z);
         }
         if (typeof data.boatYaw === 'number') game.boat.yaw = data.boatYaw;
+        if (typeof data.selectedBoatId === 'string' && data.selectedBoatId) {
+          game.selectedBoatId = data.selectedBoatId;
+        } else {
+          game.selectedBoatId = isTurbineBoatComplete() ? 'twin_turbine' : 'wood_starter';
+        }
+        if (window.WildApp && window.WildApp.Boats && window.WildApp.Boats.boatManager) {
+          window.WildApp.Boats.boatManager.getActiveInstance({ game, audio: Audio });
+        }
         if (isCelestialGrotto()) {
           game.canyonBoatMode = true;
           game.player.x = game.boat.x;
@@ -459,6 +468,11 @@ window.WildApp = window.WildApp || {};
       try { if (typeof localStorage !== 'undefined') localStorage.removeItem(SAVE_KEY); } catch (e) {}
       game.biome = 'canyon';
       game.canyonBoatMode = false;
+      game.selectedBoatId = 'wood_starter';
+      if (window.WildApp && window.WildApp.Boats && window.WildApp.Boats.boatManager) {
+        window.WildApp.Boats.boatManager.stopRuntimeEffects({ game, audio: Audio });
+        window.WildApp.Boats.boatManager.selectBoat('wood_starter', { game, audio: Audio });
+      }
       game.passageCooldown = 0;
       game.arkIntroDone = false;
       game.woodPlanks = 0;
@@ -678,8 +692,15 @@ window.WildApp = window.WildApp || {};
       game.boat.moveTarget = null; game.boat.pendingInteract = null;
       game.player.x = game.boat.x; game.player.y = 0.24; game.player.z = game.boat.z;
       game.player.moveTarget = null; game.player.pendingInteract = null;
-      Audio.playBoatOarStroke();
-      showBanner('⛵ Navegando na Área 1.0! Use WASD/clique na água • Navegue ao SUL para entrar na Área 1.1 ou [Q] para pescar.', 2.6);
+      const bm = window.WildApp && window.WildApp.Boats && window.WildApp.Boats.boatManager;
+      const activePref = bm ? bm.getActivePrefab({ game, audio: Audio }) : null;
+      if (activePref && activePref.audio && activePref.audio.accelBurst && activePref.audio.accelBurst.enabled && Audio.playBoatAccelBurst) {
+        Audio.playBoatAccelBurst(0.65, false, 0);
+      } else {
+        Audio.playBoatOarStroke();
+      }
+      const bTitle = activePref ? `${activePref.icon} ${activePref.name}` : '⛵ Barco';
+      showBanner(`${bTitle} na Área 1.0! Use WASD/clique na água • Navegue ao SUL para a Área 1.1 ou [Q] para pescar.`, 2.6);
       saveProgress();
       updateHUD();
       return true;
@@ -688,6 +709,8 @@ window.WildApp = window.WildApp || {};
       if (!game.canyonBoatMode) return false;
       game.canyonBoatMode = false;
       game.rodEquipped = false;
+      const bm = window.WildApp && window.WildApp.Boats && window.WildApp.Boats.boatManager;
+      if (bm) bm.stopRuntimeEffects({ game, audio: Audio });
       game.boat.x = BOAT_POS.x; game.boat.z = BOAT_POS.z;
       game.boat.vx = 0; game.boat.vz = 0; game.boat.speed = 0;
       game.boat.moveTarget = null; game.boat.pendingInteract = null;
@@ -696,7 +719,8 @@ window.WildApp = window.WildApp || {};
       game.player.vx = 0; game.player.vz = 0; game.player.speed = 0;
       game.player.moveTarget = null; game.player.pendingInteract = null;
       Audio.playFootstep(true);
-      showBanner('🪵 Atracou o barco de madeira e desembarcou no píer sul!', 1.8);
+      const activePref = bm ? bm.getActivePrefab({ game, audio: Audio }) : null;
+      showBanner(`⚓ Atracou ${activePref ? activePref.name : 'a embarcação'} e desembarcou no píer sul!`, 1.8);
       saveProgress();
       updateHUD();
       return true;
@@ -830,6 +854,10 @@ window.WildApp = window.WildApp || {};
 
       let msg = `🔧 Ark instalou ${carried.length} peça${carried.length > 1 ? 's' : ''} no Barco Turbina (${newStage}/10)!`;
       if (isFinal) {
+        game.selectedBoatId = 'twin_turbine';
+        if (window.WildApp && window.WildApp.Boats && window.WildApp.Boats.boatManager) {
+          window.WildApp.Boats.boatManager.selectBoat('twin_turbine', { game, audio: Audio });
+        }
         msg = '🚀 BARCO ESCALADOR DE CACHOEIRA 10/10 COMPLETO! As 2 turbinas estão prontas para a Gruta Celestial!';
       } else if (hitM6) {
         msg = `⚡ Marco 6/10! 2ª Turbina instalada + Oficina iluminada & ignição-teste (${newStage}/10)!`;
@@ -1927,6 +1955,55 @@ window.WildApp = window.WildApp || {};
             `</div>` +
           `</div>`;
         wrap.appendChild(top);
+
+        // Modular Vessel Selector (automatically lists every registered BoatPrefabDef)
+        const boatsApi = window.WildApp && window.WildApp.Boats;
+        if (boatsApi && boatsApi.boatManager && boatsApi.listBoatPrefabs) {
+          const bm = boatsApi.boatManager;
+          const activeId = bm.getActiveBoatId({ game, audio: Audio });
+          const selSec = document.createElement('div');
+          selSec.className = 'clue-pack-section';
+          selSec.innerHTML = `<div class="clue-pack-title"><span>⚓ Embarcações Disponíveis</span><span>Ativa: ${bm.getActivePrefab({ game, audio: Audio }).shortName}</span></div>`;
+          const selGrid = document.createElement('div');
+          selGrid.className = 'clue-pack-grid';
+          boatsApi.listBoatPrefabs().forEach((pref) => {
+            const unlocked = pref.isUnlocked(game);
+            const isActive = activeId === pref.id;
+            const bCard = document.createElement('div');
+            bCard.className = `clue-pack-card ${isActive ? 'is-owned' : (unlocked ? 'is-next' : 'is-locked')}`;
+            const wfTag = pref.movement.canClimbWaterfall ? ' • Escalada de Cachoeira' : ' • Remo Silencioso';
+            bCard.innerHTML =
+              `<div><b>${pref.icon} ${pref.name}</b>` +
+              `<div class="rod-meta">${pref.description}</div>` +
+              `<div class="rod-meta">Vel. Máx: <b>${pref.movement.maxSpeed.toFixed(1)} m/s</b>${wfTag}</div></div>`;
+            const sBtn = document.createElement('button');
+            sBtn.type = 'button';
+            if (isActive) {
+              sBtn.className = 'btn-tool';
+              sBtn.innerText = '✓ Em Uso';
+              sBtn.disabled = true;
+            } else if (unlocked) {
+              sBtn.className = 'btn-primary';
+              sBtn.innerText = '⚓ Usar Barco';
+              sBtn.onclick = () => {
+                bm.selectBoat(pref.id, { game, audio: Audio });
+                Audio.playUiBlip(760);
+                showBanner(`${pref.icon} ${pref.name} selecionada!`, 2.0);
+                saveProgress();
+                updateHUD();
+                openRobotShop('boat', true);
+              };
+            } else {
+              sBtn.className = 'btn-tool';
+              sBtn.innerText = pref.id === 'wood_starter' ? '🔒 Repare com 4 Tábuas' : `🔒 Estaleiro (${boatStage}/10)`;
+              sBtn.disabled = true;
+            }
+            bCard.appendChild(sBtn);
+            selGrid.appendChild(bCard);
+          });
+          selSec.appendChild(selGrid);
+          wrap.appendChild(selSec);
+        }
 
         // 4 Lotes de Pistas sequenciais (3 + 3 + 3 + 1)
         const packSec = document.createElement('div');

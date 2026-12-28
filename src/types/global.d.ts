@@ -19,6 +19,11 @@ export interface WildDebugApi {
   openStatusModal?: () => void;
   setPlayerPos?: (x: number, z: number) => { x: number; z: number };
   setBoatPos?: (x: number, z: number) => { x: number; z: number };
+  selectBoat?: (boatId: string, forceUnlock?: boolean) => boolean;
+  getActiveBoatId?: () => string;
+  getActiveBoatConfig?: () => Record<string, unknown>;
+  listBoats?: () => Array<{ id: string; name: string; shortName: string; icon: string; unlocked: boolean }>;
+  setTurbinePowerOverride?: (override: boolean | null) => boolean;
   [key: string]: unknown;
 }
 
@@ -29,6 +34,7 @@ export interface WildAppNamespace {
     getVolumes?: () => { enabled: boolean };
     [key: string]: unknown;
   };
+  Boats?: Record<string, unknown>;
   Textures?: Record<string, unknown>;
   Fish3D?: Record<string, unknown>;
   World?: Record<string, unknown>;

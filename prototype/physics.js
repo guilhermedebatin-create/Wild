@@ -370,12 +370,25 @@ window.WildApp = window.WildApp || {};
       return { x: cx, z: cz };
     }
 
-    function clampBoatPos(x, z) {
+    function getActiveBoatRadius(customRadius) {
+      if (typeof customRadius === 'number' && Number.isFinite(customRadius)) return customRadius;
+      const bm = window.WildApp && window.WildApp.Boats && window.WildApp.Boats.boatManager;
+      if (bm) {
+        const pref = bm.getActivePrefab({ game, audio: window.WildApp.Audio });
+        if (pref && pref.movement && Number.isFinite(pref.movement.collisionRadius)) {
+          return pref.movement.collisionRadius;
+        }
+      }
+      return 1.08;
+    }
+
+    function clampBoatPos(x, z, customRadius) {
+      const boatR = getActiveBoatRadius(customRadius);
       if (isCelestialGrotto()) {
         const bb = BIOMES.celestial_grotto.boatBounds;
         const cx0 = Math.max(bb.minX, Math.min(bb.maxX, x));
         const cz0 = Math.max(bb.minZ, Math.min(bb.maxZ, z));
-        const resG = resolveSolidObstacles(cx0, cz0, GROTTO_OBSTACLES, 1.08, 2);
+        const resG = resolveSolidObstacles(cx0, cz0, GROTTO_OBSTACLES, boatR, 2);
         return {
           x: Math.max(bb.minX, Math.min(bb.maxX, resG.x)),
           z: Math.max(bb.minZ, Math.min(bb.maxZ, resG.z))
@@ -387,7 +400,7 @@ window.WildApp = window.WildApp || {};
         let cz = Math.max(bb.minZ, Math.min(bb.maxZ, z));
         // Allow docking gently into the South Pier boat alcove (z around 5.35) without clipping wider hull
         if (cz >= 4.35 && cz <= 6.35 && x > bb.maxX) {
-          cx = Math.min(-0.06, x);
+          cx = Math.min(-0.06 - Math.max(0, boatR - 1.08), x);
         }
         // Keep boat clear of the Golem pit / lever pedestal at (-18.6, -17.8) .. (-15.95, -16.25)
         if (cx > -20.8 && cx < -15.0 && cz < -15.2) {
@@ -400,14 +413,13 @@ window.WildApp = window.WildApp || {};
         }
         const cObs = (typeof CANYON_LAKE_OBSTACLES !== 'undefined') ? CANYON_LAKE_OBSTACLES : [];
         if (cObs.length) {
-          const resC = resolveSolidObstacles(cx, cz, cObs, 1.08, 2);
+          const resC = resolveSolidObstacles(cx, cz, cObs, boatR, 2);
           cx = Math.max(bb.minX, Math.min(bb.maxX, resC.x));
           cz = Math.max(bb.minZ, Math.min(bb.maxZ, resC.z));
         }
         return { x: cx, z: cz };
       }
       const bb = BIOMES.sunken_bell.boatBounds;
-      const boatR = 1.08;
       let cx = Math.max(bb.minX, Math.min(bb.maxX, x));
       let cz = Math.max(bb.minZ, Math.min(bb.maxZ, z));
       for (let pass = 0; pass < 2; pass++) {
@@ -924,6 +936,23 @@ window.WildApp = window.WildApp || {};
           roll: 0,
           bob: 0
         };
+      }
+
+      const bm = window.WildApp && window.WildApp.Boats && window.WildApp.Boats.boatManager;
+      if (bm) {
+        return bm.stepHydrodynamics(
+          { game, audio: window.WildApp.Audio },
+          boat,
+          input || {},
+          dt,
+          t,
+          {
+            wind: game ? game.wind : undefined,
+            sampleWaterField,
+            sampleWaterCurrent: (wx, wz, tm) => sampleWaterCurrent(game.biome, wx, wz, tm),
+            clampPosition: (nx, nz, rad) => clampBoatPos(nx, nz, rad)
+          }
+        );
       }
 
       const safeDt = clampDt(dt);

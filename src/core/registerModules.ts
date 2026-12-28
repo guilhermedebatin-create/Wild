@@ -251,3 +251,34 @@ window.WildApp.FishingMods = {
   getDirChangeInterval,
   getRoundTargetDist,
 };
+
+import {
+  BoatManager,
+  boatManager,
+  createBoatInstance,
+  destroyBoatInstance,
+  registerBoatPrefab,
+  getBoatPrefab,
+  hasBoatPrefab,
+  listBoatPrefabs,
+  listAvailableBoatPrefabs,
+  createTwinTurbineThrusterComponent,
+  WOOD_STARTER_BOAT_PREFAB,
+  TWIN_TURBINE_BOAT_PREFAB,
+} from '../boats';
+
+window.WildApp.Boats = {
+  BoatManager,
+  boatManager,
+  createBoatInstance,
+  destroyBoatInstance,
+  registerBoatPrefab,
+  getBoatPrefab,
+  hasBoatPrefab,
+  listBoatPrefabs,
+  listAvailableBoatPrefabs,
+  createTwinTurbineThrusterComponent,
+  WOOD_STARTER_BOAT_PREFAB,
+  TWIN_TURBINE_BOAT_PREFAB,
+};
+

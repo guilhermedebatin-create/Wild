@@ -138,6 +138,7 @@ export interface BoatState {
 export interface GameState {
   biome: BiomeId;
   canyonBoatMode: boolean;
+  selectedBoatId?: string | null;
   timePhase: TimePhase;
   lightSnap: boolean;
   gfxMode: GfxMode;

@@ -1837,6 +1837,85 @@ window.WildApp = window.WildApp || {};
       g.stroke();
     }, false, false, true);
 
+    // Boat 02 (Twin-Turbine Waterfall Climber) dedicated hand-painted watercolor fossil-cedar & steel-blue hull planks
+    const turbineHullWc = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#55463c';
+      g.fillRect(0, 0, s, s);
+      const rnd = wcRng(2207);
+      const plankN = 6;
+      const ph = s / plankN;
+      const tones = ['#6a5648', '#524948', '#615046', '#4a474c', '#6e5a4a', '#574c49'];
+      for (let i = 0; i < plankN; i++) {
+        const y0 = i * ph;
+        g.fillStyle = tones[i % tones.length];
+        g.fillRect(0, y0, s, ph);
+        for (let w = 0; w < 10; w++) {
+          wcWash(
+            g,
+            rnd() * s,
+            y0 + rnd() * ph,
+            26 + rnd() * 34,
+            7 + rnd() * 9,
+            w % 3 === 0 ? '#3b4d5e' : (w % 2 === 0 ? '#7c6552' : '#433934'),
+            0.28,
+            '#2a2422'
+          );
+        }
+        // Dark iron seam & brass rivet studs along reinforced strakes
+        g.fillStyle = '#252021';
+        g.fillRect(0, y0, s, 3);
+        g.fillStyle = 'rgba(218, 178, 108, 0.55)';
+        for (let rx = 14; rx < s; rx += 32) {
+          g.beginPath();
+          g.arc(rx, y0 + 7, 2.1, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      wcPaperGrain(g, s, 2219, 0.05);
+    });
+
+    // Boat 02 dedicated cobalt-cyan & brass swallowtail pennant with Aether diamond emblem
+    const turbinePennantTex = makeTexRect(128, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const drawPennantPath = () => {
+        g.beginPath();
+        g.moveTo(0, 4);
+        g.lineTo(w - 2, 11);
+        g.lineTo(w - 32, h * 0.5);
+        g.lineTo(w - 2, h - 11);
+        g.lineTo(0, h - 4);
+        g.closePath();
+      };
+      g.save();
+      drawPennantPath();
+      g.clip();
+      g.fillStyle = '#1b4d6e';
+      g.fillRect(0, 0, w, h);
+      const rnd = wcRng(2237);
+      for (let i = 0; i < 16; i++) {
+        wcWash(g, rnd() * w, rnd() * h, 18 + rnd() * 20, 10 + rnd() * 14, i % 2 === 0 ? '#266d94' : '#133752', 0.36, '#0d263a');
+      }
+      g.fillStyle = '#d9a84e';
+      g.fillRect(0, 4, w, 8);
+      g.fillRect(0, h - 12, w, 8);
+      // Glowing cyan Aether diamond emblem near hoist
+      g.fillStyle = '#5eead4';
+      g.beginPath();
+      g.moveTo(28, h * 0.5 - 11);
+      g.lineTo(39, h * 0.5);
+      g.lineTo(28, h * 0.5 + 11);
+      g.lineTo(17, h * 0.5);
+      g.closePath();
+      g.fill();
+      wcPaperGrain(g, w, 2251, 0.05);
+      g.restore();
+      g.strokeStyle = '#172536';
+      g.lineWidth = 3.2;
+      g.lineJoin = 'round';
+      drawPennantPath();
+      g.stroke();
+    }, false, false, true);
+
     function makeFlameTex(alt) {
       return makeTex(32, (g, s) => {
         g.clearRect(0, 0, s, s);
@@ -4336,6 +4415,7 @@ window.WildApp = window.WildApp || {};
       octopusBody, octopusBodyTired, octopusTentacle, inkBolt, trophyKraken, trophyKrakenUrl,
       tent, tentDark, stone, stoneGray, wcFoliage, algaeTex,
       boatWoodWc, boatTrimRedWc, boatChestWood, boatPennantTex,
+      turbineHullWc, turbinePennantTex,
       flame0: makeFlameTex(false),
       flame1: makeFlameTex(true),
       robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,

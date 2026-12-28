@@ -74,6 +74,7 @@ window.WildApp = window.WildApp || {};
   const game = {
     biome: 'canyon',
     canyonBoatMode: false,
+    selectedBoatId: 'wood_starter',
     passageCooldown: 0,
     arkIntroDone: false,
     woodPlanks: 0,
@@ -406,6 +407,32 @@ window.WildApp = window.WildApp || {};
     getRarityIndex, getFishSizeFactor, computeBattleRounds, getReactionWindow, getDirChangeInterval, getRoundTargetDist, advanceBattleRound, getLureBehaviorEffect, getAttractRadiusForFish, hasLureTechSynergy, getTechStepTimeout, resetTechState, getTechWindow, getEffectiveTechForFish, rollFishCatch, drawDepthSonar, updateDepthHUD, getConfidenceMult, buildStalkPlan, beginFishStalk, acquireStalkFish, acquireFishFocus, beginEffectiveAttack, getActiveTechQueue, renderTechKeysHtml, updateSincBarHUD, updateTechHUD, scareFish, triggerFishEscape, triggerFishBackoff, getSpeciesTimeWeatherMult, getBiomeSpeciesWeight, getBiomeSpeciesPool, pickSpawnPoint, pickWeightedSpecies, spawnFishes, replenishOneFish, enterShowcase, exitShowcase, checkPrematureStalkSpook, hookAndStartFight, tryJumpCrit, advanceStepBuffer, matchGenericSeq, spawnTechFloatText, clearTechFloatTexts, spawnBattleFloatText, updateTechFloatTexts, triggerTechSpecialFx, applyTechLureImpulse, registerTechInput, triggerTech
   } = Fishing;
   updateAimReqPower();
+
+  const BoatsMod = window.WildApp.Boats;
+  const boatManager = BoatsMod ? BoatsMod.boatManager : null;
+  function _boatCtx() {
+    return {
+      game,
+      audio: Audio,
+      injectWaterFieldImpulse,
+      spawnSplashBurst
+    };
+  }
+  function getActiveBoatPrefab() {
+    return boatManager ? boatManager.getActivePrefab(_boatCtx()) : null;
+  }
+  function canActiveBoatClimbWaterfall() {
+    const pref = getActiveBoatPrefab();
+    return Boolean(pref && pref.movement && pref.movement.canClimbWaterfall);
+  }
+  function selectActiveBoat(boatId, forceUnlock = false) {
+    if (!boatManager) return false;
+    const inst = boatManager.selectBoat(boatId, _boatCtx(), { forceUnlockForDebug: Boolean(forceUnlock) });
+    if (!inst) return false;
+    saveProgress();
+    updateHUD();
+    return true;
+  }
 
 
   Object.defineProperty(game, 'isNight', {
@@ -2161,9 +2188,13 @@ window.WildApp = window.WildApp || {};
   }
 
   function startWaterfallAscent() {
-    if (!isTurbineBoatComplete()) {
+    if (!canActiveBoatClimbWaterfall()) {
       Audio.playErrorBeep();
-      showBanner(`💎 Monte o Barco com Turbo (${getInstalledBoatStage()}/10) para subir a cachoeira!`, 2.4);
+      if (isTurbineBoatComplete()) {
+        showBanner('🚀 Selecione o Barco 02 (Duas Turbinas) na Oficina do Ark para subir a cachoeira!', 2.5);
+      } else {
+        showBanner(`💎 Monte o Barco com Turbo (${getInstalledBoatStage()}/10) para subir a cachoeira!`, 2.4);
+      }
       return false;
     }
     if (!isCanyon() || !game.canyonBoatMode || game.biomeTravel.active || (game.waterfallAscent && game.waterfallAscent.active)) return false;
@@ -2820,30 +2851,47 @@ window.WildApp = window.WildApp || {};
     if (isSailingBoat()) {
       const boat = game.boat;
       const tBoat = performance.now() * 0.001;
+      const bCtx = _boatCtx();
+      const activePref = getActiveBoatPrefab();
+      const MAX_BOAT_SPD = (activePref && activePref.movement) ? activePref.movement.maxSpeed : (isTurbineBoatComplete() ? 6.85 : 5.4);
+      const deckBaseY = (activePref && activePref.floatation)
+        ? (activePref.floatation.baseWaterlineY + activePref.floatation.deckHeightLocal)
+        : 0.24;
+      const cpNow = getCameraPose();
+      const camPosNow = [cpNow.ex, cpNow.ey, cpNow.ez];
+      const yawRef = fpMode ? fpYaw : camYaw;
+
       if (game.rodEquipped || game.state !== 'IDLE' || modalOpen || game.biomeTravel.active) {
-        stepBoatHydrodynamics(boat, { anchored: true }, dt, tBoat);
-        if (!modalOpen && !game.biomeTravel.active) {
-          boat.lapTimer = (boat.lapTimer !== undefined ? boat.lapTimer : 1.5) - dt;
-          if (boat.lapTimer <= 0) {
-            boat.lapTimer = 2.0 + Math.random() * 1.8;
-            if (Audio.playBoatHullLap) Audio.playBoatHullLap(0.10 + Math.random() * 0.08, (Math.random() - 0.5) * 0.35);
-          }
-          boat.creakTimer = (boat.creakTimer !== undefined ? boat.creakTimer : 4.2) - dt;
-          if (boat.creakTimer <= 0) {
-            boat.creakTimer = 5.5 + Math.random() * 4.5;
-            if (Audio.playBoatWoodCreak) Audio.playBoatWoodCreak(0.18, (Math.random() - 0.5) * 0.25);
-          }
+        const hydroIdle = stepBoatHydrodynamics(boat, { anchored: true }, dt, tBoat);
+        if (boatManager) {
+          boatManager.updateGameplaySystems(bCtx, dt, tBoat, {
+            x: boat.x,
+            y: boat.y,
+            z: boat.z,
+            vx: boat.vx,
+            vz: boat.vz,
+            speed: hydroIdle.speed,
+            maxSpeed: MAX_BOAT_SPD,
+            throttle: 0,
+            yaw: boat.yaw,
+            yawRate: hydroIdle.yawRate || 0,
+            pitch: hydroIdle.pitch,
+            roll: hydroIdle.roll,
+            bob: hydroIdle.bob,
+            anchored: true,
+            sailing: true,
+            inCanyonShore: false,
+            camPos: camPosNow,
+            camYaw: yawRef
+          }, modalOpen || game.biomeTravel.active);
         }
         pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
-        pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
+        pl.x = boat.x; pl.y = deckBaseY; pl.z = boat.z;
         return;
       }
 
-      const yawRef = fpMode ? fpYaw : camYaw;
       const fX = -Math.sin(yawRef), fZ = -Math.cos(yawRef);
       const rX = Math.cos(yawRef), rZ = -Math.sin(yawRef);
-      const turboOn = isTurbineBoatComplete();
-      const MAX_BOAT_SPD = turboOn ? 6.75 : 5.4;
       let wantX = 0, wantZ = 0, wantMag = 0;
 
       const inMag = Math.hypot(inX, inZ);
@@ -2871,71 +2919,35 @@ window.WildApp = window.WildApp || {};
 
       const prevNear = getActiveInteract();
       const hydro = stepBoatHydrodynamics(boat, { wantX, wantZ, wantMag, anchored: false, maxSpeed: MAX_BOAT_SPD }, dt, tBoat);
-      const spd = hydro.speed;
-      const spdNorm = Math.min(1, spd / MAX_BOAT_SPD);
-      const sFwdX = -Math.sin(boat.yaw), sFwdZ = -Math.cos(boat.yaw);
-      const sRightX = Math.cos(boat.yaw), sRightZ = -Math.sin(boat.yaw);
-      if (spd > 0.01) {
-        boat.oarPhase += spd * dt * 2.1;
-        const oarIdx = Math.floor(boat.oarPhase / Math.PI);
-        if (oarIdx !== boat.lastOarIdx) {
-          boat.lastOarIdx = oarIdx;
-          if (spd > 0.45) Audio.playBoatOarStroke();
-        }
-        boat.wakeTimer -= dt;
-        if (spd > 0.25 && boat.wakeTimer <= 0) {
-          boat.wakeTimer = 0.20 - spdNorm * 0.09;
-          const bowX = boat.x + sFwdX * 1.30, bowZ = boat.z + sFwdZ * 1.30;
-          const sternX = boat.x - sFwdX * 1.02, sternZ = boat.z - sFwdZ * 1.02;
-          const portX = boat.x - sRightX * 0.68, portZ = boat.z - sRightZ * 0.68;
-          const stbdX = boat.x + sRightX * 0.68, stbdZ = boat.z + sRightZ * 0.68;
-          if (injectWaterFieldImpulse) {
-            injectWaterFieldImpulse(bowX, bowZ, 0.28 + spdNorm * 0.34, 0.85);
-            injectWaterFieldImpulse(sternX, sternZ, -(0.24 + spdNorm * 0.32), 1.05);
-            injectWaterFieldImpulse(portX, portZ, 0.16 + spdNorm * 0.18, 0.72);
-            injectWaterFieldImpulse(stbdX, stbdZ, 0.16 + spdNorm * 0.18, 0.72);
-          }
-          if (spd > 0.95) {
-            const dropCol = turboOn ? [0.42, 0.98, 1.0] : [0.90, 0.99, 1.0];
-            spawnSplashBurst(bowX + sRightX * 0.32, 0.08, bowZ + sRightZ * 0.32, turboOn ? 3 : 2, dropCol, turboOn ? 1.85 : 1.35, 'drop');
-            spawnSplashBurst(bowX - sRightX * 0.32, 0.08, bowZ - sRightZ * 0.32, turboOn ? 3 : 2, dropCol, turboOn ? 1.85 : 1.35, 'drop');
-            if (spd > 1.8) {
-              spawnSplashBurst(portX, 0.07, portZ, 1, dropCol, 0.95, 'drop');
-              spawnSplashBurst(stbdX, 0.07, stbdZ, 1, dropCol, 0.95, 'drop');
-            }
-          }
-          if (game.react.shoreRippleTimer <= 0) {
-            const nearShoreC = isCanyon() && boat.x > -1.2;
-            const nearIslS = isSanctuary() && Math.hypot(boat.x - 6.2, boat.z - 0.2) < 5.2;
-            const nearDockG = isCelestialGrotto() && boat.x > 10.5;
-            if (nearShoreC || nearIslS || nearDockG) {
-              game.react.shoreRippleTimer = 0.42;
-              const shX = boat.x + sRightX * 0.82, shZ = boat.z + sRightZ * 0.82;
-              if (injectWaterFieldImpulse) injectWaterFieldImpulse(shX, shZ, 0.34, 1.15);
-            }
-          }
-        }
+      const nearShore =
+        (isCanyon() && boat.x > -1.2) ||
+        (isSanctuary() && Math.hypot(boat.x - 6.2, boat.z - 0.2) < 5.2) ||
+        (isCelestialGrotto() && boat.x > 10.5);
+
+      if (boatManager) {
+        boatManager.updateGameplaySystems(bCtx, dt, tBoat, {
+          x: boat.x,
+          y: boat.y,
+          z: boat.z,
+          vx: boat.vx,
+          vz: boat.vz,
+          speed: hydro.speed,
+          maxSpeed: MAX_BOAT_SPD,
+          throttle: wantMag,
+          yaw: boat.yaw,
+          yawRate: hydro.yawRate || 0,
+          pitch: hydro.pitch,
+          roll: hydro.roll,
+          bob: hydro.bob,
+          anchored: false,
+          sailing: true,
+          inCanyonShore: nearShore,
+          camPos: camPosNow,
+          camYaw: yawRef
+        }, false);
       }
-      // Subtle artisanal wooden boat soundscape (creaking timber, rope/lantern taps, hull water lapping)
-      const turnStress = Math.abs(hydro.yawRate || 0) > 0.48;
-      const rollStress = Math.abs(boat.physRoll || 0) > 0.055;
-      const stressBoost = (turnStress || rollStress) ? 0.38 : 0.0;
-      boat.creakTimer = (boat.creakTimer !== undefined ? boat.creakTimer : 2.2) - dt * (1 + stressBoost * 2.2);
-      if (boat.creakTimer <= 0) {
-        boat.creakTimer = (turnStress || rollStress) ? (1.8 + Math.random() * 1.4) : (3.4 + Math.random() * 3.6);
-        if (Audio.playBoatWoodCreak) Audio.playBoatWoodCreak(0.28 + spdNorm * 0.34 + stressBoost, (Math.random() - 0.5) * 0.32);
-      }
-      boat.rigTapTimer = (boat.rigTapTimer !== undefined ? boat.rigTapTimer : 2.8) - dt * (1 + spdNorm * 0.9 + stressBoost * 1.6);
-      if (boat.rigTapTimer <= 0) {
-        boat.rigTapTimer = (spd > 0.5 || turnStress) ? (1.6 + Math.random() * 1.8) : (3.8 + Math.random() * 3.2);
-        if (Audio.playBoatRiggingTap) Audio.playBoatRiggingTap(0.22 + spdNorm * 0.30 + stressBoost * 0.7, (Math.random() - 0.5) * 0.42);
-      }
-      boat.lapTimer = (boat.lapTimer !== undefined ? boat.lapTimer : 0.9) - dt * (0.75 + spdNorm * 1.65);
-      if (boat.lapTimer <= 0) {
-        boat.lapTimer = spd > 0.35 ? (0.58 + Math.random() * 0.34) : (1.25 + Math.random() * 0.95);
-        if (Audio.playBoatHullLap) Audio.playBoatHullLap(0.14 + spdNorm * 0.86, (Math.random() - 0.5) * 0.48);
-      }
-      pl.x = boat.x; pl.y = 0.24; pl.z = boat.z;
+
+      pl.x = boat.x; pl.y = deckBaseY; pl.z = boat.z;
       pl.dirX = -Math.sin(boat.yaw); pl.dirZ = -Math.cos(boat.yaw);
       pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
 
@@ -2944,6 +2956,10 @@ window.WildApp = window.WildApp || {};
       const nowNear = getActiveInteract();
       if (nowNear !== prevNear) updateHUD();
       return;
+    }
+
+    if (boatManager) {
+      boatManager.stopRuntimeEffects(_boatCtx());
     }
 
     // Rod equipped away from the water: trying to walk holsters the rod automatically (no soft-lock).
@@ -5261,9 +5277,22 @@ window.WildApp = window.WildApp || {};
     const liveSunY = Math.max(0.08, lc.sunY + Math.cos(t * 0.065) * 0.035);
     const trem = game.react.lanternTremor || 0;
     const flicker = (0.86 + 0.14 * (Math.sin(t * 13) * 0.6 + Math.sin(t * 29) * 0.4)) * (1.0 - trem * 0.22 * Math.abs(Math.sin(t * 31)));
-    const byC = Math.cos(game.boat.yaw), byS = Math.sin(game.boat.yaw);
-    const boatLanternWx = game.boat.x + 0.18 * byC + (-1.16) * byS;
-    const boatLanternWz = game.boat.z - 0.18 * byS + (-1.16) * byC;
+    const bCtxRender = _boatCtx();
+    const _gerstnerFnLight = window.WildApp.PhysicsMods && window.WildApp.PhysicsMods.sampleGerstnerWave;
+    const gBoatLight = _gerstnerFnLight
+      ? _gerstnerFnLight(game.boat.x || 0, game.boat.z || 0, t, game.wind.strength || 0.4, game.gfxMode === 'PS1_CLASSIC')
+      : { dx: 0, dy: 0, dz: 0 };
+    const boatBobLight = Math.sin(t * 2.1) * 0.018 + gBoatLight.dy * 0.72;
+    const activeBoatLight = boatManager
+      ? boatManager.getLightWorldPos(bCtxRender, game.boat.x, game.boat.y, game.boat.z, game.boat.yaw, game.boat.physBob !== undefined ? game.boat.physBob : boatBobLight)
+      : { x: game.boat.x, y: 0.72, z: game.boat.z - 1.16, color: [1.0, 0.74, 0.28], radius: 6.5 };
+    const dockedBoatLight = boatManager
+      ? boatManager.getLightWorldPos(bCtxRender, BOAT_POS.x, BOAT_POS.y, BOAT_POS.z, 0.06, boatBobLight)
+      : { x: BOAT_POS.x + 0.11, y: 0.74, z: BOAT_POS.z - 1.17, color: [1.0, 0.74, 0.28], radius: 5.8 };
+    const boatLanternWx = activeBoatLight.x;
+    const boatLanternWy = activeBoatLight.y;
+    const boatLanternWz = activeBoatLight.z;
+    const boatLanternCol = activeBoatLight.color;
     const realismLevel = game.gfxMode === 'PS1_CLASSIC' ? 0.58 : 1.0;
     if (loc.uRealismLevel) gl.uniform1f(loc.uRealismLevel, realismLevel);
 
@@ -5394,9 +5423,21 @@ window.WildApp = window.WildApp || {};
           cCands.push({ x: lx + Math.sin(t * 7.8 + li) * sway, y: 2.15, z: lz + Math.cos(t * 6.9 + li) * sway, r: 0.92 * lMul, g: 0.64 * lMul, b: 0.24 * lMul, rad: 6.4 + pLan * 1.2, prio: 4 + pLan * 8 });
         });
         if (game.canyonBoatMode) {
-          cCands.push({ x: boatLanternWx, y: 0.72, z: boatLanternWz, r: 0.95 * lanBoost * flicker, g: 0.68 * lanBoost * flicker, b: 0.26 * lanBoost * flicker, rad: 6.5, prio: 14 });
+          cCands.push({
+            x: boatLanternWx, y: boatLanternWy, z: boatLanternWz,
+            r: boatLanternCol[0] * lanBoost * flicker,
+            g: boatLanternCol[1] * lanBoost * flicker,
+            b: boatLanternCol[2] * lanBoost * flicker,
+            rad: activeBoatLight.radius, prio: 14
+          });
         } else if (game.woodBoatRepaired) {
-          cCands.push({ x: BOAT_POS.x + 0.11, y: 0.74, z: BOAT_POS.z - 1.17, r: 0.72 * lanBoost * flicker, g: 0.52 * lanBoost * flicker, b: 0.20 * lanBoost * flicker, rad: 5.8, prio: 3 });
+          cCands.push({
+            x: dockedBoatLight.x, y: dockedBoatLight.y, z: dockedBoatLight.z,
+            r: dockedBoatLight.color[0] * 0.75 * lanBoost * flicker,
+            g: dockedBoatLight.color[1] * 0.75 * lanBoost * flicker,
+            b: dockedBoatLight.color[2] * 0.75 * lanBoost * flicker,
+            rad: dockedBoatLight.radius * 0.88, prio: 3
+          });
         }
         if (game.houseLv >= 1) {
           const isH2 = game.houseLv >= 2;
@@ -5791,7 +5832,11 @@ window.WildApp = window.WildApp || {};
         }
         if (isSailingBoat()) {
           const shBoatMat = M.mul(M.tr(game.boat.x, game.boat.y + (game.boat.physBob || 0), game.boat.z), M.ry(game.boat.yaw || 0));
-          RenderMod.drawShadowCaster(rCtxSh, meshes.boatHull, shBoatMat, lightVPMat);
+          if (boatManager) {
+            boatManager.renderShadowCasters(bCtxRender, shBoatMat, meshes, (m, mat) => RenderMod.drawShadowCaster(rCtxSh, m, mat, lightVPMat));
+          } else {
+            RenderMod.drawShadowCaster(rCtxSh, meshes.boatHull, shBoatMat, lightVPMat);
+          }
         }
         const shHeroMat = M.mul(M.tr(game.player.x, game.player.y, game.player.z), M.ry(game.player.yaw || 0));
         RenderMod.drawShadowCaster(rCtxSh, meshes.hero, shHeroMat, lightVPMat);
@@ -5874,11 +5919,13 @@ window.WildApp = window.WildApp || {};
         if (meshes.canyonMoonWreckWood) drawMesh(meshes.canyonMoonWreckWood, tex.wood, idRefl, 1, 0, 0, [0, 0], [0.85, 0.80, 0.75], 0, null, 'wood');
         if (game.houseLv >= 1 && meshes.houseWalls) drawMesh(meshes.houseWalls, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       }
-      if (isSailingBoat() && meshes.boatHull) {
+      if (isSailingBoat()) {
         const reflBoatMat = M.mul(M.tr(game.boat.x, game.boat.y + (game.boat.physBob || 0), game.boat.z), M.ry(game.boat.yaw || 0));
-        drawMesh(meshes.boatHull, tex.boatWoodWc || tex.wood, reflBoatMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
-        if (meshes.boatStripe) drawMesh(meshes.boatStripe, tex.boatTrimRedWc || tex.tent, reflBoatMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
-        if (meshes.boatTrim) drawMesh(meshes.boatTrim, tex.ancientBronze, reflBoatMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+        if (boatManager) {
+          boatManager.renderPlanarReflection(bCtxRender, reflBoatMat, { meshes, tex, drawMesh });
+        } else if (meshes.boatHull) {
+          drawMesh(meshes.boatHull, tex.boatWoodWc || tex.wood, reflBoatMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+        }
       }
       // Restore main camera & bind sceneFbo for primary pass
       gl.uniformMatrix4fv(loc.uView, false, viewMat);
@@ -6031,79 +6078,54 @@ window.WildApp = window.WildApp || {};
       }
     };
 
-    const xformLocalPt = (mat, lx, ly, lz) => [
-      mat[0] * lx + mat[4] * ly + mat[8] * lz + mat[12],
-      mat[1] * lx + mat[5] * ly + mat[9] * lz + mat[13],
-      mat[2] * lx + mat[6] * ly + mat[10] * lz + mat[14]
-    ];
+    const buildLiveBoatMat = () => {
+      if (boatManager) {
+        return boatManager.buildWorldMatrix(bCtxRender, M, {
+          x: game.boat.x,
+          y: game.boat.y,
+          z: game.boat.z,
+          yaw: game.boat.yaw || 0,
+          baseBob: boatBob,
+          basePitch: boatPitch,
+          baseRoll: boatRoll,
+          physBob: game.boat.physBob,
+          physPitch: game.boat.physPitch,
+          physRoll: game.boat.physRoll,
+          speed: game.boat.speed || 0
+        });
+      }
+      const liveY = game.boat.y + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob);
+      return M.mul(M.tr(game.boat.x, liveY, game.boat.z), M.ry(game.boat.yaw || 0));
+    };
+
     const drawActiveBoat = (bMat, lanternTint, opts = {}) => {
-      const turbo = isTurbineBoatComplete();
-      const boatSkin = (game.equippedSkins && game.equippedSkins.boat) ? REWARD_SKINS.find(s => s.id === game.equippedSkins.boat) : null;
-      const hSk = (boatSkin && boatSkin.hullTint) ? boatSkin.hullTint : [1, 1, 1];
-      const tSk = (boatSkin && boatSkin.trimTint) ? boatSkin.trimTint : [1, 1, 1];
-      const hullBase = turbo ? [0.94, 0.96, 1.02] : [1, 1, 1];
-      const spdB = opts.speed || 0;
-      const oarPh = opts.oarPhase || 0;
-      const rudAng = opts.rudderAngle || 0;
-      const lgtX = opts.lanternSwingX || 0;
-      const lgtZ = opts.lanternSwingZ || 0;
-      const clothKey = opts.clothKey || 'boatPennant';
-      const bYaw = opts.yaw || 0;
-      const bVx = opts.vx || 0;
-      const bVz = opts.vz || 0;
-      drawMesh(meshes.boatHull, tex.boatWoodWc || tex.wood, bMat, 1, 0, 0, [0, 0], [hullBase[0] * hSk[0] * gShadeMul, hullBase[1] * hSk[1] * gShadeMul, hullBase[2] * hSk[2] * gShadeMul], 0, null, 'wood', 'peeling_paint');
-      if (meshes.boatStripe) {
-        drawMesh(meshes.boatStripe, tex.boatTrimRedWc || tex.tent, bMat, 1, 0, 0, [0, 0], [hSk[0] * gShadeMul, hSk[1] * gShadeMul, hSk[2] * gShadeMul], 0, null, 'wood');
-      }
-      if (meshes.boatChest) {
-        drawMesh(meshes.boatChest, tex.boatChestWood || tex.wood, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul], 0, null, 'wood');
-      }
-      if (meshes.boatRopes) {
-        drawMesh(meshes.boatRopes, tex.rope, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul], 0, null, 'cloth');
-      }
-      drawMesh(meshes.boatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [tSk[0] * gShadeMul, tSk[1] * gShadeMul, tSk[2] * gShadeMul], 0, null, 'brass');
-      if (meshes.boatRudder) {
-        const rudMat = M.mul(bMat, M.mul(M.tr(0, 0.22, 1.02), M.ry(rudAng)));
-        drawMesh(meshes.boatRudder, tex.boatWoodWc || tex.wood, rudMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul], 0, null, 'wood');
-      }
-      if (turbo && meshes.turboBoatBody && meshes.turboBoatTrim && meshes.turboBoatGlow) {
-        drawMesh(meshes.turboBoatBody, tex.ralineMetal || tex.stone, bMat, 1, 0, 0, [0, 0], [0.92 * gShadeMul, 1.0 * gShadeMul, 1.05 * gShadeMul], 0, null, 'metal');
-        drawMesh(meshes.turboBoatTrim, tex.ancientBronze, bMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul], 0, null, 'brass');
-        const glowP = 0.92 + 0.28 * Math.sin(t * 7.2);
-        drawMesh(meshes.turboBoatGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.32 * glowP, 1.38 * glowP, 1.65 * glowP], 0, null, 'crystal');
-      } else {
-        const rowK = Math.min(1, Math.max(0, (spdB - 0.12) / 0.55));
-        [[-1, meshes.boatOarL], [1, meshes.boatOarR]].forEach(([sign, oMesh]) => {
-          if (!oMesh) return;
-          const oarYaw = sign * (-0.14 + rowK * (0.82 + Math.cos(oarPh) * 0.30));
-          const oarDipX = -0.04 + rowK * (0.40 + Math.sin(oarPh) * 0.16);
-          const oarMat = M.mul(bMat, M.mul(M.tr(sign * 0.68, 0.36, -0.04), M.mul(M.ry(oarYaw), M.rx(oarDipX))));
-          drawMesh(oMesh, tex.boatWoodWc || tex.wood, oarMat, 1, 0, 0, [0, 0], [gShadeMul, gShadeMul, gShadeMul], 0, null, 'wood');
-        });
-      }
-      const lgtMat = M.mul(bMat, M.mul(M.tr(0.18, 0.82, -1.16), M.mul(M.rx(lgtX), M.rz(lgtZ))));
-      drawMesh(meshes.boatLantern, tex.lantern, lgtMat, 1, 0, 0, [0, 0], lanternTint, 0, null, 'brass');
-      if (RenderMod.stepAndDrawCloth && tex.boatPennantTex) {
-        const mastTopWorld = xformLocalPt(bMat, -0.42, 0.94, 0.92);
-        const wMulB = Math.max(0.55, game.wind.strength || 0.9);
-        const astX = Math.sin(bYaw), astZ = Math.cos(bYaw);
-        const wDx = (game.wind.dirX || -0.7), wDz = (game.wind.dirZ || 0.4);
-        let pdX = astX * (0.55 + spdB * 0.18) + wDx * 0.65;
-        let pdZ = astZ * (0.55 + spdB * 0.18) + wDz * 0.65;
-        const pdL = Math.hypot(pdX, pdZ) || 1;
-        pdX /= pdL; pdZ /= pdL;
-        RenderMod.stepAndDrawCloth(_renderCtx(), clothKey, tex.boatPennantTex, {
-          cols: 5, rows: 3, width: 0.56, height: 0.24,
-          origin: mastTopWorld,
-          dirX: pdX, dirZ: pdZ,
-          windX: wDx * 11 * wMulB - bVx * 2.4,
-          windZ: wDz * 11 * wMulB - bVz * 2.4,
-          turbulence: 2.2 * wMulB + spdB * 0.45,
-          gravity: -2.2,
-          tNow: t,
-          alphaTest: 1
-        });
-      }
+      if (!boatManager) return;
+      boatManager.renderBoat(
+        bCtxRender,
+        bMat,
+        lanternTint,
+        {
+          meshes,
+          tex,
+          M,
+          drawMesh,
+          stepAndDrawCloth: RenderMod.stepAndDrawCloth
+            ? (key, texImg, clothOpts) => RenderMod.stepAndDrawCloth(_renderCtx(), key, texImg, clothOpts)
+            : undefined,
+          shadeMul: gShadeMul,
+          time: t,
+          wind: game.wind || {},
+          rewardSkins: REWARD_SKINS,
+          equippedBoatSkinId: game.equippedSkins ? game.equippedSkins.boat : null,
+          docked: Boolean(opts.docked)
+        },
+        {
+          speed: opts.speed || 0,
+          yaw: opts.yaw || 0,
+          vx: opts.vx || 0,
+          vz: opts.vz || 0
+        }
+      );
     };
     if (isOctopusArena()) {
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 54.0);
@@ -6112,13 +6134,7 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.sunkenRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [0.65, 0.55, 0.85]);
       drawMesh(meshes.sunkenCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], [1.1, 0.72, 1.5]);
       const bossBoatMat = M.mul(M.tr(game.boss.boatX, 0.14 + boatBob, game.boss.boatZ), M.mul(M.ry(0), M.rz(boatRoll)));
-      drawActiveBoat(bossBoatMat, [1.15, 0.92, 0.52], {
-        speed: 0, oarPhase: 0,
-        rudderAngle: Math.sin(t * 1.4) * 0.10,
-        lanternSwingX: Math.sin(t * 2.3) * 0.05,
-        lanternSwingZ: Math.cos(t * 1.9) * 0.07,
-        clothKey: 'boatPennant', yaw: 0, vx: 0, vz: 0
-      });
+      drawActiveBoat(bossBoatMat, [1.15, 0.92, 0.52], { docked: true, yaw: 0 });
     } else if (isCelestialGrotto()) {
       gl.uniform1f(loc.uFogStart, 18.0); gl.uniform1f(loc.uFogEnd, 62.0);
       drawMesh(meshes.grottoFloor, tex.ground, id, 1, 0, 0, [0, 0], [0.48, 0.56, 0.76]);
@@ -6178,17 +6194,9 @@ window.WildApp = window.WildApp || {};
         const rMatG = M.mul(M.tr(gs[0], gs[1] + 0.38 + Math.sin(t * 2.8 + gi) * 0.12, gs[2]), M.ry(t * 1.4 + gi));
         drawMesh(meshes.relicCrystal, tex.robotCore, rMatG, 1, 0, 0, [0, 0], [0.75, 1.38, 1.55]);
       });
-      const sailRollG = boatRoll + (game.boat.physRoll || 0) + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.024 : 0);
-      const sailPitchG = boatPitch + (game.boat.physPitch || 0) - Math.min(0.032, game.boat.speed * 0.006);
-      const liveBoatYG = game.boat.y + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob);
-      const gBoatMat = M.mul(M.tr(game.boat.x, liveBoatYG, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitchG), M.rz(sailRollG))));
+      const gBoatMat = buildLiveBoatMat();
       drawActiveBoat(gBoatMat, [1.10, 0.96, 0.65], {
         speed: game.boat.speed || 0,
-        oarPhase: game.boat.oarPhase || 0,
-        rudderAngle: game.boat.rudderAngle || 0,
-        lanternSwingX: game.boat.lanternSwingX || 0,
-        lanternSwingZ: game.boat.lanternSwingZ || 0,
-        clothKey: 'boatPennant',
         yaw: game.boat.yaw || 0,
         vx: game.boat.vx || 0,
         vz: game.boat.vz || 0
@@ -6244,17 +6252,9 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.shopIcon, tex.clueIcon, M.mul(M.tr(RUIN_CLUE_POS.x, steleIconY, RUIN_CLUE_POS.z), M.ry(steleIconYaw)), 1, 1);
       }
 
-      const sailRoll = boatRoll + (game.boat.physRoll || 0) + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.024 : 0);
-      const sailPitch = boatPitch + (game.boat.physPitch || 0) - Math.min(0.032, game.boat.speed * 0.006);
-      const liveBoatY = game.boat.y + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob);
-      const liveBoatMat = M.mul(M.tr(game.boat.x, liveBoatY, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitch), M.rz(sailRoll))));
+      const liveBoatMat = buildLiveBoatMat();
       drawActiveBoat(liveBoatMat, [0.85 + 0.35 * lc.nightK, 0.82 + 0.14 * lc.nightK, 0.74 - 0.12 * lc.nightK], {
         speed: game.boat.speed || 0,
-        oarPhase: game.boat.oarPhase || 0,
-        rudderAngle: game.boat.rudderAngle || 0,
-        lanternSwingX: game.boat.lanternSwingX || 0,
-        lanternSwingZ: game.boat.lanternSwingZ || 0,
-        clothKey: 'boatPennant',
         yaw: game.boat.yaw || 0,
         vx: game.boat.vx || 0,
         vz: game.boat.vz || 0
@@ -6419,17 +6419,9 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.rust, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
       drawMesh(meshes.lantern, tex.lantern, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       if (game.canyonBoatMode) {
-        const sailRollC = boatRoll + (game.boat.physRoll || 0) + (game.boat.speed > 0.25 ? Math.sin(game.boat.oarPhase) * 0.024 : 0);
-        const sailPitchC = boatPitch + (game.boat.physPitch || 0) - Math.min(0.032, game.boat.speed * 0.006);
-        const liveBoatYC = game.boat.y + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob);
-        const liveBoatMatC = M.mul(M.tr(game.boat.x, liveBoatYC, game.boat.z), M.mul(M.ry(game.boat.yaw), M.mul(M.rx(sailPitchC), M.rz(sailRollC))));
+        const liveBoatMatC = buildLiveBoatMat();
         drawActiveBoat(liveBoatMatC, [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK], {
           speed: game.boat.speed || 0,
-          oarPhase: game.boat.oarPhase || 0,
-          rudderAngle: game.boat.rudderAngle || 0,
-          lanternSwingX: game.boat.lanternSwingX || 0,
-          lanternSwingZ: game.boat.lanternSwingZ || 0,
-          clothKey: 'boatPennant',
           yaw: game.boat.yaw || 0,
           vx: game.boat.vx || 0,
           vz: game.boat.vz || 0
@@ -6440,12 +6432,8 @@ window.WildApp = window.WildApp || {};
       } else {
         const boatMat = M.mul(M.tr(BOAT_POS.x, BOAT_POS.y + boatBob, BOAT_POS.z), M.mul(M.ry(0.06), M.mul(M.rx(boatPitch), M.rz(boatRoll))));
         drawActiveBoat(boatMat, [0.85 + 0.30 * lc.nightK, 0.80 + 0.15 * lc.nightK, 0.72 - 0.10 * lc.nightK], {
-          speed: 0, oarPhase: 0,
-          rudderAngle: Math.sin(t * 0.9) * 0.05,
-          lanternSwingX: Math.sin(t * 1.9) * 0.035,
-          lanternSwingZ: Math.cos(t * 1.6) * 0.04,
-          clothKey: 'boatPennantDocked',
-          yaw: 0.06, vx: 0, vz: 0
+          docked: true,
+          yaw: 0.06
         });
       }
       if (!game.woodBoatRepaired && Array.isArray(game.floatingPlanks)) {
@@ -6917,8 +6905,13 @@ window.WildApp = window.WildApp || {};
 
     const inBoatNow = isSailingBoat();
     const liveBobHero = inBoatNow ? ((game.boat.physBob !== undefined && !isOctopusArena()) ? game.boat.physBob : boatBob) : 0;
-    const heroBobY = (game.rodEquipped || game.state !== 'IDLE') ? liveBobHero * 0.65 : liveBobHero;
-    const hPos = [game.player.x, game.player.y + heroBobY, game.player.z], billA = Math.atan2(ex - hPos[0], ez - hPos[2]);
+    const isFishingAct = Boolean(game.rodEquipped || game.state !== 'IDLE');
+    const heroYWorld = inBoatNow
+      ? (boatManager
+        ? boatManager.getHeroDeckWorldY(bCtxRender, liveBobHero, isFishingAct)
+        : game.player.y + (isFishingAct ? liveBobHero * 0.65 : liveBobHero))
+      : game.player.y;
+    const hPos = [game.player.x, heroYWorld, game.player.z], billA = Math.atan2(ex - hPos[0], ez - hPos[2]);
     const blinkCycle = (t % 3.6) > 3.45;
     const dirInfo = resolveHeroViewDir(game.player.dirX, game.player.dirZ, billA);
     const useFourDir = !game.rodEquipped && game.state !== 'SHOWCASE';
@@ -7921,7 +7914,10 @@ window.WildApp = window.WildApp || {};
     const pcfShadowsActive = shadowStrengthNow > 0.05 && !isPs1;
     if (!fpMode && !inBoatNow) drawShadow(hPos[0], hPos[1] + 0.035, hPos[2], 1.15, 0.78, 0.75);
     if (showcaseGantryShadow) drawShadow(showcaseGantryShadow[0], showcaseGantryShadow[1], showcaseGantryShadow[2], showcaseGantryShadow[3], showcaseGantryShadow[4], 0.65);
-    drawShadow(isSailingBoat() ? game.boat.x : BOAT_POS.x, 0.03, isSailingBoat() ? game.boat.z : BOAT_POS.z, 1.75, 2.75, 0.55);
+    const bShadowFp = (getActiveBoatPrefab() && getActiveBoatPrefab().visual && getActiveBoatPrefab().visual.shadowFootprint)
+      ? getActiveBoatPrefab().visual.shadowFootprint
+      : [1.75, 2.75, 0.55];
+    drawShadow(isSailingBoat() ? game.boat.x : BOAT_POS.x, 0.03, isSailingBoat() ? game.boat.z : BOAT_POS.z, bShadowFp[0], bShadowFp[1], bShadowFp[2]);
     if (isCanyon()) {
       drawShadow(ROBOT_POS.x, ROBOT_POS.y + 0.035, ROBOT_POS.z, 1.35, 1.05, 0.80);
       if (isCartographerPresent()) drawShadow(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.y + 0.035, CARTOGRAPHER_POS.z, 1.05, 0.72, 0.72);
@@ -8010,15 +8006,29 @@ window.WildApp = window.WildApp || {};
       gl.uniform1f(wl.uFogEnd, wFe);
       const sailNowW = isSailingBoat() && !game.inHouse && !isOctopusArena();
       const mooredCanyonW = !sailNowW && isCanyon() && !game.inHouse && Boolean(game.woodBoatRepaired);
-      const bSpdNormW = sailNowW ? Math.min(1.4, (game.boat.speed || 0) / 5.4) : 0.0;
-      const bYawW = sailNowW ? (game.boat.yaw || 0) : 0.06;
-      const bPosXW = sailNowW ? (game.boat.x || 0) : BOAT_POS.x;
-      const bPosZW = sailNowW ? (game.boat.z || 0) : BOAT_POS.z;
-      const bFwdXW = -Math.sin(bYawW);
-      const bFwdZW = -Math.cos(bYawW);
+      const wakeU = boatManager
+        ? boatManager.getWaterShaderWakeParams(bCtxRender, {
+          sailing: sailNowW,
+          mooredInCanyon: mooredCanyonW,
+          boatX: game.boat.x || 0,
+          boatZ: game.boat.z || 0,
+          boatYaw: game.boat.yaw || 0,
+          boatSpeed: game.boat.speed || 0,
+          mooredX: BOAT_POS.x,
+          mooredZ: BOAT_POS.z,
+          mooredYaw: 0.06
+        })
+        : {
+          posX: sailNowW ? (game.boat.x || 0) : BOAT_POS.x,
+          posZ: sailNowW ? (game.boat.z || 0) : BOAT_POS.z,
+          fwdX: -Math.sin(sailNowW ? (game.boat.yaw || 0) : 0.06),
+          fwdZ: -Math.cos(sailNowW ? (game.boat.yaw || 0) : 0.06),
+          speedNorm: sailNowW ? Math.min(1.4, (game.boat.speed || 0) / 5.4) : 0.0,
+          activeFlag: (sailNowW || mooredCanyonW) ? 1.0 : 0.0
+        };
       const windAgW = Math.min(1.4, (game.wind.strength || 0) * 0.55 + (game.wind.gust || 0) * 0.45 + (isRain ? 0.25 : 0));
-      gl.uniform4f(wl.uWaterWake, bPosXW, bPosZW, bFwdXW, bFwdZW);
-      gl.uniform4f(wl.uWaterWakeMeta, bSpdNormW, windAgW, game.react.waterPulse || 0, (sailNowW || mooredCanyonW) ? 1.0 : 0.0);
+      gl.uniform4f(wl.uWaterWake, wakeU.posX, wakeU.posZ, wakeU.fwdX, wakeU.fwdZ);
+      gl.uniform4f(wl.uWaterWakeMeta, wakeU.speedNorm, windAgW, game.react.waterPulse || 0, wakeU.activeFlag);
       if (wl.uLeylinePos) {
         gl.uniform4f(wl.uLeylinePos, 0, 0, 0, 0);
       }
@@ -8061,14 +8071,14 @@ window.WildApp = window.WildApp || {};
     } else if (isSanctuary()) {
       drawMesh(meshes.sunkenWater, tex.water, id, phaseNow === 'NIGHT' ? 0.56 : 0.60, 0, 0.055 * windWaterMul, [t * 0.012, -t * 0.032], lc.waterTint, 2);
       if (lc.nightK > 0.2) {
-        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.30 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
+        drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.055, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.2, 1))), 0.30 * lc.nightK * flicker, 0, 0, [0, 0], boatLanternCol);
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(11.66, 0.055, 9.60), M.mul(M.rx(-Math.PI / 2), M.sc(2.6, 2.6, 1))), 0.24 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.70, 0.24]);
       }
     } else {
       drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.54 : 0.56, 0, 0.05 * windWaterMul, [t * 0.015, -t * 0.055], lc.waterTint, 1);
       if (lc.nightK > 0.2) {
         if (game.canyonBoatMode) {
-          drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.054, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.4, 2.4, 1))), 0.30 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.74, 0.28]);
+          drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.054, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.4, 2.4, 1))), 0.30 * lc.nightK * flicker, 0, 0, [0, 0], boatLanternCol);
         }
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(0.55, 0.052, -0.95), M.mul(M.rx(-Math.PI / 2), M.sc(2.2, 2.8, 1))), 0.28 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.72, 0.28]);
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(2.95, 0.052, 0.65), M.mul(M.rx(-Math.PI / 2), M.sc(2.8, 3.2, 1))), 0.20 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.52, 0.18]);
@@ -8113,7 +8123,7 @@ window.WildApp = window.WildApp || {};
       drawSkyBill(meshes.skyQuad, tex.glowOrb, 3.45, 2.55, -0.82, 2.65 * flicker, 2.65 * flicker, 0.34 + 0.36 * lc.nightK, [1.0, 0.78, 0.28]);
       const sfGlowProx = proxFactor(SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.z, 3.4);
       drawSkyBill(meshes.skyQuad, tex.glowOrb, SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.y + 0.52, SANCTUARY_CAMPFIRE_POS.z, (2.35 + sfGlowProx * 0.55) * flicker, (2.35 + sfGlowProx * 0.55) * flicker, 0.26 + 0.28 * lc.nightK + sfGlowProx * 0.22, [1.0, 0.56, 0.18]);
-      drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.72 + (game.boat.physBob !== undefined ? game.boat.physBob : boatBob), boatLanternWz, 1.55, 1.55, 0.18 + 0.27 * lc.nightK, [1.0, 0.76, 0.30]);
+      drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, boatLanternWy, boatLanternWz, 1.55, 1.55, 0.18 + 0.27 * lc.nightK, boatLanternCol);
       getActiveExploreRelics().forEach(rel => {
         const gA = 0.42 + 0.16 * Math.sin(t * 4.2);
         drawSkyBill(meshes.skyQuad, tex.glowOrb, rel.spot.x, (rel.spot.y || 0.42) + 0.55, rel.spot.z, 2.1, 2.1, gA, [0.88, 0.52, 1.0]);
@@ -8185,9 +8195,9 @@ window.WildApp = window.WildApp || {};
         const nk = Math.min(1, lc.nightK);
         drawSkyBill(meshes.skyQuad, tex.glowOrb, 0.65, 1.45, -2.35, 2.05, 2.05, 0.46 * nk, [1.0, 0.72, 0.24]);
         if (game.canyonBoatMode) {
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, game.boat.y + 0.72 + (game.boat.physBob || 0), boatLanternWz, 1.55, 1.55, (0.22 + 0.34 * nk) * flicker, [1.0, 0.76, 0.30]);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, boatLanternWx, boatLanternWy, boatLanternWz, 1.55, 1.55, (0.22 + 0.34 * nk) * flicker, boatLanternCol);
         } else if (game.woodBoatRepaired) {
-          drawSkyBill(meshes.skyQuad, tex.glowOrb, BOAT_POS.x + 0.11, BOAT_POS.y + 0.72 + boatBob, BOAT_POS.z - 1.17, 1.55, 1.55, 0.42 * nk * flicker, [1.0, 0.74, 0.28]);
+          drawSkyBill(meshes.skyQuad, tex.glowOrb, dockedBoatLight.x, dockedBoatLight.y, dockedBoatLight.z, 1.55, 1.55, 0.42 * nk * flicker, dockedBoatLight.color);
         }
         drawSkyBill(meshes.skyQuad, tex.glowOrb, 11.71, 1.95, -5.09, 2.35, 2.35, 0.36 * nk * flicker, [1.0, 0.66, 0.24]);
         PATH_LANTERNS.forEach(([lxP, lzP]) => {
@@ -8463,7 +8473,22 @@ window.WildApp = window.WildApp || {};
     getGlbMeshKeys: () => Object.keys(game.glbMeshes || {}),
     getCamState: () => ({ camYaw, camPitch, dist: camDist, camDist, camFov, camTarget: [...camTarget], fpMode, fpYaw, fpPitch, camPreset }),
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
-    setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; }
+    setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; },
+    boatManager,
+    selectBoat: (boatId, forceUnlock = false) => selectActiveBoat(boatId, forceUnlock),
+    getActiveBoatId: () => (boatManager ? boatManager.getActiveBoatId(_boatCtx()) : (game.selectedBoatId || 'wood_starter')),
+    getActiveBoatConfig: () => getActiveBoatPrefab(),
+    listBoats: () => (BoatsMod && BoatsMod.listBoatPrefabs)
+      ? BoatsMod.listBoatPrefabs().map((p) => ({
+        id: p.id,
+        name: p.name,
+        shortName: p.shortName,
+        icon: p.icon,
+        unlocked: p.isUnlocked(game)
+      }))
+      : [],
+    setTurbinePowerOverride: (override) => (boatManager ? boatManager.setTurbinePowerOverride(_boatCtx(), override) : false),
+    getTurbineState: () => (boatManager ? boatManager.getComponentState(_boatCtx(), 'twin_turbine_thruster') : null)
   };
 
   // Bloco 4: Bind Player House interior interactive buttons

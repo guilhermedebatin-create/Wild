@@ -3048,35 +3048,122 @@ window.WildApp = window.WildApp || {};
     pushRotatedBox(branchD, -0.18, 0.08, -0.10, 0.46, 0.05, 0.05, -0.06, 0.92, -0.08, 0.70);
     const treeBranchPile = createMesh(branchD.pos, branchD.norm, branchD.uv, branchD.em);
 
-    // Bespoke fitted Turbo Boat upgrades in exact boatHull coordinate space (no floating shipyard lamp!)
-    const tbWaterBodyD = mkMeshAcc();
-    const tbWaterTrimD = mkMeshAcc();
-    const tbWaterGlowD = mkMeshAcc();
-    // Twin riveted side turbines hugged flush to reworked +35% hull sides (x = +/- 0.80)
-    [-0.80, 0.80].forEach((tx) => {
-      pushRotatedBox(tbWaterBodyD, tx, 0.25, 0.24, 0.28, 0.30, 1.06, 0, 0, 0, 0.85);
-      pushBox(tbWaterTrimD, tx, 0.25, -0.31, 0.32, 0.34, 0.10, 0.95);
-      pushBox(tbWaterTrimD, tx, 0.25,  0.77, 0.32, 0.34, 0.10, 0.95);
-      pushBox(tbWaterTrimD, tx, 0.25,  0.24, 0.31, 0.07, 0.10, 0.95);
-      // Mounting struts gripping hull gunwale tightly
-      pushBox(tbWaterTrimD, tx * 0.84, 0.28, -0.02, 0.22, 0.10, 0.10, 0.90);
-      pushBox(tbWaterTrimD, tx * 0.84, 0.28,  0.50, 0.22, 0.10, 0.10, 0.90);
-      // Recessed glowing cyan thruster disc tucked INSIDE rear nozzle (never floating!)
-      pushBox(tbWaterGlowD, tx, 0.25, 0.80, 0.19, 0.19, 0.06, 1.0, 1.0);
+    // --- Boat 02: Independent Twin-Turbine Waterfall Climber Vessel (~2.56m x 1.68m across nacelles) ---
+    //Completely independent 3D hierarchy from Boat 01, with open central fishing deck at y=0.16 (world 0.24)
+    const tb2HullD = mkColAcc();
+    const tb2BronzeD = mkColAcc();
+    const tb2NacelleD = mkColAcc();
+    const tb2CoreD = mkColAcc();
+
+    const tb2Z0 = -1.46, tb2Z1 = 1.08;
+    const tb2Station = (t) => {
+      const z = tb2Z0 + t * (tb2Z1 - tb2Z0);
+      const halfW = t <= 0.001 ? 0.055 : Math.max(0.055, Math.sin(Math.pow(t, 0.66) * Math.PI * 0.80) * 0.74);
+      const botW = halfW * (0.68 + 0.10 * Math.sin(t * Math.PI));
+      const keelY = -0.06 + 0.17 * Math.pow(1 - t, 2.4) + 0.06 * Math.pow(t, 2.5);
+      const chineY = keelY + 0.16;
+      const sheerY = 0.35 + 0.19 * Math.pow(1 - t, 2.1) + 0.06 * Math.pow(t, 2.3);
+      const midY = (chineY + sheerY) * 0.50;
+      const midW = halfW * 0.92;
+      return { t, z, halfW, midW, botW, keelY, chineY, midY, sheerY };
+    };
+    const tb2Stations = [];
+    for (let i = 0; i <= 10; i++) tb2Stations.push(tb2Station(i / 10));
+    const tb2StrakeCols = [
+      [0.70, 0.68, 0.72], // armored lower hull
+      [0.92, 0.88, 0.86], // fossil-cedar mid strake
+      [1.04, 1.00, 0.96]  // upper riveted sheer strake
+    ];
+    for (let i = 0; i < tb2Stations.length - 1; i++) {
+      const s0 = tb2Stations[i], s1 = tb2Stations[i + 1];
+      const u0 = s0.t * 2.4, u1 = s1.t * 2.4;
+      [-1, 1].forEach((side) => {
+        const rings = [
+          [[side * s0.botW, s0.keelY, s0.z], [side * s1.botW, s1.keelY, s1.z], [side * s1.midW, s1.chineY, s1.z], [side * s0.midW, s0.chineY, s0.z], 0.0, 0.33, 0.68, 0.84],
+          [[side * s0.midW * 1.02, s0.chineY - 0.008, s0.z], [side * s1.midW * 1.02, s1.chineY - 0.008, s1.z], [side * s1.halfW * 0.99, s1.midY, s1.z], [side * s0.halfW * 0.99, s0.midY, s0.z], 0.33, 0.66, 0.84, 0.95],
+          [[side * s0.halfW * 1.00, s0.midY - 0.008, s0.z], [side * s1.halfW * 1.00, s1.midY - 0.008, s1.z], [side * s1.halfW * 1.02, s1.sheerY, s1.z], [side * s0.halfW * 1.02, s0.sheerY, s0.z], 0.66, 1.0, 0.95, 1.0]
+        ];
+        rings.forEach(([p0, p1, p2, p3, v0, v1, ao0, ao1], ri) => {
+          pushColQuad2S(tb2HullD, p0, p1, p2, p3, u0, u1, v0, v1, tb2StrakeCols[ri], 0, ao0, ao1);
+        });
+        // Brass-rimmed gunwale cap rail
+        const gwX = (s0.halfW + s1.halfW) * 0.5 * side;
+        const gwY = (s0.sheerY + s1.sheerY) * 0.5 + 0.014;
+        const gwZ = (s0.z + s1.z) * 0.5;
+        const dx = (s1.halfW - s0.halfW) * side, dy = s1.sheerY - s0.sheerY, dz = s1.z - s0.z;
+        const segLen = Math.hypot(dx, dy, dz) + 0.03;
+        const yaw = Math.atan2(dx, dz);
+        const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+        pushColBox(tb2BronzeD, gwX, gwY, gwZ, 0.098, 0.046, segLen, 0.65, [1.0, 0.92, 0.74], 0, pitch, yaw, 0, 0.98);
+      });
+      const bl0 = [-s0.botW, s0.keelY, s0.z], br0 = [s0.botW, s0.keelY, s0.z];
+      const br1 = [s1.botW, s1.keelY, s1.z], bl1 = [-s1.botW, s1.keelY, s1.z];
+      pushColQuad2S(tb2HullD, bl0, br0, br1, bl1, 0, 1, u0, u1, [0.58, 0.56, 0.58], 0, 0.65, 0.65);
+    }
+    // Reinforced stern transom, armored keel spine & waterfall-breaker bronze prow
+    const tb2StS = tb2Stations[tb2Stations.length - 1];
+    pushColBox(tb2HullD, 0, (tb2StS.keelY + tb2StS.sheerY) * 0.5, tb2StS.z, tb2StS.halfW * 2.04, tb2StS.sheerY - tb2StS.keelY + 0.02, 0.10, 0.6, [0.86, 0.84, 0.84], 0, 0, 0, 0, 0.90);
+    pushColBox(tb2BronzeD, 0, 0.28, -1.42, 0.18, 0.42, 0.24, 0.85, [1.04, 0.92, 0.70], 0, 0.34, 0, 0, 0.98);
+    pushColBox(tb2BronzeD, 0, 0.48, -1.49, 0.14, 0.26, 0.20, 0.85, [1.08, 0.96, 0.74], 0, 0.20, 0, 0, 1.0);
+    // Open central fishing deck at y = 0.16 (flush hero standing deck at world y=0.24) + brass trim strips
+    for (let dx = -0.56; dx <= 0.56; dx += 0.14) {
+      const sh = 0.92 + ((Math.round((dx + 1) * 10) % 2) * 0.06);
+      pushColBox(tb2HullD, dx, 0.142, -0.08, 0.124, 0.036, 1.28, 0.55, [sh, sh * 0.96, sh * 0.92], 0, 0, 0, 0, 0.94);
+    }
+    pushColBox(tb2HullD, 0, 0.24, -0.94, 0.98, 0.045, 0.42, 0.55, [0.94, 0.90, 0.86], 0, 0, 0, 0, 0.96);
+    pushColBox(tb2HullD, 0, 0.25, -1.24, 0.52, 0.045, 0.24, 0.55, [0.92, 0.88, 0.84], 0, 0, 0, 0, 0.98);
+    // Compact front instrument binnacle (kept forward at z=-0.88 so central deck stays completely clear)
+    pushColBox(tb2NacelleD, 0, 0.36, -0.92, 0.34, 0.22, 0.22, 0.8, [0.90, 0.94, 1.0], 0, -0.18, 0, 0, 0.95);
+    pushColBox(tb2CoreD, 0, 0.44, -0.82, 0.18, 0.08, 0.04, 1.0, [0.55, 1.0, 1.0], 1.0, -0.35, 0, 0);
+
+    // Twin octagonal metallic side turbine nacelles at x = +/- 0.84, y = 0.27, z = 0.24
+    [-0.84, 0.84].forEach((tx) => {
+      const sgn = tx < 0 ? -1 : 1;
+      for (let a = 0; a < 4; a++) {
+        const ang = (a * Math.PI) / 4;
+        pushColBox(tb2NacelleD, tx, 0.27, 0.24, 0.32, 0.17, 1.08, 0.85, [0.94, 0.98, 1.04], 0, 0, 0, ang, 0.92);
+        pushColBox(tb2BronzeD, tx, 0.27, -0.31, 0.36, 0.18, 0.10, 0.95, [1.04, 0.92, 0.72], 0, 0, 0, ang, 0.98);
+        pushColBox(tb2BronzeD, tx, 0.27,  0.79, 0.35, 0.18, 0.11, 0.95, [1.04, 0.92, 0.72], 0, 0, 0, ang, 0.98);
+      }
+      // Heavy bronze mounting struts & copper pressure ducts gripping reinforced gunwale
+      pushColBox(tb2BronzeD, sgn * 0.71, 0.29, -0.02, 0.24, 0.10, 0.12, 0.9, [0.98, 0.88, 0.68]);
+      pushColBox(tb2BronzeD, sgn * 0.71, 0.29,  0.50, 0.24, 0.10, 0.12, 0.9, [0.98, 0.88, 0.68]);
+      // Recessed glowing cyan Aether thruster core inside rear exhaust nozzle (z = 0.82)
+      pushColBox(tb2CoreD, tx, 0.27, 0.82, 0.20, 0.20, 0.06, 1.0, [0.65, 1.0, 1.0], 1.0);
     });
-    // Compact boiler & brass manifold tucked neatly inside the stern bench area
-    pushPrism(tbWaterBodyD, 0, 0.25, 0.68, 0.24, 0.24, 0.20, 0.20, 0.36, 8, 0.2, 0.82);
-    pushBox(tbWaterTrimD, 0, 0.48, 0.68, 1.24, 0.07, 0.08, 0.95);
-    pushBox(tbWaterTrimD, 0, 0.62, 0.68, 0.26, 0.05, 0.26, 0.95);
-    // Hydrodynamic bow ram & angled side stabilizer fins
-    pushRotatedBox(tbWaterTrimD, 0, 0.24, -1.34, 0.20, 0.20, 0.36, 0.22, 0, 0, 0.95);
-    pushRotatedBox(tbWaterBodyD, -0.94, 0.19, -0.22, 0.24, 0.05, 0.48, 0, 0.30, -0.16, 0.85);
-    pushRotatedBox(tbWaterBodyD,  0.94, 0.19, -0.22, 0.24, 0.05, 0.48, 0, -0.30, 0.16, 0.85);
-    // Small glowing core crystal seated cleanly on top of stern boiler
-    pushRotatedBox(tbWaterGlowD, 0, 0.72, 0.68, 0.13, 0.19, 0.13, 0.18, 0.78, 0.18, 1.0, 1.0);
-    const turboBoatBody = createMesh(tbWaterBodyD.pos, tbWaterBodyD.norm, tbWaterBodyD.uv, tbWaterBodyD.em);
-    const turboBoatTrim = createMesh(tbWaterTrimD.pos, tbWaterTrimD.norm, tbWaterTrimD.uv, tbWaterTrimD.em);
-    const turboBoatGlow = createMesh(tbWaterGlowD.pos, tbWaterGlowD.norm, tbWaterGlowD.uv, tbWaterGlowD.em);
+    // Angled hydrodynamic waterfall-climbing stabilizer fins
+    pushColBox(tb2NacelleD, -0.96, 0.20, -0.26, 0.26, 0.05, 0.50, 0.85, [0.92, 0.96, 1.02], 0, 0, 0.28, -0.18);
+    pushColBox(tb2NacelleD,  0.96, 0.20, -0.26, 0.26, 0.05, 0.50, 0.85, [0.92, 0.96, 1.02], 0, 0, -0.28, 0.18);
+    // Stern pressure boiler, copper intake manifold & radiant Aether Core crystal (z = 0.74)
+    pushColPrism(tb2NacelleD, 0, 0.22, 0.74, 0.26, 0.26, 0.22, 0.22, 0.40, 8, 0.2, 0.85, [0.90, 0.94, 1.0]);
+    pushColBox(tb2BronzeD, 0, 0.48, 0.72, 1.38, 0.08, 0.09, 0.95, [1.04, 0.88, 0.64]);
+    pushColBox(tb2BronzeD, 0, 0.63, 0.74, 0.30, 0.06, 0.30, 0.95, [1.06, 0.94, 0.72]);
+    pushColBox(tb2CoreD, 0, 0.76, 0.74, 0.15, 0.22, 0.15, 1.0, [0.65, 1.0, 1.0], 1.0, 0.18, 0.78, 0.18);
+    // Starboard stern pennant mast at (+0.44, 0.36..1.00, +0.96)
+    pushColPrism(tb2BronzeD, 0.44, 0.36, 0.96, 0.032, 0.032, 0.022, 0.022, 0.64, 6, 0, 0.9, [1.02, 0.90, 0.68]);
+    pushColPrism(tb2CoreD, 0.44, 1.00, 0.96, 0.038, 0.038, 0.010, 0.010, 0.07, 6, 0, 1.0, [0.65, 1.0, 1.0], 1.0);
+
+    // Articulated bronze stern rudder for Boat 02 pivoted locally at (0, 0.22, 1.10)
+    const tb2RudderD = mkColAcc();
+    pushColBox(tb2RudderD, 0, -0.04, 0.05, 0.07, 0.50, 0.09, 0.85, [0.96, 0.84, 0.62]);
+    pushColBox(tb2RudderD, 0, -0.10, 0.22, 0.055, 0.42, 0.30, 0.85, [1.04, 0.92, 0.70]);
+    const turbineBoatRudder = mkColMesh(tb2RudderD);
+
+    // Articulated bow Aether headlamp pivoted locally at (0, 0.58, -1.38)
+    const tb2LampD = mkColAcc();
+    pushColBox(tb2LampD, 0, 0.0, 0.04, 0.18, 0.16, 0.18, 0.9, [0.96, 0.86, 0.66], 0.0);
+    pushColPrism(tb2LampD, 0, -0.06, -0.06, 0.085, 0.085, 0.095, 0.095, 0.12, 6, 0.2, 1.0, [1.0, 0.96, 0.78], 1.0);
+    const turbineBoatHeadlamp = mkColMesh(tb2LampD);
+
+    const turbineBoatHull = mkColMesh(tb2HullD);
+    const turbineBoatBronzework = mkColMesh(tb2BronzeD);
+    const turbineBoatNacelles = mkColMesh(tb2NacelleD);
+    const turbineBoatCore = mkColMesh(tb2CoreD);
+
+    // Keep legacy aliases pointing cleanly to the new Boat 02 sub-meshes for compatibility
+    const turboBoatBody = turbineBoatNacelles;
+    const turboBoatTrim = turbineBoatBronzework;
+    const turboBoatGlow = turbineBoatCore;
 
     // Left-edge pivoted quad for the hero's dynamic flowing crimson scarf tail
     const scarfTail = (() => {
@@ -3537,6 +3624,7 @@ window.WildApp = window.WildApp || {};
       lakeMinnow, lakeCrab,
       sancAlgae, sancLakeRelics, grottoAlgae, grottoLakeRelics,
       boatHull, boatStripe, boatChest, boatRopes, boatTrim, boatOars, boatOarL, boatOarR, boatRudder, boatLantern, boatBrokenHull,
+      turbineBoatHull, turbineBoatBronzework, turbineBoatNacelles, turbineBoatCore, turbineBoatRudder, turbineBoatHeadlamp,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
       floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarGlow,
       canyonMoonIsletStone, canyonMoonIsletGround, canyonMoonIsletTrunk, canyonMoonIsletLeaves,
