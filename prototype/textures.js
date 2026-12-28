@@ -3108,17 +3108,108 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#ffffff'; g.fillRect(5, 5, 6, 6);
     }, false);
 
-    const trophyPlaqueTex = makeTex(32, (g) => {
-      g.fillStyle = '#3b2416'; g.fillRect(0, 0, 32, 32);
-      g.fillStyle = '#5c3822'; g.fillRect(2, 2, 28, 28);
-      for (let y = 4; y < 30; y += 5) {
-        g.fillStyle = '#472a18'; g.fillRect(2, y, 28, 1);
+    const campSandstoneTex = makePaintedTex(256, (g, s) => {
+      // Weathered reddish Filgaia sandstone masonry blocks for outpost plinths, steps & retaining curbs
+      g.fillStyle = '#9b5236'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(3081);
+      const rowH = 64;
+      for (let r = 0; r < 4; r++) {
+        const y0 = r * rowH;
+        const off = (r % 2) * 44;
+        for (let bx = -off; bx < s; bx += 86) {
+          const bw = 82;
+          const col = ((r + Math.floor(bx / 86)) % 3 === 0)
+            ? '#b86845'
+            : (((r + Math.floor(bx / 86)) % 2 === 0) ? '#a35638' : '#8d462d');
+          wcWash(g, bx + bw * 0.5, y0 + rowH * 0.5, bw * 0.48, rowH * 0.46, col, 0.72, '#5a2a1b', s);
+          wcInkLine(g, bx, y0, bx + bw, y0, '#3a1b13', 2.4, 0.62, 3090 + r * 7 + bx, s);
+          wcInkLine(g, bx, y0, bx, y0 + rowH, '#3a1b13', 2.2, 0.58, 3110 + r * 5 + bx, s);
+          wcStroke(g, bx + 6, y0 + 5, bx + bw * 0.5, y0 + 6, bx + bw - 8, y0 + 5, 2.0, '#d88d64', 0.24, s);
+          if (rnd() > 0.35) {
+            wcInkLine(g, bx + 14, y0 + 22 + rnd() * 14, bx + bw - 18, y0 + 36, '#4d241a', 1.3, 0.36, 3140 + r * 11);
+          }
+        }
       }
-      g.fillStyle = '#c28836'; g.fillRect(1, 1, 30, 2); g.fillRect(1, 29, 30, 2);
-      g.fillRect(1, 1, 2, 30); g.fillRect(29, 1, 2, 30);
-      g.fillStyle = '#0f2848'; g.fillRect(6, 4, 20, 5);
-      g.fillStyle = '#fde047'; g.fillRect(14, 5, 4, 3);
-    }, true);
+      wcPaperGrain(g, s, 3157, 0.06);
+    });
+
+    const campAwningTex = makePaintedTex(256, (g, s) => {
+      // Sun-bleached frontier awning canvas: faded parchment, weathered terracotta & muted ochre stripes
+      g.fillStyle = '#dec9a4'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(3163);
+      const stripeCols = ['#dec9a4', '#9e4730', '#dec9a4', '#b88342'];
+      const sw = s / 4;
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = stripeCols[i];
+        g.fillRect(i * sw, 0, sw, s);
+        for (let k = 0; k < 6; k++) {
+          wcWash(g, i * sw + rnd() * sw, rnd() * s, 26 + rnd() * 24, 24 + rnd() * 28, i % 2 === 0 ? '#efe0c2' : '#783423', 0.26, '#582e1e', s);
+        }
+        wcInkLine(g, i * sw, 0, i * sw, s, '#4d2c1d', 1.8, 0.45, 3170 + i, s);
+      }
+      // Subtle sun-faded horizontal patches & brass corner grommets
+      wcInkLine(g, 0, s - 12, s, s - 12, '#3d2217', 2.2, 0.52, 3181, s);
+      for (let gx = 16; gx < s; gx += 48) {
+        g.fillStyle = '#3b2416'; g.fillRect(gx - 3, s - 18, 6, 6);
+        g.fillStyle = '#cfa04e'; g.fillRect(gx - 2, s - 17, 4, 4);
+      }
+      wcPaperGrain(g, s, 3189, 0.055);
+    });
+
+    const campCartoMapTex = makePaintedTex(128, (g, s) => {
+      // Hand-drawn Filgaia Canyon parchment map for Vesper's drafting table
+      g.fillStyle = '#ebd7b0'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(3197);
+      for (let i = 0; i < 12; i++) {
+        wcWash(g, rnd() * s, rnd() * s, 24 + rnd() * 22, 18 + rnd() * 20, i % 2 === 0 ? '#d8bd8c' : '#f4e6c8', 0.34, '#9a7a4f');
+      }
+      // Aged ink border & Filgaia canyon river/lagoon sketch
+      g.strokeStyle = '#4f3321'; g.lineWidth = 3; g.strokeRect(6, 6, s - 12, s - 12);
+      g.strokeStyle = '#2d6878'; g.lineWidth = 6; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(22, 16); g.quadraticCurveTo(38, 44, 34, 72); g.quadraticCurveTo(28, 96, 52, 114); g.stroke();
+      g.fillStyle = 'rgba(54, 134, 148, 0.45)';
+      g.beginPath(); g.ellipse(42, 64, 24, 30, 0.2, 0, Math.PI * 2); g.fill();
+      // Topography canyon contours + red X survey marks
+      g.strokeStyle = '#7c4829'; g.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) {
+        g.beginPath(); g.moveTo(74, 24 + k * 18); g.quadraticCurveTo(96, 20 + k * 18, 112, 30 + k * 18); g.stroke();
+      }
+      g.strokeStyle = '#b83228'; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(28, 32); g.lineTo(38, 42); g.moveTo(38, 32); g.lineTo(28, 42); g.stroke();
+      // Brass compass rose at bottom-right
+      g.strokeStyle = '#8b6324'; g.lineWidth = 2;
+      g.beginPath(); g.arc(96, 94, 14, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#c8953e';
+      g.beginPath(); g.moveTo(96, 76); g.lineTo(100, 94); g.lineTo(96, 112); g.lineTo(92, 94); g.closePath(); g.fill();
+      wcPaperGrain(g, s, 3209, 0.055);
+    }, false);
+
+    const trophyPlaqueTex = makePaintedTex(128, (g, s) => {
+      // Hand-painted oak & brass Bestiary Hunter's Board with Filgaia Guild header
+      g.fillStyle = '#3a2214'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(3221);
+      for (let row = 0; row < 5; row++) {
+        const y0 = 6 + row * 23;
+        g.fillStyle = row % 2 === 0 ? '#5c3721' : '#51301c';
+        g.fillRect(6, y0, s - 12, 22);
+        wcWash(g, 40 + rnd() * 48, y0 + 11, 36, 8, '#73482c', 0.35, '#3b2113');
+        g.fillStyle = '#24140b'; g.fillRect(6, y0 + 21, s - 12, 2);
+      }
+      // Brass rim frame & corner rivets
+      g.strokeStyle = '#c6913a'; g.lineWidth = 5; g.strokeRect(4, 4, s - 8, s - 8);
+      g.strokeStyle = '#24140b'; g.lineWidth = 2; g.strokeRect(7, 7, s - 14, s - 14);
+      // Filgaia Guild Crest Banner at top center
+      g.fillStyle = '#153252'; g.fillRect(26, 11, 76, 18);
+      g.strokeStyle = '#e0b354'; g.lineWidth = 2; g.strokeRect(26, 11, 76, 18);
+      g.fillStyle = '#facc15';
+      g.beginPath(); g.moveTo(64, 14); g.lineTo(72, 20); g.lineTo(64, 26); g.lineTo(56, 20); g.closePath(); g.fill();
+      // Mounting plaque felt backings for the 4 trophy fish slots
+      [[34, 48], [94, 48], [34, 92], [94, 92]].forEach(([px, py]) => {
+        g.fillStyle = '#331c11'; g.fillRect(px - 18, py - 14, 36, 28);
+        g.strokeStyle = '#9c6e2f'; g.lineWidth = 2; g.strokeRect(px - 18, py - 14, 36, 28);
+      });
+      wcPaperGrain(g, s, 3233, 0.05);
+    }, false);
 
     const guildFlagTex = makeTexRect(32, 16, (g) => {
       g.clearRect(0, 0, 32, 16);
@@ -4512,6 +4603,9 @@ window.WildApp = window.WildApp || {};
       bobberFloat,
       tentFlagTex,
       trophyPlaqueTex,
+      campSandstoneTex,
+      campAwningTex,
+      campCartoMapTex,
       guildFlagTex,
       dropTex,
       starSpark,

@@ -550,21 +550,25 @@ window.WildApp = window.WildApp || {};
   };
   const isCampPropClear = (x, z, pad = 0.65) => {
     if (x < 4.5) return false; // water / pier stairs
+    // Cliff-rim coping & frontier fence strip
+    if (x >= 3.8 && x <= 4.9 + pad * 0.4 && Math.abs(z) < 9.8 + pad) return false;
     // House lot [13.2..18.2, 3.2..8.2]
     if (x >= 12.6 - pad && x <= 18.8 + pad && z >= 2.6 - pad && z <= 8.8 + pad) return false;
-    // Main walking trails
-    if (x >= 4.0 && x <= 25.0 && Math.abs(z) < 1.35 + pad * 0.6) return false; // E-W central path
-    if (x >= 9.0 && x <= 13.8 && z >= -5.2 - pad && z <= 7.8 + pad) return false; // N-S camp spine
+    // Main walking trails & outpost plazas
+    if (x >= 4.0 && x <= 25.0 && Math.abs(z) < 1.55 + pad * 0.6) return false; // E-W central road & pier gate
+    if (x >= 7.0 && x <= 13.8 && z >= -6.8 - pad && z <= 8.6 + pad) return false; // N-S camp spine
     if (x >= 3.8 && x <= 10.6 && Math.abs(z + 2.0) < 1.25 + pad * 0.5) return false; // Bucket spur
+    if (x >= 4.8 && x <= 10.6 && z >= -7.8 - pad && z <= -3.4 + pad) return false; // Shipyard -> Ark north plaza
+    if (x >= 4.8 && x <= 11.4 && z >= 1.2 - pad && z <= 7.8 + pad) return false; // Vesper -> Bestiary -> Windmill west loop
     // Key camp landmarks
-    if (Math.hypot(x - CAMPFIRE_POS.x, z - CAMPFIRE_POS.z) < 1.85 + pad) return false;
-    if (Math.hypot(x - ROBOT_POS.x, z - ROBOT_POS.z) < 1.95 + pad) return false;
-    if (Math.hypot(x - 11.7, z + 5.1) < 2.25 + pad) return false; // Tent
-    if (Math.hypot(x - 8.14, z - 7.60) < 2.45 + pad) return false; // Windmill
-    if (Math.hypot(x - 14.5, z + 4.4) < 1.65 + pad) return false; // Shipyard / Blueprint
-    if (Math.hypot(x - CARTOGRAPHER_POS.x, z - CARTOGRAPHER_POS.z) < 1.6 + pad) return false;
-    if (Math.hypot(x - TROPHY_POS.x, z - TROPHY_POS.z) < 1.8 + pad) return false;
-    if (x >= 12.4 && x <= 17.0 && z >= 2.0 && z <= 4.0) return false; // House front door path
+    if (Math.hypot(x - CAMPFIRE_POS.x, z - CAMPFIRE_POS.z) < 2.05 + pad) return false;
+    if (Math.hypot(x - ROBOT_POS.x, z - ROBOT_POS.z) < 2.15 + pad) return false;
+    if (Math.hypot(x - 12.60, z + 6.10) < 2.45 + pad) return false; // Tent
+    if (Math.hypot(x - 8.55, z - 7.60) < 2.55 + pad) return false; // Windmill & courtyard
+    if (Math.hypot(x - 7.45, z + 5.25) < 2.15 + pad) return false; // Shipyard / Blueprint
+    if (Math.hypot(x - CARTOGRAPHER_POS.x, z - CARTOGRAPHER_POS.z) < 2.10 + pad) return false;
+    if (Math.hypot(x - TROPHY_POS.x, z - TROPHY_POS.z) < 2.05 + pad) return false;
+    if (x >= 12.4 && x <= 17.0 && z >= 1.8 && z <= 4.0) return false; // House front door path
     return true;
   };
   const isLakeObstClear = (x, z, pad = 0.8) => {
@@ -5422,6 +5426,17 @@ window.WildApp = window.WildApp || {};
           const lMul = lanBoost * flicker * (1.0 + pLan * 0.30);
           cCands.push({ x: lx + Math.sin(t * 7.8 + li) * sway, y: 2.15, z: lz + Math.cos(t * 6.9 + li) * sway, r: 0.92 * lMul, g: 0.64 * lMul, b: 0.24 * lMul, rad: 6.4 + pLan * 1.2, prio: 4 + pLan * 8 });
         });
+        [
+          [4.18, 2.64, -0.88, 5.2, 2],
+          [4.18, 2.64,  0.88, 5.2, 2],
+          [7.30, 2.26,  1.84, 4.8, 3],
+          [11.42, 2.24, -4.74, 4.8, 3],
+          [5.14, 2.57,  5.20, 5.2, 3]
+        ].forEach(([ox, oy, oz, rad0, basePrio]) => {
+          const pO = proxFactor(ox, oz, 3.0);
+          const lMul = lanBoost * flicker * (0.85 + pO * 0.35);
+          cCands.push({ x: ox, y: oy, z: oz, r: 0.94 * lMul, g: 0.66 * lMul, b: 0.26 * lMul, rad: rad0 + pO * 0.8, prio: basePrio + pO * 7 });
+        });
         if (game.canyonBoatMode) {
           cCands.push({
             x: boatLanternWx, y: boatLanternWy, z: boatLanternWz,
@@ -5810,6 +5825,9 @@ window.WildApp = window.WildApp || {};
           RenderMod.drawShadowCaster(rCtxSh, meshes.tent, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillStone, idSh, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillTower, idSh, lightVPMat);
+          if (meshes.campOutpostWood) RenderMod.drawShadowCaster(rCtxSh, meshes.campOutpostWood, idSh, lightVPMat);
+          if (meshes.campOutpostStone) RenderMod.drawShadowCaster(rCtxSh, meshes.campOutpostStone, idSh, lightVPMat);
+          if (meshes.campOutpostCloth) RenderMod.drawShadowCaster(rCtxSh, meshes.campOutpostCloth, idSh, lightVPMat);
           const wmShMat = M.mul(M.tr(8.14, 4.55, 7.60), M.mul(M.ry(-Math.PI / 2), M.rz(game.wind.wmAngle || 0)));
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillBlades, wmShMat, lightVPMat);
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillSailCloth, wmShMat, lightVPMat);
@@ -6620,6 +6638,13 @@ window.WildApp = window.WildApp || {};
       if (meshes.campPropsCloth) drawMesh(meshes.campPropsCloth, tex.windmillSailTex || tex.tent, id, 1, 0, 0, [0, 0], [0.92, 0.86, 0.78], 0, null, 'cloth');
       if (meshes.campPropsMetal) drawMesh(meshes.campPropsMetal, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
       if (meshes.campPropsGlow) drawMesh(meshes.campPropsGlow, tex.lantern, id, 1, 0, 0, [0, 0], [0.85 + 0.35 * lc.nightK, 0.80 + 0.14 * lc.nightK, 0.68 - 0.12 * lc.nightK]);
+      if (meshes.campOutpostStone) drawMesh(meshes.campOutpostStone, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+      if (meshes.campOutpostWood) drawMesh(meshes.campOutpostWood, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.campOutpostMetal) drawMesh(meshes.campOutpostMetal, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+      if (meshes.campOutpostCopper) drawMesh(meshes.campOutpostCopper, tex.turbineCopperTex || tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+      if (meshes.campOutpostCloth) drawMesh(meshes.campOutpostCloth, tex.campAwningTex || tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+      if (meshes.campOutpostMap) drawMesh(meshes.campOutpostMap, tex.campCartoMapTex || tex.tent, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+      if (meshes.campOutpostGlow) drawMesh(meshes.campOutpostGlow, tex.lantern, id, 1, 0, 0, [0, 0], [0.88 + 0.34 * lc.nightK, 0.82 + 0.14 * lc.nightK, 0.66 - 0.14 * lc.nightK]);
       const windMulF = 0.72 + game.wind.strength * 0.75 + game.wind.gust * 0.45;
       if (RenderMod.stepAndDrawCloth) {
         RenderMod.stepAndDrawCloth(_renderCtx(), 'tentFlag', tex.tentFlagTex, {
@@ -6786,8 +6811,8 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.campfireLogs, tex.wood, id);
       drawMesh(meshes.campfireTripod, tex.ancientBronze, id);
       drawMesh(meshes.campfirePot, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
-      drawMesh(meshes.windmillStone, tex.stone, id);
-      drawMesh(meshes.windmillTower, tex.wood, id);
+      drawMesh(meshes.windmillStone, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+      drawMesh(meshes.windmillTower, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       if (meshes.windmillWindow) {
         drawMesh(meshes.windmillWindow, tex.lantern, id, 1, 0, 0, [0, 0], [0.82 + 0.38 * lc.nightK, 0.72 + 0.24 * lc.nightK, 0.52 + 0.12 * lc.nightK], 0, null, null, 'interior_mapping');
       }
@@ -8146,6 +8171,18 @@ window.WildApp = window.WildApp || {};
             const haloSc = 1.25 + pLan * 0.55;
             const haloA = (0.12 + 0.26 * lc.nightK + pLan * 0.24) * flicker;
             drawSkyBill(meshes.skyQuad, tex.glowOrb, lx + Math.sin(t * 7.8 + li) * sway, 2.15, lz + Math.cos(t * 6.9 + li) * sway, haloSc, haloSc, haloA, [1.0, 0.74, 0.28]);
+          }
+        });
+        [
+          [4.18, 2.64, -0.88, 1.32, 0.22],
+          [4.18, 2.64,  0.88, 1.32, 0.22],
+          [7.30, 2.26,  1.84, 1.05, 0.24],
+          [11.42, 2.24, -4.74, 1.05, 0.24],
+          [5.14, 2.57,  5.20, 1.20, 0.24]
+        ].forEach(([ox, oy, oz, sc, baseA]) => {
+          const pO = proxFactor(ox, oz, 3.0);
+          if (lc.nightK > 0.15 || pO > 0.05) {
+            drawSkyBill(meshes.skyQuad, tex.glowOrb, ox, oy, oz, sc + pO * 0.35, sc + pO * 0.35, (0.08 + baseA * lc.nightK + pO * 0.18) * flicker, [1.0, 0.76, 0.30]);
           }
         });
       }
