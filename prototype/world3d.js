@@ -1146,12 +1146,7 @@ window.WildApp = window.WildApp || {};
     };
     // Camp plateau cacti (outside paths, house lot [13.2..18.2, 3.2..8.2], and props)
     const cactusCoords = [
-      [5.10, 1.31, -8.80, 1.05],
-      [18.10, 1.31, -8.40, 1.15],
-      [16.20, 1.31, -3.20, 1.00],
-      [18.60, 1.31, 9.20, 1.10],
-      [5.20, 1.31, 9.10, 0.95],
-      [11.40, 1.31, 8.90, 1.05],
+      ...window.WildApp.Data.CANYON_CAMP_CACTI,
       // Cliff ledge cacti
       [-18.40, 3.41, -21.20, 1.10],
       [9.50, 4.21, -22.50, 1.15],
@@ -1243,12 +1238,7 @@ window.WildApp = window.WildApp || {};
     };
 
     const acaciaCoords = [
-      [16.80, 1.31, -7.80, 1.18],
-      [18.20, 1.31, -2.40, 1.06],
-      [13.10, 1.31, -9.20, 1.12],
-      [12.40, 1.31, 9.20, 1.14],
-      [6.30, 1.31, 9.30, 1.02],
-      [19.00, 1.31, 5.10, 1.00],
+      ...window.WildApp.Data.CANYON_CAMP_TREES,
       // Cliff ledges (north, east, south)
       [-21.60, 3.41, -22.00, 1.24],
       [4.20, 4.21, -22.80, 1.20],
@@ -1261,9 +1251,9 @@ window.WildApp = window.WildApp || {};
     acaciaCoords.forEach(([x, y, z, s]) => addAcacia(x, y, z, s));
 
     const palmCoords = [
-      [6.20, 1.31, -11.60, 1.12],
-      [5.80, 1.31, 11.40, 1.08],
-      [10.40, 1.31, -11.40, 1.02],
+      [6.20, 3.40, -11.60, 1.12],
+      [5.80, 3.40, 11.40, 1.08],
+      [8.80, 3.40, -15.00, 1.02],
       [-15.20, 3.55, 23.40, 1.15]
     ];
     palmCoords.forEach(([x, y, z, s]) => addDesertPalm(x, y, z, s));
@@ -1322,13 +1312,13 @@ window.WildApp = window.WildApp || {};
     };
     [
       [5.8, -4.6, 1.0], [6.6, -7.9, 1.1], [10.4, -8.8, 0.95], [14.8, -7.8, 1.05],
-      [15.4, -4.8, 1.0], [17.4, -5.4, 1.15], [17.8, -2.0, 0.9], [14.2, -2.4, 0.85],
+      [15.1, -7.3, 1.0], [18.8, -6.7, 1.15], [17.8, -2.0, 0.9], [14.2, -2.4, 0.85],
       [18.4, 2.6, 1.0], [18.8, 7.2, 1.15], [16.8, 9.4, 1.0], [14.2, 9.6, 0.95],
       [11.4, 6.2, 1.0], [11.8, 2.9, 0.85], [10.2, 8.6, 1.1], [6.4, 7.4, 0.95],
       [5.0, 2.8, 0.9], [5.4, -1.9, 0.85], [10.2, -4.4, 0.9], [7.8, -9.2, 1.05],
       [16.2, -9.6, 1.1], [18.6, -9.4, 0.95], [5.8, 9.6, 1.05],
       // Extra companion tufts forming natural clusters & east fence base tufts
-      [5.6, -6.4, 0.92], [16.4, -7.3, 0.95], [12.0, 8.8, 0.92], [6.2, 8.9, 0.88],
+      [5.6, -6.4, 0.92], [16.4, -7.6, 0.95], [12.0, 8.8, 0.92], [6.2, 8.9, 0.88],
       [19.68, -10.0, 0.85], [19.72, -6.5, 0.90], [19.72, -2.8, 0.86], [19.32, -2.44, 0.78],
       [19.72, 3.2, 0.88], [19.72, 6.8, 0.92], [19.68, 10.0, 0.86]
     ].forEach(([gx, gz, gs]) => addGrassTuft(gx, 1.31, gz, gs));
@@ -1338,7 +1328,7 @@ window.WildApp = window.WildApp || {};
     ].forEach(([ax, az, as]) => addAgave(ax, 1.31, az, as));
     [
       [19.15, -8.80, 1.05, true], [19.20, -4.85, 0.95, false], [19.15, 5.20, 1.05, true],
-      [19.05, 8.90, 1.0, false], [14.15, -2.75, 0.90, true], [17.35, -5.15, 0.95, true],
+      [19.05, 8.90, 1.0, false], [14.15, -2.75, 0.90, true], [18.8, -7.15, 0.95, true],
       [6.45, 7.80, 0.95, true], [7.45, -8.70, 1.0, false], [5.35, 3.25, 0.88, true]
     ].forEach(([sx, sz, ss, fl]) => addDesertShrub(sx, 1.31, sz, ss, fl));
     const desertGrass = createMesh(dGrassD.pos, dGrassD.norm, dGrassD.uv, dGrassD.em, dGrassD.wind);
@@ -1415,7 +1405,7 @@ window.WildApp = window.WildApp || {};
     };
     addSignpost(8.05, -1.15, [[1.06, 0.0, 0.64], [0.82, Math.PI * 0.5, 0.54]]);
     addSignpost(14.28, 1.62, [[1.06, 0.0, 0.64], [0.82, 0.42, 0.52]]);
-    addSignpost(5.85, 0.95,  [[1.04, -0.35, 0.58], [0.80, Math.PI * 0.5, 0.50]]);
+    addSignpost(5.20, -1.55, [[1.04, -0.35, 0.58], [0.80, Math.PI * 0.5, 0.50]]);
     const campPathTrim = createMesh(campPathTrimD.pos, campPathTrimD.norm, campPathTrimD.uv, campPathTrimD.em);
     const campSignFaces = createMesh(campSignFacesD.pos, campSignFacesD.norm, campSignFacesD.uv, campSignFacesD.em);
     const campSignBrass = createMesh(campSignBrassD.pos, campSignBrassD.norm, campSignBrassD.uv, campSignBrassD.em);

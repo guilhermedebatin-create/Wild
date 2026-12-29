@@ -143,9 +143,16 @@ window.WildApp = window.WildApp || {};
       WATERFALL_POS,
       WALK_RECTS,
       PLAYER_OBSTACLES,
+      CANYON_CAMP_TREES,
+      CANYON_CAMP_CACTI,
       LURES,
       GROTTO_WHIRLPOOL_POS
     } = Data;
+    const campVegetationObstacles = [
+      ...CANYON_CAMP_TREES.map(([x, , z, s]) => [x, z, 0.27 * s]),
+      ...CANYON_CAMP_CACTI.map(([x, , z, s]) => [x, z, 0.30 * s])
+    ];
+    const canyonWalkObstacles = [...PLAYER_OBSTACLES, ...campVegetationObstacles];
     const wfOrigin = WATERFALL_POS || { x: -2.2, z: -9.15 };
     const dockOrigin = SANCTUARY_DOCK_POS || { x: 11.8, z: 10.6 };
 
@@ -498,7 +505,8 @@ window.WildApp = window.WildApp || {};
       x = p.x; z = p.z;
 
       const mvx = nx - px, mvz = nz - pz, mvLen = Math.hypot(mvx, mvz);
-      const dynamicObs = isCartographerPresent() ? [...PLAYER_OBSTACLES, [CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.z, 0.48]] : PLAYER_OBSTACLES;
+      const baseObs = !isSanctuary() && !isCelestialGrotto() ? canyonWalkObstacles : PLAYER_OBSTACLES;
+      const dynamicObs = isCartographerPresent() ? [...baseObs, [CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.z, 0.48]] : baseObs;
       for (let pass = 0; pass < 2; pass++) {
         for (let i = 0; i < dynamicObs.length; i++) {
           const [ox, oz, rad] = dynamicObs[i];
