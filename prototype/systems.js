@@ -253,6 +253,9 @@ window.WildApp = window.WildApp || {};
           boatX: game.boat.x,
           boatZ: game.boat.z,
           boatYaw: game.boat.yaw,
+          townState: (window.WildApp && window.WildApp.TownGrid && typeof window.WildApp.TownGrid.serializeTownState === 'function')
+            ? window.WildApp.TownGrid.serializeTownState(game)
+            : null,
           order: game.order,
           bestiary: game.bestiary,
           bucket: game.bucket.map(b => ({
@@ -277,6 +280,9 @@ window.WildApp = window.WildApp || {};
           game.grottoIron = Math.max(0, Math.floor(game.grottoIron || 0));
           game.collectedGrottoSpots = Array.isArray(game.collectedGrottoSpots) ? game.collectedGrottoSpots : [];
           game.inHouse = false;
+          if (window.WildApp && window.WildApp.TownGrid && typeof window.WildApp.TownGrid.createInitialTownGridState === 'function') {
+            game.townState = window.WildApp.TownGrid.createInitialTownGridState();
+          }
           ensureFloatingPlanks();
           return;
         }
@@ -491,6 +497,9 @@ window.WildApp = window.WildApp || {};
             };
           }).filter(Boolean);
         }
+        if (window.WildApp && window.WildApp.TownGrid && typeof window.WildApp.TownGrid.hydrateTownState === 'function') {
+          game.townState = window.WildApp.TownGrid.hydrateTownState(data.townState);
+        }
         ensureFloatingPlanks();
       } catch (e) {}
     }
@@ -502,6 +511,9 @@ window.WildApp = window.WildApp || {};
       if (window.WildApp && window.WildApp.Boats && window.WildApp.Boats.boatManager) {
         window.WildApp.Boats.boatManager.stopRuntimeEffects({ game, audio: Audio });
         window.WildApp.Boats.boatManager.selectBoat('wood_starter', { game, audio: Audio });
+      }
+      if (window.WildApp && window.WildApp.TownGrid && typeof window.WildApp.TownGrid.createInitialTownGridState === 'function') {
+        game.townState = window.WildApp.TownGrid.createInitialTownGridState();
       }
       game.passageCooldown = 0;
       game.arkIntroDone = false;

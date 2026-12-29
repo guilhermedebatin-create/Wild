@@ -533,6 +533,36 @@ window.WildApp = window.WildApp || {};
             else z = hz1;
           }
         }
+        // Dynamic campaign buildings placed on the alphanumeric town grid
+        const townGridApi = window.WildApp && window.WildApp.TownGrid;
+        if (townGridApi && typeof townGridApi.getDynamicBuildingColliders === 'function') {
+          const dynCols = townGridApi.getDynamicBuildingColliders(game);
+          for (let ci = 0; ci < dynCols.length; ci++) {
+            const col = dynCols[ci];
+            if (col.shape === 'box') {
+              const bx0 = col.x - (col.hx || 0.8), bx1 = col.x + (col.hx || 0.8);
+              const bz0 = col.z - (col.hz || 0.8), bz1 = col.z + (col.hz || 0.8);
+              if (x > bx0 && x < bx1 && z > bz0 && z < bz1) {
+                const dL = Math.abs(x - bx0), dR = Math.abs(bx1 - x);
+                const dF = Math.abs(z - bz0), dB = Math.abs(bz1 - z);
+                const mD = Math.min(dL, dR, dF, dB);
+                if (mD === dF) z = bz0;
+                else if (mD === dL) x = bx0;
+                else if (mD === dR) x = bx1;
+                else z = bz1;
+              }
+            } else {
+              const rDyn = col.radius || 1.0;
+              const dxD = x - col.x, dzD = z - col.z;
+              const dD = Math.hypot(dxD, dzD);
+              if (dD < rDyn) {
+                const invD = dD > 0.001 ? (1 / dD) : 1;
+                x = col.x + (dD > 0.001 ? dxD * invD : 0) * rDyn;
+                z = col.z + (dD > 0.001 ? dzD * invD : -1) * rDyn;
+              }
+            }
+          }
+        }
         p = projectToWalkable(x, z);
         x = p.x; z = p.z;
       }

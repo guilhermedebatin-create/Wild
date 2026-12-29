@@ -273,6 +273,14 @@ import {
   TWIN_TURBINE_BOAT_PREFAB,
 } from '../boats';
 
+import * as TownGrid from '../world/townGrid';
+import { drawTownGridDebugOverlay } from '../world/townGridDebug';
+
+window.WildApp.TownGrid = {
+  ...TownGrid,
+  drawTownGridDebugOverlay,
+};
+
 window.WildApp.Boats = {
   BoatManager,
   boatManager,

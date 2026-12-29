@@ -167,5 +167,7 @@ export interface GameState {
   upgrades: Record<string, number>;
   bestiary: Record<string, BestiaryEntry>;
   bucket: unknown[];
+  townState?: unknown;
+  debugTownGrid?: boolean;
   [key: string]: unknown;
 }

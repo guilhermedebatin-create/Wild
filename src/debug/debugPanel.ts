@@ -127,6 +127,9 @@ function applyUrlPresets(dbg: WildDebugApi): void {
   if (boatParam && dbg.selectBoat) {
     dbg.selectBoat(boatParam, true);
   }
+  if (params.get('townGrid') === '1') {
+    (dbg as unknown as { toggleTownGrid?: (v?: boolean) => boolean }).toggleTownGrid?.(true);
+  }
 }
 
 export function initDebugTools(): void {
@@ -196,12 +199,13 @@ export function initDebugTools(): void {
       </div>
     </div>
     <div class="dbg-sec">
-      <div class="dbg-lbl">Testar Fases A–D (VFX / Física)</div>
+      <div class="dbg-lbl">Testar Fases A–D (VFX / Física / Cidade)</div>
       <div class="dbg-grid">
         <button type="button" data-action="bossArena">🐙 Arena Chefe (IK)</button>
         <button type="button" data-action="testShock">⚡ Choque / Raio</button>
         <button type="button" data-action="testVoronoi">💎 Fratura Voronoi</button>
         <button type="button" data-action="resetGolem">🗿 Resetar Golem</button>
+        <button type="button" data-action="toggleTownGrid">🗺️ Grade Cidade (A1–J10)</button>
       </div>
     </div>
     <div class="dbg-sec">
@@ -316,10 +320,19 @@ export function initDebugTools(): void {
     const turb = (dbg.getTurbineState as (() => { poweredOn?: boolean; intensity?: number } | null) | undefined)?.();
     const turbTxt = turb ? ` | Turb: ${turb.poweredOn ? `${Math.round((turb.intensity || 0) * 100)}%` : 'OFF'}` : '';
     const golemPhase = (dbg.game as unknown as { golemEvent?: { phase?: string } }).golemEvent?.phase ?? 'DORMANT';
+    const tg = (window.WildApp as unknown as {
+      TownGrid?: {
+        worldToCell?: (x: number, z: number) => string | null;
+        getCellState?: (coord: string, g: unknown) => { status?: string } | null;
+      };
+    })?.TownGrid;
+    const cellCoord = g.biome === 'canyon' && tg?.worldToCell ? tg.worldToCell(g.player.x, g.player.z) : null;
+    const cellInfo = cellCoord && tg?.getCellState ? tg.getCellState(cellCoord, g) : null;
+    const gridTxt = cellCoord ? ` | Grade: ${cellCoord} (${cellInfo?.status ?? '?'})` : '';
     statEl.textContent =
       `Bioma: ${g.biome} | Estado: ${g.state} | Golem: ${golemPhase}\n` +
       `Barco: ${bId} (${g.boat.speed.toFixed(2)} m/s)${turbTxt}\n` +
-      `Player: (${g.player.x.toFixed(2)}, ${g.player.y.toFixed(2)}, ${g.player.z.toFixed(2)})\n` +
+      `Player: (${g.player.x.toFixed(2)}, ${g.player.y.toFixed(2)}, ${g.player.z.toFixed(2)})${gridTxt}\n` +
       `Moedas: ${g.coins} | 🏅 Selos: ${g.trophyTokens || 0} | Gfx: ${g.gfxMode}`;
   };
 
@@ -432,6 +445,9 @@ export function initDebugTools(): void {
     } else if (action === 'resetGolem') {
       if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
       dbg.resetGolemEvent?.();
+    } else if (action === 'toggleTownGrid') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      (dbg as unknown as { toggleTownGrid?: () => boolean }).toggleTownGrid?.();
     } else if (action === 'switchBoat') {
       if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
       if (boatSelect?.value) {

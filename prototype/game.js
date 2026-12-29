@@ -118,6 +118,10 @@ window.WildApp = window.WildApp || {};
     pantry: {},
     campBuff: null,
     shopTab: 'upgrades',
+    townState: (window.WildApp && window.WildApp.TownGrid && typeof window.WildApp.TownGrid.createInitialTownGridState === 'function')
+      ? window.WildApp.TownGrid.createInitialTownGridState()
+      : null,
+    debugTownGrid: false,
     state: 'IDLE',
     titleScreen: true, titleTimer: 0, titleFadePhase: 'IDLE', titleFadeT: 0, titleSavedNight: false,
     perfectCast: false,
@@ -9321,6 +9325,16 @@ window.WildApp = window.WildApp || {};
       });
     }
 
+    const townGridNs = window.WildApp && window.WildApp.TownGrid;
+    if (townGridNs && typeof townGridNs.drawTownGridDebugOverlay === 'function') {
+      townGridNs.drawTownGridDebugOverlay(
+        document.getElementById('townGridOverlay'),
+        vpMatFrame,
+        game,
+        isCanyon() && !isOctopusArena()
+      );
+    }
+
     requestAnimationFrame(loop);
   }
 
@@ -9499,7 +9513,25 @@ window.WildApp = window.WildApp || {};
       updateHUD();
       showBanner('🗿 Golem e Alavanca reiniciados (Estado Adormecido)!', 2.2);
       return game.golemEvent;
-    }
+    },
+    toggleTownGrid: (force) => {
+      game.debugTownGrid = typeof force === 'boolean' ? force : !game.debugTownGrid;
+      const el = document.getElementById('townGridOverlay');
+      if (el && !game.debugTownGrid) el.classList.add('hidden');
+      return Boolean(game.debugTownGrid);
+    },
+    getTownGridSummary: () => (window.WildApp.TownGrid && window.WildApp.TownGrid.getCityOccupancySummary
+      ? window.WildApp.TownGrid.getCityOccupancySummary(game)
+      : null),
+    canPlaceTownBuilding: (spec) => (window.WildApp.TownGrid && window.WildApp.TownGrid.canPlaceBuilding
+      ? window.WildApp.TownGrid.canPlaceBuilding(spec, game)
+      : { ok: false, reason: 'TownGrid indisponível' }),
+    placeTownBuilding: (spec) => (window.WildApp.TownGrid && window.WildApp.TownGrid.placeTownBuilding
+      ? window.WildApp.TownGrid.placeTownBuilding(game, spec)
+      : { ok: false, reason: 'TownGrid indisponível' }),
+    removeTownBuilding: (id) => (window.WildApp.TownGrid && window.WildApp.TownGrid.removeTownBuilding
+      ? window.WildApp.TownGrid.removeTownBuilding(game, id)
+      : false),
   };
 
   // Bloco 4: Bind Player House interior interactive buttons
