@@ -75,6 +75,14 @@ function makeMockGame(overrides: Record<string, unknown> = {}): MockGameState {
 }
 
 describe('Progressive Town Building Catalog — Bait Shop (Loja de Iscas)', () => {
+  it('resolves the vendor position from the catalog for each active level', () => {
+    const def = getBuildingDef('bait_shop')!;
+    expect(getBuildingWorldPose(def, 0).npcWorldPos).toBeNull();
+    expect(getBuildingWorldPose(def, 1).npcWorldPos).toEqual({ x: 16, y: 1.31, z: -4.86 });
+    expect(getBuildingWorldPose(def, 2).npcWorldPos).toEqual({ x: 16.54, y: 1.51, z: -4.86 });
+    expect(getBuildingWorldPose(def, 3).npcWorldPos).toEqual({ x: 16.58, y: 1.55, z: -4.86 });
+  });
+
   it('defines bait_shop on lot_northeast_plaza (H3, I3) with levels 0..3 and Talia NPC', () => {
     const def = getBuildingDef('bait_shop')!;
     expect(def).toBeTruthy();

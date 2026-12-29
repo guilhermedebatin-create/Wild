@@ -703,6 +703,33 @@ export function canPlaceBuilding(
   const blockedCells: string[] = [];
   const reasons: string[] = [];
 
+  // The declared cells must cover the actual rotated footprint. Otherwise a
+  // building can extend onto a road or another lot without reserving it.
+  const rect = resolved.worldRect;
+  const gridMinX = TOWN_GRID_CONFIG.originX;
+  const gridMinZ = TOWN_GRID_CONFIG.originZ;
+  const gridMaxX = gridMinX + TOWN_GRID_CONFIG.cols * TOWN_GRID_CONFIG.cellSize;
+  const gridMaxZ = gridMinZ + TOWN_GRID_CONFIG.rows * TOWN_GRID_CONFIG.cellSize;
+  const epsilon = 0.001;
+  if (![rect.minX, rect.maxX, rect.minZ, rect.maxZ].every(Number.isFinite) ||
+      input.dimensions.width <= 0 || input.dimensions.depth <= 0 ||
+      rect.minX < gridMinX - epsilon || rect.maxX > gridMaxX + epsilon ||
+      rect.minZ < gridMinZ - epsilon || rect.maxZ > gridMaxZ + epsilon) {
+    return {
+      ok: false, reason: 'A área física do edifício ultrapassa a grade ou é inválida.',
+      cells: resolved.cells, blockedCells: [...resolved.cells], worldRect: rect,
+    };
+  }
+  const declared = new Set(resolved.cells);
+  const spill = rectToCells(rect.minX + epsilon, rect.maxX - epsilon, rect.minZ + epsilon, rect.maxZ - epsilon)
+    .filter((coord) => !declared.has(coord));
+  if (spill.length) {
+    return {
+      ok: false, reason: `A área física ocupa células não declaradas: ${spill.join(', ')}.`,
+      cells: resolved.cells, blockedCells: spill, worldRect: rect,
+    };
+  }
+
   for (const coord of resolved.cells) {
     const cell = byCoord.get(coord);
     if (!cell) {

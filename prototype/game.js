@@ -833,8 +833,6 @@ window.WildApp = window.WildApp || {};
   function stepFishOrganicRoute(f, dt, t, zone, biome) {
     if (f.heading === undefined) f.heading = (f.dir >= 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.7;
     if (f.turnVel === undefined) f.turnVel = 0;
-    if (f.arcTimer === undefined) f.arcTimer = 1.8 + Math.random() * 2.5;
-    if (f.arcBias === undefined) f.arcBias = (Math.random() < 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.45);
     if (f.forageCd === undefined) f.forageCd = 3.5 + Math.random() * 5.0;
     if (f.forageTimer === undefined) f.forageTimer = 0;
 
@@ -856,40 +854,27 @@ window.WildApp = window.WildApp || {};
       if (f.forageCd <= 0) {
         f.forageTimer = 0.75 + Math.random() * 0.85;
         f.forageCd = 4.5 + Math.random() * 5.5;
-        f.arcBias = (Math.random() < 0.5 ? 1 : -1) * (0.40 + Math.random() * 0.55);
       }
     }
 
     let desiredTurn = 0;
     if (f.hiddenRoute && f.hiddenRoute.length > 0) {
-      const wp = f.hiddenRoute[f.routeIdx % f.hiddenRoute.length];
-      const dx = wp[0] - f.x;
-      const dz = wp[1] - f.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 1.35) {
+      let wp = f.hiddenRoute[f.routeIdx % f.hiddenRoute.length];
+      if (Math.hypot(wp[0] - f.x, wp[1] - f.z) < 1.35) {
         f.routeIdx = (f.routeIdx + 1) % f.hiddenRoute.length;
+        wp = f.hiddenRoute[f.routeIdx];
       }
-      const targetAng = Math.atan2(dz, dx) + Math.sin(t * 0.95 + f.phase) * 0.34;
-      const diff = wrapAngleRad(targetAng - f.heading);
-      desiredTurn = Math.max(-1.65, Math.min(1.65, diff * 1.9));
+      desiredTurn = WorldSys.fishTargetTurn(f.x, f.z, f.heading,
+        { x: wp[0], z: wp[1] }, Math.sin(t * 0.95 + f.phase) * 0.16);
     } else {
-      f.arcTimer -= dt;
-      if (f.arcTimer <= 0) {
-        f.arcTimer = 2.0 + Math.random() * 2.8;
-        f.arcBias = (Math.random() < 0.5 ? 1 : -1) * (0.32 + Math.random() * 0.62);
+      if (f.swimTargetTimer > 0) f.swimTargetTimer -= dt;
+      if (!f.swimTarget || f.swimTargetTimer <= 0 ||
+          Math.hypot(f.swimTarget.x - f.x, f.swimTarget.z - f.z) < 0.85) {
+        f.swimTarget = WorldSys.chooseFishSwimTarget(f.x, f.z, f.heading, zone);
+        f.swimTargetTimer = 18 + Math.random() * 8;
       }
-      const weave = Math.sin(t * 0.85 + f.phase) * 0.48 + Math.cos(t * 0.42 + f.phase * 1.7) * 0.28;
-      desiredTurn = f.arcBias * 0.75 + weave;
-
-      // Softly steer back inside zone bounds before hitting edges
-      const margin = 1.15;
-      const cx = (zone.minX + zone.maxX) * 0.5;
-      const cz = (zone.minZ + zone.maxZ) * 0.5;
-      if (f.x < zone.minX + margin || f.x > zone.maxX - margin || f.z < zone.minZ + margin || f.z > zone.maxZ - margin) {
-        const toCenter = Math.atan2(cz - f.z, cx - f.x);
-        const diff = wrapAngleRad(toCenter - f.heading);
-        desiredTurn = Math.max(-2.1, Math.min(2.1, diff * 2.4));
-      }
+      desiredTurn = WorldSys.fishTargetTurn(f.x, f.z, f.heading, f.swimTarget,
+        Math.sin(t * 0.85 + f.phase) * 0.12);
     }
 
     const turnRate = f.forageTimer > 0 ? desiredTurn * 0.45 : desiredTurn;
@@ -4076,7 +4061,9 @@ window.WildApp = window.WildApp || {};
         }
         if (isCanyon() && !f.isLegendary && !f.hiddenRoute && isCanyonGolemBlocked(f.x, f.z, 0.1)) {
           f.z = Math.max(f.z, LEGEND_ZONES.golem_pool.maxZ + 0.2);
-          f.heading = wrapAngleRad(-(f.heading || 0));
+          f.heading = Math.PI * 0.5;
+          f.turnVel = 0;
+          f.swimTarget = null;
         }
         if (isSanctuary() && isSanctuarySpotBlocked(f.x, f.z, 0.35)) {
           f.x += (-3.5 - f.x) * 0.9 * dt;
@@ -4085,9 +4072,14 @@ window.WildApp = window.WildApp || {};
         }
         // Keep every fish strictly inside water and outside all solid obstacles (factory, island, bridge pillars, cave pillars, cliffs)
         const clFish = clampToRiver(f.x, f.z);
-        if (Math.hypot(clFish.x - f.x, clFish.z - f.z) > 0.02) {
+        const correctionX = clFish.x - f.x, correctionZ = clFish.z - f.z;
+        if (Math.hypot(correctionX, correctionZ) > 0.02) {
           f.x = clFish.x; f.z = clFish.z;
-          f.heading = wrapAngleRad((f.heading || 0) + Math.PI * 0.72);
+          // Face the direction of the correction. Repeatedly adding a fixed
+          // angle while touching a wall can spin a fish in place.
+          f.heading = Math.atan2(correctionZ, correctionX);
+          f.turnVel = 0;
+          f.swimTarget = null;
         }
         f.dir = Math.cos(f.heading || 0) >= 0 ? 1 : -1;
         // Soft fish-to-fish separation so swimming fish never overlap/pass through each other
@@ -7791,16 +7783,9 @@ window.WildApp = window.WildApp || {};
           const bsNpcLv = tcNpc.getBuildingLevel(game, 'bait_shop');
           if (bsNpcLv >= 1 && tex.baitVendor0 && tex.baitVendor1) {
             const bsDefN = tcNpc.getBuildingDef('bait_shop');
-            const bsPoseN = bsDefN ? tcNpc.getBuildingWorldPose(bsDefN) : null;
-            if (bsPoseN) {
-              const lx = bsNpcLv >= 3 ? 0.58 : (bsNpcLv === 2 ? 0.54 : 0.0);
-              const ly = bsNpcLv >= 3 ? 0.24 : (bsNpcLv === 2 ? 0.20 : 0.0);
-              const lz = 0.14;
-              const ry = bsPoseN.rotationY || 0;
-              const cR = Math.cos(ry), sR = Math.sin(ry);
-              const tx = bsPoseN.position.x + lx * cR + lz * sR;
-              const ty = bsPoseN.position.y + ly;
-              const tz = bsPoseN.position.z - lx * sR + lz * cR;
+            const bsPoseN = bsDefN ? tcNpc.getBuildingWorldPose(bsDefN, bsNpcLv) : null;
+            if (bsPoseN && bsPoseN.npcWorldPos) {
+              const { x: tx, y: ty, z: tz } = bsPoseN.npcWorldPos;
               const taliaTex = (Math.floor(t * 1.9 + 0.5) % 2 === 0) ? tex.baitVendor0 : tex.baitVendor1;
               const taliaYaw = Math.atan2(ex - tx, ez - tz);
               const taliaBreathe = 1.0 + Math.sin(t * 2.5 + 1.1) * 0.015;

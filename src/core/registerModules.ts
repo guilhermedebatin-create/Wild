@@ -1,4 +1,5 @@
 import { wrapAngleRad, lerpAngle, resolveHeroViewDir } from './mathUtils';
+import { chooseFishSwimTarget, fishTargetTurn } from '../world/fishSwim';
 import { sampleGerstnerWave } from '../physics/gerstnerWaves';
 import { getCameraPose, getCamRay, raySphere, raycastWater } from './camera';
 import { openBestiaryModal, formatBestiarySeqHtml } from '../ui/bestiaryModal';
@@ -146,6 +147,8 @@ window.WildApp.Core = {
 };
 
 window.WildApp.WorldSystems = {
+  chooseFishSwimTarget,
+  fishTargetTurn,
   spawnWildlife,
   spawnFlyingGolem,
   updateWildlife,

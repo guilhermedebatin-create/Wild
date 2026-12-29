@@ -68,6 +68,7 @@ export interface ProgressiveBuildingDef {
     role: string;
     activeFromLevel: number;
     localOffset: { x: number; y: number; z: number };
+    localOffsetsByLevel?: Record<number, { x: number; y: number; z: number }>;
     texKeys: [string, string];
   };
   interact: {
@@ -114,7 +115,11 @@ export const TOWN_BUILDING_CATALOG: Record<string, ProgressiveBuildingDef> = {
       name: 'Talia (Mestre das Iscas)',
       role: 'Artesã de Iscas & Mercadora da Praça',
       activeFromLevel: 1,
-      localOffset: { x: 0.0, y: 0.0, z: 0.32 },
+      localOffset: { x: 0.0, y: 0.0, z: 0.14 },
+      localOffsetsByLevel: {
+        2: { x: 0.54, y: 0.20, z: 0.14 },
+        3: { x: 0.58, y: 0.24, z: 0.14 },
+      },
       texKeys: ['baitVendor0', 'baitVendor1'],
     },
     interact: {
@@ -230,7 +235,7 @@ export function getBuildingLevelDef(
   return def.levels[lv] || def.levels[0] || null;
 }
 
-export function getBuildingWorldPose(def: ProgressiveBuildingDef): {
+export function getBuildingWorldPose(def: ProgressiveBuildingDef, level = 1): {
   position: { x: number; y: number; z: number };
   rotationY: number;
   npcWorldPos: { x: number; y: number; z: number } | null;
@@ -240,7 +245,9 @@ export function getBuildingWorldPose(def: ProgressiveBuildingDef): {
   return {
     position: { ...def.position },
     rotationY: ry,
-    npcWorldPos: def.npc ? rotateLocalOffset(def.position, def.npc.localOffset, ry) : null,
+    npcWorldPos: def.npc && level >= def.npc.activeFromLevel
+      ? rotateLocalOffset(def.position, def.npc.localOffsetsByLevel?.[level] ?? def.npc.localOffset, ry)
+      : null,
     interactWorldPos: rotateLocalOffset(def.position, def.interact.localOffset, ry),
   };
 }

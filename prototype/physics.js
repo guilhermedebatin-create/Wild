@@ -325,13 +325,10 @@ window.WildApp = window.WildApp || {};
         return { x: cx, z: cz };
       }
       if (!isSanctuary()) {
-        let cx = Math.max(-16.0, Math.min(0.1, x));
-        let cz = Math.max(-9.2, Math.min(9.2, z));
-        // Keep lure/fish clear of the Canyon golem cliff corner
-        if (cx < -7.4 && cz < -6.4) {
-          if (Math.abs(cx + 7.4) < Math.abs(cz + 6.4)) cx = -7.4;
-          else cz = -6.4;
-        }
+        // Use the full canyon bounds shared by spawning and navigation.
+        const cb = BIOMES.canyon.clampBounds;
+        let cx = Math.max(cb.minX, Math.min(cb.maxX, x));
+        let cz = Math.max(cb.minZ, Math.min(cb.maxZ, z));
         if (game.canyonBoatMode) {
           const dx = cx - game.boat.x, dz = cz - game.boat.z;
           const d = Math.hypot(dx, dz);

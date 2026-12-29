@@ -22,6 +22,15 @@ import {
 } from '../src/world/townGrid';
 
 describe('Town Spatial Grid (A1..J10)', () => {
+  it('rejects physical footprints outside the declared cells, including after rotation', () => {
+    const game = { townState: createInitialTownGridState() };
+    const base = { id: 'test_plot', name: 'Teste', anchorCell: 'H4', dimensions: { width: 3, height: 2, depth: 1 } };
+    expect(canPlaceBuilding(base, game).ok).toBe(false);
+    expect(canPlaceBuilding({ ...base, rotationY: Math.PI / 2 }, game).ok).toBe(false);
+    expect(canPlaceBuilding({ ...base, anchorCell: 'J10', dimensions: { width: 4, height: 2, depth: 4 } }, game).ok).toBe(false);
+    expect(canPlaceBuilding({ ...base, dimensions: { width: 1, height: 2, depth: 1 } }, game).ok).toBe(true);
+  });
+
   it('maps alphanumeric coordinates to 3D world positions with documented N/S/E/W compass', () => {
     expect(TOWN_COMPASS.NORTH.axis).toBe('-Z');
     expect(TOWN_COMPASS.SOUTH.axis).toBe('+Z');
