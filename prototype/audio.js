@@ -143,6 +143,7 @@ window.WildApp = window.WildApp || {};
   let birdOneShotTimer = 3.2;
   let cricketOneShotTimer = 3.8;
   let boatCreakTimer = 4.5;
+  let pierCreakTimer = 5.4;
   let windmillCreakTimer = 3.8;
   let leafRustleTimer = 2.8;
   let grottoDripTimer = 2.4;
@@ -1061,7 +1062,7 @@ window.WildApp = window.WildApp || {};
     }
   }
 
-  function playBoatCreak(pan = 0) {
+  function playBoatCreak(pan = 0, volScale = 1.0) {
     if (!audioOn || !audioCtx) return;
     try {
       const now = audioCtx.currentTime;
@@ -1076,7 +1077,7 @@ window.WildApp = window.WildApp || {};
       osc.frequency.linearRampToValueAtTime(f0 * 0.94, now + 0.36);
       bp.type = 'bandpass'; bp.frequency.value = 390; bp.Q.value = 3.2;
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.018, now + 0.08);
+      g.gain.linearRampToValueAtTime(0.018 * Math.max(0.15, Math.min(1.2, volScale)), now + 0.08);
       g.gain.exponentialRampToValueAtTime(0.0004, now + 0.38);
       osc.connect(bp); bp.connect(g); g.connect(out);
       osc.start(now); osc.stop(now + 0.40);
@@ -1292,10 +1293,11 @@ window.WildApp = window.WildApp || {};
       const spd = Math.max(0, Math.min(1, state.boatSpeed || 0));
       waterLapVol = (0.018 + spd * 0.014) * duck;
       waterLapFreq = 520;
-    } else if (lx < 2.2) {
-      const shoreAtt = Math.pow(Math.max(0, Math.min(1, (2.2 - lx) / 2.6)), 2.0);
-      waterLapVol = shoreAtt * 0.009 * duck;
-      waterLapFreq = 470;
+    } else if (lx < 4.8 && Math.abs(lz) < 7.0) {
+      const lapGust = Math.max(0, Math.min(1.5, state.windGust || 0));
+      const shoreAtt = Math.pow(Math.max(0, Math.min(1, (4.8 - lx) / 3.2)), 1.6);
+      waterLapVol = shoreAtt * (0.022 + lapGust * 0.008) * duck;
+      waterLapFreq = 460 + lapGust * 55;
     }
     spatialSnapshot.waterLapVol = waterLapVol;
     spatialSnapshot.ruinsDripVol = ruinsDripVol;
@@ -1510,7 +1512,13 @@ window.WildApp = window.WildApp || {};
       if (boatCreakTimer <= 0) {
         const fast = (state.boatSpeed || 0) > 0.35;
         boatCreakTimer = fast ? (3.5 + Math.random() * 2.5) : (5.8 + Math.random() * 3.8);
-        playBoatCreak((Math.random() - 0.5) * 0.4);
+        playBoatCreak((Math.random() - 0.5) * 0.4, 1.0);
+      }
+    } else if (!isSanc && !isGrotto && !state.isTitle && !state.isFighting && lx < 4.2 && Math.abs(lz) < 6.4) {
+      pierCreakTimer -= dt * (0.75 + gustK * 0.45);
+      if (pierCreakTimer <= 0) {
+        pierCreakTimer = weather === 'WIND' ? (3.8 + Math.random() * 2.8) : (5.6 + Math.random() * 4.2);
+        playBoatCreak((Math.random() - 0.5) * 0.35, 0.42 * duck);
       }
     }
     if (!isSanc && !isGrotto && wmAtt > 0.02 && !state.isTitle && !state.isFighting) {

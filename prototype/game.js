@@ -932,6 +932,17 @@ window.WildApp = window.WildApp || {};
     getBiomeCfg,
     clampToRiver
   });
+  const CAMP_EXTRA_LANTERNS = [
+    [4.18, 2.64, -0.88, 5.2, 2],
+    [4.18, 2.64,  0.88, 5.2, 2],
+    [1.28, 1.40, -5.00, 4.8, 3],
+    [1.28, 1.40,  4.60, 4.8, 3],
+    [1.02, 1.42,  5.72, 4.6, 3],
+    [7.30, 2.26,  1.84, 4.8, 3],
+    [11.42, 2.24, -4.74, 4.8, 3],
+    [5.14, 2.57,  5.20, 5.2, 3]
+  ];
+
   function getCameraPose(t = 0, sx = 0, sy = 0) { return CoreMod.getCameraPose(_camCtx(), t, sx, sy); }
 
   function applyCamPreset(p) {
@@ -947,7 +958,7 @@ window.WildApp = window.WildApp || {};
       lastThirdPreset = p;
       if (p === 0) { camYaw = 0.44; camPitch = 0.54; camDist = 12.2; camTarget = [-2.4, 1.05, -0.7]; }
       else if (p === 1) { camYaw = -0.45; camPitch = 0.58; camDist = 13.6; camTarget = [-3.6, 1.25, -2.4]; }
-      else { camYaw = 2.45; camPitch = 0.38; camDist = 9.2; camTarget = [6.3, 2.0, -0.5]; }
+      else { camYaw = 2.45; camPitch = 0.46; camDist = 9.2; camTarget = [6.3, 2.0, -0.5]; }
       btn.innerText = '🎥 Câmera';
     }
   }
@@ -2562,7 +2573,7 @@ window.WildApp = window.WildApp || {};
       fpPitch = Math.max(-1.02, Math.min(0.68, fpPitch - (e.clientY - ly) * 0.0055));
     } else {
       camYaw -= (e.clientX - lx) * 0.008;
-      camPitch = Math.max(0.14, Math.min(1.0, camPitch + (e.clientY - ly) * 0.006));
+      camPitch = Math.max(0.18, Math.min(1.0, camPitch + (e.clientY - ly) * 0.006));
     }
     lx = e.clientX; ly = e.clientY;
   });
@@ -5422,26 +5433,20 @@ window.WildApp = window.WildApp || {};
         gl.uniform3f(loc.uCampfireColor, cFireCol[0], cFireCol[1], cFireCol[2]);
         wLight.lanPos = cLanPos; wLight.firePos = cFirePos; wLight.fireCol = cFireCol;
         const cCands = [];
-        PATH_LANTERNS.forEach(([lx, lz], li) => {
+        for (let li = 0; li < PATH_LANTERNS.length; li++) {
+          const lx = PATH_LANTERNS[li][0], lz = PATH_LANTERNS[li][1];
           const pLan = proxFactor(lx, lz, 2.8);
           const sway = (pLan + trem * 0.6) * 0.15;
           const lMul = lanBoost * flicker * (1.0 + pLan * 0.30);
           cCands.push({ x: lx + Math.sin(t * 7.8 + li) * sway, y: 2.15, z: lz + Math.cos(t * 6.9 + li) * sway, r: 0.92 * lMul, g: 0.64 * lMul, b: 0.24 * lMul, rad: 6.4 + pLan * 1.2, prio: 4 + pLan * 8 });
-        });
-        [
-          [4.18, 2.64, -0.88, 5.2, 2],
-          [4.18, 2.64,  0.88, 5.2, 2],
-          [1.28, 1.40, -5.00, 4.8, 3],
-          [1.28, 1.40,  4.60, 4.8, 3],
-          [1.02, 1.42,  5.72, 4.6, 3],
-          [7.30, 2.26,  1.84, 4.8, 3],
-          [11.42, 2.24, -4.74, 4.8, 3],
-          [5.14, 2.57,  5.20, 5.2, 3]
-        ].forEach(([ox, oy, oz, rad0, basePrio]) => {
+        }
+        for (let oi = 0; oi < CAMP_EXTRA_LANTERNS.length; oi++) {
+          const row = CAMP_EXTRA_LANTERNS[oi];
+          const ox = row[0], oy = row[1], oz = row[2], rad0 = row[3], basePrio = row[4];
           const pO = proxFactor(ox, oz, 3.0);
           const lMul = lanBoost * flicker * (0.85 + pO * 0.35);
           cCands.push({ x: ox, y: oy, z: oz, r: 0.94 * lMul, g: 0.66 * lMul, b: 0.26 * lMul, rad: rad0 + pO * 0.8, prio: basePrio + pO * 7 });
-        });
+        }
         if (game.canyonBoatMode) {
           cCands.push({
             x: boatLanternWx, y: boatLanternWy, z: boatLanternWz,
@@ -5785,7 +5790,7 @@ window.WildApp = window.WildApp || {};
 
     let shadowStrengthNow = 0.0;
     let lightVPMat = null;
-    if (postPipe && RenderMod.drawShadowCaster && shadowProg && !inGrotto && phaseNow !== 'NIGHT') {
+    if (postPipe && RenderMod.drawShadowCaster && shadowProg && !inGrotto && (lc ? lc.nightK : 0) < 0.96) {
       const sDir = wLight.sunDir || [0.4, 0.75, -0.5];
       if (sDir[1] > 0.08) {
         const focusX = camTarget[0];
@@ -5887,7 +5892,9 @@ window.WildApp = window.WildApp || {};
         const shHeroMat = M.mul(M.tr(game.player.x, game.player.y, game.player.z), M.ry(game.player.yaw || 0));
         RenderMod.drawShadowCaster(rCtxSh, meshes.hero, shHeroMat, lightVPMat);
 
-        shadowStrengthNow = isRain ? 0.28 : (phaseNow === 'DAY' ? 0.56 : 0.42);
+        const baseSh = isRain ? 0.28 : (0.56 - 0.16 * Math.min(1, (lc ? lc.nightK : 0) * 1.4));
+        const nightFadeSh = Math.max(0, 1.0 - Math.max(0, ((lc ? lc.nightK : 0) - 0.55) / 0.41));
+        shadowStrengthNow = baseSh * nightFadeSh;
         gl.useProgram(mainProg);
         gl.activeTexture(gl.TEXTURE3);
         gl.bindTexture(gl.TEXTURE_2D, postPipe.shadowFbo.tex);
@@ -6485,7 +6492,8 @@ window.WildApp = window.WildApp || {};
       if (meshes.pierRocks) drawMesh(meshes.pierRocks, tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
       drawMesh(meshes.pierRope, tex.rope, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
       if (meshes.pierMoorRope && !game.canyonBoatMode && game.woodBoatRepaired) {
-        drawMesh(meshes.pierMoorRope, tex.rope, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+        const ropeBob = Math.sin(t * 2.3 + 0.4) * (0.012 + (game.wind ? game.wind.strength : 0.4) * 0.008);
+        drawMesh(meshes.pierMoorRope, tex.rope, M.tr(0, ropeBob, 0), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
       }
       drawMesh(meshes.bucket, tex.bucket, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       drawMesh(meshes.rust, tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal', 'peeling_paint');
@@ -8053,9 +8061,11 @@ window.WildApp = window.WildApp || {};
     if (gpuParticlesReady) {
       const gpFogS = isOctopusArena() ? 18.0 : (inGrotto ? 18.0 : (isSanctuary() ? (isRain ? 13.0 : 18.0) : (isRain ? 13.0 : 22.0)));
       const gpFogE = isOctopusArena() ? 54.0 : (inGrotto ? 62.0 : (isSanctuary() ? (isRain ? 36.0 : 52.0) : (isRain ? 44.0 : 82.0)));
+      const windGustK = Math.max(0, Math.min(1.5, game.wind ? game.wind.gust : 0));
       const pathDustAlpha = (isCanyon() && !inGrotto && !game.inHouse && !isRain)
-        ? Math.min(0.62, 0.16 + (game.wind ? game.wind.strength : 0.4) * 0.42)
+        ? Math.min(0.66, 0.05 + (game.wind ? game.wind.strength : 0.4) * 0.14 + Math.pow(windGustK, 1.3) * 0.40)
         : 0.0;
+      const fireflyFade = Math.max(0, Math.min(0.72, ((lc ? lc.nightK : 0) - 0.22) * 0.92));
       RenderMod.drawGpuParticles(_renderCtx(), meshes.particle, {
         viewMat,
         projMat,
@@ -8071,7 +8081,7 @@ window.WildApp = window.WildApp || {};
         fogEnd: gpFogE,
         rainAlpha: isRain ? 0.72 : 0.0,
         moteAlpha: phaseNow === 'NIGHT' ? 0.0 : 0.62,
-        fireflyAlpha: (phaseNow === 'NIGHT' || phaseNow === 'DUSK') ? 0.85 : 0.0,
+        fireflyAlpha: fireflyFade,
         pathDustAlpha,
       });
     }

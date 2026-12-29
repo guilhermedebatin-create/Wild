@@ -39,6 +39,64 @@ export interface CameraContext {
   clampToRiver: (x: number, z: number) => { x: number; z: number };
 }
 
+interface CamBox {
+  minX: number;
+  minY: number;
+  minZ: number;
+  maxX: number;
+  maxY: number;
+  maxZ: number;
+}
+
+const CAMP_OCCLUDERS: CamBox[] = [
+  { minX: 7.65, minY: 1.30, minZ: 6.50, maxX: 10.10, maxY: 7.20, maxZ: 8.70 }, // Windmill tower
+  { minX: 11.05, minY: 1.30, minZ: -7.25, maxX: 14.15, maxY: 3.60, maxZ: -4.90 }, // Camp tent
+  { minX: 4.75, minY: 1.30, minZ: 4.45, maxX: 6.15, maxY: 3.35, maxZ: 5.95 }, // Bestiary gallery
+  { minX: 19.45, minY: 0.0, minZ: -14.0, maxX: 26.0, maxY: 9.0, maxZ: 14.0 }, // East canyon wall
+];
+
+const HOUSE_OCCLUDER: CamBox = { minX: 13.15, minY: 1.30, minZ: 3.35, maxX: 18.25, maxY: 5.85, maxZ: 8.15 };
+
+function segmentIntersectsAABB(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  box: CamBox,
+): number | null {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dz = bz - az;
+  let tmin = 0.0;
+  let tmax = 1.0;
+
+  const axes: Array<[number, number, number, number]> = [
+    [ax, dx, box.minX, box.maxX],
+    [ay, dy, box.minY, box.maxY],
+    [az, dz, box.minZ, box.maxZ],
+  ];
+  for (let i = 0; i < 3; i++) {
+    const [o, d, bMin, bMax] = axes[i];
+    if (Math.abs(d) < 1e-6) {
+      if (o < bMin || o > bMax) return null;
+    } else {
+      let t1 = (bMin - o) / d;
+      let t2 = (bMax - o) / d;
+      if (t1 > t2) {
+        const tmp = t1;
+        t1 = t2;
+        t2 = tmp;
+      }
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return null;
+    }
+  }
+  return tmin > 0.02 && tmin < 0.98 ? tmin : null;
+}
+
 export function getCameraPose(ctx: CameraContext, t = 0, sx = 0, sy = 0): CameraPose {
   const { game, cam } = ctx;
   let ex: number;
@@ -87,6 +145,9 @@ export function getCameraPose(ctx: CameraContext, t = 0, sx = 0, sy = 0): Camera
     ex = cam.camTarget[0] + Math.sin(cam.camYaw) * Math.cos(cam.camPitch) * cam.camDist + sx;
     ey = cam.camTarget[1] + Math.sin(cam.camPitch) * cam.camDist + sy;
     ez = cam.camTarget[2] + Math.cos(cam.camYaw) * Math.cos(cam.camPitch) * cam.camDist;
+    tx = cam.camTarget[0] + sx;
+    ty = cam.camTarget[1] + sy;
+    tz = cam.camTarget[2];
     if (ctx.isSanctuary() && !game.titleScreen) {
       ex = Math.max(-22.2, Math.min(13.1, ex));
       ez = Math.max(-19.2, Math.min(15.4, ez));
@@ -95,10 +156,28 @@ export function getCameraPose(ctx: CameraContext, t = 0, sx = 0, sy = 0): Camera
       ex = Math.max(-20.2, Math.min(16.2, ex));
       ez = Math.max(-16.8, Math.min(14.8, ez));
       ey = Math.max(2.4, Math.min(9.8, ey));
+    } else if (!game.titleScreen && !ctx.isSailingBoat() && tx > 2.2) {
+      let bestU = 1.0;
+      for (let i = 0; i < CAMP_OCCLUDERS.length; i++) {
+        const box = CAMP_OCCLUDERS[i];
+        if (ey > box.maxY + 0.85) continue;
+        const hit = segmentIntersectsAABB(tx, ty, tz, ex, ey, ez, box);
+        if (hit !== null && hit < bestU) bestU = hit;
+      }
+      if ((Number(game.houseLv) || 0) >= 1 && ey <= HOUSE_OCCLUDER.maxY + 0.85) {
+        const houseHit = segmentIntersectsAABB(tx, ty, tz, ex, ey, ez, HOUSE_OCCLUDER);
+        if (houseHit !== null && houseHit < bestU) bestU = houseHit;
+      }
+      if (bestU < 0.98) {
+        const pullU = Math.max(0.12, bestU - 0.04);
+        ex = tx + (ex - tx) * pullU;
+        ez = tz + (ez - tz) * pullU;
+        ey = Math.max(ty + (ey - ty) * pullU, ty + 0.72 + (1 - pullU) * 0.65);
+      }
+      if (ex > 3.6 && Math.abs(ez) < 9.8) {
+        ey = Math.max(2.05, ey);
+      }
     }
-    tx = cam.camTarget[0] + sx;
-    ty = cam.camTarget[1] + sy;
-    tz = cam.camTarget[2];
     fx = tx - ex;
     fy = ty - ey;
     fz = tz - ez;
