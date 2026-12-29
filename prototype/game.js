@@ -332,7 +332,8 @@ window.WildApp = window.WildApp || {};
     grottoIron: 0,
     collectedGrottoSpots: [],
     whirlpoolWarnCd: 0,
-    waterfallAscent: { active: false, t: 0, dur: 1.85, startX: 0, startZ: 0, startYaw: 0, triggered: false },
+    waterfallRejectTimer: 0,
+    waterfallAscent: { active: false, t: 0, dur: 2.65, phase: 'IDLE', phaseSpeed: 0, turboStarted: false, surgeTimer: 0, startX: 0, startZ: 0, startYaw: 0, triggered: false },
     hitstopTimer: 0,
     savedCam: null,
     camRestoreTimer: 0
@@ -431,6 +432,7 @@ window.WildApp = window.WildApp || {};
     if (!boatManager) return false;
     const inst = boatManager.selectBoat(boatId, _boatCtx(), { forceUnlockForDebug: Boolean(forceUnlock) });
     if (!inst) return false;
+    game.waterfallRejectTimer = 0;
     saveProgress();
     updateHUD();
     return true;
@@ -1165,11 +1167,11 @@ window.WildApp = window.WildApp || {};
       const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
       const dLever = Math.hypot(game.boat.x - LEVER_POS.x, game.boat.z - LEVER_POS.z);
       if (dPierDock <= 2.55) candsB.push({ id: 'canyon_dock', score: dPierDock - 0.3 });
-      if (dSouthPass <= 3.8) candsB.push({ id: 'canyon_south_passage', score: dSouthPass - 0.4 });
+      if (dSouthPass <= 4.0) candsB.push({ id: 'canyon_south_passage', score: dSouthPass - 0.4 });
       if (game.golemEvent && game.golemEvent.phase === 'DORMANT' && dLever <= 4.4) candsB.push({ id: 'canyon_lever', score: dLever - 0.35 });
-      if (isTurbineBoatComplete()) {
+      {
         const dWf = Math.hypot(game.boat.x - WATERFALL_POS.x, game.boat.z - (WATERFALL_POS.z + 2.0));
-        if (dWf <= 4.4) candsB.push({ id: 'waterfall_ascent', score: dWf - 0.65 });
+        if (dWf <= 4.8) candsB.push({ id: 'waterfall_ascent', score: dWf - 0.65 });
       }
       if (!candsB.length) return null;
       candsB.sort((a, b) => a.score - b.score);
@@ -1415,8 +1417,8 @@ window.WildApp = window.WildApp || {};
       const boatHits = [];
       if (tDockC !== null && tDockC < 65) boatHits.push({ t: tDockC, res: { hitType: 'canyon_dock', x: -0.35, z: BOAT_POS.z } });
       if (tSouthP !== null && tSouthP < 65) boatHits.push({ t: tSouthP, res: { hitType: 'canyon_south_passage', x: CANYON_SOUTH_PASSAGE.x, z: CANYON_SOUTH_PASSAGE.z } });
-      if (isTurbineBoatComplete()) {
-        const tWf = raySphere(ray, WATERFALL_POS.x, 1.1, WATERFALL_POS.z + 1.85, 3.2);
+      {
+        const tWf = raySphere(ray, WATERFALL_POS.x, 1.4, WATERFALL_POS.z + 1.4, 3.4);
         if (tWf !== null && tWf < 65) boatHits.push({ t: tWf, res: { hitType: 'waterfall_ascent', x: WATERFALL_POS.x, z: WATERFALL_POS.z + 2.2 } });
       }
       if (game.golemEvent && game.golemEvent.phase === 'DORMANT') {
@@ -1641,10 +1643,17 @@ window.WildApp = window.WildApp || {};
         addHit(CARTOGRAPHER_POS.x, 2.2, CARTOGRAPHER_POS.z, '?', 'Cartógrafo', 'camp', getTerrainY(CARTOGRAPHER_POS.x, CARTOGRAPHER_POS.z) + 0.06);
       }
       if (game.woodBoatRepaired && typeof CANYON_SOUTH_PASSAGE !== 'undefined') {
-        addHit(CANYON_SOUTH_PASSAGE.x, 0.85, CANYON_SOUTH_PASSAGE.z, '⛵', 'Passagem Sul', 'route', 0.068);
-        if (typeof isTurbineBoatComplete === 'function' && isTurbineBoatComplete() && typeof WATERFALL_POS !== 'undefined') {
-          addHit(WATERFALL_POS.x, 1.1, WATERFALL_POS.z + 1.9, '★', game.octopusBossDefeated ? 'Gruta da Cachoeira' : 'Cachoeira (Chefe)', 'legend', 0.072);
-        }
+        addHit(CANYON_SOUTH_PASSAGE.x, 0.85, CANYON_SOUTH_PASSAGE.z, '⛵', 'Passagem Sul → 1.1', 'route', 0.068);
+      }
+      if (typeof WATERFALL_POS !== 'undefined') {
+        const wfReadySonar = typeof canActiveBoatClimbWaterfall === 'function' && canActiveBoatClimbWaterfall();
+        addHit(
+          WATERFALL_POS.x, 1.1, WATERFALL_POS.z + 1.9,
+          wfReadySonar ? '★' : '⚙',
+          wfReadySonar ? (game.octopusBossDefeated ? 'Gruta da Cachoeira → 2.0' : 'Cachoeira (Chefe → 2.0)') : 'Cachoeira (Requer Barco Turbo)',
+          wfReadySonar ? 'legend' : 'route',
+          0.072
+        );
       }
       if (game.golemEvent && game.golemEvent.phase === 'DORMANT' && typeof LEVER_POS !== 'undefined') {
         addHit(LEVER_POS.x, LEVER_POS.y + 0.5, LEVER_POS.z, '⚙', 'Alavanca Antiga', 'quest', 0.065);
@@ -2249,16 +2258,24 @@ window.WildApp = window.WildApp || {};
   }
 
   function startWaterfallAscent() {
+    if (!isCanyon() || !game.canyonBoatMode || game.biomeTravel.active || (game.waterfallAscent && game.waterfallAscent.active)) return false;
     if (!canActiveBoatClimbWaterfall()) {
+      game.waterfallRejectTimer = 1.65;
+      game.boat.moveTarget = null;
+      game.boat.pendingInteract = null;
+      game.boat.vz = Math.max(game.boat.vz || 0, 1.6);
+      pushWaterImpulse(WATERFALL_POS.x, WATERFALL_POS.z + 1.4, 0.88, 1.32);
+      spawnSplashBurst(WATERFALL_POS.x, 0.35, WATERFALL_POS.z + 1.15, 14, [1.0, 0.62, 0.22], 2.4);
+      flashVignette('#f59e0b', 0.22);
       Audio.playErrorBeep();
       if (isTurbineBoatComplete()) {
-        showBanner('🚀 Selecione o Barco 02 (Duas Turbinas) na Oficina do Ark para subir a cachoeira!', 2.5);
+        showBanner('🚀 Selecione o Barco 02 (Duas Turbinas) na Oficina do Ark para subir a cachoeira!', 2.6);
       } else {
-        showBanner(`💎 Monte o Barco com Turbo (${getInstalledBoatStage()}/10) para subir a cachoeira!`, 2.4);
+        showBanner(`💎 Monte o Barco com Turbo (${getInstalledBoatStage()}/10) para subir a cachoeira!`, 2.5);
       }
+      updateHUD();
       return false;
     }
-    if (!isCanyon() || !game.canyonBoatMode || game.biomeTravel.active || (game.waterfallAscent && game.waterfallAscent.active)) return false;
     game.state = 'IDLE';
     game.reeling = false;
     game.rodEquipped = false;
@@ -2268,7 +2285,11 @@ window.WildApp = window.WildApp || {};
     game.waterfallAscent = {
       active: true,
       t: 0,
-      dur: 1.9,
+      dur: 2.65,
+      phase: 'APPROACH',
+      phaseSpeed: 2.0,
+      turboStarted: false,
+      surgeTimer: 0.1,
       startX: game.boat.x,
       startZ: game.boat.z,
       startYaw: game.boat.yaw,
@@ -2717,15 +2738,16 @@ window.WildApp = window.WildApp || {};
           return;
         }
         if (isCanyon() && game.canyonBoatMode) {
+          if (game.biomeTravel.active || (game.waterfallAscent && game.waterfallAscent.active)) return;
           const dPierDock = Math.hypot(game.boat.x - BOAT_POS.x, game.boat.z - BOAT_POS.z);
           const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
           const dWfBase = Math.hypot(game.boat.x - WATERFALL_POS.x, game.boat.z - (WATERFALL_POS.z + 2.0));
           const dLever = Math.hypot(game.boat.x - LEVER_POS.x, game.boat.z - LEVER_POS.z);
           if (hit.hitType === 'canyon_dock' && dPierDock <= 2.55) {
             triggerInteraction('canyon_dock');
-          } else if (hit.hitType === 'canyon_south_passage' && dSouthPass <= 3.8) {
+          } else if (hit.hitType === 'canyon_south_passage' && dSouthPass <= 4.0) {
             triggerInteraction('canyon_south_passage');
-          } else if (hit.hitType === 'waterfall_ascent' && isTurbineBoatComplete() && dWfBase <= 4.4) {
+          } else if (hit.hitType === 'waterfall_ascent' && dWfBase <= 4.8) {
             triggerInteraction('waterfall_ascent');
           } else if (hit.hitType === 'canyon_lever' && game.golemEvent.phase === 'DORMANT' && dLever <= 4.4) {
             triggerInteraction('canyon_lever');
@@ -2924,6 +2946,11 @@ window.WildApp = window.WildApp || {};
       const cpNow = getCameraPose();
       const camPosNow = [cpNow.ex, cpNow.ey, cpNow.ez];
       const yawRef = fpMode ? fpYaw : camYaw;
+
+      if (game.waterfallAscent && game.waterfallAscent.active) {
+        pl.vx = 0; pl.vz = 0; pl.speed = 0; pl.moving = false;
+        return;
+      }
 
       if (game.rodEquipped || game.state !== 'IDLE' || modalOpen || game.biomeTravel.active) {
         const hydroIdle = stepBoatHydrodynamics(boat, { anchored: true }, dt, tBoat);
@@ -5146,34 +5173,107 @@ window.WildApp = window.WildApp || {};
     }
     updateBellEvent(dt);
 
+    if (game.waterfallRejectTimer > 0) {
+      game.waterfallRejectTimer = Math.max(0, game.waterfallRejectTimer - rawDt);
+    }
     if (game.waterfallAscent && game.waterfallAscent.active) {
       const wa = game.waterfallAscent;
+      const dur = wa.dur || 2.65;
       wa.t += rawDt;
-      const u = Math.max(0, Math.min(1, wa.t / wa.dur));
-      const ease = u * u * (3 - 2 * u);
-      const approach = Math.min(1, u / 0.38);
-      const climb = Math.max(0, (u - 0.28) / 0.72);
-      const climbEase = climb * climb;
-      game.boat.x = wa.startX + (WATERFALL_POS.x - wa.startX) * approach;
-      game.boat.z = wa.startZ + ((WATERFALL_POS.z + 0.35) - wa.startZ) * approach;
-      game.boat.y = 0.08 + climbEase * 6.4;
-      game.boat.yaw = wa.startYaw * (1 - approach);
-      game.boat.physPitch = -0.15 - Math.sin(climb * Math.PI * 0.65) * 0.68;
+      const u = Math.max(0, Math.min(1, wa.t / dur));
+      const app = Math.min(1, u / 0.36);
+      const appEase = app * app * (3 - 2 * app);
+      const run = Math.max(0, (u - 0.36) / 0.64);
+      const climb = Math.max(0, (u - 0.48) / 0.52);
+      const climbEase = climb * climb * (3 - 2 * climb);
+
+      // Shortest-angle alignment to -Z (yaw = 0) handles frontal & lateral approaches cleanly
+      const angDiff = ((-wa.startYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      if (u <= 0.36) {
+        game.boat.x = wa.startX + (WATERFALL_POS.x - wa.startX) * appEase;
+        game.boat.z = wa.startZ + ((WATERFALL_POS.z + 1.55) - wa.startZ) * appEase;
+        game.boat.yaw = wa.startYaw + angDiff * appEase;
+        game.boat.y = 0.08;
+      } else {
+        game.boat.x = WATERFALL_POS.x;
+        game.boat.z = WATERFALL_POS.z + 1.55 - Math.pow(run, 0.85) * 2.10;
+        game.boat.yaw = 0;
+        game.boat.y = 0.08 + climbEase * 7.04;
+      }
+      game.boat.physPitch = -0.10 * appEase - Math.sin(climb * Math.PI * 0.68) * 0.72;
+      game.boat.physRoll = 0;
+
+      const simSpd = u < 0.36 ? (1.8 + 4.8 * appEase) : (6.6 + 4.2 * Math.sin(run * Math.PI * 0.65));
+      game.boat.speed = simSpd;
+      game.boat.vx = -Math.sin(game.boat.yaw) * simSpd;
+      game.boat.vz = -Math.cos(game.boat.yaw) * simSpd;
+      wa.phase = u < 0.16 ? 'APPROACH' : (u < 0.48 ? 'BOOST' : 'CLIMB');
+      wa.phaseSpeed = simSpd;
+
       game.player.x = game.boat.x;
       game.player.y = game.boat.y + 0.16;
       game.player.z = game.boat.z;
-      // Camera tracks smoothly up the cascade behind the climbing boat
-      camTarget = [game.boat.x, Math.max(1.2, game.boat.y + 1.0), game.boat.z - 0.6];
-      camDist = Math.max(8.5, camDist * (1 - rawDt * 1.4) + 9.2 * rawDt * 1.4);
-      // Heavy cyan jet & foam plume behind turbines
-      spawnSplashBurst(game.boat.x - 0.65, game.boat.y + 0.15, game.boat.z + 0.95, 2, [0.32, 0.98, 1.0], 2.4, 'drop');
-      spawnSplashBurst(game.boat.x + 0.65, game.boat.y + 0.15, game.boat.z + 0.95, 2, [0.92, 0.99, 1.0], 2.6, 'drop');
-      if (!wa.triggered && wa.t >= wa.dur * 0.78) {
+
+      if (u >= 0.14 && !wa.turboStarted) {
+        wa.turboStarted = true;
+        if (Audio.playTurbineRev) Audio.playTurbineRev(1.0);
+        if (Audio.playBoatAccelBurst) Audio.playBoatAccelBurst(1.0, 0);
+        triggerImpactFlash('cyan', 0.24);
+        flashVignette('#22d3ee', 0.26);
+        pushWaterImpulse(game.boat.x, game.boat.z + 0.65, 0.92, 1.35);
+      }
+
+      if (boatManager) {
+        boatManager.updateGameplaySystems(_boatCtx(), rawDt, t, {
+          x: game.boat.x,
+          y: game.boat.y,
+          z: game.boat.z,
+          vx: game.boat.vx,
+          vz: game.boat.vz,
+          speed: simSpd,
+          maxSpeed: 10.5,
+          throttle: Math.min(1, 0.48 + 0.52 * (u / 0.45)),
+          yaw: game.boat.yaw,
+          yawRate: 0,
+          pitch: game.boat.physPitch,
+          roll: 0,
+          bob: 0,
+          anchored: false,
+          sailing: true,
+          inCanyonShore: false,
+          camPos: [camTarget[0], camTarget[1], camTarget[2]],
+          camYaw
+        }, false);
+      }
+
+      // Proportional water surges & hull-hugging droplets
+      wa.surgeTimer = (wa.surgeTimer || 0) - rawDt;
+      if (wa.surgeTimer <= 0) {
+        wa.surgeTimer = 0.36;
+        if (Audio.playGolemWaterSurge) Audio.playGolemWaterSurge(0.50 + Math.min(0.45, simSpd / 12.0));
+        if (climb < 0.35) pushWaterImpulse(game.boat.x, game.boat.z + 0.9, 0.72, 1.32);
+      }
+      const jetDropCnt = simSpd > 6.5 ? 3 : 2;
+      spawnSplashBurst(game.boat.x - 0.58, game.boat.y + 0.14, game.boat.z + 0.95, jetDropCnt, [0.32, 0.98, 1.0], 2.2 + simSpd * 0.12, 'drop');
+      spawnSplashBurst(game.boat.x + 0.58, game.boat.y + 0.14, game.boat.z + 0.95, jetDropCnt, [0.92, 0.99, 1.0], 2.3 + simSpd * 0.12, 'drop');
+      if (u > 0.32) {
+        spawnSplashBurst(game.boat.x - 0.72, game.boat.y + 0.22, game.boat.z + 0.25, 1, [0.85, 0.97, 1.0], 1.6, 'drop');
+        spawnSplashBurst(game.boat.x + 0.72, game.boat.y + 0.22, game.boat.z + 0.25, 1, [0.85, 0.97, 1.0], 1.6, 'drop');
+      }
+
+      // Cliff-safe camera framing from the lake side looking up the cascade
+      camTarget = [game.boat.x, Math.max(1.25, game.boat.y + 1.05), Math.max(WATERFALL_POS.z + 0.8, game.boat.z - 0.15)];
+      camYaw = lerpAngle(camYaw, 0.0, Math.min(1, rawDt * 2.8));
+      camPitch = Math.max(0.32, camPitch + (0.36 - camPitch) * Math.min(1, rawDt * 2.5));
+      camDist = Math.max(8.8, camDist * (1 - rawDt * 1.4) + 9.6 * rawDt * 1.4);
+
+      if (!wa.triggered && u >= 0.82) {
         wa.triggered = true;
         travelToBiome('celestial_grotto', false);
       }
-      if (wa.t >= wa.dur) {
+      if (wa.t >= dur) {
         wa.active = false;
+        wa.phase = 'IDLE';
         game.boat.physPitch = 0;
       }
     }
@@ -5679,7 +5779,25 @@ window.WildApp = window.WildApp || {};
         const abyssProx = proxFactor(-13.6, 0.4, 5.2);
         cCands.push({ x: -13.6, y: 1.5, z: 0.4, r: 0.30 * etherBoost * (1 + abyssProx * 0.48), g: 0.80 * etherBoost * (1 + abyssProx * 0.48), b: 1.0 * etherBoost * (1 + abyssProx * 0.48), rad: 7.5 + abyssProx * 1.8, prio: 3 + abyssProx * 8 });
         if (game.woodBoatRepaired) {
-          cCands.push({ x: CANYON_SOUTH_PASSAGE.x, y: 0.65, z: CANYON_SOUTH_PASSAGE.z, r: 0.26 * lanBoost, g: 0.85 * lanBoost, b: 0.98 * lanBoost, rad: 5.5, prio: 2 });
+          const spProx = proxFactor(CANYON_SOUTH_PASSAGE.x, CANYON_SOUTH_PASSAGE.z, 7.5);
+          cCands.push({ x: CANYON_SOUTH_PASSAGE.x, y: 0.85, z: CANYON_SOUTH_PASSAGE.z, r: 0.26 * lanBoost * (1 + spProx * 0.45), g: 0.88 * lanBoost * (1 + spProx * 0.45), b: 1.0 * lanBoost * (1 + spProx * 0.45), rad: 6.2 + spProx * 1.4, prio: 2 + spProx * 6 });
+        }
+        {
+          const wfProx = proxFactor(WATERFALL_POS.x, WATERFALL_POS.z + 1.8, 8.5);
+          const wfReadyL = canActiveBoatClimbWaterfall();
+          const wfClL = Boolean(game.waterfallAscent && game.waterfallAscent.active);
+          const wfRejL = (game.waterfallRejectTimer || 0) > 0;
+          const wfMul = wfClL ? 1.35 : (wfRejL ? 1.15 : (0.55 + 0.55 * wfProx) * lanBoost);
+          cCands.push({
+            x: WATERFALL_POS.x,
+            y: wfClL ? Math.max(1.2, game.boat.y + 0.6) : 1.45,
+            z: WATERFALL_POS.z + 1.25,
+            r: (wfRejL || !wfReadyL ? 0.92 : 0.24) * wfMul,
+            g: (wfRejL || !wfReadyL ? 0.48 : 0.90) * wfMul,
+            b: (wfRejL || !wfReadyL ? 0.16 : 1.02) * wfMul,
+            rad: wfClL ? 8.8 : (6.0 + wfProx * 1.6),
+            prio: wfClL ? 12 : (2 + wfProx * 6)
+          });
         }
         if (game.golemEvent && game.golemEvent.phase !== 'DORMANT') {
           const geL = game.golemEvent;
@@ -6064,6 +6182,8 @@ window.WildApp = window.WildApp || {};
             RenderMod.drawShadowCaster(rCtxSh, meshes.passagePillarStone, M.tr(CANYON_SOUTH_PASSAGE.x - 1.65, 0, CANYON_SOUTH_PASSAGE.z), lightVPMat);
             RenderMod.drawShadowCaster(rCtxSh, meshes.passagePillarStone, M.tr(CANYON_SOUTH_PASSAGE.x + 1.65, 0, CANYON_SOUTH_PASSAGE.z), lightVPMat);
           }
+          if (meshes.passageFlankRuins) RenderMod.drawShadowCaster(rCtxSh, meshes.passageFlankRuins, idSh, lightVPMat);
+          if (meshes.waterfallCanalStone) RenderMod.drawShadowCaster(rCtxSh, meshes.waterfallCanalStone, idSh, lightVPMat);
           if (meshes.canyonMoonIsletStone) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletStone, idSh, lightVPMat);
           if (meshes.canyonMoonIsletTrunk) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletTrunk, idSh, lightVPMat);
           if (meshes.canyonMoonIsletLeaves) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonMoonIsletLeaves, idSh, lightVPMat);
@@ -6789,16 +6909,39 @@ window.WildApp = window.WildApp || {};
           }
         }
       }
-      // Pilares da Passagem Sul -> Area 1.1 (sempre visíveis na garganta sul)
+      // Pilares do Portal Sul -> Area 1.1 (arquitetura ancestral com contato na água e sinalização discreta)
+      const southDistNow = Math.hypot(refFocusX - CANYON_SOUTH_PASSAGE.x, refFocusZ - CANYON_SOUTH_PASSAGE.z);
+      const southProxK = Math.max(0, 1.0 - southDistNow / 7.5);
+      if (meshes.passageFlankRuins) {
+        drawMesh(meshes.passageFlankRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+      }
       [[CANYON_SOUTH_PASSAGE.x - 1.65, CANYON_SOUTH_PASSAGE.z], [CANYON_SOUTH_PASSAGE.x + 1.65, CANYON_SOUTH_PASSAGE.z]].forEach(([px, pz], pi) => {
         if (meshes.passagePillarStone) {
           const pMat = M.tr(px, 0.0, pz);
           drawMesh(meshes.passagePillarStone, tex.ruinStone, pMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
-          const gPulseP = game.woodBoatRepaired ? (0.88 + 0.24 * Math.sin(t * 3.4 + pi)) : 0.42;
-          drawMesh(meshes.passagePillarGlow, tex.robotCore, pMat, 1, 0, 0, [0, 0], [0.38 * gPulseP, 1.15 * gPulseP, 1.25 * gPulseP], 0, null, 'crystal');
+          if (meshes.passagePillarBronze) {
+            drawMesh(meshes.passagePillarBronze, tex.ancientBronze, pMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+          }
+          const gPulseP = game.woodBoatRepaired
+            ? ((0.76 + 0.42 * southProxK) + 0.22 * Math.sin(t * 3.4 + pi))
+            : (0.34 + 0.14 * southProxK);
+          drawMesh(meshes.passagePillarGlow, tex.robotCore, pMat, 1, game.woodBoatRepaired ? (0.72 + 0.28 * southProxK) : 0.35, 0, [0, 0], [0.34 * gPulseP, 1.12 * gPulseP, 1.24 * gPulseP], 0, null, 'crystal');
         }
       });
       if (game.woodBoatRepaired) {
+        // Ondulações sutis de contato nos pilares do Portal Sul
+        game._southContactT = (game._southContactT || 0) - rawDt;
+        if (game._southContactT <= 0 && southDistNow < 13.5) {
+          game._southContactT = 1.15;
+          pushWaterImpulse(CANYON_SOUTH_PASSAGE.x - 1.65, CANYON_SOUTH_PASSAGE.z, 0.18, 0.85);
+          pushWaterImpulse(CANYON_SOUTH_PASSAGE.x + 1.65, CANYON_SOUTH_PASSAGE.z, 0.18, 0.85);
+        }
+        // Sinalização discreta sobre o canal central ao se aproximar do portal
+        if (southProxK > 0.04 && meshes.relicRing) {
+          const ringPulse = 1.0 + 0.08 * Math.sin(t * 3.0);
+          const ringMat = M.mul(M.tr(CANYON_SOUTH_PASSAGE.x, 0.105, CANYON_SOUTH_PASSAGE.z), M.mul(M.ry(t * 0.45), M.sc(ringPulse, 1, ringPulse)));
+          drawMesh(meshes.relicRing, tex.robotCore, ringMat, Math.min(0.65, 0.18 + southProxK * 0.45), 0.9, 0, [0, 0], [0.34, 0.96, 1.05]);
+        }
         // Boias da Passagem Sul -> Area 1.1 (reagindo à marola local)
         [[CANYON_SOUTH_PASSAGE.x - 1.35, CANYON_SOUTH_PASSAGE.z], [CANYON_SOUTH_PASSAGE.x + 1.35, CANYON_SOUTH_PASSAGE.z]].forEach(([bx, bz], bi) => {
           const agB = sampleWaterAgitation('canyon', bx, bz, t, isSailingBoat() ? game.boat : null);
@@ -6807,8 +6950,8 @@ window.WildApp = window.WildApp || {};
           const bTilt = Math.sin(t * 1.9 + bi) * 0.06 * wK;
           const bMat = M.mul(M.tr(bx, 0.08 + bBob, bz), M.mul(M.rx(Math.cos(t * 1.7 + bi) * 0.04 * wK), M.rz(bTilt)));
           drawMesh(meshes.passageBuoyWood, tex.wood, bMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
-          const gPulse = 0.88 + 0.24 * Math.sin(t * 4.2 + bi);
-          drawMesh(meshes.passageBuoyGlow, tex.robotCore, bMat, 1, 0, 0, [0, 0], [0.38 * gPulse, 1.15 * gPulse, 1.25 * gPulse], 0, null, 'crystal');
+          const gPulse = (0.86 + 0.28 * southProxK) + 0.22 * Math.sin(t * 4.2 + bi);
+          drawMesh(meshes.passageBuoyGlow, tex.robotCore, bMat, 1, 0.85, 0, [0, 0], [0.38 * gPulse, 1.15 * gPulse, 1.25 * gPulse], 0, null, 'crystal');
         });
       }
       // Moonflow-inspired Area 1.0 Landmarks (Shrine Islet, Cloth Banner, Arches, West Wreck, Lotus & Pyreflies)
@@ -7304,36 +7447,71 @@ window.WildApp = window.WildApp || {};
         }
       }
       drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4], [1, 1, 1], 4, null, 'water');
+      if (meshes.waterfallCanalStone) {
+        drawMesh(meshes.waterfallCanalStone, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+      }
+      if (meshes.waterfallCanalBronze) {
+        drawMesh(meshes.waterfallCanalBronze, tex.ancientBronze, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+      }
+      if (meshes.waterfallCanalRunes) {
+        const wfDist = Math.hypot(refFocusX - WATERFALL_POS.x, refFocusZ - (WATERFALL_POS.z + 2.0));
+        const wfReady = canActiveBoatClimbWaterfall();
+        const wfClimbing = Boolean(game.waterfallAscent && game.waterfallAscent.active);
+        const wfReject = (game.waterfallRejectTimer || 0) > 0;
+        const proxK = Math.max(0, 1.0 - wfDist / 9.5);
+        let runeCol;
+        let runeTex = tex.robotCore;
+        if (wfClimbing) {
+          const rush = 1.15 + 0.35 * Math.sin(t * 16.0);
+          runeCol = [0.34 * rush, 1.10 * rush, 1.25 * rush];
+        } else if (wfReady) {
+          const pW = (0.76 + 0.38 * proxK) * (0.88 + 0.18 * Math.sin(t * 3.4));
+          runeCol = [0.24 * pW + 0.08, 0.94 * pW + 0.10, 1.08 * pW + 0.12];
+        } else if (wfReject) {
+          const flashA = 0.88 + 0.35 * Math.sin(t * 22.0);
+          runeCol = [1.15 * flashA, 0.56 * flashA, 0.16 * flashA];
+          runeTex = tex.lantern || tex.moon || tex.robotCore;
+        } else {
+          const pLock = 0.48 + 0.24 * proxK + 0.06 * Math.sin(t * 2.1);
+          runeCol = [0.95 * pLock, 0.52 * pLock, 0.18 * pLock];
+          runeTex = tex.lantern || tex.moon || tex.robotCore;
+        }
+        drawMesh(meshes.waterfallCanalRunes, runeTex, id, 1, wfReady || wfReject ? 0.95 : 0.55, 0, [0, 0], runeCol, 0, null, 'crystal');
+      }
       if (meshes.upperRiver) {
         drawMesh(meshes.upperRiver, tex.water, id, 0.92, 0, 0.04, [0, -t * 0.55], lc.waterTint, 4);
       }
       if (RenderMod.emitGpuParticleBurst && gpuParticleProg) {
         game._wfMistTimer = (game._wfMistTimer || 0) - rawDt;
         if (game._wfMistTimer <= 0) {
-          game._wfMistTimer = 0.09;
+          const wfActiveNow = Boolean(game.waterfallAscent && game.waterfallAscent.active);
+          game._wfMistTimer = wfActiveNow ? 0.055 : 0.085;
+          const dropCol = phaseNow === 'NIGHT'
+            ? [0.64, 0.88, 1.0]
+            : (phaseNow === 'DUSK' ? [1.0, 0.88, 0.78] : [0.92, 0.98, 1.0]);
           RenderMod.emitGpuParticleBurst(gl, {
-            x: WATERFALL_POS.x + (Math.random() - 0.5) * 2.4,
-            y: 0.18,
-            z: WATERFALL_POS.z + 0.35 + (Math.random() - 0.5) * 0.75,
-            vy: 1.72,
-            spread: 1.55,
-            count: 7,
-            life: 1.15,
-            size: 0.48,
+            x: WATERFALL_POS.x + (Math.random() - 0.5) * 2.8,
+            y: 0.20,
+            z: WATERFALL_POS.z + 0.45 + (Math.random() - 0.5) * 0.85,
+            vy: wfActiveNow ? 2.25 : 1.75,
+            spread: wfActiveNow ? 1.95 : 1.65,
+            count: wfActiveNow ? 11 : 8,
+            life: 1.18,
+            size: 0.50,
             time: t,
-            color: [0.88, 0.97, 1.0],
+            color: dropCol,
           });
           RenderMod.emitGpuParticleBurst(gl, {
             x: WATERFALL_POS.x + (Math.random() - 0.5) * 3.8,
-            y: 2.6 + Math.random() * 2.2,
-            z: WATERFALL_POS.z + 0.2,
-            vy: -0.8,
-            spread: 0.75,
-            count: 4,
-            life: 0.72,
+            y: 2.4 + Math.random() * 2.8,
+            z: WATERFALL_POS.z + 0.25,
+            vy: -0.85,
+            spread: 0.85,
+            count: 5,
+            life: 0.76,
             size: 0.26,
             time: t,
-            color: [0.92, 0.98, 1.0],
+            color: dropCol,
           });
         }
       }
@@ -9177,7 +9355,11 @@ window.WildApp = window.WildApp || {};
       }))
       : [],
     setTurbinePowerOverride: (override) => (boatManager ? boatManager.setTurbinePowerOverride(_boatCtx(), override) : false),
-    getTurbineState: () => (boatManager ? boatManager.getComponentState(_boatCtx(), 'twin_turbine_thruster') : null)
+    getTurbineState: () => (boatManager ? boatManager.getComponentState(_boatCtx(), 'twin_turbine_thruster') : null),
+    canActiveBoatClimbWaterfall,
+    startWaterfallAscent,
+    triggerInteraction,
+    saveProgress
   };
 
   // Bloco 4: Bind Player House interior interactive buttons

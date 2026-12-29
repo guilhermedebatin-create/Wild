@@ -66,10 +66,17 @@ const STATIC_INTERACT_PROMPTS: Record<string, PromptResolver> = {
   canyon_dock: () => '🪵 [E] Atracamento — Desembarcar ao lado do Barco',
   canyon_lever: () => '⚙️ [E] Acionar Alavanca Antiga (Mecanismo da Cachoeira)',
   canyon_south_passage: () => '⛵ Mudança de Área → Área 1.1 (Sino Afogado) • Clique nos pilares ou pressione [E]',
-  waterfall_ascent: ({ game }) =>
-    game.octopusBossDefeated
-      ? '🚀 Mudança de Área → Área 2.0 (Gruta Celestial) • Clique ou pressione [E]'
-      : '🚀 Passagem da Cachoeira → Enfrentar Guardião • Clique ou pressione [E]',
+  waterfall_ascent: ({ game, boatStageNow }) => {
+    const canClimb = boatStageNow >= 10 && (!game.selectedBoatId || game.selectedBoatId === 'twin_turbine');
+    if (!canClimb) {
+      return boatStageNow >= 10
+        ? '🔒 Cachoeira (Subida requer Barco 02: Turbinas) • Clique ou [E]'
+        : `🔒 Cachoeira Antiga (Requer Barco Turbo ${boatStageNow}/10) • Clique ou [E]`;
+    }
+    return game.octopusBossDefeated
+      ? '🚀 Subir Cachoeira → Área 2.0 (Gruta Celestial) • Clique ou [E]'
+      : '🚀 Subir Cachoeira (Ativar Turbo!) → Área 2.0 • Clique ou [E]';
+  },
   sanctuary_return_passage: () => '⛵ Mudança de Área → Área 1.0 (Cânion de Filgaia) • Clique nos pilares ou pressione [E]',
   expedition_dock: ({ isCelestialGrotto }) =>
     isCelestialGrotto

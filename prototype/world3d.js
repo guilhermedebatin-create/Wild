@@ -468,7 +468,7 @@ window.WildApp = window.WildApp || {};
     pushPrism(canyonD, 3.9, -2.2, 4.4, 1.3, 2.2, 0.7, 1.3, 3.3, 5, 0.3, 0.4);
     pushPrism(canyonD, 3.7, -2.2, 7.8, 1.6, 2.2, 0.9, 1.3, 3.35, 6, -0.15, 0.4);
     // Waterline rocks are now supplied via instanced CC0 GLB gray rocks in game.js
-    // Raised Waterfall Gorge Cliffs & backing wall at (-5.2, -19.45)
+    // Raised Waterfall Gorge Cliffs — layered sandstone strata framing (-5.2, -19.45)
     pushBox(canyonD, -10.8, 3.25, -23.2, 6.2, 7.5, 6.4, 0.3, 0, true);
     pushBox(canyonD, -8.9, 3.9, -21.6, 2.5, 7.4, 3.8, 0.3, 0, true);
     pushBox(canyonD, 0.4, 3.25, -23.2, 6.2, 7.5, 6.4, 0.3, 0, true);
@@ -476,6 +476,19 @@ window.WildApp = window.WildApp || {};
     // Solid bedrock wall directly behind the falling water sheet (top y = 6.90 under lip y = 7.05)
     pushBox(canyonD, -5.2, 3.1, -23.2, 5.6, 7.6, 7.2, 0.3, 0, true);
     pushBox(canyonD, -5.2, 6.72, -19.85, 5.4, 0.36, 1.1, 0.35);
+    // Stepped sandstone geological strata shelves protruding cleanly along both waterfall flanks
+    [
+      [-9.1, 0.85, -19.45, 2.9, 1.7, 1.85],
+      [-8.8, 2.45, -19.70, 2.5, 1.5, 1.75],
+      [-8.6, 4.15, -19.95, 2.2, 1.4, 1.65],
+      [-8.4, 5.85, -20.15, 2.0, 1.3, 1.55],
+      [-1.3, 0.85, -19.45, 2.9, 1.7, 1.85],
+      [-1.6, 2.45, -19.70, 2.5, 1.5, 1.75],
+      [-1.8, 4.15, -19.95, 2.2, 1.4, 1.65],
+      [-2.0, 5.85, -20.15, 2.0, 1.3, 1.55],
+    ].forEach(([sx, sy, sz, sw, sh, sd]) => {
+      pushBox(canyonD, sx, sy, sz, sw, sh, sd, 0.34);
+    });
     // Far upper river valley banks framing the incoming river farther back (z: -26.4..-35.0)
     pushBox(canyonD, -10.6, 4.1, -30.5, 5.8, 8.2, 8.6, 0.3, 0, true);
     pushBox(canyonD, 0.2, 4.1, -30.5, 5.8, 8.2, 8.6, 0.3, 0, true);
@@ -529,14 +542,17 @@ window.WildApp = window.WildApp || {};
     const ground = createMesh(groundD.pos, groundD.norm, groundD.uv, groundD.em, null, groundAo);
 
     const wfD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(wfD, -5.2, 3.45, -19.45, 5.2, 7.2, 0.55, 0.65, 0.5);
-    pushBox(wfD, -5.2, 7.05, -20.15, 5.2, 0.28, 1.35, 0.65, 0.5);
+    // Layered cascade veil, rounded spillway crest & central hydraulic climb chute
+    pushBox(wfD, -5.2, 3.45, -19.45, 5.1, 7.2, 0.56, 0.65, 0.5);
+    pushBox(wfD, -5.2, 3.25, -19.16, 4.1, 6.6, 0.22, 0.68, 0.56);
+    pushBox(wfD, -5.2, 7.05, -20.10, 5.1, 0.30, 1.45, 0.65, 0.5);
+    pushBox(wfD, -5.2, 0.14, -18.78, 4.4, 0.10, 0.92, 0.72, 0.62);
     const waterfall = createMesh(wfD.pos, wfD.norm, wfD.uv, wfD.em);
     // Upper river channel feeding directly into the waterfall lip (flows +Z toward the canyon)
     const urD = { pos:[], norm:[], uv:[], em:[] };
     pushPlane(urD, -5.2, 7.11, -27.0, 5.1, 14.2, 2, 2, 5);
     const upperRiver = createMesh(urD.pos, urD.norm, urD.uv, urD.em);
-    const foam = pushCenteredQuad(6.4, 3.8);
+    const foam = pushCenteredQuad(6.8, 4.2);
 
     // Shared Wild Arms Cânion ruin accumulators (sandstone trim, oxidized bronze, turquoise runes, crevice flora)
     const canyonRuinSandstoneD = mkColAcc();
@@ -1949,6 +1965,47 @@ window.WildApp = window.WildApp || {};
     applyRuinWaterWeathering(wfRuinsD);
     const waterfallRuins = mkColMesh(wfRuinsD);
 
+    // Ancient Hydraulic Spillway Canal integrated into the Waterfall Gorge (-5.2, -19.15)
+    const wfCanalStoneD = mkColAcc();
+    const wfCanalBronzeD = mkColAcc();
+    const wfCanalRuneD = { pos:[], norm:[], uv:[], em:[] };
+    [-7.92, -2.48].forEach((cx) => {
+      // Submerged footing & stepped sandstone buttress partially embedded in gorge cliff
+      pushColBox(wfCanalStoneD, cx, -0.68, -18.95, 1.48, 1.15, 1.56, 0.52, [0.88, 0.92, 0.96]);
+      pushColBox(wfCanalStoneD, cx,  0.34, -19.08, 1.24, 0.88, 1.38, 0.58, [0.94, 0.96, 1.0]);
+      pushColBox(wfCanalStoneD, cx,  3.75, -19.38, 0.96, 6.20, 1.18, 0.62, [0.96, 0.98, 1.0]);
+      // Terracotta sandstone cornice tiers breaking the vertical masonry line
+      pushColBox(wfCanalStoneD, cx,  2.15, -19.32, 1.14, 0.24, 1.28, 0.64, [1.22, 0.86, 0.68]);
+      pushColBox(wfCanalStoneD, cx,  4.65, -19.38, 1.10, 0.24, 1.26, 0.64, [1.22, 0.86, 0.68]);
+      pushColBox(wfCanalStoneD, cx,  7.02, -19.68, 1.22, 0.44, 1.52, 0.66, [1.18, 0.84, 0.66]);
+      // Crest spillway pylon crowning the upper canal lip
+      pushColBox(wfCanalStoneD, cx,  7.58, -19.95, 0.86, 0.72, 0.86, 0.66, [0.96, 0.98, 1.0]);
+      // Oxidized bronze hydraulic collars, vertical riser pipe & crest gate hinge
+      pushColBox(wfCanalBronzeD, cx, 1.25, -18.92, 1.08, 0.14, 1.16, 0.82, [0.92, 0.90, 0.74]);
+      pushColBox(wfCanalBronzeD, cx, 3.45, -19.16, 1.04, 0.14, 1.12, 0.82, [0.92, 0.90, 0.74]);
+      pushColBox(wfCanalBronzeD, cx, 5.85, -19.26, 1.04, 0.14, 1.12, 0.82, [0.92, 0.90, 0.74]);
+      pushColBox(wfCanalBronzeD, cx + (cx < -5.2 ? 0.34 : -0.34), 3.70, -18.82, 0.18, 5.80, 0.18, 0.84, [0.92, 0.90, 0.74]);
+      // Climbing hydro-glyph runes embedded into inner-facing & front canal piers
+      [1.25, 2.75, 4.25, 5.75].forEach((ry) => {
+        pushBox(wfCanalRuneD, cx, ry, -18.76, 0.24, 0.76, 0.05, 1.0, 0.90);
+      });
+      pushBox(wfCanalRuneD, cx, 7.56, -19.48, 0.28, 0.34, 0.06, 1.0, 0.95);
+    });
+    // Submerged ancient approach apron & side curbing guiding boats toward the waterfall center (-5.2, -17.7)
+    pushColBox(wfCanalStoneD, -5.20, -1.16, -17.90, 4.50, 0.24, 1.85, 0.52, [0.84, 0.90, 0.96]);
+    pushColBox(wfCanalStoneD, -7.65, -0.58, -17.65, 0.78, 0.62, 1.95, 0.54, [0.90, 0.94, 0.98]);
+    pushColBox(wfCanalStoneD, -2.75, -0.58, -17.65, 0.78, 0.62, 1.95, 0.54, [0.90, 0.94, 0.98]);
+    pushBox(wfCanalRuneD, -7.24, 0.18, -17.75, 0.08, 0.18, 1.25, 1.0, 0.85);
+    pushBox(wfCanalRuneD, -3.16, 0.18, -17.75, 0.08, 0.18, 1.25, 1.0, 0.85);
+    for (let i = 0; i < wfCanalRuneD.uv.length; i += 2) {
+      wfCanalRuneD.uv[i] = 0.28 + 0.44 * Math.min(1, Math.max(0, wfCanalRuneD.uv[i]));
+      wfCanalRuneD.uv[i + 1] = 0.28 + 0.44 * Math.min(1, Math.max(0, wfCanalRuneD.uv[i + 1]));
+    }
+    applyRuinWaterWeathering(wfCanalStoneD);
+    const waterfallCanalStone = mkColMesh(wfCanalStoneD);
+    const waterfallCanalBronze = mkColMesh(wfCanalBronzeD);
+    const waterfallCanalRunes = createMesh(wfCanalRuneD.pos, wfCanalRuneD.norm, wfCanalRuneD.uv, wfCanalRuneD.em);
+
     const pitD = mkColAcc();
     pushColBox(pitD, -18.6, 0.01, -17.8, 2.8, 0.06, 2.0, 1.0, [0.85, 0.90, 0.95]);
     const golemPit = mkColMesh(pitD);
@@ -3320,26 +3377,62 @@ window.WildApp = window.WildApp || {};
     const passageBuoyWood = createMesh(pBuoyWoodD.pos, pBuoyWoodD.norm, pBuoyWoodD.uv, pBuoyWoodD.em);
     const passageBuoyGlow = createMesh(pBuoyGlowD.pos, pBuoyGlowD.norm, pBuoyGlowD.uv, pBuoyGlowD.em);
 
-    // Ancient stone portal pillar + glowing rune beacon for area transitions
+    // Ancient architectural Filgaian portal pillars + broken lintel ruins for area transitions
+    const centerPortalCrystalUvs = (d) => {
+      for (let i = 0; i < d.uv.length; i += 2) {
+        d.uv[i] = 0.28 + 0.44 * Math.min(1, Math.max(0, d.uv[i]));
+        d.uv[i + 1] = 0.28 + 0.44 * Math.min(1, Math.max(0, d.uv[i + 1]));
+      }
+    };
     const pPillarStoneD = mkColAcc();
+    const pPillarBronzeD = mkColAcc();
     const pPillarGlowD = mkMeshAcc();
-    // Submerged stepped foundation + waterline plinth
-    pushColBox(pPillarStoneD, 0, -0.78, 0, 1.38, 1.05, 1.38, 0.50, [0.90, 0.94, 0.98]);
-    pushColBox(pPillarStoneD, 0,  0.04, 0, 1.12, 0.62, 1.12, 0.55, [0.94, 0.98, 1.0]);
-    // Sandstone belt trim & tapered slate monolith shaft
-    pushColBox(pPillarStoneD, 0,  0.42, 0, 0.98, 0.16, 0.98, 0.62, [1.20, 0.86, 0.68]);
-    pushColBox(pPillarStoneD, 0,  1.28, 0, 0.72, 1.62, 0.72, 0.65, [0.96, 0.98, 1.0]);
-    // Oxidized bronze collar & stepped sandstone capital
-    pushColBox(pPillarStoneD, 0,  1.88, 0, 0.84, 0.14, 0.84, 0.75, [0.84, 0.74, 0.54]);
-    pushColBox(pPillarStoneD, 0,  2.22, 0, 0.96, 0.24, 0.96, 0.70, [1.18, 0.84, 0.66]);
-    pushColBox(pPillarStoneD, 0,  2.40, 0, 0.66, 0.14, 0.66, 0.72, [0.94, 0.98, 1.0]);
-    // Carved glowing turquoise rune inlays on shaft + floating crystal prism beacon
-    pushBox(pPillarGlowD, 0, 1.24, 0.37, 0.16, 0.88, 0.04, 1.0, 0.85);
-    pushBox(pPillarGlowD, 0, 1.24, -0.37, 0.16, 0.88, 0.04, 1.0, 0.85);
-    pushPrism(pPillarGlowD, 0, 2.52, 0, 0.25, 0.25, 0.04, 0.04, 0.72, 6, 0.2, 1.0, 1.0);
+    // Deep submerged stepped stone footing + waterline breakwater collar + sandstone plinth
+    pushColBox(pPillarStoneD, 0, -0.92, 0, 1.56, 1.18, 1.56, 0.50, [0.86, 0.90, 0.95]);
+    pushColBox(pPillarStoneD, 0, -0.22, 0, 1.28, 0.56, 1.28, 0.54, [0.90, 0.95, 1.0]);
+    pushColBox(pPillarStoneD, 0,  0.18, 0, 1.12, 0.34, 1.12, 0.58, [0.96, 0.98, 1.0]);
+    // Carved red sandstone belt cornice + fluted main stone shaft + side pilaster ribs
+    pushColBox(pPillarStoneD, 0,  0.45, 0, 1.06, 0.18, 1.06, 0.62, [1.22, 0.86, 0.68]);
+    pushColBox(pPillarStoneD, 0,  1.42, 0, 0.78, 1.78, 0.78, 0.65, [0.96, 0.98, 1.0]);
+    pushColBox(pPillarStoneD, 0,  1.38, 0, 0.88, 1.46, 0.34, 0.64, [0.92, 0.95, 0.98]);
+    pushColBox(pPillarStoneD, 0,  1.38, 0, 0.34, 1.46, 0.88, 0.64, [0.92, 0.95, 0.98]);
+    // Stepped capital & broken crown block
+    pushColBox(pPillarStoneD, 0,  2.38, 0, 1.04, 0.24, 1.04, 0.68, [1.18, 0.84, 0.66]);
+    pushColBox(pPillarStoneD, 0,  2.60, 0, 0.82, 0.22, 0.82, 0.70, [0.94, 0.98, 1.0]);
+    // Oxidized bronze collars, riveted strap brackets & crown bezel
+    pushColBox(pPillarBronzeD, 0, 0.74, 0, 0.86, 0.10, 0.86, 0.82, [0.90, 0.88, 0.72]);
+    pushColBox(pPillarBronzeD, 0, 1.98, 0, 0.86, 0.12, 0.86, 0.82, [0.90, 0.88, 0.72]);
+    pushColBox(pPillarBronzeD, 0, 2.52, 0, 0.92, 0.08, 0.92, 0.85, [0.94, 0.92, 0.76]);
+    // Carved glowing turquoise runes on front, back, and both flanks + floating obelisk beacon
+    pushBox(pPillarGlowD, 0, 1.36,  0.415, 0.18, 0.94, 0.045, 1.0, 0.90);
+    pushBox(pPillarGlowD, 0, 1.36, -0.415, 0.18, 0.94, 0.045, 1.0, 0.90);
+    pushBox(pPillarGlowD,  0.415, 1.36, 0, 0.045, 0.62, 0.16, 1.0, 0.88);
+    pushBox(pPillarGlowD, -0.415, 1.36, 0, 0.045, 0.62, 0.16, 1.0, 0.88);
+    pushPrism(pPillarGlowD, 0, 2.86, 0, 0.24, 0.24, 0.04, 0.04, 0.66, 6, 0.2, 1.0, 1.0);
+    centerPortalCrystalUvs(pPillarGlowD);
     applyRuinWaterWeathering(pPillarStoneD);
     const passagePillarStone = mkColMesh(pPillarStoneD);
+    const passagePillarBronze = mkColMesh(pPillarBronzeD);
     const passagePillarGlow = createMesh(pPillarGlowD.pos, pPillarGlowD.norm, pPillarGlowD.uv, pPillarGlowD.em);
+
+    // Canyon South Portal (-4.2, 18.65): broken overhead lintel stubs (y >= 2.75) + sunken flank abutments
+    const pFlankD = mkColAcc();
+    // Broken overhead arch cantilevers atop West (-5.85) & East (-2.55) pillars (central channel wide open)
+    pushColBox(pFlankD, -5.24, 2.86, 18.65, 1.18, 0.36, 0.74, 0.64, [0.94, 0.97, 1.0], 0, 0, -0.06);
+    pushColBox(pFlankD, -5.12, 3.10, 18.65, 0.62, 0.18, 0.80, 0.66, [1.16, 0.84, 0.66], 0, 0, -0.08);
+    pushColBox(pFlankD, -3.14, 2.82, 18.65, 1.12, 0.34, 0.74, 0.64, [0.94, 0.97, 1.0], 0, 0,  0.05);
+    pushColBox(pFlankD, -3.26, 3.06, 18.65, 0.56, 0.18, 0.78, 0.66, [1.16, 0.84, 0.66], 0, 0,  0.07);
+    // Wing walls & fallen arch keystones resting half-submerged on outer left & right flanks (clear of central gap)
+    pushColBox(pFlankD, -6.78, -0.35, 18.65, 0.92, 0.98, 1.18, 0.55, [0.90, 0.94, 0.98]);
+    pushColBox(pFlankD, -6.58,  0.34, 18.55, 0.56, 0.54, 0.76, 0.62, [1.12, 0.84, 0.68], 0.08, 0.24, -0.14);
+    pushColBox(pFlankD, -6.85, -0.58, 19.65, 1.10, 0.52, 0.84, 0.52, [0.88, 0.93, 0.98], 0.12, -0.32, 0.10);
+    pushColBox(pFlankD, -1.62, -0.35, 18.65, 0.92, 0.98, 1.18, 0.55, [0.90, 0.94, 0.98]);
+    pushColBox(pFlankD, -1.82,  0.28, 18.75, 0.54, 0.48, 0.72, 0.62, [1.12, 0.84, 0.68], -0.06, -0.18, 0.16);
+    pushColBox(pFlankD, -1.55, -0.58, 19.70, 1.08, 0.50, 0.82, 0.52, [0.88, 0.93, 0.98], -0.10, 0.28, -0.08);
+    // Submerged threshold sill stones far deeper than boat keel (y = -1.08) across portal bed
+    pushColBox(pFlankD, -4.20, -1.16, 18.65, 2.55, 0.22, 1.35, 0.52, [0.84, 0.90, 0.96]);
+    applyRuinWaterWeathering(pFlankD);
+    const passageFlankRuins = mkColMesh(pFlankD);
 
     // Moonflow-inspired Area 1.0 Landmarks (Central-West Shrine Islet, Submerged Arches, West Wreck, Lotus)
     const moonIsletStoneD = mkMeshAcc();
@@ -4718,17 +4811,21 @@ window.WildApp = window.WildApp || {};
       [-7.8, -15.4, 5], [-2.8, -14.8, 4], [-11.5, -16.2, 4],
       [-23.0, -9.8, 4], [-25.5, -7.2, 4], [-29.0, 3.6, 5], [-26.2, 11.4, 5],
       [-11.8, 9.8, 5], [-13.6, 11.6, 4], [-8.8, 13.8, 4], [-32.4, -10.8, 4],
-      [-32.5, 5.2, 4], [-29.0, 15.8, 4], [-19.0, 16.0, 4], [-7.2, 16.8, 4]
+      [-32.5, 5.2, 4], [-29.0, 15.8, 4], [-19.0, 16.0, 4], [-7.2, 16.8, 4],
+      [-6.8, 18.2, 6], [-1.6, 18.2, 6], [-6.4, 19.6, 5], [-1.8, 19.6, 5]
     ];
     algaeCenters.forEach(([cx, cz, cnt], ci) => {
       for (let i = 0; i < cnt; i++) {
-        const ax = cx + (lbSeed() - 0.5) * 3.4;
-        const az = cz + (lbSeed() - 0.5) * 3.4;
+        const ax = cx + (lbSeed() - 0.5) * 3.0;
+        const az = cz + (lbSeed() - 0.5) * 2.8;
         if (Math.hypot(ax + 18.0, az - 2.0) < 2.95) continue;
+        if (Math.abs(ax + 4.2) < 1.45 && az > 16.4) continue;
         const by = sampleCanyonLakebedY(ax, az) - 0.04;
         const cBase = ci % 2 === 0 ? [0.16, 0.34, 0.24] : [0.22, 0.36, 0.20];
         const cTip = ci % 2 === 0 ? [0.34, 0.68, 0.48] : [0.46, 0.68, 0.34];
-        canyonAlgaeSpots.push([ax, by, az, 3 + Math.floor(lbSeed() * 3), 0.42 + lbSeed() * 0.56, cBase, cTip]);
+        const nearSouthFlank = az > 17.2 && Math.abs(ax + 4.2) >= 1.45;
+        const hScale = nearSouthFlank ? (0.62 + lbSeed() * 0.65) : (0.42 + lbSeed() * 0.56);
+        canyonAlgaeSpots.push([ax, by, az, 3 + Math.floor(lbSeed() * 3), hScale, cBase, cTip]);
       }
     });
     const canyonAlgae = buildAlgaeTuftBatch(canyonAlgaeSpots, 0.0);
@@ -4992,7 +5089,7 @@ window.WildApp = window.WildApp || {};
       boatHull, boatStripe, boatChest, boatRopes, boatTrim, boatOars, boatOarL, boatOarR, boatRudder, boatLantern, boatBrokenHull,
       turbineBoatHull, turbineBoatBronzework, turbineBoatCopper, turbineBoatNacelles, turbineBoatCore, turbineBoatRotor, turbineBoatGovernor, turbineBoatRudder, turbineBoatHeadlamp,
       turboBoatBody, turboBoatTrim, turboBoatGlow, treeBranchPile,
-      floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarGlow,
+      floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarBronze, passagePillarGlow, passageFlankRuins,
       canyonMoonIsletStone, canyonMoonIsletGround, canyonMoonIsletTrunk, canyonMoonIsletLeaves,
       canyonMoonArches, canyonMoonWreckWood, canyonMoonWreckProps, canyonMoonLotusPads, canyonMoonLotusGlow,
       canyonRuinSandstone, canyonRuinBronze, canyonRuinRunes, canyonRuinFlora,
@@ -5035,7 +5132,7 @@ window.WildApp = window.WildApp || {};
       showcaseGantryWood, showcaseGantryMetal,
       flameQuad: pushQuad(0.88, 1.05, 1.0),
       robotBody, robotGlow, robotScarf, robotHead, robotHeadGlow, robotArmL, robotArmLGlow, robotArmR, robotArmRGlow,
-      waterfallRuins, golemPit, golemDoorL, golemDoorR,
+      waterfallRuins, waterfallCanalStone, waterfallCanalBronze, waterfallCanalRunes, golemPit, golemDoorL, golemDoorR,
       leverBase, leverGearA, leverGearB, leverConduitStages, leverArm, leverOrb,
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
       ancientGolemTorsoBody, ancientGolemTorsoTrim, ancientGolemTorsoRunes,

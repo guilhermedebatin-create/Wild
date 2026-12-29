@@ -156,26 +156,41 @@ export function getCameraPose(ctx: CameraContext, t = 0, sx = 0, sy = 0): Camera
       ex = Math.max(-20.2, Math.min(16.2, ex));
       ez = Math.max(-16.8, Math.min(14.8, ez));
       ey = Math.max(2.4, Math.min(9.8, ey));
-    } else if (!game.titleScreen && !ctx.isSailingBoat() && tx > 2.2) {
-      let bestU = 1.0;
-      for (let i = 0; i < CAMP_OCCLUDERS.length; i++) {
-        const box = CAMP_OCCLUDERS[i];
-        if (ey > box.maxY + 0.85) continue;
-        const hit = segmentIntersectsAABB(tx, ty, tz, ex, ey, ez, box);
-        if (hit !== null && hit < bestU) bestU = hit;
+    } else if (!game.titleScreen) {
+      // Canyon cliff & waterfall containment: prevent camera eye from penetrating canyon rock faces or cascade curtain
+      ey = Math.max(ctx.isSailingBoat() ? 1.85 : 1.55, ey);
+      if (ex < -34.6 && ey < 7.8) ex = -34.6;
+      if (ex > -14.0 && ex < 3.4) {
+        if (ez < -18.35 && ey < 8.4) ez = -18.35;
+      } else if (ez < -19.2 && ey < 5.6) {
+        ez = -19.2;
       }
-      if ((Number(game.houseLv) || 0) >= 1 && ey <= HOUSE_OCCLUDER.maxY + 0.85) {
-        const houseHit = segmentIntersectsAABB(tx, ty, tz, ex, ey, ez, HOUSE_OCCLUDER);
-        if (houseHit !== null && houseHit < bestU) bestU = houseHit;
+      if (ez > 20.6 && ey < 4.6 && Math.abs(ex + 4.2) > 1.85) {
+        ez = 20.6;
+      } else if (ez > 23.2 && ey < 5.0) {
+        ez = 23.2;
       }
-      if (bestU < 0.98) {
-        const pullU = Math.max(0.12, bestU - 0.04);
-        ex = tx + (ex - tx) * pullU;
-        ez = tz + (ez - tz) * pullU;
-        ey = Math.max(ty + (ey - ty) * pullU, ty + 0.72 + (1 - pullU) * 0.65);
-      }
-      if (ex > 3.6 && Math.abs(ez) < 9.8) {
-        ey = Math.max(2.05, ey);
+      if (!ctx.isSailingBoat() && tx > 2.2) {
+        let bestU = 1.0;
+        for (let i = 0; i < CAMP_OCCLUDERS.length; i++) {
+          const box = CAMP_OCCLUDERS[i];
+          if (ey > box.maxY + 0.85) continue;
+          const hit = segmentIntersectsAABB(tx, ty, tz, ex, ey, ez, box);
+          if (hit !== null && hit < bestU) bestU = hit;
+        }
+        if ((Number(game.houseLv) || 0) >= 1 && ey <= HOUSE_OCCLUDER.maxY + 0.85) {
+          const houseHit = segmentIntersectsAABB(tx, ty, tz, ex, ey, ez, HOUSE_OCCLUDER);
+          if (houseHit !== null && houseHit < bestU) bestU = houseHit;
+        }
+        if (bestU < 0.98) {
+          const pullU = Math.max(0.12, bestU - 0.04);
+          ex = tx + (ex - tx) * pullU;
+          ez = tz + (ez - tz) * pullU;
+          ey = Math.max(ty + (ey - ty) * pullU, ty + 0.72 + (1 - pullU) * 0.65);
+        }
+        if (ex > 3.6 && Math.abs(ez) < 9.8) {
+          ey = Math.max(2.05, ey);
+        }
       }
     }
     fx = tx - ex;

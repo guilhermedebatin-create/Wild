@@ -377,7 +377,12 @@ export class BoatManager {
     isFishingOrActiveState: boolean,
   ): number {
     const prefab = this.getActivePrefab(ctx);
-    return computeHeroDeckWorldY(prefab.floatation, liveBob, isFishingOrActiveState);
+    const boatY = (ctx.game as unknown as { boat?: { y?: number } }).boat?.y;
+    const climbDelta =
+      typeof boatY === 'number' && Number.isFinite(boatY)
+        ? Math.max(0, boatY - prefab.floatation.baseWaterlineY)
+        : 0;
+    return computeHeroDeckWorldY(prefab.floatation, liveBob, isFishingOrActiveState) + climbDelta;
   }
 
   getWaterShaderWakeParams(
