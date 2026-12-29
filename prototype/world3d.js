@@ -3600,11 +3600,15 @@ window.WildApp = window.WildApp || {};
     pushRotatedBox(moonWreckPropD, -34.2, 0.12, -12.6, 0.58, 0.58, 0.58, -0.08, -0.35, 0.16, 0.64);
     pushPrism(moonWreckPropD, -32.2, -0.12, -12.8, 0.34, 0.34, 0.30, 0.30, 0.72, 8, 0.2, 0.60);
 
-    // 4. Bioluminescent Moonflow Lotus Pads & Blossoms around Islet, Arches & Wreck
+    // 4. Bioluminescent Moonflow Lotus Pads & Blossoms around Islet, Arches, Wreck & Shallow Coves
     [
       [-15.2, 4.1, 0.55], [-15.8, 4.7, 0.42], [-20.6, 3.8, 0.50], [-21.1, 0.3, 0.46],
       [-16.4, -0.6, 0.44], [-22.4, -8.1, 0.52], [-23.1, -10.9, 0.48], [-19.4, -8.8, 0.44],
-      [-26.2, 10.1, 0.50], [-25.5, 12.8, 0.46], [-31.2, -11.0, 0.48], [-32.0, -9.4, 0.42]
+      [-26.2, 10.1, 0.50], [-25.5, 12.8, 0.46], [-31.2, -11.0, 0.48], [-32.0, -9.4, 0.42],
+      // Shallow shoreline & reed cove clusters
+      [-2.1, -13.1, 0.52], [-2.8, -13.8, 0.44], [-1.6, -12.4, 0.40],
+      [-1.5, 8.7, 0.50], [-2.2, 9.4, 0.44], [-1.9, 10.1, 0.38],
+      [-2.5, 14.1, 0.52], [-3.2, 14.8, 0.42], [-9.1, 14.6, 0.50], [-9.8, 15.2, 0.42]
     ].forEach(([lx, lz, lr], li) => {
       pushPrism(moonLotusPadD, lx, 0.025, lz, lr, lr * 0.92, lr, lr * 0.92, 0.03, 7, li * 0.9, 0.85);
       if (li % 2 === 0) {
@@ -5040,6 +5044,75 @@ window.WildApp = window.WildApp || {};
     });
     const lakeCrab = createMesh(crabD.pos, crabD.norm, crabD.uv, crabD.em, null, null, crabCol);
 
+    // 4b. Wind-swaying shoreline reeds & rushes in shallow bank coves & Moonflow Islet
+    const reedSpots = [];
+    [
+      [-1.0, -4.8, 4], [-0.9, -8.4, 5], [-1.3, -12.8, 6], [-2.2, -16.8, 5],
+      [-1.0, 4.6, 4],  [-1.2, 8.6, 6],  [-1.6, 12.8, 5],  [-2.6, 16.4, 5],
+      [-8.6, 16.6, 5], [-14.2, 17.0, 4], [-21.4, 16.8, 4], [-15.2, 2.2, 5],
+      [-20.8, 1.8, 5], [-17.8, 5.1, 4], [-18.2, -1.2, 4], [-32.2, 8.6, 4]
+    ].forEach(([cx, cz, cnt], ri) => {
+      for (let i = 0; i < cnt; i++) {
+        const rx = cx + (lbSeed() - 0.5) * 1.45;
+        const rz = cz + (lbSeed() - 0.5) * 1.45;
+        const bedY = sampleCanyonLakebedY(rx, rz);
+        const rootY = Math.min(-0.18, Math.max(-0.92, bedY - 0.05));
+        const h = 0.85 + lbSeed() * 0.65 - rootY * 0.55;
+        const cBase = ri % 2 === 0 ? [0.22, 0.36, 0.18] : [0.26, 0.38, 0.20];
+        const cTip = ri % 3 === 0 ? [0.68, 0.62, 0.32] : [0.46, 0.66, 0.30];
+        reedSpots.push([rx, rootY, rz, 4 + Math.floor(lbSeed() * 3), h, cBase, cTip]);
+      }
+    });
+    const canyonReeds = buildAlgaeTuftBatch(reedSpots, 0.0);
+
+    // 4c. Damp waterline moss crusts on ruins, pier pilings & Moonflow Islet
+    const wetMossD = mkMeshAcc();
+    const wetMossCol = [];
+    [
+      [0.10, 0.08, -1.72, 0.44], [-2.45, 0.06, 1.70, 0.46], [-0.45, 0.07, 1.68, 0.42],
+      [-15.3, 0.10, 2.4, 0.62], [-20.5, 0.10, 2.6, 0.58], [-18.1, 0.12, -0.7, 0.55],
+      [-5.85, 0.10, 18.65, 0.58], [-2.55, 0.10, 18.65, 0.56],
+      [-24.5, 0.12, -9.5, 0.64], [-20.5, 0.12, -9.5, 0.60], [-28.0, 0.12, 11.5, 0.64], [-24.0, 0.12, 11.5, 0.60],
+      [-32.8, 0.10, -11.4, 0.58]
+    ].forEach(([mx, my, mz, mr], mi) => {
+      for (let pi = 0; pi < 3; pi++) {
+        const ang = pi * 2.1 + mi * 0.7;
+        const ox = mx + Math.cos(ang) * mr * 0.52;
+        const oz = mz + Math.sin(ang) * mr * 0.52;
+        addColoredBox(wetMossD, wetMossCol, ox, my + (lbSeed() - 0.5) * 0.05, oz, 0.24 + lbSeed() * 0.18, 0.09 + lbSeed() * 0.06, 0.22 + lbSeed() * 0.16, 0.24, 0.44 + lbSeed() * 0.12, 0.20);
+      }
+    });
+    const canyonWetMoss = createMesh(wetMossD.pos, wetMossD.norm, wetMossD.uv, wetMossD.em, null, null, wetMossCol);
+
+    // 4d. Lightweight instanced decorative floater meshes (dry leaf, floating twig debris, detached lotus flower)
+    const lakeLeafD = mkMeshAcc();
+    const lakeLeafCol = [];
+    addColoredBox(lakeLeafD, lakeLeafCol, 0.0, 0.0, 0.0, 0.28, 0.016, 0.14, 0.86, 0.54, 0.24);
+    addColoredBox(lakeLeafD, lakeLeafCol, 0.14, 0.008, 0.0, 0.11, 0.014, 0.07, 0.78, 0.44, 0.18);
+    addColoredBox(lakeLeafD, lakeLeafCol, -0.15, 0.010, 0.0, 0.09, 0.014, 0.025, 0.58, 0.38, 0.20);
+    const lakeLeaf = createMesh(lakeLeafD.pos, lakeLeafD.norm, lakeLeafD.uv, lakeLeafD.em, null, null, lakeLeafCol);
+
+    const lakeDebD = mkMeshAcc();
+    const lakeDebCol = [];
+    addColoredBox(lakeDebD, lakeDebCol, 0.0, 0.0, 0.0, 0.46, 0.045, 0.055, 0.56, 0.42, 0.28);
+    addColoredBox(lakeDebD, lakeDebCol, 0.11, 0.018, 0.08, 0.20, 0.032, 0.032, 0.50, 0.38, 0.25);
+    addColoredBox(lakeDebD, lakeDebCol, -0.10, 0.015, -0.06, 0.16, 0.028, 0.028, 0.46, 0.36, 0.24);
+    const lakeDebris = createMesh(lakeDebD.pos, lakeDebD.norm, lakeDebD.uv, lakeDebD.em, null, null, lakeDebCol);
+
+    const lakeLotusD = mkMeshAcc();
+    const lakeLotusCol = [];
+    for (let pi = 0; pi < 6; pi++) {
+      const a = (pi / 6) * Math.PI * 2;
+      const px = Math.cos(a) * 0.095;
+      const pz = Math.sin(a) * 0.095;
+      const st = lakeLotusD.pos.length / 3;
+      pushRotatedBox(lakeLotusD, px, 0.028, pz, 0.10, 0.03, 0.065, 0.0, -a, 0.24, 0.72, 0.15);
+      const cnt = lakeLotusD.pos.length / 3 - st;
+      for (let k = 0; k < cnt; k++) lakeLotusCol.push(0.96, 0.86, 0.92);
+    }
+    addColoredBox(lakeLotusD, lakeLotusCol, 0.0, 0.048, 0.0, 0.08, 0.05, 0.08, 0.98, 0.92, 0.56);
+    const lakeLotusFlower = createMesh(lakeLotusD.pos, lakeLotusD.norm, lakeLotusD.uv, lakeLotusD.em, null, null, lakeLotusCol);
+
     // 5. Light themed lakebeds for Area 1.1 (sunken_bell) & Area 2.0 (celestial_grotto)
     const sancAlgaeSpots = [];
     [
@@ -5083,8 +5156,8 @@ window.WildApp = window.WildApp || {};
 
     return {
       canyon, ground, waterfall, upperRiver, foam, runes, pier, bucket, rust, lantern,
-      canyonLakebed, canyonAlgae, canyonLakeRelics, canyonLakeRelicsMetal,
-      lakeMinnow, lakeCrab,
+      canyonLakebed, canyonAlgae, canyonReeds, canyonWetMoss, canyonLakeRelics, canyonLakeRelicsMetal,
+      lakeMinnow, lakeCrab, lakeLeaf, lakeDebris, lakeLotusFlower,
       sancAlgae, sancLakeRelics, grottoAlgae, grottoLakeRelics,
       boatHull, boatStripe, boatChest, boatRopes, boatTrim, boatOars, boatOarL, boatOarR, boatRudder, boatLantern, boatBrokenHull,
       turbineBoatHull, turbineBoatBronzework, turbineBoatCopper, turbineBoatNacelles, turbineBoatCore, turbineBoatRotor, turbineBoatGovernor, turbineBoatRudder, turbineBoatHeadlamp,

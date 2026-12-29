@@ -1570,6 +1570,96 @@ window.WildApp = window.WildApp || {};
     } catch (e) {}
   }
 
+  let _lastLeapSfxAt = 0;
+  function playAmbientFishLeap(pan = 0, dist = 10) {
+    if (!audioOn || !audioCtx || audioCtx.state !== 'running') return;
+    if (dist > 22) return;
+    const nowMs = performance.now ? performance.now() : Date.now();
+    if (nowMs - _lastLeapSfxAt < 2600) return;
+    _lastLeapSfxAt = nowMs;
+    try {
+      const att = Math.max(0.14, 1.0 - Math.min(0.84, dist / 24));
+      const played = playSample('splash_small', {
+        vol: 0.036 * att,
+        rate: 1.05 + Math.random() * 0.28,
+        pan,
+        bus: 'ambience',
+        filterType: 'bandpass',
+        filterFreq: 1200 + Math.random() * 450,
+        filterQ: 0.9
+      });
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'ambience');
+      if (!played) {
+        const dur = 0.16 + Math.random() * 0.08;
+        const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) {
+          const k = i / d.length;
+          d[i] = (Math.random() * 2 - 1) * Math.sin(k * Math.PI) * (1 - k * 0.55);
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1450 + Math.random() * 400, now);
+        bp.frequency.exponentialRampToValueAtTime(520 + Math.random() * 180, now + dur);
+        bp.Q.value = 1.6;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.028 * att, now);
+        g.gain.exponentialRampToValueAtTime(0.0002, now + dur);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(now); src.stop(now + dur + 0.02);
+      }
+      // Subtle bubble bloop
+      const osc = audioCtx.createOscillator();
+      const og = audioCtx.createGain();
+      const f0 = 320 + Math.random() * 140;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, now + 0.02);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 1.65, now + 0.11);
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.linearRampToValueAtTime(0.014 * att, now + 0.03);
+      og.gain.exponentialRampToValueAtTime(0.0002, now + 0.13);
+      osc.connect(og); og.connect(out);
+      osc.start(now); osc.stop(now + 0.14);
+    } catch (e) {}
+  }
+
+  let _lastFlutterSfxAt = 0;
+  function playShoreBirdFlutter(pan = 0, dist = 10) {
+    if (!audioOn || !audioCtx || audioCtx.state !== 'running') return;
+    if (dist > 24) return;
+    const nowMs = performance.now ? performance.now() : Date.now();
+    if (nowMs - _lastFlutterSfxAt < 2200) return;
+    _lastFlutterSfxAt = nowMs;
+    try {
+      const att = Math.max(0.18, 1.0 - Math.min(0.80, dist / 24));
+      const now = audioCtx.currentTime;
+      const out = createPanOut(pan, 'ambience');
+      const pulses = 3 + (Math.random() < 0.5 ? 1 : 0);
+      for (let i = 0; i < pulses; i++) {
+        const t0 = now + i * (0.065 + Math.random() * 0.02);
+        const dur = 0.06;
+        const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.sin((k / d.length) * Math.PI);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 950 + Math.random() * 420;
+        bp.Q.value = 1.2;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.020 * att * (1 - i * 0.14), t0);
+        g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(t0); src.stop(t0 + dur + 0.01);
+      }
+      playDistantBirdChirp(pan, false);
+    } catch (e) {}
+  }
+
   function playSplash(heavy = false, pan = 0) {
     if (!audioOn || !audioCtx) return;
     try {
@@ -5229,6 +5319,8 @@ window.WildApp = window.WildApp || {};
     playCampfireCrackle,
     playWindmillCreak,
     playDistantWolfHowl,
+    playAmbientFishLeap,
+    playShoreBirdFlutter,
     playFlyingGolemEcho,
     playFishSignature,
     playFishThrash,

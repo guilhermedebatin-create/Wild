@@ -20,6 +20,10 @@ import {
   updateBirdThief,
 } from '../world/wildlife';
 import {
+  createLakeEcosystemState,
+  updateLakeEcosystem,
+} from '../world/lakeEcosystem';
+import {
   isOctopusArena,
   buildBossTentacles,
   updateBossHUD,
@@ -146,6 +150,8 @@ window.WildApp.WorldSystems = {
   spawnFlyingGolem,
   updateWildlife,
   updateBirdThief,
+  createLakeEcosystemState,
+  updateLakeEcosystem,
   isOctopusArena,
   buildBossTentacles,
   updateBossHUD,

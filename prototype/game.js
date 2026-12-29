@@ -238,7 +238,9 @@ window.WildApp = window.WildApp || {};
         [6.50, 1.82, 7.80, 0.55, 1.50], [5.40, 1.76, 3.25, 0.50, 1.65]
       ].map(([cx, y, cz, r, spd], i) => ({ cx, cz, r, y, ph: 2.2 + i * 1.3, spd })),
       ...[
-        [4.45, 1.38, -5.40, 0.95, 2.6], [4.65, 1.42, 4.35, 1.05, 2.8], [4.35, 1.36, 7.45, 0.90, 2.5]
+        [4.45, 1.38, -5.40, 0.95, 2.6], [4.65, 1.42, 4.35, 1.05, 2.8], [4.35, 1.36, 7.45, 0.90, 2.5],
+        [-1.65, 0.95, -12.6, 1.25, 2.3], [-1.55, 0.92, 8.95, 1.18, 2.4], [-2.55, 0.96, 15.6, 1.10, 2.2],
+        [-15.6, 1.08, 4.15, 1.05, 2.5]
       ].map(([cx, y, cz, r, spd], i) => ({ cx, cz, r, y, ph: i * 1.9, spd, kind: 'dragonfly' }))
     ],
     campBirds: [
@@ -749,22 +751,11 @@ window.WildApp = window.WildApp || {};
     });
   }
 
-  // Ambient Map 1.0 underwater fauna (4 minnow schools + 7 shallow crabs)
-  const minnowSchools = [
-    { cx: -2.8, cz: 1.5, rad: 1.8, y: -0.46, count: 5, spd: 0.78, phase: 0.2 },
-    { cx: -15.2, cz: 4.8, rad: 2.1, y: -0.52, count: 5, spd: -0.66, phase: 1.4 },
-    { cx: -6.4, cz: -14.2, rad: 1.9, y: -0.68, count: 4, spd: 0.72, phase: 2.7 },
-    { cx: -11.6, cz: 9.8, rad: 2.0, y: -0.58, count: 4, spd: -0.62, phase: 4.1 }
-  ];
-  const crabCritters = [
-    { x0: -2.2, z0: 3.4, rx: 0.9, rz: 0.6, spd: 0.24, ph: 0.2 },
-    { x0: -2.5, z0: -2.6, rx: 0.8, rz: 0.7, spd: 0.19, ph: 1.5 },
-    { x0: -1.9, z0: 7.4, rx: 0.7, rz: 0.5, spd: 0.21, ph: 2.9 },
-    { x0: -14.8, z0: 1.6, rx: 0.7, rz: 0.8, spd: 0.22, ph: 3.8 },
-    { x0: -16.8, z0: 5.2, rx: 0.8, rz: 0.6, spd: 0.18, ph: 4.6 },
-    { x0: -20.8, z0: 3.4, rx: 0.6, rz: 0.8, spd: 0.23, ph: 5.3 },
-    { x0: -18.0, z0: -1.2, rx: 0.9, rz: 0.5, spd: 0.20, ph: 0.9 }
-  ];
+  // Ambient Map 1.0 living lake ecosystem (non-catchable boids minnow schools, surface leaps, benthic crabs, nocturnal wisps & shore birds)
+  const lakeEcosystem = (WorldSys && WorldSys.createLakeEcosystemState)
+    ? WorldSys.createLakeEcosystemState()
+    : null;
+  game.lakeEcosystem = lakeEcosystem;
 
   const _waterFxCtx = () => ({
     game, MICRO_HABITATS, GROTTO_WHIRLPOOL_POS, Audio,
@@ -3675,6 +3666,44 @@ window.WildApp = window.WildApp || {};
     updateAmbientFloaters(dt, t);
     updateTrailPebbles(dt);
     updateWaterStructures(dt, t);
+    if (lakeEcosystem && WorldSys && WorldSys.updateLakeEcosystem) {
+      const sail = isSailingBoat();
+      const focusX = sail ? game.boat.x : game.player.x;
+      const focusZ = sail ? game.boat.z : game.player.z;
+      WorldSys.updateLakeEcosystem(lakeEcosystem, {
+        dt,
+        time: t,
+        isCanyon: isCanyon(),
+        isTitle: !!game.titleScreen,
+        timePhase: getTimePhase(),
+        focusX,
+        focusZ,
+        boatX: game.boat.x,
+        boatZ: game.boat.z,
+        boatVx: game.boat.vx || 0,
+        boatVz: game.boat.vz || 0,
+        inBoat: sail,
+        playerX: game.player.x,
+        playerZ: game.player.z,
+        obstacles: (Data && Data.CANYON_LAKE_OBSTACLES) || [],
+        sampleLakebedY: sampleCanyonLakebedY,
+        onLeapStart: (lx, lz, dist) => {
+          game.extraRings.push({ x: lx, z: lz, life: 0.62, decay: 1.25, scale: 0.45, alpha: 0.62, tint: [0.84, 0.96, 1.0] });
+          spawnSplashBurst(lx, 0.04, lz, 4, [0.86, 0.96, 1.0], 1.45, 'drop');
+          pushWaterImpulse(lx, lz, 0.35, 1.4);
+          if (Audio.playAmbientFishLeap) Audio.playAmbientFishLeap(calcWaterPan(lx, lz), dist);
+        },
+        onLeapLand: (lx, lz, dist) => {
+          game.extraRings.push({ x: lx, z: lz, life: 0.72, decay: 1.15, scale: 0.62, alpha: 0.68, tint: [0.88, 0.98, 1.0] });
+          spawnSplashBurst(lx, 0.04, lz, 6, [0.88, 0.98, 1.0], 1.65, 'drop');
+          pushWaterImpulse(lx, lz, 0.48, 1.5);
+          if (Audio.playAmbientFishLeap) Audio.playAmbientFishLeap(calcWaterPan(lx, lz), dist);
+        },
+        onBirdScare: (bx, bz, dist) => {
+          if (Audio.playShoreBirdFlutter) Audio.playShoreBirdFlutter(calcWaterPan(bx, bz), dist);
+        }
+      });
+    }
     game.birds.forEach(b => b.angle += b.speed * dt);
     if (game.distantFlocks) game.distantFlocks.forEach(b => b.angle += b.speed * dt);
     if (isCanyon() && game.campBirds) {
@@ -4189,7 +4218,7 @@ window.WildApp = window.WildApp || {};
         spawnSplashBurst(game.lure.x, 0.04, game.lure.z, 10, [0.75, 0.96, 1.0], 2.1, 'drop');
         Audio.playLureSplash(game.equippedLure.id);
         const hitPlank = (isCanyon() && !game.woodBoatRepaired) ? getFloatingPlankAt(game.lure.x, game.lure.z) : null;
-        const hitAmbWood = !hitPlank ? getAmbientFloaters(game.biome).find(fl => !fl.collected && Math.hypot(game.lure.x - fl.x, game.lure.z - fl.z) <= 1.55) : null;
+        const hitAmbWood = !hitPlank ? getAmbientFloaters(game.biome).find(fl => !fl.collected && !fl.decorative && Math.hypot(game.lure.x - fl.x, game.lure.z - fl.z) <= 1.55) : null;
         if (isCanyon() && game.golemEvent.phase === 'DORMANT' && Math.hypot(game.lure.x - LEVER_POS.x, game.lure.z - LEVER_POS.z) < 1.2) {
           activateWaterfallLever();
         } else if (isSanctuary() && Math.hypot(game.lure.x - BELL_CHIME_POS.x, game.lure.z - BELL_CHIME_POS.z) < 1.75) {
@@ -6783,43 +6812,54 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.ground, tex.ground, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
       if (meshes.canyonLakebed) drawMesh(meshes.canyonLakebed, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.78, 0.0, 0.24, 0.35], 'terrain_splat');
       if (meshes.canyonAlgae) drawMesh(meshes.canyonAlgae, tex.algaeTex || tex.desertCanopy, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      if (meshes.canyonReeds) drawMesh(meshes.canyonReeds, tex.algaeTex || tex.desertCanopy, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      if (meshes.canyonWetMoss) drawMesh(meshes.canyonWetMoss, tex.wcFoliage || tex.desertCanopy, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
       if (meshes.canyonLakeRelics) drawMesh(meshes.canyonLakeRelics, tex.ruinStone, id, 1, 0, 0, [0, 0], [0.92, 0.88, 0.82], 0, null, 'stone');
       if (meshes.canyonLakeRelicsMetal) drawMesh(meshes.canyonLakeRelicsMetal, tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.95, 0.90, 0.82], 0, null, 'brass');
       drawGlbBatches('canyonRocks', canyonRockBatches, tex.stoneGray || tex.stone, { pbr: 'stone' });
       drawGlbBatches('canyonBedRocks', canyonBedRockBatches, tex.stoneGray || tex.stone, { pbr: 'stone' });
       drawGlbBatches('canyonFlora', canyonFloraBatches, tex.wcFoliage || tex.desertCanopy, { pbr: 'foliage' });
-      if (RenderMod.drawInstancedBatch && meshes.lakeMinnow) {
+      if (lakeEcosystem && RenderMod.drawInstancedBatch && meshes.lakeMinnow) {
         const minnowInst = [];
-        for (let si = 0; si < minnowSchools.length; si++) {
-          const sc = minnowSchools[si];
-          for (let fi = 0; fi < sc.count; fi++) {
-            const ang = t * sc.spd + sc.phase + fi * (6.283 / sc.count);
-            const rOff = sc.rad + Math.sin(t * 1.4 + fi * 1.9) * 0.25;
-            const mx = sc.cx + Math.cos(ang) * rOff;
-            const mz = sc.cz + Math.sin(ang) * rOff * 0.78;
-            const dx = -Math.sin(ang) * sc.spd;
-            const dz = Math.cos(ang) * 0.78 * sc.spd;
-            const my = Math.max(sampleCanyonLakebedY(mx, mz) + 0.35, sc.y + Math.sin(t * 2.1 + fi * 1.3) * 0.08);
-            const yaw = Math.atan2(-dz, dx);
-            const wiggle = Math.sin(t * 11.0 + fi * 1.7) * 0.14;
-            minnowInst.push({ mat: M.mul(M.tr(mx, my, mz), M.ry(yaw + wiggle)), tint: [0.92, 0.98, 1.0] });
-          }
+        for (let fi = 0; fi < lakeEcosystem.minnows.length; fi++) {
+          const mf = lakeEcosystem.minnows[fi];
+          if (mf.visAlpha <= 0.02) continue;
+          const sc = mf.scale * mf.visAlpha;
+          const wiggleSpd = mf.fleeTimer > 0 ? 18.0 : 10.5;
+          const wiggle = Math.sin(t * wiggleSpd + mf.phase) * (mf.fleeTimer > 0 ? 0.24 : 0.14);
+          const yaw = Math.atan2(-mf.vz, mf.vx) + wiggle;
+          minnowInst.push({
+            mat: M.mul(M.tr(mf.x, mf.y, mf.z), M.mul(M.ry(yaw), M.sc(sc, sc, sc))),
+            tint: mf.tint
+          });
         }
-        RenderMod.drawInstancedBatch(_renderCtx(), 'lakeMinnows', meshes.lakeMinnow, tex.wcFoliage || tex.sand, minnowInst, { pbr: 'foliage' });
+        for (let li = 0; li < lakeEcosystem.surfaceLeaps.length; li++) {
+          const lp = lakeEcosystem.surfaceLeaps[li];
+          if (!lp.active) continue;
+          const sc = lp.scale * 1.15;
+          minnowInst.push({
+            mat: M.mul(M.tr(lp.x, lp.y, lp.z), M.mul(M.ry(lp.yaw), M.mul(M.rz(lp.pitch), M.sc(sc, sc, sc)))),
+            tint: [0.96, 1.0, 1.0]
+          });
+        }
+        if (minnowInst.length > 0) {
+          RenderMod.drawInstancedBatch(_renderCtx(), 'lakeMinnows', meshes.lakeMinnow, tex.wcFoliage || tex.sand, minnowInst, { pbr: 'foliage' });
+        }
       }
-      if (RenderMod.drawInstancedBatch && meshes.lakeCrab) {
+      if (lakeEcosystem && RenderMod.drawInstancedBatch && meshes.lakeCrab) {
         const crabInst = [];
-        for (let ci = 0; ci < crabCritters.length; ci++) {
-          const cr = crabCritters[ci];
-          const pauseWave = Math.sin(t * cr.spd * 2.2 + cr.ph);
-          const uT = t * cr.spd + cr.ph - (pauseWave > 0.45 ? (pauseWave - 0.45) * 0.18 : 0);
-          const cx = cr.x0 + Math.cos(uT) * cr.rx;
-          const cz = cr.z0 + Math.sin(uT * 0.85) * cr.rz;
-          const cy = sampleCanyonLakebedY(cx, cz) + 0.03;
-          const yaw = Math.atan2(-Math.cos(uT * 0.85) * cr.rz, -Math.sin(uT) * cr.rx);
-          crabInst.push({ mat: M.mul(M.tr(cx, cy, cz), M.ry(yaw + 1.57)), tint: [1.0, 0.94, 0.88] });
+        for (let ci = 0; ci < lakeEcosystem.crabs.length; ci++) {
+          const cr = lakeEcosystem.crabs[ci];
+          if (cr.visAlpha <= 0.02) continue;
+          const sc = cr.visAlpha;
+          crabInst.push({
+            mat: M.mul(M.tr(cr.x, cr.y, cr.z), M.mul(M.ry(cr.yaw), M.sc(sc, sc, sc))),
+            tint: [1.0, 0.94, 0.88]
+          });
         }
-        RenderMod.drawInstancedBatch(_renderCtx(), 'lakeCrabs', meshes.lakeCrab, tex.wcFoliage || tex.sand, crabInst, { pbr: 'stone' });
+        if (crabInst.length > 0) {
+          RenderMod.drawInstancedBatch(_renderCtx(), 'lakeCrabs', meshes.lakeCrab, tex.wcFoliage || tex.sand, crabInst, { pbr: 'stone' });
+        }
       }
       drawMesh(meshes.abyssRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       {
@@ -6886,12 +6926,23 @@ window.WildApp = window.WildApp || {};
         const canyonFloaters = getAmbientFloaters('canyon');
         const flPlankInst = [];
         const flDriftInst = [];
+        const flLeafInst = [];
+        const flDebrisInst = [];
+        const flLotusInst = [];
         for (let fi = 0; fi < canyonFloaters.length; fi++) {
           const fl = canyonFloaters[fi];
           if (fl.collected) continue;
-          const fMat = M.mul(M.tr(fl.x, 0.04 + (fl.bob || 0), fl.z), M.mul(M.ry(fl.rot || 0), M.mul(M.rx(fl.pitch || 0), M.rz(fl.roll || 0))));
-          const item = { mat: fMat, tint: [1.02, 0.92, 0.76] };
-          if (fl.kind === 'plank' || !meshes.driftwoodFloat) flPlankInst.push(item);
+          const sc = fl.scale || 1.0;
+          const yBase = (fl.kind === 'leaf' || fl.kind === 'lotus_flower') ? 0.024 : 0.04;
+          const fMat = M.mul(
+            M.tr(fl.x, yBase + (fl.bob || 0), fl.z),
+            M.mul(M.ry(fl.rot || 0), M.mul(M.rx(fl.pitch || 0), M.mul(M.rz(fl.roll || 0), M.sc(sc, sc, sc))))
+          );
+          const item = { mat: fMat, tint: fl.tint || [1.02, 0.92, 0.76] };
+          if (fl.kind === 'leaf' && meshes.lakeLeaf) flLeafInst.push(item);
+          else if (fl.kind === 'debris' && meshes.lakeDebris) flDebrisInst.push(item);
+          else if (fl.kind === 'lotus_flower' && meshes.lakeLotusFlower) flLotusInst.push(item);
+          else if (fl.kind === 'plank' || !meshes.driftwoodFloat) flPlankInst.push(item);
           else flDriftInst.push(item);
         }
         if (flPlankInst.length > 0 && meshes.floatingPlank) {
@@ -6906,6 +6957,27 @@ window.WildApp = window.WildApp || {};
             RenderMod.drawInstancedBatch(_renderCtx(), 'ambientDriftwood', meshes.driftwoodFloat, tex.plank || tex.wood, flDriftInst, { pbr: 'wood' });
           } else {
             flDriftInst.forEach(it => drawMesh(meshes.driftwoodFloat, tex.plank || tex.wood, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'wood'));
+          }
+        }
+        if (flLeafInst.length > 0 && meshes.lakeLeaf) {
+          if (RenderMod.drawInstancedBatch) {
+            RenderMod.drawInstancedBatch(_renderCtx(), 'ambientFloatLeaves', meshes.lakeLeaf, tex.wcFoliage || tex.desertCanopy, flLeafInst, { pbr: 'foliage' });
+          } else {
+            flLeafInst.forEach(it => drawMesh(meshes.lakeLeaf, tex.wcFoliage || tex.desertCanopy, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'foliage'));
+          }
+        }
+        if (flDebrisInst.length > 0 && meshes.lakeDebris) {
+          if (RenderMod.drawInstancedBatch) {
+            RenderMod.drawInstancedBatch(_renderCtx(), 'ambientFloatDebris', meshes.lakeDebris, tex.plank || tex.wood, flDebrisInst, { pbr: 'wood' });
+          } else {
+            flDebrisInst.forEach(it => drawMesh(meshes.lakeDebris, tex.plank || tex.wood, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'wood'));
+          }
+        }
+        if (flLotusInst.length > 0 && meshes.lakeLotusFlower) {
+          if (RenderMod.drawInstancedBatch) {
+            RenderMod.drawInstancedBatch(_renderCtx(), 'ambientFloatLotus', meshes.lakeLotusFlower, tex.wcFoliage || tex.sand, flLotusInst, { pbr: 'foliage' });
+          } else {
+            flLotusInst.forEach(it => drawMesh(meshes.lakeLotusFlower, tex.wcFoliage || tex.sand, it.mat, 1, 0, 0, [0, 0], it.tint, 0, null, 'foliage'));
           }
         }
       }
@@ -7973,6 +8045,24 @@ window.WildApp = window.WildApp || {};
           drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(b.x, b.y + hop, b.z), M.mul(M.ry(Math.atan2(ex - b.x, ez - b.z)), M.sc(scX, scY, 1))), 1, 1, 0, [0, 0], b.tint);
         });
       }
+      if (lakeEcosystem && lakeEcosystem.shoreBirds) {
+        lakeEcosystem.shoreBirds.forEach(b => {
+          if (b.visAlpha <= 0.02) return;
+          const perched = b.state === 'PERCHED';
+          const hop = perched ? Math.max(0, Math.sin(t * 3.3 + b.ph)) * 0.045 : 0;
+          const scX = (perched ? 0.52 : 0.66) * b.visAlpha;
+          const scY = (perched ? 0.52 : 0.66 * (0.45 + 0.55 * Math.abs(Math.sin(t * 15.5 + b.ph)))) * b.visAlpha;
+          drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(b.x, b.y + hop, b.z), M.mul(M.ry(Math.atan2(ex - b.x, ez - b.z)), M.sc(scX, scY, 1))), b.visAlpha, 1, 0, [0, 0], b.tint);
+        });
+      }
+      if (lakeEcosystem && lakeEcosystem.skyTransitBirds) {
+        lakeEcosystem.skyTransitBirds.forEach(sb => {
+          if (!sb.active) return;
+          const flap = 0.52 + 0.48 * Math.abs(Math.sin(t * 6.8 + sb.ph));
+          const sy = sb.y + Math.sin(t * 1.4 + sb.ph) * 0.35;
+          drawMesh(meshes.birdQuad, tex.bird, M.mul(M.tr(sb.x, sy, sb.z), M.mul(M.ry(Math.atan2(ex - sb.x, ez - sb.z)), M.sc(sb.scale, sb.scale * flap, 1))), 0.92, 1, 0, [0, 0], sb.tint);
+        });
+      }
       game.butterflies.forEach((bf, bfi) => {
         const bfx = bf.cx + Math.cos(t * bf.spd + bf.ph) * bf.r;
         const bfz = bf.cz + Math.sin(t * bf.spd * 1.15 + bf.ph) * bf.r;
@@ -8003,6 +8093,22 @@ window.WildApp = window.WildApp || {};
         const pulse = (0.65 + 0.35 * Math.sin(t * 5 + ff.ph)) * (phaseNow === 'DUSK' ? 0.85 : 1.0);
         drawMesh(meshes.particle, tex.firefly, M.mul(M.tr(fx, fy, fz), M.mul(M.ry(Math.atan2(ex - fx, ez - fz)), M.sc(pulse, pulse, 1))), 1, 1);
       });
+      if (lakeEcosystem && lakeEcosystem.nocturnalSprites) {
+        lakeEcosystem.nocturnalSprites.forEach((sp) => {
+          if (sp.visAlpha <= 0.02) return;
+          const pulse = sp.scale * (0.72 + 0.28 * Math.sin(t * 3.8 + sp.ph)) * sp.visAlpha;
+          drawMesh(
+            meshes.particle,
+            tex.firefly,
+            M.mul(M.tr(sp.x, sp.y, sp.z), M.mul(M.ry(Math.atan2(ex - sp.x, ez - sp.z)), M.sc(pulse * 2.2, pulse * 2.2, 1))),
+            0.85 * sp.visAlpha,
+            1,
+            0,
+            [0, 0],
+            sp.tint
+          );
+        });
+      }
     }
 
     if (isOctopusArena()) {

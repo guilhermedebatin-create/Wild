@@ -47,19 +47,54 @@ export interface WaterFxContext {
   }>;
 }
 
-const AMBIENT_FLOATER_PRESETS: Record<
-  string,
-  Array<{ id: string; x: number; z: number; kind: string; mass: number; rot: number }>
-> = {
+export interface AmbientFloaterPreset {
+  id: string;
+  x: number;
+  z: number;
+  kind: string;
+  mass: number;
+  rot: number;
+  decorative?: boolean;
+  scale?: number;
+  radius?: number;
+  tint?: [number, number, number];
+}
+
+const AMBIENT_FLOATER_PRESETS: Record<string, AmbientFloaterPreset[]> = {
   canyon: [
+    // Collectible resource floaters (preserve exact original behavior)
     { id: 'c_wf_log', x: -4.4, z: -6.9, kind: 'driftwood', mass: 0.9, rot: 0.45 },
     { id: 'c_cove_plank', x: -6.8, z: 6.1, kind: 'plank', mass: 1.15, rot: 1.85 },
     { id: 'c_ruin_log', x: -12.0, z: -1.6, kind: 'driftwood', mass: 1.0, rot: -0.75 },
+    // Decorative wave-riding logs (distinct from collectibles)
+    { id: 'd_log_north', x: -3.6, z: -14.8, kind: 'driftwood', mass: 1.25, rot: 1.1, decorative: true, scale: 0.88, radius: 0.48, tint: [0.84, 0.78, 0.68] },
+    { id: 'd_log_south', x: -8.6, z: 14.5, kind: 'driftwood', mass: 1.35, rot: -0.5, decorative: true, scale: 0.94, radius: 0.50, tint: [0.80, 0.74, 0.66] },
+    { id: 'd_log_west', x: -29.8, z: -9.2, kind: 'driftwood', mass: 1.3, rot: 2.35, decorative: true, scale: 0.92, radius: 0.50, tint: [0.78, 0.76, 0.72] },
+    // Decorative fallen dry leaves riding coves and eddies
+    { id: 'd_leaf_1', x: -2.1, z: -12.8, kind: 'leaf', mass: 0.25, rot: 0.4, decorative: true, scale: 0.95, radius: 0.24, tint: [0.96, 0.72, 0.44] },
+    { id: 'd_leaf_2', x: -2.9, z: -13.6, kind: 'leaf', mass: 0.24, rot: 2.1, decorative: true, scale: 0.85, radius: 0.24, tint: [0.88, 0.62, 0.40] },
+    { id: 'd_leaf_3', x: -1.9, z: 8.6, kind: 'leaf', mass: 0.25, rot: -1.2, decorative: true, scale: 0.92, radius: 0.24, tint: [0.95, 0.76, 0.46] },
+    { id: 'd_leaf_4', x: -2.6, z: 9.7, kind: 'leaf', mass: 0.22, rot: 1.5, decorative: true, scale: 0.82, radius: 0.24, tint: [0.82, 0.68, 0.42] },
+    { id: 'd_leaf_5', x: -15.9, z: 4.5, kind: 'leaf', mass: 0.24, rot: 0.8, decorative: true, scale: 0.90, radius: 0.24, tint: [0.92, 0.70, 0.44] },
+    { id: 'd_leaf_6', x: -7.9, z: 15.2, kind: 'leaf', mass: 0.25, rot: -2.4, decorative: true, scale: 0.88, radius: 0.24, tint: [0.96, 0.74, 0.48] },
+    // Decorative small floating twigs & reed debris
+    { id: 'd_deb_1', x: -2.4, z: -7.6, kind: 'debris', mass: 0.42, rot: 0.9, decorative: true, scale: 0.90, radius: 0.30, tint: [0.86, 0.76, 0.62] },
+    { id: 'd_deb_2', x: -1.8, z: 4.4, kind: 'debris', mass: 0.40, rot: -0.7, decorative: true, scale: 0.86, radius: 0.30, tint: [0.82, 0.74, 0.60] },
+    { id: 'd_deb_3', x: -14.2, z: -3.4, kind: 'debris', mass: 0.45, rot: 1.7, decorative: true, scale: 0.92, radius: 0.30, tint: [0.84, 0.74, 0.62] },
+    { id: 'd_deb_4', x: -21.8, z: -8.6, kind: 'debris', mass: 0.44, rot: -1.9, decorative: true, scale: 0.88, radius: 0.30, tint: [0.80, 0.74, 0.64] },
+    // Decorative detached aquatic blossoms bobbing softly on waves
+    { id: 'd_lotus_1', x: -2.4, z: -13.1, kind: 'lotus_flower', mass: 0.32, rot: 0.3, decorative: true, scale: 0.95, radius: 0.28, tint: [1.0, 0.90, 0.94] },
+    { id: 'd_lotus_2', x: -1.7, z: 9.2, kind: 'lotus_flower', mass: 0.32, rot: 1.4, decorative: true, scale: 0.90, radius: 0.28, tint: [0.92, 0.98, 1.0] },
+    { id: 'd_lotus_3', x: -2.7, z: 14.4, kind: 'lotus_flower', mass: 0.34, rot: 2.2, decorative: true, scale: 0.96, radius: 0.28, tint: [1.0, 0.92, 0.95] },
+    { id: 'd_lotus_4', x: -15.4, z: 3.9, kind: 'lotus_flower', mass: 0.32, rot: -0.9, decorative: true, scale: 0.94, radius: 0.28, tint: [0.88, 1.0, 0.96] },
+    { id: 'd_lotus_5', x: -20.9, z: 3.4, kind: 'lotus_flower', mass: 0.32, rot: 0.7, decorative: true, scale: 0.90, radius: 0.28, tint: [0.90, 0.98, 1.0] },
+    { id: 'd_lotus_6', x: -9.5, z: 14.7, kind: 'lotus_flower', mass: 0.34, rot: -1.5, decorative: true, scale: 0.92, radius: 0.28, tint: [1.0, 0.92, 0.96] },
   ],
   sunken_bell: [
     { id: 's_isle_log', x: 3.8, z: 6.4, kind: 'driftwood', mass: 1.0, rot: 0.65 },
     { id: 's_arch_plank', x: -4.2, z: -13.4, kind: 'plank', mass: 1.2, rot: 2.15 },
     { id: 's_col_log', x: -14.6, z: 4.6, kind: 'driftwood', mass: 0.95, rot: -1.15 },
+    { id: 's_decor_lotus_1', x: -1.5, z: -5.4, kind: 'lotus_flower', mass: 0.32, rot: 0.5, decorative: true, scale: 0.9, radius: 0.28, tint: [0.84, 0.98, 0.96] },
   ],
   celestial_grotto: [
     { id: 'g_south_log', x: 2.4, z: 5.4, kind: 'driftwood', mass: 1.0, rot: 0.35 },
@@ -191,7 +226,10 @@ export function getAmbientFloaters(
       angVel: 0,
       phase: idx * 1.9 + 0.6,
       mass: d.mass || 1.0,
-      radius: 0.44,
+      radius: d.radius ?? 0.44,
+      scale: d.scale ?? 1.0,
+      tint: d.tint ?? null,
+      decorative: !!d.decorative,
       kind: d.kind || 'driftwood',
       bob: 0,
       roll: 0,
@@ -282,7 +320,9 @@ export function updateAmbientFloaters(ctx: WaterFxContext, dt: number, t: number
   for (let i = 0; i < list.length; i++) {
     const fl = list[i];
     if (fl.collected) continue;
+    const isDecor = !!fl.decorative;
     if (
+      !isDecor &&
       sailing &&
       !ctx.game.titleScreen &&
       Math.hypot(ctx.game.boat.x - (fl.x as number), ctx.game.boat.z - (fl.z as number)) <= 2.1
@@ -296,7 +336,7 @@ export function updateAmbientFloaters(ctx: WaterFxContext, dt: number, t: number
       sailing,
       canDrift: true,
       anchorPos: { x: fl.anchorX, z: fl.anchorZ },
-      maxDriftRadius: 2.35,
+      maxDriftRadius: isDecor ? 1.85 : 2.35,
     });
     fl.bob = st.bob;
     fl.roll = st.roll;
@@ -304,18 +344,21 @@ export function updateAmbientFloaters(ctx: WaterFxContext, dt: number, t: number
     if (st.boatHit) {
       const fx = fl.x as number;
       const fz = fl.z as number;
-      pushWaterImpulse(ctx, fx, fz, 0.58, 1.35);
+      const isTiny = fl.kind === 'leaf' || fl.kind === 'lotus_flower';
+      pushWaterImpulse(ctx, fx, fz, isTiny ? 0.24 : 0.58, 1.35);
       extraRings.push({
         x: fx,
         z: fz,
-        life: 0.65,
-        decay: 1.05,
-        scale: 0.74,
-        alpha: 0.58,
+        life: isTiny ? 0.45 : 0.65,
+        decay: isTiny ? 1.25 : 1.05,
+        scale: isTiny ? 0.42 : 0.74,
+        alpha: isTiny ? 0.36 : 0.58,
         tint: [0.84, 0.98, 1.0],
       });
-      ctx.spawnSplashBurst(fx, 0.06, fz, 3, [0.88, 0.98, 1.0], 1.25, 'drop');
-      ctx.Audio.playWaterWakeWash?.(calcWaterPan(ctx, fx, fz), 0.55, true);
+      if (!isTiny) {
+        ctx.spawnSplashBurst(fx, 0.06, fz, 3, [0.88, 0.98, 1.0], 1.25, 'drop');
+        ctx.Audio.playWaterWakeWash?.(calcWaterPan(ctx, fx, fz), 0.55, true);
+      }
     }
   }
 }
