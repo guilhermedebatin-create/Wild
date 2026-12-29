@@ -152,6 +152,7 @@ export interface TownCellState extends WorldCellBounds {
 export interface TownGridState {
   townStage: number;
   placedBuildings: Record<string, TownBuildingPlacement>;
+  buildingLevels: Record<string, number>;
   reservedLotsUnlocked: string[];
 }
 
@@ -567,6 +568,7 @@ export function createInitialTownGridState(): TownGridState {
   return {
     townStage: 0,
     placedBuildings,
+    buildingLevels: {},
     reservedLotsUnlocked: [],
   };
 }
@@ -868,6 +870,7 @@ export function getCityOccupancySummary(game?: Partial<GameState> | null): {
 
 export function serializeTownState(game?: Partial<GameState> | null): {
   townStage: number;
+  buildingLevels: Record<string, number>;
   customBuildings: TownBuildingPlacement[];
   reservedLotsUnlocked: string[];
 } {
@@ -882,8 +885,17 @@ export function serializeTownState(game?: Partial<GameState> | null): {
       worldRect: { ...b.worldRect },
       collider: b.collider ? { ...b.collider } : undefined,
     }));
+  const buildingLevels: Record<string, number> = {};
+  if (state.buildingLevels && typeof state.buildingLevels === 'object') {
+    for (const [k, v] of Object.entries(state.buildingLevels)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        buildingLevels[k] = Math.max(0, Math.floor(v));
+      }
+    }
+  }
   return {
     townStage: Math.max(0, Math.floor(state.townStage || 0)),
+    buildingLevels,
     customBuildings,
     reservedLotsUnlocked: Array.isArray(state.reservedLotsUnlocked) ? [...state.reservedLotsUnlocked] : [],
   };
@@ -894,11 +906,19 @@ export function hydrateTownState(raw: unknown): TownGridState {
   if (!raw || typeof raw !== 'object') return base;
   const obj = raw as {
     townStage?: unknown;
+    buildingLevels?: unknown;
     customBuildings?: unknown;
     reservedLotsUnlocked?: unknown;
   };
   if (typeof obj.townStage === 'number' && Number.isFinite(obj.townStage)) {
     base.townStage = Math.max(0, Math.floor(obj.townStage));
+  }
+  if (obj.buildingLevels && typeof obj.buildingLevels === 'object') {
+    for (const [k, v] of Object.entries(obj.buildingLevels as Record<string, unknown>)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        base.buildingLevels[k] = Math.max(0, Math.floor(v));
+      }
+    }
   }
   if (Array.isArray(obj.reservedLotsUnlocked)) {
     base.reservedLotsUnlocked = obj.reservedLotsUnlocked.filter((id): id is string => typeof id === 'string');

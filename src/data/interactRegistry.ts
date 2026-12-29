@@ -1,4 +1,5 @@
 import type { GameState } from '../types';
+import { getBuildingDef, getBuildingLevel } from '../world/townCatalog';
 
 export interface InteractPromptContext {
   game: GameState;
@@ -98,6 +99,16 @@ const PREFIX_INTERACT_PROMPTS: Array<{ prefix: string; resolve: PromptResolver }
     prefix: 'tree_branch:',
     resolve: ({ game, HOUSE_OLD_WOOD_NEEDED }) =>
       `🌿 [E] Coletar Galhos Caídos (+1 Madeira • ${(game.oldWood as number) || 0}/${HOUSE_OLD_WOOD_NEEDED})`,
+  },
+  {
+    prefix: 'town_building:',
+    resolve: ({ game }, near) => {
+      const bId = near.slice('town_building:'.length);
+      const def = getBuildingDef(bId);
+      if (!def) return '🏗️ [E] Inspecionar Construção';
+      const lv = getBuildingLevel(game as Partial<GameState>, bId);
+      return def.interact.labelFn(lv, def);
+    },
   },
 ];
 

@@ -206,6 +206,8 @@ export function initDebugTools(): void {
         <button type="button" data-action="testVoronoi">💎 Fratura Voronoi</button>
         <button type="button" data-action="resetGolem">🗿 Resetar Golem</button>
         <button type="button" data-action="toggleTownGrid">🗺️ Grade Cidade (A1–J10)</button>
+        <button type="button" data-action="cycleBaitShop">🪝 Ciclo Loja Iscas (0→3)</button>
+        <button type="button" data-action="openBaitShop">🏪 Abrir Loja Iscas</button>
       </div>
     </div>
     <div class="dbg-sec">
@@ -448,6 +450,17 @@ export function initDebugTools(): void {
     } else if (action === 'toggleTownGrid') {
       if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
       (dbg as unknown as { toggleTownGrid?: () => boolean }).toggleTownGrid?.();
+    } else if (action === 'cycleBaitShop') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      const dbgTown = dbg as unknown as {
+        getTownBuildingLevel?: (id: string) => number;
+        setTownBuildingLevel?: (id: string, lv: number) => boolean;
+      };
+      const cur = dbgTown.getTownBuildingLevel?.('bait_shop') ?? 0;
+      dbgTown.setTownBuildingLevel?.('bait_shop', (cur + 1) % 4);
+    } else if (action === 'openBaitShop') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      (dbg as unknown as { openTownBuildingModal?: (id: string) => void }).openTownBuildingModal?.('bait_shop');
     } else if (action === 'switchBoat') {
       if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
       if (boatSelect?.value) {

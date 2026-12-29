@@ -88,6 +88,12 @@ window.WildApp = window.WildApp || {};
       const disc = (game.rankLv >= 6 ? 0.85 : (game.rankLv >= 3 ? 0.90 : 1.0));
       return Math.max(10, Math.round(basePrice * disc));
     }
+    function getLureShopPrice(basePrice) {
+      const baseDisc = getShopPrice(basePrice);
+      const tc = window.WildApp && window.WildApp.TownCatalog;
+      const townDisc = (tc && typeof tc.getTownLureDiscount === 'function') ? tc.getTownLureDiscount(game) : 0;
+      return Math.max(8, Math.round(baseDisc * (1 - townDisc)));
+    }
     function getBucketMax() { return [5, 8, 12, 16, 20][game.upgrades.bucketLv] || 5; }
     function getReelMult() {
       const rankBonus = game.rankLv >= 6 ? 1.25 : (game.rankLv >= 4 ? 1.15 : 1.0);
@@ -100,14 +106,18 @@ window.WildApp = window.WildApp || {};
     }
     function getGraceDur() {
       const artMods = typeof getEquippedArtifactMods === 'function' ? getEquippedArtifactMods() : null;
-      return 0.75 + game.upgrades.lineLv * 0.15 + (artMods ? artMods.graceBonus : 0);
+      const tc = window.WildApp && window.WildApp.TownCatalog;
+      const townGrace = (tc && typeof tc.getTownGraceBonus === 'function') ? tc.getTownGraceBonus(game) : 0;
+      return 0.75 + game.upgrades.lineLv * 0.15 + (artMods ? artMods.graceBonus : 0) + townGrace;
     }
     function getAttractRadius() {
       const rankBonus = game.rankLv >= 2 ? 1.10 : 1.0;
       const weatherBonus = game.weather.type === 'ETHER_RAIN' ? 1.25 : 1.0;
       const pulseBonus = (game.attractPulseTimer || 0) > 0 ? 1.18 : 1.0;
       const artMods = typeof getEquippedArtifactMods === 'function' ? getEquippedArtifactMods() : null;
-      return (2.6 + game.upgrades.lureLv * 0.85) * rankBonus * weatherBonus * pulseBonus * (artMods ? artMods.attractMult : 1.0);
+      const tc = window.WildApp && window.WildApp.TownCatalog;
+      const townAttract = (tc && typeof tc.getTownLureAttractBonus === 'function') ? tc.getTownLureAttractBonus(game) : 1.0;
+      return (2.6 + game.upgrades.lureLv * 0.85) * rankBonus * weatherBonus * pulseBonus * (artMods ? artMods.attractMult : 1.0) * townAttract;
     }
     function getBiteMult() { return 1 + game.upgrades.lureLv * 0.20; }
     function getValueMult() {
@@ -282,6 +292,9 @@ window.WildApp = window.WildApp || {};
           game.inHouse = false;
           if (window.WildApp && window.WildApp.TownGrid && typeof window.WildApp.TownGrid.createInitialTownGridState === 'function') {
             game.townState = window.WildApp.TownGrid.createInitialTownGridState();
+          }
+          if (window.WildApp && window.WildApp.TownCatalog && typeof window.WildApp.TownCatalog.syncAllTownCatalogBuildings === 'function') {
+            window.WildApp.TownCatalog.syncAllTownCatalogBuildings(game);
           }
           ensureFloatingPlanks();
           return;
@@ -500,6 +513,9 @@ window.WildApp = window.WildApp || {};
         if (window.WildApp && window.WildApp.TownGrid && typeof window.WildApp.TownGrid.hydrateTownState === 'function') {
           game.townState = window.WildApp.TownGrid.hydrateTownState(data.townState);
         }
+        if (window.WildApp && window.WildApp.TownCatalog && typeof window.WildApp.TownCatalog.syncAllTownCatalogBuildings === 'function') {
+          window.WildApp.TownCatalog.syncAllTownCatalogBuildings(game);
+        }
         ensureFloatingPlanks();
       } catch (e) {}
     }
@@ -514,6 +530,9 @@ window.WildApp = window.WildApp || {};
       }
       if (window.WildApp && window.WildApp.TownGrid && typeof window.WildApp.TownGrid.createInitialTownGridState === 'function') {
         game.townState = window.WildApp.TownGrid.createInitialTownGridState();
+      }
+      if (window.WildApp && window.WildApp.TownCatalog && typeof window.WildApp.TownCatalog.syncAllTownCatalogBuildings === 'function') {
+        window.WildApp.TownCatalog.syncAllTownCatalogBuildings(game);
       }
       game.passageCooldown = 0;
       game.arkIntroDone = false;
@@ -1154,6 +1173,29 @@ window.WildApp = window.WildApp || {};
       g.fillStyle = '#fbbf24'; g.fillRect(15, 7, 7, 4); g.fillRect(26, 7, 7, 4);
       g.fillStyle = '#38bdf8'; g.fillRect(17, 8, 3, 2); g.fillRect(28, 8, 3, 2);
     }
+    function drawBaitVendorPortrait() {
+      const c = document.getElementById('modalPortrait');
+      if (!c) return;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 48, 48);
+      g.fillStyle = '#18141c'; g.fillRect(0, 0, 48, 48);
+      g.fillStyle = '#292030';
+      for (let y = 0; y < 48; y += 6) g.fillRect(0, y, 48, 1);
+      // Warm apron & frontier vest
+      g.fillStyle = '#9a3412'; g.fillRect(9, 29, 30, 19);
+      g.fillStyle = '#f5e6c8'; g.fillRect(15, 31, 18, 17);
+      g.fillStyle = '#b45309'; g.fillRect(12, 29, 4, 15); g.fillRect(32, 29, 4, 15);
+      // Neck & face
+      g.fillStyle = '#f1c29b'; g.fillRect(16, 13, 16, 16);
+      g.fillStyle = '#0f172a'; g.fillRect(19, 19, 3, 3); g.fillRect(26, 19, 3, 3);
+      g.fillStyle = '#ea580c'; g.fillRect(18, 23, 2, 2); g.fillRect(28, 23, 2, 2);
+      // Braided auburn hair & frontier kerchief + brass goggle pin
+      g.fillStyle = '#7c2d12'; g.fillRect(13, 10, 22, 7);
+      g.fillStyle = '#9a3412'; g.fillRect(11, 15, 5, 16); g.fillRect(32, 15, 5, 16);
+      g.fillStyle = '#0f766e'; g.fillRect(11, 9, 26, 5);
+      g.fillStyle = '#2dd4bf'; g.fillRect(14, 10, 20, 2);
+      g.fillStyle = '#fbbf24'; g.fillRect(29, 9, 5, 4);
+    }
     function openCartographerModal() {
       initGameAudio();
       const firstVesperClue = !(game.campaign && game.campaign.vesperMet);
@@ -1754,7 +1796,10 @@ window.WildApp = window.WildApp || {};
         card.appendChild(info); card.appendChild(btn); list.appendChild(card);
       });
     }
-    function renderLureCards(list, onRefresh) {
+    function renderLureCards(list, onRefresh, fxOrigin = ROBOT_POS) {
+      const tc = window.WildApp && window.WildApp.TownCatalog;
+      const townDisc = (tc && typeof tc.getTownLureDiscount === 'function') ? tc.getTownLureDiscount(game) : 0;
+      const fx = fxOrigin || ROBOT_POS;
       game.lures.forEach((lure, idx) => {
         const isEq = game.equippedLure.id === lure.id;
         const unlocked = lure.owned || isLureUnlocked(idx);
@@ -1775,7 +1820,7 @@ window.WildApp = window.WildApp || {};
         const lockHtml = !unlocked && prevLure
           ? `<span class="rod-lock-note">🔒 Compre antes: ${prevLure.name}</span>`
           : '';
-        info.innerHTML = `<b>${lure.name}${traitHtml}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}</span>${lockHtml}`;
+        info.innerHTML = `<b>${lure.name}${traitHtml}</b><span class="rod-meta">${lure.desc}</span><span class="rod-meta">Zona: ${lure.zone} • Atração: +${attPct}% • Ritmo: ${lure.id === 'rune' ? 'Ampliado ★' : 'Padrão'}${townDisc > 0 && !lure.owned ? ` • 🪝-${Math.round(townDisc * 100)}%` : ''}</span>${lockHtml}`;
 
         const btn = document.createElement('button');
         if (isEq) {
@@ -1786,7 +1831,7 @@ window.WildApp = window.WildApp || {};
         } else if (!unlocked) {
           btn.className = 'btn-tool'; btn.innerText = '🔒 Bloqueada'; btn.disabled = true;
         } else {
-          const pPrice = getShopPrice(lure.price);
+          const pPrice = getLureShopPrice(lure.price);
           btn.className = game.coins >= pPrice ? 'btn-primary' : 'btn-tool';
           btn.innerText = `🪙 ${pPrice}`;
           btn.onclick = () => {
@@ -1800,7 +1845,7 @@ window.WildApp = window.WildApp || {};
               Audio.playUpgradeBuy(); Audio.playRobotReaction('cheer');
               game.robotAnim.cheerT = 1.4;
               flashVignette('#facc15', 0.3);
-              spawnSplashBurst(ROBOT_POS.x, ROBOT_POS.y + 1.1, ROBOT_POS.z, 12, [1.0, 0.90, 0.35], 2.5, 'star');
+              spawnSplashBurst(fx.x, (fx.y || 1.3) + 1.1, fx.z, 12, [1.0, 0.90, 0.35], 2.5, 'star');
               updateHUD(); saveProgress(); onRefresh();
             } else {
               Audio.playErrorBeep();
@@ -2194,6 +2239,50 @@ window.WildApp = window.WildApp || {};
           card.appendChild(btn);
           wrap.appendChild(card);
         });
+
+        const tc = window.WildApp && window.WildApp.TownCatalog;
+        if (tc && typeof tc.listBuildingDefs === 'function') {
+          const defs = tc.listBuildingDefs();
+          if (defs.length > 0) {
+            const hdr = document.createElement('div');
+            hdr.className = 'shop-counter-bar';
+            hdr.innerHTML =
+              `<span><b>🏗️ Construções da Cidade (Grade Espacial de Filgaia):</b></span>` +
+              `<span class="rod-meta">Lotes demarcados crescem progressivamente — interaja no lote com [E] ou gerencie por aqui.</span>`;
+            wrap.appendChild(hdr);
+            defs.forEach(def => {
+              const curBldLv = tc.getBuildingLevel(game, def.id);
+              const curLvDef = tc.getBuildingLevelDef(game, def.id, curBldLv);
+              const nextLv = curBldLv < def.maxLevel ? curBldLv + 1 : null;
+              const nextDef = nextLv !== null ? tc.getBuildingLevelDef(game, def.id, nextLv) : null;
+              const unlock = nextLv !== null ? tc.checkBuildingUnlock(game, def.id, nextLv) : { unlocked: true, missingReasons: [] };
+              const afford = nextLv !== null ? tc.checkBuildingCost(game, def.id, nextLv) : { affordable: false, missingText: [] };
+              const costLine = nextDef ? tc.formatBuildingCostShort(nextDef.cost) : 'Nível Máximo';
+
+              const card = document.createElement('div');
+              card.className = `rod-card ${curBldLv > 0 ? 'rod-card-active' : ''}`;
+              const info = document.createElement('div');
+              info.className = 'rod-info';
+              info.innerHTML =
+                `<b>${def.icon} ${def.name} (Nv.${curBldLv}/${def.maxLevel})</b>` +
+                `<span class="rod-meta">Lote ${def.cells.join(', ')} • Estado atual: <b>${curLvDef ? curLvDef.name : '—'}</b></span>` +
+                `<span class="${!unlock.unlocked ? 'rod-lock-note' : 'rod-meta'}">${nextDef
+                  ? (!unlock.unlocked
+                    ? `🔒 Próx. Nv.${nextLv} (${nextDef.name}): ${unlock.missingReasons.join(', ')}`
+                    : `Próx. Nv.${nextLv} — ${nextDef.name}: ${costLine}${!afford.affordable ? ` • Falta: ${afford.missingText.join(', ')}` : ''}`)
+                  : `✓ Estrutura máxima concluída — ${curLvDef ? curLvDef.benefits : ''}`}</span>`;
+
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = (nextLv !== null && unlock.unlocked && afford.affordable) ? 'btn-primary' : 'btn-tool';
+              btn.innerText = nextLv !== null ? '🏗️ Gerenciar' : '🏪 Abrir';
+              btn.onclick = () => { Audio.playUiBlip(); openTownBuildingModal(def.id, true); };
+              card.appendChild(info);
+              card.appendChild(btn);
+              wrap.appendChild(card);
+            });
+          }
+        }
 
         list.appendChild(wrap);
       } else {
@@ -2832,6 +2921,169 @@ window.WildApp = window.WildApp || {};
       return true;
     }
 
+    function buildOrUpgradeTownBuilding(buildingId = 'bait_shop') {
+      const tc = window.WildApp && window.WildApp.TownCatalog;
+      if (!tc || typeof tc.upgradeTownBuilding !== 'function') return false;
+      const res = tc.upgradeTownBuilding(game, buildingId);
+      if (!res.ok) {
+        Audio.playErrorBeep();
+        showBanner(`⚠️ ${res.reason || 'Não foi possível melhorar.'}`, 2.2);
+        return false;
+      }
+      const def = res.def;
+      const lvDef = res.levelDef;
+      const pose = def ? tc.getBuildingWorldPose(def) : null;
+      initGameAudio();
+      if (Audio.playSuccess) Audio.playSuccess();
+      else if (Audio.playLevelUp) Audio.playLevelUp();
+      else Audio.playVictoryFanfare();
+      if (Audio.playWoodCreak) Audio.playWoodCreak(0.32);
+      flashVignette(res.level >= 3 ? '#38bdf8' : '#facc15', 0.42);
+      triggerImpactFlash(res.level >= 3 ? 'cyan' : 'gold', 0.38);
+      if (pose) {
+        const col = res.level >= 3 ? [0.42, 0.96, 1.0] : [1.0, 0.88, 0.34];
+        spawnSplashBurst(pose.position.x, pose.position.y + 1.25, pose.position.z, 20, col, 3.0, 'star');
+      }
+      showBanner(`${def ? def.icon : '🏗️'} ${def ? def.shortName : 'Construção'} Nv.${res.level}: ${lvDef ? lvDef.name : 'Concluída'}!`, 3.4);
+      saveProgress();
+      updateHUD();
+      return true;
+    }
+
+    function openTownBuildingModal(buildingId = 'bait_shop', silent = false) {
+      const tc = window.WildApp && window.WildApp.TownCatalog;
+      if (!tc || typeof tc.getBuildingDef !== 'function') return;
+      const def = tc.getBuildingDef(buildingId);
+      if (!def) return;
+      const curLv = tc.getBuildingLevel(game, buildingId);
+      const lvDef = tc.getBuildingLevelDef(game, buildingId, curLv);
+      const pose = tc.getBuildingWorldPose(def);
+      const nextLv = curLv < def.maxLevel ? curLv + 1 : null;
+      const nextDef = nextLv !== null ? tc.getBuildingLevelDef(game, buildingId, nextLv) : null;
+
+      if (!silent) {
+        initGameAudio();
+        if (Audio.playUiBlip) Audio.playUiBlip(curLv >= 1 ? 740 : 580);
+      }
+
+      document.getElementById('modalCard').classList.add('modal-card-lg');
+      const hasNpc = Boolean(def.npc && curLv >= def.npc.activeFromLevel);
+      if (hasNpc) {
+        drawBaitVendorPortrait();
+        document.getElementById('modalPortrait').classList.remove('hidden');
+      } else {
+        document.getElementById('modalPortrait').classList.add('hidden');
+      }
+      document.getElementById('modalTitle').innerText = `${def.icon} ${def.name}`;
+      document.getElementById('modalBadge').innerText = `Nv.${curLv}/${def.maxLevel} • 🪙 ${game.coins}`;
+
+      const herbs = Math.max(0, Math.floor((game.materials && game.materials.frontier_herbs) || 0));
+      const salt = Math.max(0, Math.floor((game.materials && game.materials.ether_salt) || 0));
+      const curWood = Math.max(0, Math.floor(game.oldWood || 0));
+      const greetText = lvDef && lvDef.npcGreeting ? lvDef.npcGreeting : '';
+      document.getElementById('modalBody').innerHTML =
+        `<div class="shop-counter-bar">` +
+          `<span>${hasNpc ? `<b>${def.npc.name}:</b> ${greetText}` : `<b>Lote ${def.cells.join('–')} (${def.facing}):</b> ${greetText}`}</span>` +
+          `<span class="rod-meta">📐 <b>Estado Atual:</b> ${lvDef ? lvDef.name : '—'} — ${lvDef ? lvDef.benefits : ''}</span>` +
+          `<span class="rod-meta">🎒 <b>Estoque:</b> 🪙 ${game.coins} • 🪵 Madeira Velha: ${curWood} • 🌿 Ervas: ${herbs} • 💎 Sal de Éter: ${salt}</span>` +
+        `</div>`;
+
+      const tabsEl = document.getElementById('modalTabs');
+      tabsEl.classList.remove('hidden');
+      tabsEl.innerHTML = '';
+      const tabBtn = document.createElement('button');
+      tabBtn.className = 'modal-tab modal-tab-active';
+      tabBtn.innerText = `${def.icon} ${def.shortName} (Nv.${curLv}/${def.maxLevel})`;
+      tabsEl.appendChild(tabBtn);
+
+      const list = document.getElementById('modalList');
+      list.innerHTML = '';
+      list.classList.add('modal-list-grid');
+
+      const progWrap = document.createElement('div');
+      progWrap.style.gridColumn = '1 / -1';
+      progWrap.style.display = 'flex';
+      progWrap.style.flexDirection = 'column';
+      progWrap.style.gap = '8px';
+
+      const stepsHtml = def.levels.map(l => {
+        const cls = l.level <= curLv ? 'is-done' : '';
+        return `<span class="campaign-chip ${cls}">${l.level <= curLv ? '✓' : `Nv.${l.level}`} ${l.name}</span>`;
+      }).join('');
+      const strip = document.createElement('div');
+      strip.className = 'shop-counter-bar';
+      strip.innerHTML = `<div class="campaign-subgoals">${stepsHtml}</div>`;
+      progWrap.appendChild(strip);
+
+      const upgCard = document.createElement('div');
+      if (nextDef) {
+        const unlock = tc.checkBuildingUnlock(game, buildingId, nextLv);
+        const afford = tc.checkBuildingCost(game, buildingId, nextLv);
+        const canDo = unlock.unlocked && afford.affordable;
+        upgCard.className = `rod-card ${canDo ? 'rod-card-active' : (!unlock.unlocked ? 'rod-card-locked' : '')}`;
+        const info = document.createElement('div');
+        info.className = 'rod-info';
+        info.innerHTML =
+          `<b>${unlock.unlocked ? '🔨' : '🔒'} Próxima Obra — Nv.${nextLv}: ${nextDef.name}</b>` +
+          `<span class="rod-meta">${nextDef.benefits}</span>` +
+          `<span class="${!unlock.unlocked ? 'rod-lock-note' : 'rod-meta'}">` +
+            `Custo: <b>${tc.formatBuildingCostShort(nextDef.cost)}</b>` +
+            `${!unlock.unlocked ? ` • 🔒 ${unlock.missingReasons.join(', ')}` : (!afford.affordable ? ` • Falta: ${afford.missingText.join(', ')}` : ' • Pronto para construir!')}` +
+          `</span>`;
+        const btn = document.createElement('button');
+        btn.id = 'btnUpgradeTownBuilding';
+        btn.type = 'button';
+        btn.className = canDo ? 'btn-primary' : 'btn-tool';
+        btn.disabled = !canDo;
+        btn.innerText = nextLv === 1 ? '🔨 Construir Nv.1' : `⬆️ Melhorar Nv.${nextLv}`;
+        btn.onclick = () => {
+          if (buildOrUpgradeTownBuilding(buildingId)) {
+            openTownBuildingModal(buildingId, true);
+          }
+        };
+        upgCard.appendChild(info);
+        upgCard.appendChild(btn);
+      } else {
+        upgCard.className = 'rod-card rod-card-active';
+        const info = document.createElement('div');
+        info.className = 'rod-info';
+        info.innerHTML =
+          `<b>✨ Estrutura no Nível Máximo (Nv.${curLv}/${def.maxLevel})</b>` +
+          `<span class="rod-meta">${lvDef ? lvDef.benefits : ''}</span>`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-tool';
+        btn.disabled = true;
+        btn.innerText = '✓ Máximo';
+        upgCard.appendChild(info);
+        upgCard.appendChild(btn);
+      }
+      progWrap.appendChild(upgCard);
+      list.appendChild(progWrap);
+
+      if (buildingId === 'bait_shop') {
+        if (curLv >= 1) {
+          renderLureCards(list, () => openTownBuildingModal(buildingId, true), pose.position);
+        } else {
+          const lockedNote = document.createElement('div');
+          lockedNote.className = 'shop-counter-bar';
+          lockedNote.style.gridColumn = '1 / -1';
+          lockedNote.innerHTML =
+            `<span>🪝 <b>Vitrine de Iscas da Talia:</b> construa a <b>Barraca de Madeira e Tecido (Nv.1)</b> acima para liberar o balcão de iscas com desconto progressivo!</span>`;
+          list.appendChild(lockedNote);
+        }
+      }
+
+      const act = document.getElementById('modalActions');
+      act.innerHTML = '';
+      const ok = document.createElement('button');
+      ok.className = 'btn-tool';
+      ok.innerText = 'Fechar';
+      ok.onclick = () => { Audio.playUiBlip(540); closeModal(); };
+      act.appendChild(ok);
+      document.getElementById('modalOverlay').classList.remove('hidden');
+    }
+
     function setHouseFeedback(msg) {
       const fb = document.getElementById('houseFeedback');
       if (fb) fb.innerText = msg || '';
@@ -3358,6 +3610,7 @@ window.WildApp = window.WildApp || {};
       getRankInfo,
       grantXp,
       getShopPrice,
+      getLureShopPrice,
       getBucketMax,
       getReelMult,
       getTensionMult,
@@ -3446,6 +3699,9 @@ window.WildApp = window.WildApp || {};
       openExpeditionMap,
       collectOldWoodSpot,
       buildOrUpgradeHouse,
+      buildOrUpgradeTownBuilding,
+      openTownBuildingModal,
+      drawBaitVendorPortrait,
       renderHouseInterior,
       enterPlayerHouse,
       exitPlayerHouse,

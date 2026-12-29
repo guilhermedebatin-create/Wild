@@ -409,7 +409,7 @@ window.WildApp = window.WildApp || {};
   } = Physics;
   const {
     getRankInfo, grantXp, getShopPrice, getBucketMax, getReelMult, getTensionMult, getGraceDur, getAttractRadius, getBiteMult, getValueMult, cycleOwnedLure, equipLureByIndex, activateWaterfallLever, saveProgress, loadProgress, resetSaveProgress, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked, shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt, awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal, isFragmentFound, isFragmentInstalled, getInstalledBoatStage, getCarriedFragments, isTurbineBoatComplete, getEchoDetectRadius, isFragmentConditionMet, getActiveWaterEchoes, getActiveExploreRelics, getEchoAt, collectPastFragment, startShipyardFocus, deliverPastFragments, triggerTurbineTest, buildBoatBlueprintSvg, openShipyardModal, isCartographerPresent, syncCampaignOrderProgress, discoverAmberClue, summonSovereignAtBell, ringSunkenBell, updateBellEvent, drawCartographerPortrait, openCartographerModal, inspectRuinStele, getCurrentOrderDef, advanceOrderProgress, claimOrderReward, recordBestiary, getBestiaryCounts, getDisplayTrophies, checkBestiaryMilestones, formatBestiarySeqHtml, openBestiaryModal, isModalOpen, drawRobotPortrait, showSimpleModal, closeModal, renderRodCards, hasArtifact, isArtifactEquippedOnCurrentRod, getArtifactDef, getEquippedActiveArtifactSlots, getEquippedArtifactMods, collectSanctuaryShockArtifact, renderLureCards, getOrderSubgoalsHtml, openRobotShop, openRodModal, openLureModal, openStatusModal, getAvailableFishQty, cookCampfireRecipe, renderCampfireRecipes, goToBase, openExpeditionMap,
-    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest, openHouseWardrobeModal,
+    collectOldWoodSpot, buildOrUpgradeHouse, buildOrUpgradeTownBuilding, openTownBuildingModal, drawBaitVendorPortrait, getLureShopPrice, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest, openHouseWardrobeModal,
     collectGrottoResource, toggleGrottoFactoryLever
   } = Systems;
   const {
@@ -1203,6 +1203,15 @@ window.WildApp = window.WildApp || {};
     if (game.houseLv >= 1) {
       const dDoor = Math.hypot(game.player.x - HOUSE_DOOR_POS.x, game.player.z - HOUSE_DOOR_POS.z);
       if (dDoor < 2.65) cands.push({ id: 'house_door', score: dDoor - 0.45 });
+    }
+    const tcInteract = window.WildApp && window.WildApp.TownCatalog;
+    if (tcInteract && typeof tcInteract.getDynamicTownInteractPoints === 'function') {
+      const dynPts = tcInteract.getDynamicTownInteractPoints(game);
+      for (let ti = 0; ti < dynPts.length; ti++) {
+        const pt = dynPts[ti];
+        const dTown = Math.hypot(game.player.x - pt.x, game.player.z - pt.z);
+        if (dTown < pt.radius) cands.push({ id: pt.interactId, score: dTown - 0.42 });
+      }
     }
     const collectedSet = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
     for (let wi = 0; wi < OLD_WOOD_SPOTS.length; wi++) {
@@ -2218,6 +2227,9 @@ window.WildApp = window.WildApp || {};
       collectGrottoResource(parseInt(target.split(':')[1], 10));
     }
     else if (target === 'house_door') enterPlayerHouse();
+    else if (target && target.startsWith('town_building:')) {
+      openTownBuildingModal(target.slice('town_building:'.length), false);
+    }
     else if (target === 'hi_bed') sleepInHouseBed();
     else if (target === 'hi_frame') openHouseFramePicker();
     else if (target === 'hi_chest') interactHouseChest();
@@ -6261,6 +6273,30 @@ window.WildApp = window.WildApp || {};
               if (meshes.houseLv2Roof) RenderMod.drawShadowCaster(rCtxSh, meshes.houseLv2Roof, idSh, lightVPMat);
             }
           }
+          const tcSh = window.WildApp && window.WildApp.TownCatalog;
+          if (tcSh && typeof tcSh.getBuildingLevel === 'function') {
+            const bsLv = tcSh.getBuildingLevel(game, 'bait_shop');
+            if (bsLv >= 1) {
+              const bsDef = tcSh.getBuildingDef('bait_shop');
+              const bsPose = bsDef ? tcSh.getBuildingWorldPose(bsDef) : null;
+              if (bsPose) {
+                const bsShMat = M.mul(M.tr(bsPose.position.x, bsPose.position.y, bsPose.position.z), M.ry(bsPose.rotationY));
+                if (bsLv === 1) {
+                  if (meshes.baitShopLv1Wood) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv1Wood, bsShMat, lightVPMat);
+                  if (meshes.baitShopLv1Cloth) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv1Cloth, bsShMat, lightVPMat);
+                } else if (bsLv === 2) {
+                  if (meshes.baitShopLv2Stone) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv2Stone, bsShMat, lightVPMat);
+                  if (meshes.baitShopLv2Walls) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv2Walls, bsShMat, lightVPMat);
+                  if (meshes.baitShopLv2Roof) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv2Roof, bsShMat, lightVPMat);
+                } else {
+                  if (meshes.baitShopLv3Stone) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv3Stone, bsShMat, lightVPMat);
+                  if (meshes.baitShopLv3Walls) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv3Walls, bsShMat, lightVPMat);
+                  if (meshes.baitShopLv3Roof) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv3Roof, bsShMat, lightVPMat);
+                  if (meshes.baitShopLv3Brass) RenderMod.drawShadowCaster(rCtxSh, meshes.baitShopLv3Brass, bsShMat, lightVPMat);
+                }
+              }
+            }
+          }
         }
         if (isSailingBoat()) {
           const shBoatMat = M.mul(M.tr(game.boat.x, game.boat.y + (game.boat.physBob || 0), game.boat.z), M.ry(game.boat.yaw || 0));
@@ -6380,6 +6416,28 @@ window.WildApp = window.WildApp || {};
           if (game.houseLv >= 2) {
             if (meshes.houseLv2Walls) drawMesh(meshes.houseLv2Walls, tex.housePlankTex || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
             if (meshes.houseLv2Roof) drawMesh(meshes.houseLv2Roof, tex.houseShingleTex || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+          }
+        }
+        const tcRefl = window.WildApp && window.WildApp.TownCatalog;
+        if (tcRefl && typeof tcRefl.getBuildingLevel === 'function') {
+          const bsLvR = tcRefl.getBuildingLevel(game, 'bait_shop');
+          if (bsLvR >= 1) {
+            const bsDefR = tcRefl.getBuildingDef('bait_shop');
+            const bsPoseR = bsDefR ? tcRefl.getBuildingWorldPose(bsDefR) : null;
+            if (bsPoseR) {
+              const bsReflMat = M.mul(M.tr(bsPoseR.position.x, bsPoseR.position.y, bsPoseR.position.z), M.ry(bsPoseR.rotationY));
+              if (bsLvR === 1) {
+                if (meshes.baitShopLv1Wood) drawMesh(meshes.baitShopLv1Wood, tex.housePlankTex || tex.wood, bsReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+                if (meshes.baitShopLv1Cloth) drawMesh(meshes.baitShopLv1Cloth, tex.windmillSailTex || tex.tent, bsReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+              } else if (bsLvR === 2) {
+                if (meshes.baitShopLv2Walls) drawMesh(meshes.baitShopLv2Walls, tex.housePlankTex || tex.wood, bsReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+                if (meshes.baitShopLv2Roof) drawMesh(meshes.baitShopLv2Roof, tex.houseShingleTex || tex.wood, bsReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+              } else {
+                if (meshes.baitShopLv3Walls) drawMesh(meshes.baitShopLv3Walls, tex.housePlankTex || tex.wood, bsReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+                if (meshes.baitShopLv3Roof) drawMesh(meshes.baitShopLv3Roof, tex.ralineMetal || tex.houseShingleTex || tex.stone, bsReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+                if (meshes.baitShopLv3Brass) drawMesh(meshes.baitShopLv3Brass, tex.ancientBronze || tex.ralinePipe, bsReflMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+              }
+            }
           }
         }
       }
@@ -7189,6 +7247,55 @@ window.WildApp = window.WildApp || {};
           });
         }
       }
+      {
+        const tcDraw = window.WildApp && window.WildApp.TownCatalog;
+        if (tcDraw && typeof tcDraw.getBuildingLevel === 'function') {
+          const bsLv = tcDraw.getBuildingLevel(game, 'bait_shop');
+          const bsDef = tcDraw.getBuildingDef('bait_shop');
+          const bsPose = bsDef ? tcDraw.getBuildingWorldPose(bsDef) : null;
+          if (bsPose) {
+            const bsMat = M.mul(M.tr(bsPose.position.x, bsPose.position.y, bsPose.position.z), M.ry(bsPose.rotationY));
+            if (bsLv === 0) {
+              if (meshes.baitShopLv0Wood) drawMesh(meshes.baitShopLv0Wood, tex.housePlankTex || tex.wood, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+              if (meshes.baitShopLv0Rope) drawMesh(meshes.baitShopLv0Rope, tex.windmillSailTex || tex.tent, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'cloth');
+              if (meshes.baitShopLv0Sign) drawMesh(meshes.baitShopLv0Sign, tex.campSignTex || tex.wood, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+            } else if (bsLv === 1) {
+              if (meshes.baitShopLv1Wood) drawMesh(meshes.baitShopLv1Wood, tex.housePlankTex || tex.wood, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+              if (meshes.baitShopLv1Cloth) drawMesh(meshes.baitShopLv1Cloth, tex.windmillSailTex || tex.tent, bsMat, 1, 0, 0, [0, 0], [1.0, 0.96, 0.90], 0, null, 'cloth');
+              if (meshes.baitShopLv1Props) drawMesh(meshes.baitShopLv1Props, tex.wood, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+              if (meshes.baitShopLv1Glow) {
+                const warmTint1 = phaseNow === 'NIGHT' ? [1.28, 0.95, 0.45] : [1.08, 0.92, 0.62];
+                drawMesh(meshes.baitShopLv1Glow, tex.lantern, bsMat, 1, 0, 0, [0, 0], warmTint1, 0, null, 'crystal');
+              }
+            } else if (bsLv === 2) {
+              if (meshes.baitShopLv2Stone) drawMesh(meshes.baitShopLv2Stone, tex.campSandstoneTex || tex.stone, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+              if (meshes.baitShopLv2Walls) drawMesh(meshes.baitShopLv2Walls, tex.housePlankTex || tex.wood, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
+              if (meshes.baitShopLv2Roof) drawMesh(meshes.baitShopLv2Roof, tex.houseShingleTex || tex.stone, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+              if (meshes.baitShopLv2Trim) drawMesh(meshes.baitShopLv2Trim, tex.housePlankTex || tex.wood, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood', 'peeling_paint');
+              if (meshes.baitShopLv2Win) {
+                const winT2 = phaseNow === 'NIGHT' ? [1.30, 0.98, 0.52] : [1.08, 1.02, 0.80];
+                drawMesh(meshes.baitShopLv2Win, tex.lantern, bsMat, 1, 0, 0, [0, 0], winT2, 0, null, null, 'interior_mapping');
+              }
+              if (meshes.baitShopLv2Glow) {
+                const warmTint2 = phaseNow === 'NIGHT' ? [1.32, 0.96, 0.48] : [1.10, 0.94, 0.64];
+                drawMesh(meshes.baitShopLv2Glow, tex.lantern, bsMat, 1, 0, 0, [0, 0], warmTint2, 0, null, 'crystal');
+              }
+            } else {
+              if (meshes.baitShopLv3Stone) drawMesh(meshes.baitShopLv3Stone, tex.campSandstoneTex || tex.stone, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+              if (meshes.baitShopLv3Walls) drawMesh(meshes.baitShopLv3Walls, tex.housePlankTex || tex.wood, bsMat, 1, 0, 0, [0, 0], [0.95, 0.97, 1.03], 0, null, 'wood');
+              if (meshes.baitShopLv3Roof) drawMesh(meshes.baitShopLv3Roof, tex.ralineMetal || tex.houseShingleTex || tex.stone, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+              if (meshes.baitShopLv3Brass) drawMesh(meshes.baitShopLv3Brass, tex.ancientBronze || tex.ralinePipe, bsMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+              if (meshes.baitShopLv3Win) {
+                drawMesh(meshes.baitShopLv3Win, tex.lantern, bsMat, 1, 0, 0, [0, 0], [0.55, 1.18, 1.32], 0, null, null, 'interior_mapping');
+              }
+              if (meshes.baitShopLv3Glow) {
+                const ePulse = 0.88 + 0.14 * Math.sin(t * 2.8);
+                drawMesh(meshes.baitShopLv3Glow, tex.robotCore, bsMat, 1, 0, 0, [0, 0], [0.44 * ePulse, 1.24 * ePulse, 1.40 * ePulse], 0, null, 'crystal');
+              }
+            }
+          }
+        }
+      }
       if (meshes.oldWoodPile) {
         const cWood = Array.isArray(game.collectedWoodSpots) ? game.collectedWoodSpots : [];
         const woodInst = [];
@@ -7676,6 +7783,30 @@ window.WildApp = window.WildApp || {};
         if (!game.campaign.vesperMet && sonarHitsC.some(m => Math.hypot(m.x - CARTOGRAPHER_POS.x, m.z - CARTOGRAPHER_POS.z) < 2.2)) {
           const cIconY = CARTOGRAPHER_POS.y + 1.88 + Math.sin(t * 3.2) * 0.07;
           drawMesh(meshes.shopIcon, tex.clueIcon, M.mul(M.tr(CARTOGRAPHER_POS.x, cIconY, CARTOGRAPHER_POS.z), M.ry(cartYaw)), 1, 1);
+        }
+      }
+      {
+        const tcNpc = window.WildApp && window.WildApp.TownCatalog;
+        if (tcNpc && typeof tcNpc.getBuildingLevel === 'function') {
+          const bsNpcLv = tcNpc.getBuildingLevel(game, 'bait_shop');
+          if (bsNpcLv >= 1 && tex.baitVendor0 && tex.baitVendor1) {
+            const bsDefN = tcNpc.getBuildingDef('bait_shop');
+            const bsPoseN = bsDefN ? tcNpc.getBuildingWorldPose(bsDefN) : null;
+            if (bsPoseN) {
+              const lx = bsNpcLv >= 3 ? 0.58 : (bsNpcLv === 2 ? 0.54 : 0.0);
+              const ly = bsNpcLv >= 3 ? 0.24 : (bsNpcLv === 2 ? 0.20 : 0.0);
+              const lz = 0.14;
+              const ry = bsPoseN.rotationY || 0;
+              const cR = Math.cos(ry), sR = Math.sin(ry);
+              const tx = bsPoseN.position.x + lx * cR + lz * sR;
+              const ty = bsPoseN.position.y + ly;
+              const tz = bsPoseN.position.z - lx * sR + lz * cR;
+              const taliaTex = (Math.floor(t * 1.9 + 0.5) % 2 === 0) ? tex.baitVendor0 : tex.baitVendor1;
+              const taliaYaw = Math.atan2(ex - tx, ez - tz);
+              const taliaBreathe = 1.0 + Math.sin(t * 2.5 + 1.1) * 0.015;
+              drawMesh(meshes.cartographerQuad, taliaTex, M.mul(M.tr(tx, ty, tz), M.mul(M.ry(taliaYaw), M.sc(0.94, 0.94 * taliaBreathe, 1))), 1, 1);
+            }
+          }
         }
       }
 
@@ -9034,6 +9165,47 @@ window.WildApp = window.WildApp || {};
             drawSkyBill(meshes.skyQuad, tex.glowOrb, 15.82, 2.84, 3.82, 1.45 + pPorch * 0.4, 1.45 + pPorch * 0.4, (0.12 + 0.30 * lc.nightK + pPorch * 0.22) * flicker, pCol);
           }
         }
+        const tcGlow = window.WildApp && window.WildApp.TownCatalog;
+        if (tcGlow && typeof tcGlow.getBuildingLevel === 'function') {
+          const bsLvG = tcGlow.getBuildingLevel(game, 'bait_shop');
+          const bsDefG = tcGlow.getBuildingDef('bait_shop');
+          const bsPoseG = bsDefG ? tcGlow.getBuildingWorldPose(bsDefG) : null;
+          if (bsPoseG && bsLvG >= 1) {
+            const cG = Math.cos(bsPoseG.rotationY), sG = Math.sin(bsPoseG.rotationY);
+            const gWorld = (lx, ly, lz) => [
+              bsPoseG.position.x + lx * cG + lz * sG,
+              bsPoseG.position.y + ly,
+              bsPoseG.position.z - lx * sG + lz * cG,
+            ];
+            if (bsLvG === 1) {
+              const [gx, gy, gz] = gWorld(-1.34, 1.72, 0.82);
+              const pBs = proxFactor(gx, gz, 3.2);
+              if (lc.nightK > 0.15 || pBs > 0.05) {
+                drawSkyBill(meshes.skyQuad, tex.glowOrb, gx, gy, gz, 1.25 + pBs * 0.3, 1.25 + pBs * 0.3, (0.10 + 0.28 * lc.nightK + pBs * 0.18) * flicker, [1.0, 0.76, 0.30]);
+              }
+            } else if (bsLvG === 2) {
+              [[-1.54, 1.76, 1.08], [1.54, 1.76, 1.08]].forEach(([lx, ly, lz]) => {
+                const [gx, gy, gz] = gWorld(lx, ly, lz);
+                const pBs = proxFactor(gx, gz, 3.4);
+                if (lc.nightK > 0.15 || pBs > 0.05) {
+                  drawSkyBill(meshes.skyQuad, tex.glowOrb, gx, gy, gz, 1.35 + pBs * 0.35, 1.35 + pBs * 0.35, (0.12 + 0.30 * lc.nightK + pBs * 0.20) * flicker, [1.0, 0.78, 0.34]);
+                }
+              });
+            } else {
+              [[-1.76, 1.92, 1.22], [1.76, 1.92, 1.22]].forEach(([lx, ly, lz]) => {
+                const [gx, gy, gz] = gWorld(lx, ly, lz);
+                const pBs = proxFactor(gx, gz, 3.6);
+                if (lc.nightK > 0.15 || pBs > 0.05) {
+                  drawSkyBill(meshes.skyQuad, tex.glowOrb, gx, gy, gz, 1.40 + pBs * 0.35, 1.40 + pBs * 0.35, (0.12 + 0.32 * lc.nightK + pBs * 0.22) * flicker, [1.0, 0.80, 0.38]);
+                }
+              });
+              [[0.0, 3.84, 0.79], [1.88, 3.30, -0.35]].forEach(([lx, ly, lz]) => {
+                const [ex2, ey2, ez2] = gWorld(lx, ly, lz);
+                drawSkyBill(meshes.skyQuad, tex.glowOrb, ex2, ey2, ez2, 1.35, 1.35, 0.20 + 0.28 * lc.nightK + 0.06 * Math.sin(t * 3.0), [0.38, 0.94, 1.0]);
+              });
+            }
+          }
+        }
       }
       // Shipyard glowing beacons (Stage 6 work lamp, Stage 9 bow headlamp — hidden once Turbo Boat is launched)
       {
@@ -9353,7 +9525,15 @@ window.WildApp = window.WildApp || {};
     isOctopusArena, enterOctopusArena, exitOctopusArena, tryHookBossTentacle,
     isCelestialGrotto, GROTTO_DOCK_POS, GROTTO_WHIRLPOOL_POS, GROTTO_FACTORY_LEVER_POS, GROTTO_CRYSTAL_SPOTS, collectGrottoResource, toggleGrottoFactoryLever,
     HOUSE_CENTER, HOUSE_DOOR_POS, HOUSE_CHIMNEY_POS, HOUSE_OLD_WOOD_NEEDED, HOUSE_BUILD_COST, OLD_WOOD_SPOTS, CAMP_UPGRADES,
-    collectOldWoodSpot, buildOrUpgradeHouse, renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest, openHouseWardrobeModal, recordBestiary,
+    collectOldWoodSpot, buildOrUpgradeHouse, buildOrUpgradeTownBuilding, openTownBuildingModal,
+    getTownBuildingLevel: (id = 'bait_shop') => (window.WildApp.TownCatalog ? window.WildApp.TownCatalog.getBuildingLevel(game, id) : 0),
+    setTownBuildingLevel: (id = 'bait_shop', lv = 0) => {
+      if (!window.WildApp.TownCatalog) return false;
+      const ok = window.WildApp.TownCatalog.setTownBuildingLevel(game, id, lv);
+      if (ok) { saveProgress(); updateHUD(); }
+      return ok;
+    },
+    renderHouseInterior, enterPlayerHouse, exitPlayerHouse, sleepInHouseBed, openHouseFramePicker, selectHouseFrameFish, interactHouseChest, openHouseWardrobeModal, recordBestiary,
     isSailingBoat, isRodUnlocked, isLureUnlocked, getFragmentPackIndex, isFragmentClueUnlocked,
     shouldShowArkBang, buyCluePack, ensureFloatingPlanks, getFloatingPlankAt,
     awardWoodPlank, collectFloatingPlank, deliverWoodPlanks, boardCanyonBoat, disembarkCanyonBoat, openArkIntroModal,

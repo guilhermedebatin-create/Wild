@@ -3974,6 +3974,160 @@ window.WildApp = window.WildApp || {};
     const houseLv2Metal = mkColMesh(h2MetalD);
     const houseWeathervane = mkColMesh(hVaneD);
 
+    // ─── PROGRESSIVE TOWN BUILDING: BAIT SHOP (Levels 0..3, local origin (0,0,0), +Z facing road) ───
+    // Level 0: Open surveyed plot with corner stakes, hemp twine ropes & front plot sign
+    const bs0WoodD = mkColAcc();
+    const bs0RopeD = mkColAcc();
+    const bs0SignD = mkColAcc();
+    [[-1.65, -0.78], [1.65, -0.78], [-1.65, 0.78], [1.65, 0.78]].forEach(([sx, sz]) => {
+      pushColBox(bs0WoodD, sx, 0.24, sz, 0.11, 0.48, 0.11, 0.72, [0.96, 0.84, 0.68]);
+      pushColBox(bs0RopeD, sx, 0.46, sz, 0.13, 0.06, 0.13, 0.8, [1.0, 0.92, 0.76]);
+    });
+    pushColBox(bs0RopeD, 0, 0.34, -0.78, 3.30, 0.035, 0.035, 0.8, [0.96, 0.86, 0.68]);
+    pushColBox(bs0RopeD, 0, 0.34,  0.78, 3.30, 0.035, 0.035, 0.8, [0.96, 0.86, 0.68]);
+    pushColBox(bs0RopeD, -1.65, 0.34, 0, 0.035, 0.035, 1.56, 0.8, [0.96, 0.86, 0.68]);
+    pushColBox(bs0RopeD,  1.65, 0.34, 0, 0.035, 0.035, 1.56, 0.8, [0.96, 0.86, 0.68]);
+    pushColBox(bs0WoodD, 0.0, 0.36, 0.88, 0.11, 0.72, 0.11, 0.72, [0.90, 0.78, 0.64]);
+    pushColBox(bs0SignD, 0.0, 0.64, 0.93, 0.88, 0.36, 0.06, 0.9, [1.02, 0.94, 0.82], -0.10, 0, 0);
+    const baitShopLv0Wood = createMesh(bs0WoodD.pos, bs0WoodD.norm, bs0WoodD.uv, bs0WoodD.em, null, buildBaseAo(bs0WoodD, 0.0, 0.24, 0.68), bs0WoodD.color);
+    const baitShopLv0Rope = mkColMesh(bs0RopeD);
+    const baitShopLv0Sign = mkColMesh(bs0SignD);
+
+    // Level 1: Timber & Canvas Tent Stall (2.9m x 2.4m x 1.65m)
+    const bs1WoodD = mkColAcc();
+    const bs1ClothD = { pos:[], norm:[], uv:[], em:[], wind:[], color:[] };
+    const bs1PropD = mkColAcc();
+    const bs1GlowD = { pos:[], norm:[], uv:[], em:[] };
+    // Raised timber duckboard floor & counter planks
+    pushColBox(bs1WoodD, 0.0, 0.06, 0.0, 2.86, 0.12, 1.60, 0.7, [0.88, 0.76, 0.64]);
+    [[-1.34, -0.70, 2.04], [1.34, -0.70, 2.04], [-1.34, 0.70, 2.26], [1.34, 0.70, 2.26]].forEach(([px, pz, ph]) => {
+      pushColBox(bs1WoodD, px, ph * 0.5, pz, 0.13, ph, 0.13, 0.72, [0.92, 0.82, 0.68]);
+    });
+    // Cross lintels & timber counter front
+    pushColBox(bs1WoodD, 0.0, 2.18, 0.70, 2.84, 0.11, 0.12, 0.76, [0.96, 0.84, 0.70]);
+    pushColBox(bs1WoodD, 0.0, 1.98, -0.70, 2.84, 0.11, 0.12, 0.76, [0.90, 0.78, 0.64]);
+    pushColBox(bs1WoodD, 0.0, 0.52, 0.56, 2.52, 0.84, 0.42, 0.72, [0.94, 0.82, 0.68]);
+    pushColBox(bs1WoodD, 0.0, 0.96, 0.58, 2.66, 0.08, 0.54, 0.8, [1.04, 0.92, 0.78]);
+    // Hanging rustic stall signboard
+    pushColBox(bs1WoodD, 0.0, 1.88, 0.76, 1.16, 0.30, 0.06, 0.9, [1.02, 0.92, 0.80]);
+    // Sloped striped canvas awning overhead with cloth wind animation
+    const bs1ClothStart = bs1ClothD.pos.length / 3;
+    const addColClothBox = (cx, cy, cz, w, h, d, col) => {
+      const start = bs1ClothD.pos.length / 3;
+      pushRotatedBox(bs1ClothD, cx, cy, cz, w, h, d, 0.14, 0, 0, 0.9);
+      for (let v = start; v < bs1ClothD.pos.length / 3; v++) {
+        bs1ClothD.color.push(col[0], col[1], col[2]);
+        const vx = bs1ClothD.pos[v * 3], vz = bs1ClothD.pos[v * 3 + 2];
+        const edge = Math.max(0, Math.min(1, (vz + 0.65) / 1.55)) * 0.24 + (Math.abs(vx) > 1.3 ? 0.12 : 0.0);
+        bs1ClothD.wind.push(edge);
+      }
+    };
+    addColClothBox(0.0, 2.18, 0.05, 3.06, 0.07, 1.86, [1.0, 0.96, 0.90]);
+    // Side backdrop cloth drape
+    const bs1BackStart = bs1ClothD.pos.length / 3;
+    pushBox(bs1ClothD, 0.0, 1.14, -0.72, 2.62, 1.66, 0.05, 0.8);
+    for (let v = bs1BackStart; v < bs1ClothD.pos.length / 3; v++) {
+      bs1ClothD.color.push(0.92, 0.86, 0.78);
+      bs1ClothD.wind.push(bs1ClothD.pos[v * 3 + 1] < 0.7 ? 0.16 : 0.02);
+    }
+    // Props: wooden lure crates & colorful jars + oil lantern on left front post
+    pushColBox(bs1PropD, -0.92, 1.14, 0.58, 0.34, 0.24, 0.28, 0.76, [0.96, 0.84, 0.68]);
+    pushColBox(bs1PropD, -0.58, 1.12, 0.60, 0.14, 0.20, 0.14, 0.9, [0.42, 0.88, 0.96]);
+    pushColBox(bs1PropD,  0.86, 1.12, 0.58, 0.38, 0.22, 0.30, 0.76, [0.92, 0.76, 0.56]);
+    pushColBox(bs1PropD, -1.34, 1.82, 0.82, 0.16, 0.06, 0.16, 0.9, [0.72, 0.64, 0.52]);
+    pushBox(bs1GlowD, -1.34, 1.72, 0.82, 0.12, 0.15, 0.12, 1.0, 1.0);
+    const baitShopLv1Wood = createMesh(bs1WoodD.pos, bs1WoodD.norm, bs1WoodD.uv, bs1WoodD.em, null, buildBaseAo(bs1WoodD, 0.0, 0.28, 0.64), bs1WoodD.color);
+    const baitShopLv1Cloth = createMesh(bs1ClothD.pos, bs1ClothD.norm, bs1ClothD.uv, bs1ClothD.em, bs1ClothD.wind, null, bs1ClothD.color);
+    const baitShopLv1Props = mkColMesh(bs1PropD);
+    const baitShopLv1Glow = createMesh(bs1GlowD.pos, bs1GlowD.norm, bs1GlowD.uv, bs1GlowD.em);
+
+    // Level 2: Small Western Frontier Storefront (3.4m x 3.3m x 1.88m)
+    const bs2StoneD = mkColAcc();
+    const bs2WallsD = mkColAcc();
+    const bs2RoofD  = mkColAcc();
+    const bs2TrimD  = mkColAcc();
+    const bs2WinD   = { pos:[], norm:[], uv:[], em:[] };
+    const bs2GlowD  = { pos:[], norm:[], uv:[], em:[] };
+    // Raised sandstone plinth + wooden front porch + entry steps (+Z)
+    pushColBox(bs2StoneD, 0.0, 0.10, -0.06, 3.44, 0.20, 1.76, 0.58, [1.02, 0.82, 0.68]);
+    pushColBox(bs2StoneD, 0.0, 0.07,  1.06, 1.38, 0.14, 0.44, 0.62, [1.05, 0.84, 0.70]);
+    pushColBox(bs2WallsD, 0.0, 0.22,  0.76, 3.40, 0.08, 0.66, 0.72, [0.90, 0.80, 0.68]);
+    // Main cabin walls & open serving counter bay (+Z)
+    pushColBox(bs2WallsD,  0.0, 1.24, -0.68, 3.24, 2.04, 0.24, 0.65, [0.96, 0.88, 0.76]);
+    pushColBox(bs2WallsD, -1.52, 1.24, -0.08, 0.24, 2.04, 1.36, 0.65, [0.94, 0.86, 0.74]);
+    pushColBox(bs2WallsD,  1.52, 1.24, -0.08, 0.24, 2.04, 1.36, 0.65, [0.94, 0.86, 0.74]);
+    // Left display bay wall & open right serving counter wall
+    pushColBox(bs2WallsD, -0.88, 1.24,  0.54, 1.18, 2.04, 0.20, 0.65, [0.98, 0.90, 0.78]);
+    pushColBox(bs2WallsD,  0.58, 0.64,  0.54, 1.74, 0.82, 0.22, 0.68, [0.96, 0.86, 0.72]);
+    pushColBox(bs2TrimD,   0.58, 1.07,  0.58, 1.88, 0.08, 0.38, 0.78, [1.06, 0.92, 0.74]);
+    // Characteristic Western stepped false-front facade rising above pitched roof
+    pushColBox(bs2WallsD,  0.0, 2.62,  0.56, 3.36, 0.78, 0.22, 0.68, [1.0, 0.90, 0.76]);
+    pushColBox(bs2WallsD,  0.0, 3.12,  0.56, 1.86, 0.34, 0.24, 0.70, [1.04, 0.92, 0.78]);
+    pushColBox(bs2TrimD,   0.0, 2.64,  0.69, 2.18, 0.42, 0.06, 0.85, [0.96, 0.68, 0.46]); // Signboard
+    // Front veranda posts + beam + sloped porch overhang roof
+    [-1.54, 1.54].forEach((px) => {
+      pushColBox(bs2TrimD, px, 1.22, 0.98, 0.13, 1.96, 0.13, 0.72, [0.88, 0.76, 0.62]);
+    });
+    pushColBox(bs2RoofD, 0.0, 2.34, -0.10, 3.64, 0.14, 1.72, 1.0, [0.95, 0.92, 0.88], -0.14, 0, 0);
+    pushColBox(bs2RoofD, 0.0, 2.18,  0.84, 3.62, 0.09, 0.72, 1.0, [0.92, 0.88, 0.84],  0.22, 0, 0);
+    // Warm interior-mapped display window & porch lantern
+    pushBox(bs2WinD,  -0.88, 1.38, 0.65, 0.68, 0.74, 0.04, 1.0);
+    pushBox(bs2GlowD, -1.54, 1.76, 1.08, 0.13, 0.16, 0.13, 1.0, 1.0);
+    pushBox(bs2GlowD,  1.54, 1.76, 1.08, 0.13, 0.16, 0.13, 1.0, 1.0);
+    const baitShopLv2Stone = createMesh(bs2StoneD.pos, bs2StoneD.norm, bs2StoneD.uv, bs2StoneD.em, null, buildBaseAo(bs2StoneD, 0.0, 0.24, 0.64), bs2StoneD.color);
+    const baitShopLv2Walls = createMesh(bs2WallsD.pos, bs2WallsD.norm, bs2WallsD.uv, bs2WallsD.em, null, buildBaseAo(bs2WallsD, 0.0, 0.34, 0.66), bs2WallsD.color);
+    const baitShopLv2Roof  = mkColMesh(bs2RoofD);
+    const baitShopLv2Trim  = mkColMesh(bs2TrimD);
+    const baitShopLv2Win   = createMesh(bs2WinD.pos, bs2WinD.norm, bs2WinD.uv, bs2WinD.em);
+    const baitShopLv2Glow  = createMesh(bs2GlowD.pos, bs2GlowD.norm, bs2GlowD.uv, bs2GlowD.em);
+
+    // Level 3: Refined Brass & Ancient Ether-Tech Emporium (3.8m x 4.1m x 2.10m)
+    const bs3StoneD = mkColAcc();
+    const bs3WallsD = mkColAcc();
+    const bs3RoofD  = mkColAcc();
+    const bs3BrassD = mkColAcc();
+    const bs3WinD   = { pos:[], norm:[], uv:[], em:[] };
+    const bs3GlowD  = { pos:[], norm:[], uv:[], em:[] };
+    // Dressed sandstone base + wide timber gallery veranda + carved stairs
+    pushColBox(bs3StoneD, 0.0, 0.12, -0.06, 3.84, 0.24, 1.98, 0.58, [1.04, 0.86, 0.72]);
+    pushColBox(bs3StoneD, 0.0, 0.08,  1.18, 1.62, 0.16, 0.48, 0.62, [1.06, 0.88, 0.74]);
+    pushColBox(bs3WallsD, 0.0, 0.26,  0.84, 3.78, 0.08, 0.76, 0.72, [0.94, 0.84, 0.72]);
+    // Reinforced main cabin & upper parapet crown
+    pushColBox(bs3WallsD,  0.0, 1.38, -0.76, 3.64, 2.24, 0.26, 0.65, [0.96, 0.90, 0.80]);
+    pushColBox(bs3WallsD, -1.70, 1.38, -0.08, 0.26, 2.24, 1.56, 0.65, [0.94, 0.88, 0.78]);
+    pushColBox(bs3WallsD,  1.70, 1.38, -0.08, 0.26, 2.24, 1.56, 0.65, [0.94, 0.88, 0.78]);
+    pushColBox(bs3WallsD, -1.04, 1.38,  0.60, 1.24, 2.24, 0.22, 0.65, [0.98, 0.92, 0.82]);
+    pushColBox(bs3WallsD,  0.64, 0.68,  0.60, 1.96, 0.86, 0.24, 0.68, [0.98, 0.88, 0.76]);
+    pushColBox(bs3WallsD,  0.0,  2.88,  0.62, 3.74, 0.88, 0.24, 0.70, [1.02, 0.94, 0.84]);
+    pushColBox(bs3WallsD,  0.0,  3.48,  0.62, 2.24, 0.44, 0.26, 0.72, [1.06, 0.96, 0.86]);
+    // Stepped shingled roof + dormer loft
+    pushColBox(bs3RoofD, 0.0, 2.54, -0.10, 4.02, 0.16, 1.90, 1.0, [0.92, 0.94, 0.98], -0.12, 0, 0);
+    pushColBox(bs3RoofD, 0.0, 2.36,  0.94, 3.98, 0.10, 0.78, 1.0, [0.90, 0.92, 0.96],  0.20, 0, 0);
+    // Brass corner armor straps, guild crest, cornice trims, condenser pipe & roof ether-collector
+    pushColBox(bs3BrassD, 0.64, 1.12, 0.64, 2.08, 0.09, 0.40, 0.85, [1.0, 0.90, 0.66]);
+    pushColBox(bs3BrassD, 0.0,  2.88, 0.76, 2.48, 0.48, 0.07, 0.90, [1.0, 0.90, 0.68]);
+    pushColBox(bs3BrassD, 0.0,  3.84, 0.62, 0.72, 0.34, 0.32, 0.92, [1.04, 0.92, 0.70]);
+    [-1.76, 1.76].forEach((bx) => {
+      pushColBox(bs3BrassD, bx, 1.38, 0.68, 0.18, 2.28, 0.18, 0.88, [0.96, 0.86, 0.62]);
+      pushColBox(bs3BrassD, bx, 1.32, 1.12, 0.15, 2.10, 0.15, 0.88, [0.96, 0.86, 0.62]);
+    });
+    // Ether-Tech copper condenser tower & side pressure pipe on East wall (+X)
+    pushColBox(bs3BrassD,  1.88, 2.24, -0.35, 0.34, 1.92, 0.34, 0.92, [0.92, 0.82, 0.62]);
+    pushColBox(bs3BrassD,  1.56, 2.98, -0.35, 0.68, 0.14, 0.14, 0.92, [0.92, 0.82, 0.62]);
+    // Dual illuminated windows + turquoise Ether Rune condenser core + brass lanterns
+    pushBox(bs3WinD,  -1.04, 1.48,  0.72, 0.76, 0.84, 0.04, 1.0);
+    pushBox(bs3WinD,  -1.84, 1.48, -0.10, 0.04, 0.76, 0.68, 1.0);
+    pushBox(bs3GlowD,  0.00, 3.84,  0.79, 0.30, 0.22, 0.05, 1.0, 1.0); // Crest Ether crystal
+    pushBox(bs3GlowD,  1.88, 3.30, -0.35, 0.24, 0.32, 0.24, 1.0, 1.0); // Condenser rune core
+    pushBox(bs3GlowD, -1.76, 1.92,  1.22, 0.15, 0.18, 0.15, 1.0, 1.0);
+    pushBox(bs3GlowD,  1.76, 1.92,  1.22, 0.15, 0.18, 0.15, 1.0, 1.0);
+    const baitShopLv3Stone = createMesh(bs3StoneD.pos, bs3StoneD.norm, bs3StoneD.uv, bs3StoneD.em, null, buildBaseAo(bs3StoneD, 0.0, 0.24, 0.64), bs3StoneD.color);
+    const baitShopLv3Walls = createMesh(bs3WallsD.pos, bs3WallsD.norm, bs3WallsD.uv, bs3WallsD.em, null, buildBaseAo(bs3WallsD, 0.0, 0.34, 0.66), bs3WallsD.color);
+    const baitShopLv3Roof  = mkColMesh(bs3RoofD);
+    const baitShopLv3Brass = mkColMesh(bs3BrassD);
+    const baitShopLv3Win   = createMesh(bs3WinD.pos, bs3WinD.norm, bs3WinD.uv, bs3WinD.em);
+    const baitShopLv3Glow  = createMesh(bs3GlowD.pos, bs3GlowD.norm, bs3GlowD.uv, bs3GlowD.em);
+
     // ─── BIOME 3: GRUTA CELESTIAL (celestial_grotto) ───
     const gFloorD = mkMeshAcc();
     const gWallsD = mkMeshAcc();
@@ -5313,6 +5467,10 @@ window.WildApp = window.WildApp || {};
       arkBoiler, arkBoilerGlow,
       merchantChest, merchantChestTrim,
       arkLanternPost, arkLanternOrb, guildPole,
+      baitShopLv0Wood, baitShopLv0Rope, baitShopLv0Sign,
+      baitShopLv1Wood, baitShopLv1Cloth, baitShopLv1Props, baitShopLv1Glow,
+      baitShopLv2Stone, baitShopLv2Walls, baitShopLv2Roof, baitShopLv2Trim, baitShopLv2Win, baitShopLv2Glow,
+      baitShopLv3Stone, baitShopLv3Walls, baitShopLv3Roof, baitShopLv3Brass, baitShopLv3Win, baitShopLv3Glow,
       shopIcon: pushQuad(0.55, 0.55, 1.0),
       walkRing: pushCenteredQuad(0.75, 0.75, 1.0),
       skyQuad: pushCenteredQuad(1.0, 1.0, 1.0),

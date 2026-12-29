@@ -275,11 +275,14 @@ import {
 
 import * as TownGrid from '../world/townGrid';
 import { drawTownGridDebugOverlay } from '../world/townGridDebug';
+import * as TownCatalog from '../world/townCatalog';
 
 window.WildApp.TownGrid = {
   ...TownGrid,
   drawTownGridDebugOverlay,
 };
+
+window.WildApp.TownCatalog = TownCatalog;
 
 window.WildApp.Boats = {
   BoatManager,

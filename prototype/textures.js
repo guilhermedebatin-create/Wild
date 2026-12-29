@@ -3615,6 +3615,64 @@ window.WildApp = window.WildApp || {};
       }, false);
     }
 
+    function makeBaitVendorSprite(frame) {
+      return makePaintedSprite(128, 128, (g, s) => {
+        g.clearRect(0, 0, s, s);
+        const bob = frame === 1 ? 1 : 0;
+        const jarSw = frame === 1 ? -1 : 0;
+        const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 2), Math.round(y * 2), Math.round(w * 2), Math.round(h * 2)); };
+
+        // PS1 dark outline silhouette
+        px(21, 50, 8, 12, '#140b0e');
+        px(32, 50, 8, 12, '#140b0e');
+        px(20, 22 + bob, 22, 29, '#140b0e');
+        px(11, 25 + bob + jarSw, 10, 11, '#140b0e'); // Bait basket / jar hand
+        px(41, 26 + bob, 7, 13, '#140b0e');
+        px(21, 10 + bob, 16, 12, '#140b0e'); // Head
+        px(14, 7 + bob, 30, 5, '#140b0e');   // Wide straw frontier hat brim
+        px(20, 3 + bob, 18, 6, '#140b0e');   // Hat crown
+
+        // Boots & frontier skirt/trousers
+        px(22, 51, 6, 10, '#5c2d15'); px(33, 51, 6, 10, '#4a2511');
+        px(22, 41, 17, 10, '#1e3a5f'); px(24, 41, 7, 10, '#2b4f7e');
+
+        // Terracotta frontier tunic & leather tackle apron with brass clips
+        px(21, 23 + bob, 19, 19, '#9a3412');
+        px(23, 24 + bob, 8, 16, '#c2410c');
+        px(24, 29 + bob, 14, 14, '#78350f'); // Tackle apron
+        px(25, 30 + bob, 12, 11, '#92400e');
+        px(26, 33 + bob, 4, 4, '#b45309');   // Apron pockets
+        px(32, 33 + bob, 4, 4, '#b45309');
+        px(25, 29 + bob, 2, 2, '#fbbf24');   // Brass clips
+        px(35, 29 + bob, 2, 2, '#fbbf24');
+        // Turquoise neck scarf
+        px(23, 21 + bob, 14, 3, '#0e7490');
+        px(25, 21 + bob, 10, 1, '#22d3ee');
+
+        // Left arm holding glowing ether-bait jar
+        px(15, 26 + bob, 7, 4, '#c2410c');
+        px(13, 27 + bob + jarSw, 3, 3, '#f2c99e');
+        px(12, 29 + bob + jarSw, 6, 6, '#155e75');
+        px(13, 30 + bob + jarSw, 4, 4, '#67e8f9');
+        px(12, 28 + bob + jarSw, 6, 2, '#d97706'); // Brass lid
+
+        // Face, warm auburn hair & bright eyes
+        px(23, 12 + bob, 12, 10, '#f0c8a0');
+        px(21, 13 + bob, 3, 9, '#7c2d12');
+        px(34, 13 + bob, 3, 9, '#7c2d12');
+        px(25, 15 + bob, 2, 2, '#0f172a');
+        px(30, 15 + bob, 2, 2, '#0f172a');
+
+        // Sun-bleached ochre western straw hat + turquoise feather accent
+        px(15, 8 + bob, 28, 3, '#b45309');
+        px(17, 9 + bob, 24, 1, '#eab308');
+        px(21, 4 + bob, 16, 5, '#ca8a04');
+        px(22, 4 + bob, 10, 3, '#facc15');
+        px(21, 7 + bob, 16, 2, '#9a3412');
+        px(34, 4 + bob, 5, 3, '#22d3ee'); // Turquoise feather
+      }, false);
+    }
+
     const clueIcon = makeTex(32, (g, s) => {
       g.clearRect(0, 0, s, s);
       g.fillStyle = '#0f172a'; g.fillRect(2, 3, 28, 20); g.fillRect(12, 23, 8, 5);
@@ -4809,6 +4867,8 @@ window.WildApp = window.WildApp || {};
       scarfTail2,
       cartographer0: makeCartographerSprite(0),
       cartographer1: makeCartographerSprite(1),
+      baitVendor0: makeBaitVendorSprite(0),
+      baitVendor1: makeBaitVendorSprite(1),
       rods,
       lures,
       bobberFloat,
