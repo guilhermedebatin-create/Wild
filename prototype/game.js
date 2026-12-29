@@ -9359,7 +9359,24 @@ window.WildApp = window.WildApp || {};
     canActiveBoatClimbWaterfall,
     startWaterfallAscent,
     triggerInteraction,
-    saveProgress
+    saveProgress,
+    resetGolemEvent: () => {
+      game.golemEvent = {
+        phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0,
+        runeGlow: 0.15, dustTimer: 0, gearAngle: 0, energySeq: 0, energyProgress: 0,
+        headLift: 0, eyeGlow: 0.06, corePulse: 0.12, poseT: 0, waterTimer: 0, boltTimer: 0,
+        _fractured: false, _fractured2: false, _revealBolt: false,
+      };
+      if (game.order && game.order.id === 'c5_golem') {
+        game.order.prog = 0;
+        game.order.done = false;
+      }
+      game.camRestoreTimer = 0;
+      saveProgress();
+      updateHUD();
+      showBanner('🗿 Golem e Alavanca reiniciados (Estado Adormecido)!', 2.2);
+      return game.golemEvent;
+    }
   };
 
   // Bloco 4: Bind Player House interior interactive buttons

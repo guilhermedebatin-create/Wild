@@ -201,6 +201,7 @@ export function initDebugTools(): void {
         <button type="button" data-action="bossArena">🐙 Arena Chefe (IK)</button>
         <button type="button" data-action="testShock">⚡ Choque / Raio</button>
         <button type="button" data-action="testVoronoi">💎 Fratura Voronoi</button>
+        <button type="button" data-action="resetGolem">🗿 Resetar Golem</button>
       </div>
     </div>
     <div class="dbg-sec">
@@ -314,8 +315,9 @@ export function initDebugTools(): void {
     const bId = dbg.getActiveBoatId?.() ?? 'wood_starter';
     const turb = (dbg.getTurbineState as (() => { poweredOn?: boolean; intensity?: number } | null) | undefined)?.();
     const turbTxt = turb ? ` | Turb: ${turb.poweredOn ? `${Math.round((turb.intensity || 0) * 100)}%` : 'OFF'}` : '';
+    const golemPhase = (dbg.game as unknown as { golemEvent?: { phase?: string } }).golemEvent?.phase ?? 'DORMANT';
     statEl.textContent =
-      `Bioma: ${g.biome} | Estado: ${g.state}\n` +
+      `Bioma: ${g.biome} | Estado: ${g.state} | Golem: ${golemPhase}\n` +
       `Barco: ${bId} (${g.boat.speed.toFixed(2)} m/s)${turbTxt}\n` +
       `Player: (${g.player.x.toFixed(2)}, ${g.player.y.toFixed(2)}, ${g.player.z.toFixed(2)})\n` +
       `Moedas: ${g.coins} | 🏅 Selos: ${g.trophyTokens || 0} | Gfx: ${g.gfxMode}`;
@@ -427,6 +429,9 @@ export function initDebugTools(): void {
         [dbg.game.player.x, Math.max(0.8, dbg.game.player.y + 0.8), dbg.game.player.z - 1.5],
         { count: 18, speed: 4.2, scale: 0.38, tint: [0.45, 0.92, 1.0] },
       );
+    } else if (action === 'resetGolem') {
+      if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
+      dbg.resetGolemEvent?.();
     } else if (action === 'switchBoat') {
       if (dbg.game.titleScreen) dbg.startGameFromTitle?.();
       if (boatSelect?.value) {

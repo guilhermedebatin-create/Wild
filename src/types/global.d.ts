@@ -24,6 +24,8 @@ export interface WildDebugApi {
   getActiveBoatConfig?: () => Record<string, unknown>;
   listBoats?: () => Array<{ id: string; name: string; shortName: string; icon: string; unlocked: boolean }>;
   setTurbinePowerOverride?: (override: boolean | null) => boolean;
+  resetGolemEvent?: () => unknown;
+  showBanner?: (msg: string, dur?: number) => void;
   [key: string]: unknown;
 }
 
