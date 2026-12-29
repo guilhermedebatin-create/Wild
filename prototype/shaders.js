@@ -907,6 +907,22 @@ window.WildApp = window.WildApp || {};
           structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(1.02, 5.72), 0.34, vec2(0.0, 0.25), lapWave, boatPos, boatSpd) * 0.55);
         } else if (vWorldPos.x < -14.0 && vWorldPos.z < -13.0) {
           structFoam = waterCollar(vWorldPos.xz, vec2(-18.60, -17.80), 2.10, vec2(0.45, 0.65), lapWave, boatPos, boatSpd) * 0.45 * wcNoise(vWorldPos.xz * 1.4);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-15.95, -16.25), 0.78, vec2(0.25, 0.35), lapWave, boatPos, boatSpd) * 0.34 * wcNoise(vWorldPos.xz * 1.5));
+        } else if (vWorldPos.x < -18.5 && abs(vWorldPos.z + 9.5) < 3.0) {
+          float nAqN = smoothstep(0.26, 0.78, wcNoise(vWorldPos.xz * 1.5));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-24.5, -9.5), 0.95, vec2(0.18, 0.22), lapWave, boatPos, boatSpd) * 0.32 * nAqN);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-20.5, -9.5), 0.95, vec2(0.18, 0.22), lapWave, boatPos, boatSpd) * 0.32 * nAqN);
+        } else if (vWorldPos.x < -22.0 && abs(vWorldPos.z - 11.5) < 3.0) {
+          float nAqS = smoothstep(0.26, 0.78, wcNoise(vWorldPos.xz * 1.5));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-28.0, 11.5), 0.95, vec2(0.12, 0.14), lapWave, boatPos, boatSpd) * 0.32 * nAqS);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-24.0, 11.5), 0.95, vec2(0.12, 0.14), lapWave, boatPos, boatSpd) * 0.32 * nAqS);
+        } else if (abs(vWorldPos.x + 31.4) < 2.4 && abs(vWorldPos.z + 4.1) < 2.4) {
+          float nAb = smoothstep(0.26, 0.78, wcNoise(vWorldPos.xz * 1.5));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-31.4, -4.1), 0.72, vec2(0.14, 0.10), lapWave, boatPos, boatSpd) * 0.34 * nAb);
+        } else if (abs(vWorldPos.x + 4.2) < 3.6 && abs(vWorldPos.z - 18.65) < 2.4) {
+          float nSp = smoothstep(0.26, 0.78, wcNoise(vWorldPos.xz * 1.6));
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-5.85, 18.65), 0.65, vec2(0.08, 0.15), lapWave, boatPos, boatSpd) * 0.30 * nSp);
+          structFoam = max(structFoam, waterCollar(vWorldPos.xz, vec2(-2.55, 18.65), 0.65, vec2(0.08, 0.15), lapWave, boatPos, boatSpd) * 0.30 * nSp);
         }
         // Very soft noise-broken shoreline around Moonflow shrine islet (no oval halo ring)
         if (abs(vWorldPos.x + 18.0) < 4.5 && abs(vWorldPos.z - 2.0) < 4.5) {

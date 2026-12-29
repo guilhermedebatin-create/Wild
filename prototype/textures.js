@@ -344,22 +344,28 @@ window.WildApp = window.WildApp || {};
     });
 
     const runes = makePaintedTex(128, (g, s) => {
-      g.fillStyle = '#53616e'; g.fillRect(0, 0, s, s);
-      wcWash(g, s * 0.3, s * 0.35, 34, 26, '#697987', 0.35, '#343e49', s);
-      wcWash(g, s * 0.72, s * 0.72, 30, 24, '#414d59', 0.35, '#2b343e', s);
-      for (let y = 32; y < s; y += 32) wcInkLine(g, 0, y, s, y, '#29303b', 2.0, 0.58, 900 + y, s);
+      g.fillStyle = '#4c5966'; g.fillRect(0, 0, s, s);
+      wcWash(g, s * 0.3, s * 0.35, 34, 26, '#627280', 0.42, '#2f3943', s);
+      wcWash(g, s * 0.72, s * 0.72, 30, 24, '#3a4652', 0.42, '#242c35', s);
+      for (let y = 32; y < s; y += 32) wcInkLine(g, 0, y, s, y, '#242c36', 2.0, 0.58, 900 + y, s);
+      wcInkLine(g, 10, 10, s - 10, 10, '#7b8b99', 1.4, 0.38, 912);
+      wcInkLine(g, 10, s - 10, s - 10, s - 10, '#232b34', 1.8, 0.60, 915);
       g.save();
-      g.strokeStyle = '#22f7e0'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.strokeStyle = '#22f7e0'; g.lineWidth = 4.5; g.lineCap = 'round'; g.lineJoin = 'round';
       g.shadowColor = '#22f7e0'; g.shadowBlur = 8;
       g.beginPath();
-      g.moveTo(s * 0.40, s * 0.18); g.lineTo(s * 0.60, s * 0.18);
+      g.moveTo(s * 0.38, s * 0.18); g.lineTo(s * 0.62, s * 0.18);
       g.moveTo(s * 0.50, s * 0.18); g.lineTo(s * 0.50, s * 0.50);
-      g.moveTo(s * 0.34, s * 0.40); g.lineTo(s * 0.66, s * 0.40);
+      g.moveTo(s * 0.30, s * 0.38); g.lineTo(s * 0.70, s * 0.38);
+      g.moveTo(s * 0.22, s * 0.22); g.lineTo(s * 0.22, s * 0.32);
+      g.moveTo(s * 0.78, s * 0.22); g.lineTo(s * 0.78, s * 0.32);
       g.stroke();
       g.fillStyle = '#7bfef0';
-      g.beginPath(); g.arc(s * 0.50, s * 0.68, 12, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(s * 0.50, s * 0.68, 11, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#2adbc8'; g.lineWidth = 2.2;
+      g.beginPath(); g.arc(s * 0.50, s * 0.68, 18, 0.35, Math.PI * 1.65); g.stroke();
       g.restore();
-      wcPaperGrain(g, s, 444, 0.05);
+      wcPaperGrain(g, s, 444, 0.055);
     });
 
     const wood = makePaintedTex(256, (g, s) => {
@@ -2251,17 +2257,53 @@ window.WildApp = window.WildApp || {};
     });
 
     const ruinStone = makePaintedTex(256, (g, s) => {
-      g.fillStyle = '#75685d'; g.fillRect(0, 0, s, s);
+      // Wild Arms weathered blue-grey slate masonry with eroded borders, moss & carved notches
+      g.fillStyle = '#586673'; g.fillRect(0, 0, s, s);
       const rnd = wcRng(1801);
-      const slabs = [[8, 8, 114, 112], [134, 8, 114, 112], [8, 134, 114, 114], [134, 134, 114, 114]];
+      const slabs = [[6, 6, 118, 116], [132, 6, 118, 116], [6, 132, 118, 118], [132, 132, 118, 118]];
       slabs.forEach(([bx, by, bw, bh], bi) => {
-        wcWash(g, bx + bw * 0.5, by + bh * 0.5, bw * 0.55, bh * 0.52, bi % 2 === 0 ? '#968473' : '#857466', 0.65, '#483f39', s);
-        wcWash(g, bx + 24 + bi * 12, by + 28, 22, 14, '#566b4e', 0.32, '#344230');
-        wcInkLine(g, bx, by, bx + bw, by, '#3a302b', 2.6, 0.72, 1810 + bi, s);
-        wcInkLine(g, bx, by, bx, by + bh, '#3a302b', 2.6, 0.72, 1820 + bi, s);
-        wcInkLine(g, bx + 28, by + 44, bx + bw - 26, by + 56 + (rnd() - 0.5) * 14, '#3a312c', 1.6, 0.48, 1830 + bi);
+        const baseTone = bi % 2 === 0 ? '#6f7e8d' : '#61707f';
+        wcWash(g, bx + bw * 0.5, by + bh * 0.5, bw * 0.54, bh * 0.52, baseTone, 0.72, '#38434e', s);
+        // Subtle sandstone mineral fleck + damp moss bloom in corners
+        wcWash(g, bx + bw * 0.74, by + bh * 0.30, 18, 12, '#8b6f5e', 0.24, '#4e413b');
+        wcWash(g, bx + 22 + bi * 10, by + bh - 26, 24, 15, '#4c6b53', 0.38, '#2d4334');
+        // Recessed Wild Arms geometric inner frame
+        wcInkLine(g, bx + 12, by + 12, bx + bw - 12, by + 12, '#3e4a56', 1.5, 0.52, 1805 + bi);
+        wcInkLine(g, bx + 12, by + 12, bx + 12, by + bh - 12, '#3e4a56', 1.5, 0.52, 1808 + bi);
+        // Eroded diagonal stone fracture + faded glyph trace
+        wcInkLine(g, bx + 24, by + 44, bx + bw - 22, by + 58 + (rnd() - 0.5) * 16, '#2e3742', 1.8, 0.56, 1830 + bi);
+        if (bi === 1 || bi === 2) {
+          wcStroke(g, bx + 36, by + 76, bx + bw * 0.52, by + 70, bx + bw - 34, by + 78, 2.0, '#448a86', 0.34);
+        }
+        // Dark mortar seam + eroded highlight lip
+        wcInkLine(g, bx, by, bx + bw, by, '#27303a', 2.8, 0.78, 1810 + bi, s);
+        wcInkLine(g, bx, by, bx, by + bh, '#27303a', 2.8, 0.78, 1820 + bi, s);
+        wcInkLine(g, bx + 4, by + 3, bx + bw - 6, by + 3, '#9aa8b6', 1.2, 0.36, 1845 + bi, s);
       });
-      wcPaperGrain(g, s, 1841, 0.06);
+      wcPaperGrain(g, s, 1841, 0.065);
+    });
+
+    const ruinSandstone = makePaintedTex(256, (g, s) => {
+      // Filgaia terracotta-ochre carved sandstone for monumental ruin buttresses & capstones
+      g.fillStyle = '#9b5c3e'; g.fillRect(0, 0, s, s);
+      const rnd = wcRng(1901);
+      for (let row = 0; row < 4; row++) {
+        const y0 = row * 64;
+        wcWash(g, s * 0.5, y0 + 32, s * 0.48, 28, row % 2 === 0 ? '#b77250' : '#a36041', 0.65, '#683a26', s);
+        wcInkLine(g, 0, y0, s, y0, '#5a3120', 2.4, 0.72, 1910 + row, s);
+        wcInkLine(g, 6, y0 + 4, s - 8, y0 + 4, '#d39370', 1.2, 0.34, 1920 + row, s);
+        const off = (row % 2) * 64;
+        wcInkLine(g, 64 + off, y0, 64 + off, y0 + 64, '#5a3120', 2.2, 0.66, 1930 + row, s);
+        // Eroded Filgaian chevron/geometric relief
+        if (row === 1 || row === 2) {
+          wcInkLine(g, 24 + off, y0 + 24, 52 + off, y0 + 24, '#6e3d28', 1.8, 0.48, 1940 + row);
+          wcInkLine(g, 24 + off, y0 + 42, 52 + off, y0 + 42, '#417f7b', 1.5, 0.28, 1950 + row);
+        }
+        if (rnd() > 0.45) {
+          wcWash(g, 40 + rnd() * 170, y0 + 46, 16, 10, '#4f684c', 0.28, '#31422e');
+        }
+      }
+      wcPaperGrain(g, s, 1961, 0.06);
     });
 
     const ancientBronze = makePaintedTex(128, (g, s) => {
@@ -4791,7 +4833,7 @@ window.WildApp = window.WildApp || {};
       flame1: makeFlameTex(true),
       robotArmor, robotCore, robotScarf, shopIcon, clueIcon, bellIcon, questBangIcon, walkRing,
       sun, moon, cloud, star, shadow, glowOrb,
-      ruinStone, ancientBronze, vaultAbyss, ralineMetal, ralineGrate, ralinePipe,
+      ruinStone, ruinSandstone, ancientBronze, vaultAbyss, ralineMetal, ralineGrate, ralinePipe,
       getHeroPoseMetrics,
       rebuildHeroTextures,
       renderHeroPreview

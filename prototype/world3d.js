@@ -465,12 +465,106 @@ window.WildApp = window.WildApp || {};
     const upperRiver = createMesh(urD.pos, urD.norm, urD.uv, urD.em);
     const foam = pushCenteredQuad(6.4, 3.8);
 
-    const runeD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(runeD, -20.4, 0.7, -17.2, 1.1, 4.0, 1.1, 0.6, 1.0);
-    pushBox(runeD, -20.4, 2.75, -17.2, 1.45, 0.35, 1.45, 0.5, 0.0);
-    pushBox(runeD, -16.7, 0.2, -19.1, 1.1, 3.2, 1.1, 0.6, 1.0);
-    pushBox(runeD, -34.2, 0.1, 6.2, 1.0, 2.6, 1.0, 0.6, 1.0);
-    const runes = createMesh(runeD.pos, runeD.norm, runeD.uv, runeD.em);
+    // Shared Wild Arms Cânion ruin accumulators (sandstone trim, oxidized bronze, turquoise runes, crevice flora)
+    const canyonRuinSandstoneD = mkColAcc();
+    const canyonRuinBronzeD = mkColAcc();
+    const canyonRuinRuneD = mkColAcc();
+    const canyonRuinFloraD = { pos:[], norm:[], uv:[], em:[], wind:[], ao:[], color:[] };
+
+    const applyRuinWaterWeathering = (acc) => {
+      const nVerts = acc.pos.length / 3;
+      for (let i = 0; i < nVerts; i++) {
+        const px = acc.pos[i * 3];
+        const py = acc.pos[i * 3 + 1];
+        const pz = acc.pos[i * 3 + 2];
+        const ny = acc.norm[i * 3 + 1];
+        let r = acc.color[i * 3];
+        let g = acc.color[i * 3 + 1];
+        let b = acc.color[i * 3 + 2];
+        let ao = acc.ao[i];
+        const grain = Math.sin(px * 3.7 + pz * 2.9 + py * 4.3) * 0.035;
+        if (py < -0.14) {
+          const subT = Math.min(1.0, (-0.14 - py) / 0.85);
+          r *= 1.0 - 0.28 * subT;
+          g *= 1.0 - 0.12 * subT;
+          b *= 1.0 - 0.10 * subT;
+          ao *= 1.0 - 0.16 * subT;
+        } else if (py < 0.14) {
+          const tid = 1.0 - Math.abs(py) / 0.14;
+          r *= 1.0 - 0.24 * tid;
+          g *= 1.0 - 0.20 * tid;
+          b *= 1.0 - 0.17 * tid;
+          ao *= 1.0 - 0.18 * tid;
+        } else if (py < 0.46 && ny > -0.2) {
+          const mossT = (1.0 - (py - 0.14) / 0.32) * (0.45 + 0.55 * Math.max(0.0, ny));
+          r *= 1.0 - 0.14 * mossT;
+          g *= 1.0 + 0.05 * mossT;
+          b *= 1.0 - 0.18 * mossT;
+          ao *= 1.0 - 0.08 * mossT;
+        } else if (py > 1.8) {
+          const sunT = Math.min(1.0, (py - 1.8) / 1.8);
+          r *= 1.0 + 0.06 * sunT;
+          g *= 1.0 + 0.04 * sunT;
+          b *= 1.0 - 0.01 * sunT;
+        }
+        acc.color[i * 3]     = Math.max(0.42, Math.min(1.26, r + grain));
+        acc.color[i * 3 + 1] = Math.max(0.44, Math.min(1.24, g + grain));
+        acc.color[i * 3 + 2] = Math.max(0.46, Math.min(1.24, b + grain * 0.8));
+        acc.ao[i] = Math.max(0.48, Math.min(1.0, ao));
+      }
+    };
+
+    const pushRuinTuft = (x, y, z, sc = 1.0) => {
+      for (let bi = 0; bi < 4; bi++) {
+        const ang = (bi / 4) * Math.PI + (x * 0.7 + z * 1.1);
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const hw = (0.10 + (bi % 2) * 0.03) * sc;
+        const bh = (0.24 + (bi % 3) * 0.06) * sc;
+        const lean = 0.08 * sc;
+        const pBL = [x - ca * hw, y - 0.01, z - sa * hw];
+        const pBR = [x + ca * hw, y - 0.01, z + sa * hw];
+        const pTR = [x + ca * hw * 0.35 - sa * lean, y + bh, z + sa * hw * 0.35 + ca * lean];
+        const pTL = [x - ca * hw * 0.35 - sa * lean, y + bh, z - sa * hw * 0.35 + ca * lean];
+        const pushBladeV = (p, u, v, nSign, wn, aov, col) => {
+          canyonRuinFloraD.pos.push(p[0], p[1], p[2]);
+          canyonRuinFloraD.norm.push(-sa * nSign, 0.38, ca * nSign);
+          canyonRuinFloraD.uv.push(u, v);
+          canyonRuinFloraD.em.push(0.0);
+          canyonRuinFloraD.wind.push(wn);
+          canyonRuinFloraD.ao.push(aov);
+          canyonRuinFloraD.color.push(col[0], col[1], col[2]);
+        };
+        const cB = [0.54, 0.72, 0.44];
+        const cT = [0.76, 0.90, 0.56];
+        pushBladeV(pBL, 0, 1, 1, 0.0, 0.65, cB);
+        pushBladeV(pBR, 1, 1, 1, 0.0, 0.65, cB);
+        pushBladeV(pTR, 1, 0, 1, 0.48 * sc, 0.96, cT);
+        pushBladeV(pBL, 0, 1, 1, 0.0, 0.65, cB);
+        pushBladeV(pTR, 1, 0, 1, 0.48 * sc, 0.96, cT);
+        pushBladeV(pTL, 0, 0, 1, 0.48 * sc, 0.96, cT);
+        pushBladeV(pBR, 1, 1, -1, 0.0, 0.65, cB);
+        pushBladeV(pBL, 0, 1, -1, 0.0, 0.65, cB);
+        pushBladeV(pTL, 0, 0, -1, 0.48 * sc, 0.96, cT);
+        pushBladeV(pBR, 1, 1, -1, 0.0, 0.65, cB);
+        pushBladeV(pTL, 0, 0, -1, 0.48 * sc, 0.96, cT);
+        pushBladeV(pTR, 1, 0, -1, 0.48 * sc, 0.96, cT);
+      }
+    };
+
+    const runeD = mkColAcc();
+    [
+      [-20.4,  0.70, -17.2, 1.06, 3.85, 0.38,  0.03],
+      [-16.7,  0.20, -19.1, 1.04, 3.15, 0.38, -0.02],
+      [-34.2,  0.10,   6.2, 0.96, 2.55, 0.38,  0.04]
+    ].forEach(([rx, ry, rz, rw, rh, rem, tiltZ]) => {
+      pushColBox(runeD, rx, ry - rh * 0.42, rz, rw * 1.28, 0.44, rw * 1.28, 0.55, [0.90, 0.94, 0.98], 0.08);
+      pushColBox(runeD, rx, ry, rz, rw, rh, rw, 0.62, [0.88, 0.96, 1.0], rem, 0, 0, tiltZ);
+      pushColBox(runeD, rx, ry + rh * 0.52, rz, rw * 1.22, 0.28, rw * 1.22, 0.52, [0.94, 0.96, 0.98], 0.10, 0, 0, tiltZ);
+      pushColBox(canyonRuinSandstoneD, rx, ry - rh * 0.22, rz, rw * 1.14, 0.18, rw * 1.14, 0.62, [1.0, 0.92, 0.86]);
+      pushColBox(canyonRuinBronzeD, rx, ry + rh * 0.38, rz, rw * 1.10, 0.12, rw * 1.10, 0.85, [0.96, 1.0, 0.95], 0, 0, 0, tiltZ);
+    });
+    applyRuinWaterWeathering(runeD);
+    const runes = mkColMesh(runeD);
 
     // T-Shaped Frontier Pier (wide waterfront deck x in [0.40..2.05], z in [-2.55..2.55] + gangway, lookouts & boat berth)
     const pierD = { pos:[], norm:[], uv:[], em:[] };
@@ -1736,43 +1830,79 @@ window.WildApp = window.WildApp || {};
     const bobberD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(bobberD, 0, 0, 0, 0.16, 0.22, 0.16, 1.0, 1.0);
 
-    // NW Golem Sanctuary Ruins & Sunken Vault Rim around (-18.6, -17.8) leaving waterfall open
-    const wfRuinsD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(wfRuinsD, -19.95, 1.4, -19.05, 0.85, 4.4, 0.85, 0.45);
-    pushBox(wfRuinsD, -17.25, 1.15, -19.05, 0.85, 3.9, 0.85, 0.45);
-    pushBox(wfRuinsD, -19.15, 3.65, -19.05, 2.2, 0.52, 0.95, 0.45);
-    pushBox(wfRuinsD, -19.90, -0.35, -14.90, 1.35, 0.55, 0.65, 0.5);
-    pushBox(wfRuinsD, -16.85, -0.45, -17.00, 0.72, 1.25, 0.72, 0.5);
-    pushBox(wfRuinsD, -18.60, -0.65, -18.95, 3.45, 1.65, 0.35, 0.45);
-    pushBox(wfRuinsD, -18.60, -0.65, -16.65, 3.45, 1.65, 0.35, 0.45);
-    pushBox(wfRuinsD, -20.15, -0.65, -17.80, 0.35, 1.65, 2.65, 0.45);
-    pushBox(wfRuinsD, -17.05, -0.65, -17.80, 0.35, 1.65, 2.65, 0.45);
+    // NW Golem Hydraulic Sluice Sanctuary & Sunken Vault Rim around (-18.6, -17.8) keeping waterfall open
+    const wfRuinsD = mkColAcc();
+    // Main flanking sluice-gate piers (-20.05, -19.05) and (-17.15, -19.05) with stepped submerged bases
+    pushColBox(wfRuinsD, -20.05, -0.70, -19.05, 1.35, 1.25, 1.35, 0.45, [0.92, 0.96, 1.0]);
+    pushColBox(wfRuinsD, -17.15, -0.70, -19.05, 1.35, 1.25, 1.35, 0.45, [0.92, 0.96, 1.0]);
+    pushColBox(wfRuinsD, -20.05,  1.45, -19.05, 0.92, 3.85, 0.92, 0.50, [0.96, 0.98, 1.0]);
+    pushColBox(wfRuinsD, -17.15,  1.20, -19.05, 0.92, 3.35, 0.92, 0.50, [0.96, 0.98, 1.0]);
+    // Stepped sandstone buttresses & capitals on sluice piers
+    pushColBox(canyonRuinSandstoneD, -20.05,  0.32, -19.05, 1.12, 0.20, 1.12, 0.62, [1.0, 0.92, 0.86]);
+    pushColBox(canyonRuinSandstoneD, -17.15,  0.32, -19.05, 1.12, 0.20, 1.12, 0.62, [1.0, 0.92, 0.86]);
+    pushColBox(canyonRuinSandstoneD, -20.05,  3.48, -19.05, 1.14, 0.26, 1.14, 0.62, [1.0, 0.92, 0.86]);
+    pushColBox(canyonRuinSandstoneD, -17.15,  2.98, -19.05, 1.14, 0.26, 1.14, 0.62, [1.0, 0.92, 0.86]);
+    // Partially collapsed sluice-gate arch lintel + carved keystone overhang
+    pushColBox(wfRuinsD, -19.22,  3.56, -19.05, 2.15, 0.54, 0.96, 0.48, [0.96, 0.98, 1.0], 0, 0, 0, -0.05);
+    pushColBox(canyonRuinSandstoneD, -18.38,  3.62, -19.05, 0.62, 0.44, 1.02, 0.65, [1.0, 0.92, 0.86], 0, 0, 0, -0.14);
+    // Oxidized bronze sluice gear housings, guide rails & vertical intake pipes
+    pushColBox(canyonRuinBronzeD, -20.05,  2.15, -18.54, 0.54, 0.42, 0.18, 0.85, [0.96, 1.0, 0.95]);
+    pushColBox(canyonRuinBronzeD, -17.15,  2.05, -18.54, 0.54, 0.42, 0.18, 0.85, [0.96, 1.0, 0.95]);
+    pushColBox(canyonRuinBronzeD, -20.52,  1.25, -19.05, 0.20, 2.85, 0.20, 0.85, [0.95, 1.0, 0.95]);
+    pushColBox(canyonRuinBronzeD, -16.68,  1.05, -19.05, 0.20, 2.45, 0.20, 0.85, [0.95, 1.0, 0.95]);
+    // Turquoise engraved rune conduits along gate piers
+    pushColBox(canyonRuinRuneD, -20.05,  1.45, -18.58, 0.26, 1.15, 0.04, 1.0, [0.75, 1.0, 0.98], 0.54);
+    pushColBox(canyonRuinRuneD, -17.15,  1.35, -18.58, 0.26, 1.02, 0.04, 1.0, [0.75, 1.0, 0.98], 0.54);
+    // Vault chamber rim walls around (-18.6, -17.8) preserving GOLEM_POS pit bounds
+    pushColBox(wfRuinsD, -18.60, -0.65, -18.95, 3.45, 1.65, 0.36, 0.48, [0.94, 0.96, 1.0]);
+    pushColBox(wfRuinsD, -18.60, -0.65, -16.65, 3.45, 1.65, 0.36, 0.48, [0.94, 0.96, 1.0]);
+    pushColBox(wfRuinsD, -20.15, -0.65, -17.80, 0.36, 1.65, 2.65, 0.48, [0.94, 0.96, 1.0]);
+    pushColBox(wfRuinsD, -17.05, -0.65, -17.80, 0.36, 1.65, 2.65, 0.48, [0.94, 0.96, 1.0]);
+    // Terracotta sandstone coping on vault rims & bronze corner bollards
+    pushColBox(canyonRuinSandstoneD, -18.60, 0.20, -16.65, 3.35, 0.12, 0.40, 0.65, [1.0, 0.92, 0.86]);
+    pushColBox(canyonRuinSandstoneD, -20.15, 0.20, -17.80, 0.40, 0.12, 2.55, 0.65, [1.0, 0.92, 0.86]);
+    pushColBox(canyonRuinSandstoneD, -17.05, 0.20, -17.80, 0.40, 0.12, 2.55, 0.65, [1.0, 0.92, 0.86]);
     [[-20.15, -18.95], [-17.05, -18.95], [-20.15, -16.65], [-17.05, -16.65]].forEach(([rx, rz]) => {
-      pushBox(wfRuinsD, rx, 0.24, rz, 0.48, 0.26, 0.48, 0.6);
+      pushColBox(wfRuinsD, rx, 0.26, rz, 0.50, 0.28, 0.50, 0.60, [0.96, 0.98, 1.0]);
+      pushColBox(canyonRuinBronzeD, rx, 0.42, rz, 0.34, 0.09, 0.34, 0.85, [0.96, 1.0, 0.95]);
     });
-    const waterfallRuins = createMesh(wfRuinsD.pos, wfRuinsD.norm, wfRuinsD.uv, wfRuinsD.em);
+    // Submerged hydraulic apron steps & southern landing blocks descending into lagoon (z = -16.1..-14.8)
+    pushColBox(wfRuinsD, -19.90, -0.35, -14.90, 1.38, 0.58, 0.68, 0.52, [0.94, 0.96, 1.0]);
+    pushColBox(wfRuinsD, -18.60, -0.42, -15.85, 2.25, 0.42, 0.78, 0.54, [0.94, 0.96, 1.0]);
+    pushColBox(wfRuinsD, -18.60, -0.66, -15.10, 2.05, 0.36, 0.72, 0.52, [0.92, 0.96, 1.0]);
+    pushColBox(wfRuinsD, -16.85, -0.45, -17.00, 0.72, 1.25, 0.72, 0.50, [0.94, 0.96, 1.0]);
+    pushRuinTuft(-19.85, 0.34, -16.68, 0.88);
+    pushRuinTuft(-17.35, 0.34, -16.68, 0.82);
+    applyRuinWaterWeathering(wfRuinsD);
+    const waterfallRuins = mkColMesh(wfRuinsD);
 
-    const pitD = { pos:[], norm:[], uv:[], em:[] };
-    pushPlane(pitD, -18.6, 0.04, -17.8, 2.8, 2.0, 1.0);
-    const golemPit = createMesh(pitD.pos, pitD.norm, pitD.uv, pitD.em);
+    const pitD = mkColAcc();
+    pushColBox(pitD, -18.6, 0.01, -17.8, 2.8, 0.06, 2.0, 1.0, [0.85, 0.90, 0.95]);
+    const golemPit = mkColMesh(pitD);
 
-    // Two Sliding Vault Stone Slabs (local space around 0,0,0)
+    // Two Sliding Hydraulic Vault Stone Slabs (local space around 0,0,0)
     const makeDoorSlab = () => {
-      const d = { pos:[], norm:[], uv:[], em:[] };
-      pushBox(d, 0, 0, 0, 1.42, 0.24, 2.05, 0.5);
-      pushBox(d, 0, 0.14, -0.86, 1.38, 0.08, 0.22, 0.6);
-      pushBox(d, 0, 0.14, 0.86, 1.38, 0.08, 0.22, 0.6);
-      return createMesh(d.pos, d.norm, d.uv, d.em);
+      const d = mkColAcc();
+      pushColBox(d, 0, 0, 0, 1.42, 0.24, 2.05, 0.52, [0.95, 0.97, 1.0]);
+      pushColBox(d, 0, 0.14, -0.86, 1.38, 0.08, 0.22, 0.62, [1.0, 0.92, 0.86]);
+      pushColBox(d, 0, 0.14,  0.86, 1.38, 0.08, 0.22, 0.62, [1.0, 0.92, 0.86]);
+      pushColBox(d, 0, 0.13,  0.00, 1.26, 0.05, 0.24, 0.80, [0.76, 0.82, 0.72]);
+      return mkColMesh(d);
     };
     const golemDoorL = makeDoorSlab();
     const golemDoorR = makeDoorSlab();
 
-    // Ancient Lever at (-15.95, 0.86, -16.25)
-    const lBaseD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(lBaseD, -15.95, -0.45, -16.25, 1.25, 2.40, 1.25, 0.5);
-    pushBox(lBaseD, -15.95, 0.82, -16.25, 0.86, 0.16, 0.86, 0.6);
-    pushBox(lBaseD, -15.52, 0.35, -16.52, 0.42, 0.90, 0.45, 0.5);
-    const leverBase = createMesh(lBaseD.pos, lBaseD.norm, lBaseD.uv, lBaseD.em);
+    // Ancient Hydraulic Valve Lever Pedestal at (-15.95, 0.86, -16.25)
+    const lBaseD = mkColAcc();
+    pushColBox(lBaseD, -15.95, -0.45, -16.25, 1.32, 2.40, 1.32, 0.50, [0.94, 0.96, 1.0]);
+    pushColBox(lBaseD, -15.95,  0.80, -16.25, 0.88, 0.16, 0.88, 0.60, [0.98, 0.98, 1.0]);
+    pushColBox(lBaseD, -15.52,  0.35, -16.52, 0.44, 0.90, 0.46, 0.52, [0.94, 0.96, 1.0]);
+    pushColBox(canyonRuinSandstoneD, -15.95, 0.56, -16.25, 1.18, 0.18, 1.18, 0.65, [1.0, 0.92, 0.86]);
+    pushColBox(canyonRuinBronzeD, -16.45, 0.25, -16.65, 1.15, 0.16, 0.16, 0.85, [0.96, 1.0, 0.95], 0, 0, 0.55, 0);
+    pushColBox(canyonRuinRuneD, -15.95, 0.36, -15.58, 0.42, 0.36, 0.04, 1.0, [0.75, 1.0, 0.98], 0.55);
+    pushRuinTuft(-15.52, 0.82, -16.52, 0.78);
+    applyRuinWaterWeathering(lBaseD);
+    const leverBase = mkColMesh(lBaseD);
 
     const lArmD = { pos:[], norm:[], uv:[], em:[] };
     pushBox(lArmD, 0, 0.44, 0, 0.12, 0.88, 0.12, 1.0);
@@ -2016,23 +2146,50 @@ window.WildApp = window.WildApp || {};
     });
     const mossRocks = createMesh(mossD.pos, mossD.norm, mossD.uv, mossD.em);
 
-    // 4. Abismo das Ruinas Landmarks (Leaning Pillars, Broken Obelisk & Submerged Ancient Steps framing expanded ruins_abyss)
-    const abyssD = { pos:[], norm:[], uv:[], em:[] };
-    // Leaning weathered pillar at NW border of ruins_abyss (-35.5, -3.9)
-    pushBox(abyssD, -35.5, -0.3, -3.9, 1.15, 1.2, 1.15, 0.5);
-    pushRotatedBox(abyssD, -35.4, 1.15, -3.85, 0.68, 2.45, 0.68, 0.09, 0.25, -0.18, 0.5);
-    // Leaning broken obelisk at SW border of ruins_abyss (-35.5, 4.9)
-    pushBox(abyssD, -35.55, -0.35, 4.9, 1.10, 1.1, 1.10, 0.5);
-    pushRotatedBox(abyssD, -35.4, 0.92, 4.85, 0.58, 2.05, 0.58, -0.10, -0.2, -0.16, 0.5);
-    // East boundary column stub & fallen drum segment (-31.4, -4.1)
-    pushBox(abyssD, -31.4, -0.55, -4.1, 0.85, 1.35, 0.85, 0.55);
-    pushRotatedBox(abyssD, -32.15, -0.28, -3.85, 0.55, 1.10, 0.55, 0.35, 0.5, 1.42, 0.55);
-    // Submerged ancient stone steps descending along western cliff edge into Abismo das Ruinas
-    pushBox(abyssD, -35.2, -0.24, 0.5, 1.05, 0.24, 2.85, 0.6);
-    pushBox(abyssD, -34.5, -0.44, 0.5, 0.95, 0.24, 2.65, 0.6);
-    pushBox(abyssD, -33.8, -0.64, 0.5, 0.85, 0.24, 2.45, 0.6);
-    pushRotatedBox(abyssD, -35.35, 2.25, 0.5, 0.52, 0.48, 8.9, 0.04, 0.05, -0.08, 0.45);
-    const abyssRuins = createMesh(abyssD.pos, abyssD.norm, abyssD.uv, abyssD.em);
+    // 4. Abismo das Ruínas — Antiga Estação Hidráulica Ocidental & Escadaria Submersa
+    const abyssD = mkColAcc();
+    // Leaning weathered basalt-slate monolith at NW Abyss (-35.5, -3.9)
+    pushColBox(abyssD, -35.5, -0.68, -3.9, 1.55, 1.15, 1.55, 0.48, [0.92, 0.96, 1.0]);
+    pushColBox(abyssD, -35.5,  0.05, -3.9, 1.24, 0.56, 1.24, 0.52, [0.96, 0.98, 1.0]);
+    pushColBox(canyonRuinSandstoneD, -35.5, 0.36, -3.9, 1.08, 0.16, 1.08, 0.62, [1.0, 0.92, 0.86]);
+    pushColBox(abyssD, -35.4, 1.38, -3.85, 0.76, 2.38, 0.76, 0.54, [0.96, 0.98, 1.0], 0, 0.08, 0.25, -0.16);
+    pushColBox(canyonRuinBronzeD, -35.34, 1.72, -3.82, 0.86, 0.14, 0.86, 0.85, [0.96, 1.0, 0.95], 0, 0.08, 0.25, -0.16);
+    pushColBox(canyonRuinSandstoneD, -35.24, 2.48, -3.78, 0.88, 0.22, 0.88, 0.62, [1.0, 0.92, 0.86], 0, 0.08, 0.25, -0.16);
+
+    // Leaning broken obelisk at SW Abyss (-35.5, 4.9) with carved turquoise rune plaque
+    pushColBox(abyssD, -35.55, -0.62, 4.9, 1.48, 1.10, 1.48, 0.48, [0.92, 0.96, 1.0]);
+    pushColBox(abyssD, -35.55,  0.06, 4.9, 1.16, 0.52, 1.16, 0.52, [0.96, 0.98, 1.0]);
+    pushColBox(abyssD, -35.40,  1.10, 4.85, 0.64, 2.15, 0.64, 0.54, [0.96, 0.98, 1.0], 0, -0.09, -0.20, -0.15);
+    pushColBox(canyonRuinRuneD, -35.06, 1.04, 4.85, 0.05, 0.62, 0.36, 1.0, [0.75, 1.0, 0.98], 0.55, -0.09, -0.20, -0.15);
+
+    // Emergent hydraulic boundary column stub & fallen drum segment (-31.4, -4.1)
+    pushColBox(abyssD, -31.4, -0.78, -4.1, 1.24, 0.85, 1.24, 0.50, [0.92, 0.96, 1.0]);
+    pushColBox(abyssD, -31.4, -0.10, -4.1, 0.88, 0.72, 0.88, 0.56, [0.96, 0.98, 1.0]);
+    pushColBox(canyonRuinBronzeD, -31.4, 0.24, -4.1, 0.96, 0.14, 0.96, 0.85, [0.96, 1.0, 0.95]);
+    pushColBox(abyssD, -32.25, -0.44, -3.80, 0.56, 1.18, 0.56, 0.55, [0.94, 0.98, 1.0], 0, 0.35, 0.50, 1.42);
+    pushRuinTuft(-31.25, 0.28, -4.25, 0.82);
+
+    // Monumental 5-tier submerged hydraulic staircase descending from western cliff into Abismo das Ruínas
+    [
+      [-35.4,  0.14, 0.5, 1.05, 0.26, 3.25],
+      [-34.7, -0.08, 0.5, 0.98, 0.24, 3.05],
+      [-34.0, -0.30, 0.5, 0.92, 0.24, 2.85],
+      [-33.3, -0.52, 0.5, 0.86, 0.24, 2.65],
+      [-32.6, -0.74, 0.5, 0.80, 0.24, 2.45]
+    ].forEach(([sx, sy, sz, sw, sh, sd]) => {
+      pushColBox(abyssD, sx, sy, sz, sw, sh, sd, 0.60, [0.95, 0.98, 1.0]);
+    });
+    // Flanking stepped sandstone balustrade curbs & broken arch lintel above stairs
+    pushColBox(canyonRuinSandstoneD, -34.2, -0.18, -1.10, 3.45, 0.34, 0.32, 0.65, [1.0, 0.92, 0.86], 0, 0, 0, -0.26);
+    pushColBox(canyonRuinSandstoneD, -34.2, -0.18,  2.10, 3.45, 0.34, 0.32, 0.65, [1.0, 0.92, 0.86], 0, 0, 0, -0.26);
+    pushColBox(abyssD, -35.35, 2.28, 0.5, 0.56, 0.52, 8.9, 0.45, [0.94, 0.96, 1.0], 0, 0.04, 0.05, -0.08);
+    // Engraved ancient stone plaque beside the upper stair landing (-34.8, 0.52, -1.65)
+    pushColBox(abyssD, -34.8, 0.52, -1.65, 0.26, 1.05, 0.84, 0.62, [0.96, 0.98, 1.0], 0, 0, 0.14, -0.10);
+    pushColBox(canyonRuinRuneD, -34.65, 0.56, -1.65, 0.04, 0.58, 0.52, 1.0, [0.75, 1.0, 0.98], 0.52, 0, 0.14, -0.10);
+    pushRuinTuft(-35.15, 0.26, -0.85, 0.9);
+    pushRuinTuft(-35.15, 0.26,  1.85, 0.85);
+    applyRuinWaterWeathering(abyssD);
+    const abyssRuins = mkColMesh(abyssD);
 
     // Luminous Ether Crystals scattered along Ruins Abyss & Golem Sanctuary
     const crysD = { pos:[], norm:[], uv:[], em:[] };
@@ -2851,13 +3008,24 @@ window.WildApp = window.WildApp || {};
     const passageBuoyGlow = createMesh(pBuoyGlowD.pos, pBuoyGlowD.norm, pBuoyGlowD.uv, pBuoyGlowD.em);
 
     // Ancient stone portal pillar + glowing rune beacon for area transitions
-    const pPillarStoneD = mkMeshAcc();
+    const pPillarStoneD = mkColAcc();
     const pPillarGlowD = mkMeshAcc();
-    pushBox(pPillarStoneD, 0, -0.35, 0, 1.05, 1.15, 1.05, 0.55);
-    pushBox(pPillarStoneD, 0, 1.15, 0, 0.68, 2.20, 0.68, 0.65);
-    pushBox(pPillarStoneD, 0, 2.32, 0, 0.88, 0.24, 0.88, 0.72);
-    pushPrism(pPillarGlowD, 0, 2.46, 0, 0.26, 0.26, 0.04, 0.04, 0.72, 6, 0.2, 1.0, 1.0);
-    const passagePillarStone = createMesh(pPillarStoneD.pos, pPillarStoneD.norm, pPillarStoneD.uv, pPillarStoneD.em);
+    // Submerged stepped foundation + waterline plinth
+    pushColBox(pPillarStoneD, 0, -0.78, 0, 1.38, 1.05, 1.38, 0.50, [0.90, 0.94, 0.98]);
+    pushColBox(pPillarStoneD, 0,  0.04, 0, 1.12, 0.62, 1.12, 0.55, [0.94, 0.98, 1.0]);
+    // Sandstone belt trim & tapered slate monolith shaft
+    pushColBox(pPillarStoneD, 0,  0.42, 0, 0.98, 0.16, 0.98, 0.62, [1.20, 0.86, 0.68]);
+    pushColBox(pPillarStoneD, 0,  1.28, 0, 0.72, 1.62, 0.72, 0.65, [0.96, 0.98, 1.0]);
+    // Oxidized bronze collar & stepped sandstone capital
+    pushColBox(pPillarStoneD, 0,  1.88, 0, 0.84, 0.14, 0.84, 0.75, [0.84, 0.74, 0.54]);
+    pushColBox(pPillarStoneD, 0,  2.22, 0, 0.96, 0.24, 0.96, 0.70, [1.18, 0.84, 0.66]);
+    pushColBox(pPillarStoneD, 0,  2.40, 0, 0.66, 0.14, 0.66, 0.72, [0.94, 0.98, 1.0]);
+    // Carved glowing turquoise rune inlays on shaft + floating crystal prism beacon
+    pushBox(pPillarGlowD, 0, 1.24, 0.37, 0.16, 0.88, 0.04, 1.0, 0.85);
+    pushBox(pPillarGlowD, 0, 1.24, -0.37, 0.16, 0.88, 0.04, 1.0, 0.85);
+    pushPrism(pPillarGlowD, 0, 2.52, 0, 0.25, 0.25, 0.04, 0.04, 0.72, 6, 0.2, 1.0, 1.0);
+    applyRuinWaterWeathering(pPillarStoneD);
+    const passagePillarStone = mkColMesh(pPillarStoneD);
     const passagePillarGlow = createMesh(pPillarGlowD.pos, pPillarGlowD.norm, pPillarGlowD.uv, pPillarGlowD.em);
 
     // Moonflow-inspired Area 1.0 Landmarks (Central-West Shrine Islet, Submerged Arches, West Wreck, Lotus)
@@ -2916,18 +3084,43 @@ window.WildApp = window.WildApp || {};
       }
     };
 
-    // 1. Central-West Moonflow Shrine Islet at (-18.0, 2.0) — grounded organic rocky island
+    // 1. Central-West Moonflow Shrine Islet at (-18.0, 2.0) — stepped Wild Arms hydraulic pier & grounded island
     pushOrganicIsland(moonIsletStoneD, moonIsletGndD, -18.0, 2.0, -2.2, 0.42, 3.15, 2.85, 16, 1.7);
-    // Submerged stepped stone pier descending into water (highlights Depth Absorption + Caustics)
-    pushBox(moonIsletStoneD, -15.45, -0.10, 2.0, 1.15, 0.22, 1.85, 0.58);
-    pushBox(moonIsletStoneD, -14.70, -0.32, 2.0, 1.05, 0.22, 1.65, 0.58);
-    pushBox(moonIsletStoneD, -13.95, -0.54, 2.0, 0.95, 0.22, 1.45, 0.58);
-    // Stone shrine pedestal, dock lantern post, and flagpole at (-16.8, 1.6)
-    pushBox(moonIsletStoneD, -17.9, 0.62, 0.85, 1.25, 0.42, 0.95, 0.55);
-    pushBox(moonIsletStoneD, -16.8, 2.02, 1.60, 0.14, 3.25, 0.14, 0.72);
-    pushBox(moonIsletStoneD, -16.8, 0.58, 1.60, 0.48, 0.34, 0.48, 0.62);
-    pushBox(moonIsletStoneD, -16.1, 0.92, 2.75, 0.24, 1.05, 0.24, 0.62);
-    pushPrism(moonLotusGlowD, -16.1, 1.50, 2.75, 0.22, 0.22, 0.08, 0.08, 0.32, 6, 0.3, 1.0, 1.0);
+    // Monumental 4-step submerged stone staircase descending east into water (Depth Absorption + Caustics)
+    const moonIsletColD = mkColAcc();
+    for (let st = 0; st < moonIsletStoneD.pos.length / 3; st++) {
+      moonIsletColD.pos.push(moonIsletStoneD.pos[st * 3], moonIsletStoneD.pos[st * 3 + 1], moonIsletStoneD.pos[st * 3 + 2]);
+      moonIsletColD.norm.push(moonIsletStoneD.norm[st * 3], moonIsletStoneD.norm[st * 3 + 1], moonIsletStoneD.norm[st * 3 + 2]);
+      moonIsletColD.uv.push(moonIsletStoneD.uv[st * 2], moonIsletStoneD.uv[st * 2 + 1]);
+      moonIsletColD.em.push(moonIsletStoneD.em[st]);
+      moonIsletColD.ao.push(1.0);
+      moonIsletColD.color.push(0.92, 0.94, 0.98);
+    }
+    [
+      [-15.55,  0.04, 2.0, 1.05, 0.24, 2.05],
+      [-14.80, -0.18, 2.0, 0.98, 0.24, 1.85],
+      [-14.05, -0.40, 2.0, 0.90, 0.24, 1.65],
+      [-13.30, -0.62, 2.0, 0.82, 0.24, 1.45]
+    ].forEach(([sx, sy, sz, sw, sh, sd]) => {
+      pushColBox(moonIsletColD, sx, sy, sz, sw, sh, sd, 0.60, [0.95, 0.97, 1.0]);
+    });
+    // Flanking red sandstone stair curbs & bronze mooring rings
+    pushColBox(canyonRuinSandstoneD, -14.70, 0.04, 1.04, 2.45, 0.28, 0.24, 0.65, [1.0, 0.92, 0.86], 0, 0, 0, -0.22, 0.90);
+    pushColBox(canyonRuinSandstoneD, -14.70, 0.04, 2.96, 2.45, 0.28, 0.24, 0.65, [1.0, 0.92, 0.86], 0, 0, 0, -0.22, 0.90);
+    pushColBox(canyonRuinBronzeD, -15.65, 0.24, 1.04, 0.16, 0.16, 0.28, 0.85, [0.96, 1.0, 0.95], 0, 0, 0, 0, 0.92);
+    pushColBox(canyonRuinBronzeD, -15.65, 0.24, 2.96, 0.16, 0.16, 0.28, 0.85, [0.96, 1.0, 0.95], 0, 0, 0, 0, 0.92);
+    // Stone shrine pedestal, engraved Filgaia stele tablet, dock lantern post, and flagpole at (-16.8, 1.6)
+    pushColBox(moonIsletColD, -17.9, 0.62, 0.85, 1.32, 0.44, 1.02, 0.56, [0.96, 0.98, 1.0]);
+    pushColBox(canyonRuinSandstoneD, -17.9, 0.90, 0.85, 1.12, 0.16, 0.82, 0.65, [1.0, 0.92, 0.84]);
+    pushColBox(moonIsletColD, -17.9, 1.36, 0.85, 0.66, 0.78, 0.22, 0.65, [0.96, 0.98, 1.0]);
+    pushColBox(canyonRuinRuneD, -17.9, 1.38, 0.97, 0.42, 0.52, 0.04, 1.0, [0.75, 1.0, 0.98], 0.52);
+    pushColBox(moonIsletColD, -16.8, 2.02, 1.60, 0.14, 3.25, 0.14, 0.72, [0.96, 0.98, 1.0]);
+    pushColBox(moonIsletColD, -16.8, 0.58, 1.60, 0.52, 0.36, 0.52, 0.62, [0.96, 0.98, 1.0]);
+    pushColBox(moonIsletColD, -16.1, 0.92, 2.75, 0.28, 1.08, 0.28, 0.62, [0.96, 0.98, 1.0]);
+    pushColBox(canyonRuinBronzeD, -16.1, 1.36, 2.75, 0.34, 0.12, 0.34, 0.85, [0.98, 1.0, 0.95]);
+    pushPrism(moonLotusGlowD, -16.1, 1.52, 2.75, 0.22, 0.22, 0.08, 0.08, 0.32, 6, 0.3, 1.0, 1.0);
+    pushRuinTuft(-16.1, 0.42, 1.25, 0.95);
+    pushRuinTuft(-17.4, 0.44, 0.45, 0.85);
     // Ancient gnarled lakeside tree on the islet (-19.1, 0.42, 2.45)
     pushRotatedBox(moonIsletTrunkD, -19.10, 1.28, 2.45, 0.42, 1.85, 0.42, 0.08, 0.2, -0.10, 0.62);
     pushRotatedBox(moonIsletTrunkD, -18.75, 2.28, 2.25, 0.28, 1.25, 0.28, -0.15, 0.3, -0.35, 0.65);
@@ -2940,27 +3133,57 @@ window.WildApp = window.WildApp || {};
       pushPrism(moonIsletLeafD, lx, ly, lz, sx, sz, sx * 0.68, sz * 0.68, sy, 7, lx * 0.4, 0.82);
     });
 
-    // 2. Two Moonflow Broken Aqueduct / Bridge Arch Sets + Submerged Stepped Piers
-    // NW Arch (-24.5..-20.5, z = -9.5)
-    pushBox(moonArchD, -24.5, 0.70, -9.5, 1.25, 4.60, 1.25, 0.55);
-    pushBox(moonArchD, -20.5, 0.70, -9.5, 1.25, 4.60, 1.25, 0.55);
-    pushBox(moonArchD, -24.5, -0.55, -9.5, 1.75, 1.80, 1.75, 0.50);
-    pushBox(moonArchD, -20.5, -0.55, -9.5, 1.75, 1.80, 1.75, 0.50);
-    pushRotatedBox(moonArchD, -23.75, 2.65, -9.5, 1.45, 0.48, 0.96, 0.0, 0.0, 0.46, 0.60);
-    pushRotatedBox(moonArchD, -21.25, 2.65, -9.5, 1.45, 0.48, 0.96, 0.0, 0.0, -0.46, 0.60);
-    pushBox(moonArchD, -22.5, 2.98, -9.5, 1.65, 0.44, 0.98, 0.64);
-    // Submerged NW stepped blocks descending into water
-    pushBox(moonArchD, -18.8, -0.28, -9.5, 1.15, 0.52, 1.15, 0.52);
-    pushBox(moonArchD, -17.3, -0.56, -9.5, 1.05, 0.48, 1.05, 0.50);
+    // 2. Wild Arms Hydraulic Viaduct & Partially Collapsed Aqueduct Arches (NW & SW Spans)
+    const moonArchColD = mkColAcc();
+    const buildAqueductPier = (px, pz, height, tiltZ = 0, hasBronzePipe = true) => {
+      // 3-tier stepped base descending below water
+      pushColBox(moonArchColD, px, -0.82, pz, 1.85, 1.30, 1.85, 0.48, [0.92, 0.96, 1.0]);
+      pushColBox(moonArchColD, px, 0.02, pz, 1.52, 0.48, 1.52, 0.54, [0.95, 0.98, 1.0]);
+      pushColBox(canyonRuinSandstoneD, px, 0.30, pz, 1.38, 0.16, 1.38, 0.62, [1.0, 0.92, 0.86]);
+      // Tapered slate shaft + geometric vertical channels + sandstone collar
+      const shaftH = height;
+      const shaftCy = 0.38 + shaftH * 0.5;
+      pushColBox(moonArchColD, px, shaftCy, pz, 1.12, shaftH, 1.12, 0.56, [0.96, 0.98, 1.0], 0, 0, 0, tiltZ);
+      pushColBox(canyonRuinSandstoneD, px, 0.38 + shaftH * 0.55, pz, 1.24, 0.24, 1.24, 0.65, [1.0, 0.92, 0.86], 0, 0, 0, tiltZ);
+      // Engraved turquoise rune band facing the lake
+      pushColBox(canyonRuinRuneD, px, 0.38 + shaftH * 0.36, pz + 0.57, 0.56, 0.46, 0.05, 1.0, [0.75, 1.0, 0.98], 0.55, 0, 0, tiltZ);
+      pushColBox(canyonRuinRuneD, px + 0.57, 0.38 + shaftH * 0.36, pz, 0.05, 0.46, 0.56, 1.0, [0.75, 1.0, 0.98], 0.55, 0, 0, tiltZ);
+      // Stepped capital & oxidized bronze hydraulic pipe collar
+      pushColBox(canyonRuinSandstoneD, px, 0.38 + shaftH + 0.14, pz, 1.36, 0.26, 1.36, 0.62, [1.0, 0.94, 0.88], 0, 0, 0, tiltZ);
+      pushColBox(canyonRuinBronzeD, px, 0.38 + shaftH - 0.16, pz, 1.28, 0.14, 1.28, 0.85, [0.96, 1.0, 0.95], 0, 0, 0, tiltZ);
+      if (hasBronzePipe) {
+        pushColBox(canyonRuinBronzeD, px + 0.68, 0.38 + shaftH * 0.72, pz, 0.64, 0.22, 0.22, 0.85, [0.95, 1.0, 0.96], 0, 0, 0, tiltZ);
+      }
+      pushRuinTuft(px + 0.42, 0.38, pz + 0.42, 0.9);
+    };
 
-    // SW Arch (-28.0..-24.0, z = 11.5) — half-collapsed romantic ruin span
-    pushBox(moonArchD, -28.0, 0.55, 11.5, 1.25, 4.30, 1.25, 0.55);
-    pushBox(moonArchD, -24.0, 0.10, 11.5, 1.20, 3.40, 1.20, 0.52);
-    pushBox(moonArchD, -28.0, -0.55, 11.5, 1.75, 1.80, 1.75, 0.50);
-    pushBox(moonArchD, -24.0, -0.55, 11.5, 1.70, 1.80, 1.70, 0.50);
-    pushRotatedBox(moonArchD, -27.15, 2.45, 11.5, 1.55, 0.48, 0.94, 0.0, 0.0, 0.44, 0.60);
-    pushRotatedBox(moonArchD, -24.85, 1.88, 11.5, 1.10, 0.46, 0.92, 0.06, 0.12, -0.58, 0.58);
-    pushBox(moonArchD, -22.2, -0.40, 11.5, 1.10, 0.50, 1.10, 0.50);
+    // NW Aqueduct Span (-24.5..-20.5, z = -9.5) — broken arch & submerged eastern stepping piers
+    buildAqueductPier(-24.5, -9.5, 2.75, 0.02, true);
+    buildAqueductPier(-20.5, -9.5, 2.55, -0.03, true);
+    // Segmented voussoir arch stones with eroded keystone gap
+    pushColBox(moonArchColD, -23.72, 2.88, -9.5, 1.32, 0.46, 0.98, 0.60, [0.98, 1.0, 1.0], 0, 0, 0, 0.46);
+    pushColBox(canyonRuinSandstoneD, -23.02, 3.24, -9.5, 0.82, 0.38, 0.92, 0.65, [1.0, 0.92, 0.86], 0, 0, 0, 0.16);
+    pushColBox(moonArchColD, -21.25, 2.80, -9.5, 1.28, 0.46, 0.98, 0.60, [0.98, 1.0, 1.0], 0, 0, 0, -0.48);
+    // Broken cantilevered overhang & oxidized bronze tie-pipe
+    pushColBox(canyonRuinBronzeD, -22.25, 2.95, -9.5, 1.35, 0.18, 0.20, 0.85, [0.96, 1.0, 0.96], 0, 0.04, 0, -0.10);
+    // Engraved stone tablet leaning at the base of the NW pier
+    pushColBox(moonArchColD, -20.5, 0.56, -8.52, 0.84, 0.88, 0.22, 0.64, [0.94, 0.98, 1.0], 0, -0.14, 0.18, 0);
+    pushColBox(canyonRuinRuneD, -20.5, 0.58, -8.40, 0.52, 0.52, 0.04, 1.0, [0.75, 1.0, 0.98], 0.48, -0.14, 0.18, 0);
+    // Submerged eastern continuation piers & flooded stairs descending toward the lagoon center
+    pushColBox(moonArchColD, -18.6, -0.48, -9.5, 1.28, 0.54, 1.28, 0.54, [0.92, 0.98, 1.0]);
+    pushColBox(moonArchColD, -17.1, -0.68, -9.5, 1.15, 0.48, 1.15, 0.52, [0.92, 0.98, 1.0]);
+    pushColBox(moonArchColD, -15.6, -0.88, -9.5, 1.02, 0.44, 1.02, 0.50, [0.92, 0.98, 1.0]);
+
+    // SW Aqueduct Span (-28.0..-24.0, z = 11.5) — partially collapsed hydraulic bridge & tilted pier
+    buildAqueductPier(-28.0, 11.5, 2.55, 0.03, true);
+    buildAqueductPier(-24.0, 11.5, 1.75, -0.09, false);
+    pushColBox(moonArchColD, -27.18, 2.66, 11.5, 1.42, 0.46, 0.96, 0.60, [0.98, 1.0, 1.0], 0, 0, 0, 0.44);
+    pushColBox(canyonRuinSandstoneD, -26.25, 2.94, 11.5, 0.68, 0.34, 0.88, 0.65, [1.0, 0.92, 0.86], 0, 0.04, 0, 0.12);
+    // Half-collapsed eastern arch beam slanting down toward the water
+    pushColBox(moonArchColD, -24.75, 1.98, 11.5, 1.18, 0.44, 0.92, 0.58, [0.96, 0.98, 1.0], 0, 0.08, 0.10, -0.62);
+    // Submerged stepped pier stubs continuing east under water
+    pushColBox(moonArchColD, -22.2, -0.46, 11.5, 1.18, 0.52, 1.18, 0.52, [0.92, 0.98, 1.0]);
+    pushColBox(moonArchColD, -20.6, -0.68, 11.5, 1.04, 0.46, 1.04, 0.50, [0.92, 0.98, 1.0]);
 
     // 3. Weathered Half-Sunken Wooden Skiff & Crates along West Bank (-33.0, -11.5)
     pushRotatedBox(moonWreckWoodD, -33.0, 0.02, -11.5, 1.25, 0.34, 3.10, 0.18, 0.48, 0.24, 0.58);
@@ -2983,11 +3206,13 @@ window.WildApp = window.WildApp || {};
       }
     });
 
-    const canyonMoonIsletStone = createMesh(moonIsletStoneD.pos, moonIsletStoneD.norm, moonIsletStoneD.uv, moonIsletStoneD.em);
+    applyRuinWaterWeathering(moonIsletColD);
+    applyRuinWaterWeathering(moonArchColD);
+    const canyonMoonIsletStone = mkColMesh(moonIsletColD);
     const canyonMoonIsletGround = createMesh(moonIsletGndD.pos, moonIsletGndD.norm, moonIsletGndD.uv, moonIsletGndD.em);
     const canyonMoonIsletTrunk = createMesh(moonIsletTrunkD.pos, moonIsletTrunkD.norm, moonIsletTrunkD.uv, moonIsletTrunkD.em);
     const canyonMoonIsletLeaves = createMesh(moonIsletLeafD.pos, moonIsletLeafD.norm, moonIsletLeafD.uv, moonIsletLeafD.em);
-    const canyonMoonArches = createMesh(moonArchD.pos, moonArchD.norm, moonArchD.uv, moonArchD.em);
+    const canyonMoonArches = mkColMesh(moonArchColD);
     const canyonMoonWreckWood = createMesh(moonWreckWoodD.pos, moonWreckWoodD.norm, moonWreckWoodD.uv, moonWreckWoodD.em);
     const canyonMoonWreckProps = createMesh(moonWreckPropD.pos, moonWreckPropD.norm, moonWreckPropD.uv, moonWreckPropD.em);
     const canyonMoonLotusPads = createMesh(moonLotusPadD.pos, moonLotusPadD.norm, moonLotusPadD.uv, moonLotusPadD.em);
@@ -4211,13 +4436,38 @@ window.WildApp = window.WildApp || {};
     pushRotatedBox(cRelicMetD, anX + 0.32, anY + 0.14, anZ + 0.24, 0.82, 0.14, 0.14, 0.12, 0.72, 0.05, 0.6);
     pushRotatedBox(cRelicMetD, anX - 0.28, anY + 0.18, anZ - 0.22, 0.42, 0.10, 0.10, 0.12, 0.72, 0.05, 0.6);
 
-    // Fallen ancient Filgaia column drums & amphorae near north & south arches
+    // Fallen ancient Filgaia column drums, sunken causeway flagstones & amphorae linking ruin zones
     [
       [-22.2, -9.2, 0.46, 0.78, 0.45], [-21.4, -10.1, 0.42, 0.64, -0.25],
-      [-25.8, 11.4, 0.48, 0.82, 0.15], [-26.7, 10.6, 0.38, 0.56, 0.72]
+      [-25.8, 11.4, 0.48, 0.82, 0.15], [-26.7, 10.6, 0.38, 0.56, 0.72],
+      [-16.4, -6.2, 0.44, 0.62, 0.30], [-19.6, 7.6, 0.46, 0.66, -0.40],
+      [-10.8, 14.8, 0.42, 0.58, 0.65]
     ].forEach(([cx, cz, cr, ch, yaw]) => {
       const cy = sampleCanyonLakebedY(cx, cz);
       pushPrism(cRelicD, cx, cy - 0.08, cz, cr, cr, cr * 0.95, cr * 0.95, ch, 8, yaw, 0.5);
+    });
+    // Submerged hydraulic causeway pavers & sunken stepped footings (navigable clearances kept above -0.58)
+    [
+      [-18.8, -6.4, 1.45, 0.24, 1.65, 0.18], [-17.4, -3.4, 1.55, 0.24, 1.45, -0.14],
+      [-21.2, 6.2, 1.60, 0.26, 1.50, 0.22], [-22.6, 8.6, 1.45, 0.24, 1.65, -0.10],
+      [-16.2, 10.4, 1.35, 0.22, 1.35, 0.42], [-11.8, 14.2, 1.55, 0.24, 1.45, 0.62],
+      [-8.2, 16.4, 1.45, 0.24, 1.45, 0.38]
+    ].forEach(([px, pz, sx, sy, sz, yaw], pi) => {
+      const py = Math.min(-0.62, sampleCanyonLakebedY(px, pz) + 0.10);
+      pushRotatedBox(cRelicD, px, py, pz, sx, sy, sz, 0.04, yaw, -0.03, 0.55);
+      if (pi % 2 === 0) {
+        pushColBox(canyonRuinSandstoneD, px, py + 0.11, pz, sx * 0.68, 0.10, sz * 0.68, 0.65, [0.95, 0.85, 0.78], 0, 0.04, yaw, -0.03, 0.82);
+      } else {
+        pushColBox(canyonRuinBronzeD, px + 0.25, py + 0.12, pz - 0.18, 0.18, 0.18, 1.15, 0.85, [0.88, 0.96, 0.92], 0, 0.06, yaw + 0.35, 0.04, 0.84);
+      }
+    });
+    // Fallen engraved stone tablets on the lakebed with faint underwater rune gleam
+    [
+      [-16.2, -13.2, 0.42], [-13.6, 4.6, -0.58], [-22.4, -2.6, 0.85], [-6.8, 16.8, 0.24]
+    ].forEach(([tx, tz, yaw]) => {
+      const ty = Math.min(-0.58, sampleCanyonLakebedY(tx, tz) + 0.12);
+      pushRotatedBox(cRelicD, tx, ty, tz, 1.12, 0.22, 0.82, 0.08, yaw, -0.06, 0.62);
+      pushColBox(canyonRuinRuneD, tx, ty + 0.12, tz, 0.62, 0.05, 0.42, 0.95, [0.55, 0.96, 0.96], 0.42, 0.08, yaw, -0.06, 0.95);
     });
     [
       [-3.8, -0.8], [-3.2, 6.2], [-15.8, 4.9], [-12.9, 8.9], [-21.8, -8.3]
@@ -4252,6 +4502,11 @@ window.WildApp = window.WildApp || {};
     });
     const canyonLakeRelics = createMesh(cRelicD.pos, cRelicD.norm, cRelicD.uv, cRelicD.em);
     const canyonLakeRelicsMetal = createMesh(cRelicMetD.pos, cRelicMetD.norm, cRelicMetD.uv, cRelicMetD.em);
+    applyRuinWaterWeathering(canyonRuinSandstoneD);
+    const canyonRuinSandstone = mkColMesh(canyonRuinSandstoneD);
+    const canyonRuinBronze = mkColMesh(canyonRuinBronzeD);
+    const canyonRuinRunes = mkColMesh(canyonRuinRuneD);
+    const canyonRuinFlora = createMesh(canyonRuinFloraD.pos, canyonRuinFloraD.norm, canyonRuinFloraD.uv, canyonRuinFloraD.em, canyonRuinFloraD.wind, canyonRuinFloraD.ao, canyonRuinFloraD.color);
 
     // 4. Lightweight ambient underwater fauna (instanced in game.js)
     const minnowD = mkMeshAcc();
@@ -4331,6 +4586,7 @@ window.WildApp = window.WildApp || {};
       floatingPlank, driftwoodFloat, passageBuoyWood, passageBuoyGlow, passagePillarStone, passagePillarGlow,
       canyonMoonIsletStone, canyonMoonIsletGround, canyonMoonIsletTrunk, canyonMoonIsletLeaves,
       canyonMoonArches, canyonMoonWreckWood, canyonMoonWreckProps, canyonMoonLotusPads, canyonMoonLotusGlow,
+      canyonRuinSandstone, canyonRuinBronze, canyonRuinRunes, canyonRuinFlora,
       oldWoodPile,
       houseStone, houseFloor, houseWalls, housePeelTrim, houseRoof, houseDoor, houseWindow, houseChimney, houseProps,
       houseLv2Stone, houseLv2Walls, houseLv2Roof, houseLv2Window, houseLv2Metal, houseWeathervane,

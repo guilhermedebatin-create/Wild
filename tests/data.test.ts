@@ -57,4 +57,21 @@ describe('WildApp.Data catalogs', () => {
     expect(maxSlots).toBeLessThanOrEqual(3);
     expect(maxSlots).toBeGreaterThanOrEqual(2);
   });
+
+  it('defines Lake 1.0 ruin colliders including Abyss stub while keeping South Portal navigable', () => {
+    const ext = data as unknown as {
+      CANYON_SOUTH_PASSAGE: { x: number; z: number };
+      CANYON_LAKE_OBSTACLES: Array<{ x: number; z: number; r: number; label: string }>;
+    };
+    const abyssPillar = ext.CANYON_LAKE_OBSTACLES.find((o) => o.label === 'Pilar Submerso do Abismo');
+    expect(abyssPillar).toBeDefined();
+    expect(abyssPillar!.x).toBeCloseTo(-31.4, 2);
+    expect(abyssPillar!.z).toBeCloseTo(-4.1, 2);
+    expect(abyssPillar!.r).toBeGreaterThanOrEqual(0.75);
+
+    const portalClear = ext.CANYON_LAKE_OBSTACLES.every(
+      (o) => Math.hypot(ext.CANYON_SOUTH_PASSAGE.x - o.x, ext.CANYON_SOUTH_PASSAGE.z - o.z) > o.r + 0.85,
+    );
+    expect(portalClear).toBe(true);
+  });
 });

@@ -5848,6 +5848,8 @@ window.WildApp = window.WildApp || {};
           RenderMod.drawShadowCaster(rCtxSh, meshes.windmillSailCloth, wmShMat, lightVPMat);
           if (meshes.abyssRuins) RenderMod.drawShadowCaster(rCtxSh, meshes.abyssRuins, idSh, lightVPMat);
           if (meshes.waterfallRuins) RenderMod.drawShadowCaster(rCtxSh, meshes.waterfallRuins, idSh, lightVPMat);
+          if (meshes.canyonRuinSandstone) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonRuinSandstone, idSh, lightVPMat);
+          if (meshes.canyonRuinBronze) RenderMod.drawShadowCaster(rCtxSh, meshes.canyonRuinBronze, idSh, lightVPMat);
           if (meshes.passagePillarStone && typeof CANYON_SOUTH_PASSAGE !== 'undefined') {
             RenderMod.drawShadowCaster(rCtxSh, meshes.passagePillarStone, M.tr(CANYON_SOUTH_PASSAGE.x - 1.65, 0, CANYON_SOUTH_PASSAGE.z), lightVPMat);
             RenderMod.drawShadowCaster(rCtxSh, meshes.passagePillarStone, M.tr(CANYON_SOUTH_PASSAGE.x + 1.65, 0, CANYON_SOUTH_PASSAGE.z), lightVPMat);
@@ -5986,6 +5988,11 @@ window.WildApp = window.WildApp || {};
         if (meshes.canyonMoonIsletTrunk) drawMesh(meshes.canyonMoonIsletTrunk, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
         if (meshes.canyonMoonIsletLeaves) drawMesh(meshes.canyonMoonIsletLeaves, tex.desertCanopy || tex.pine, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
         if (meshes.canyonMoonArches) drawMesh(meshes.canyonMoonArches, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.abyssRuins) drawMesh(meshes.abyssRuins, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.waterfallRuins) drawMesh(meshes.waterfallRuins, tex.ruinStone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.canyonRuinSandstone) drawMesh(meshes.canyonRuinSandstone, tex.ruinSandstone || tex.campSandstoneTex || tex.stone, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
+        if (meshes.canyonRuinBronze) drawMesh(meshes.canyonRuinBronze, tex.ancientBronze || tex.rust, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+        if (meshes.canyonRuinRunes) drawMesh(meshes.canyonRuinRunes, tex.runes, idRefl, 1, 0, 0, [0, 0], [0.52, 0.96, 1.0], 0, null, 'crystal');
         if (meshes.canyonMoonWreckWood) drawMesh(meshes.canyonMoonWreckWood, tex.wood, idRefl, 1, 0, 0, [0, 0], [0.85, 0.80, 0.75], 0, null, 'wood');
         if (game.houseLv >= 1) {
           if (meshes.houseWalls) drawMesh(meshes.houseWalls, tex.housePlankTex || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
@@ -6484,7 +6491,15 @@ window.WildApp = window.WildApp || {};
         RenderMod.drawInstancedBatch(_renderCtx(), 'lakeCrabs', meshes.lakeCrab, tex.wcFoliage || tex.sand, crabInst, { pbr: 'stone' });
       }
       drawMesh(meshes.abyssRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
-      drawMesh(meshes.runes, tex.runes, id);
+      {
+        const runePulse = (0.58 + 0.52 * lc.nightK) * (0.90 + 0.10 * Math.sin(t * 2.1));
+        const runeTint = [0.54 * runePulse, 1.02 * runePulse, 1.10 * runePulse];
+        drawMesh(meshes.runes, tex.runes, id, 1, 0, 0, [0, 0], [0.84 + 0.12 * lc.nightK, 0.92 + 0.08 * lc.nightK, 0.98 + 0.10 * lc.nightK], 0, null, 'stone');
+        if (meshes.canyonRuinSandstone) drawMesh(meshes.canyonRuinSandstone, tex.ruinSandstone || tex.campSandstoneTex || tex.stone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+        if (meshes.canyonRuinBronze) drawMesh(meshes.canyonRuinBronze, tex.ancientBronze || tex.rust, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass', 'peeling_paint');
+        if (meshes.canyonRuinRunes) drawMesh(meshes.canyonRuinRunes, tex.runes, id, 1, 0, 0, [0, 0], runeTint, 0, null, 'crystal');
+        if (meshes.canyonRuinFlora) drawMesh(meshes.canyonRuinFlora, tex.wcFoliage || tex.desertCanopy || tex.pine, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
+      }
       drawMesh(meshes.etherCrystals, tex.robotCore, id, 1, 0, 0, [0, 0], crystalTint, 0, null, 'crystal');
       drawMesh(meshes.pier, tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
       if (meshes.pierWetWood) drawMesh(meshes.pierWetWood, tex.pierWetWoodTex || tex.wood, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.30, 0.04, 0.48, 0.84]);
