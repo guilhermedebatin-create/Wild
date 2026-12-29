@@ -11,7 +11,7 @@ export function triggerImpactFlash(game: GameState, kind = 'gold', dur = 0.36): 
   const el = document.getElementById('impactFlash');
   if (!el) return;
   el.className = `impact-flash impact-flash-${kind}`;
-  el.style.opacity = '0.92';
+  el.style.opacity = '0.58';
   game.impactFlashTimer = dur;
 }
 

@@ -42,7 +42,11 @@ describe('Beer-Lambert Depth Absorption', () => {
 
     const wa = (globalThis as unknown as {
       WildApp: {
-        World: { sampleCanyonLakebedY: (x: number, z: number) => number };
+        World: {
+          sampleCanyonLakebedY: (x: number, z: number) => number;
+          sampleSanctuaryLakebedY?: (x: number, z: number) => number;
+          sampleGrottoLakebedY?: (x: number, z: number) => number;
+        };
         Shaders: { FS_SOURCE: string; FS_WATER: string };
       };
     }).WildApp;
@@ -56,13 +60,27 @@ describe('Beer-Lambert Depth Absorption', () => {
     const shoulderA = wa.World.sampleCanyonLakebedY(-11.2, -12.6);
     const shoulderB = wa.World.sampleCanyonLakebedY(-13.4, -10.0);
 
-    expect(shoreline).toBeGreaterThan(-0.95);
-    expect(shallowPier).toBeGreaterThan(-1.18);
-    expect(sandbar).toBeGreaterThan(-1.35);
-    expect(deepAbyss).toBeLessThan(-2.15);
-    expect(waterfallPool).toBeLessThan(-2.15);
-    expect(crevice).toBeLessThan(0.5 * (shoulderA + shoulderB) - 0.18);
-    expect(Math.max(shoreline, shallowPier, sandbar, deepAbyss, waterfallPool)).toBeLessThanOrEqual(-0.54);
+    expect(shoreline).toBeGreaterThan(-1.25);
+    expect(shoreline).toBeGreaterThan(shallowPier);
+    expect(shallowPier).toBeGreaterThan(-1.75);
+    expect(sandbar).toBeGreaterThan(-1.95);
+    expect(deepAbyss).toBeLessThan(-4.75);
+    expect(waterfallPool).toBeLessThan(-4.35);
+    expect(crevice).toBeLessThan(0.5 * (shoulderA + shoulderB) - 0.30);
+    expect(Math.max(shoreline, shallowPier, sandbar, deepAbyss, waterfallPool)).toBeLessThanOrEqual(-0.80);
+
+    if (typeof wa.World.sampleSanctuaryLakebedY === 'function') {
+      const sShallow = wa.World.sampleSanctuaryLakebedY(6.2, 0.2);
+      const sAbyss = wa.World.sampleSanctuaryLakebedY(-9.5, -8.5);
+      expect(sShallow).toBeGreaterThan(-1.6);
+      expect(sAbyss).toBeLessThan(-4.4);
+    }
+    if (typeof wa.World.sampleGrottoLakebedY === 'function') {
+      const gShallow = wa.World.sampleGrottoLakebedY(14.5, 13.5);
+      const gAbyss = wa.World.sampleGrottoLakebedY(-10.5, -7.2);
+      expect(gShallow).toBeGreaterThan(-1.4);
+      expect(gAbyss).toBeLessThan(-4.4);
+    }
 
     const gfxApi = (globalThis as unknown as {
       WildApp: { Gfx?: { initWebGL?: unknown } };

@@ -238,6 +238,12 @@ window.WildApp = window.WildApp || {};
       const w = cv.width, h = cv.height;
       const cx = Math.floor(w / 2);
       const mapY = valY => 12 + (Math.max(0, Math.min(1.25, -valY)) / 1.25) * 72;
+      const mapFishY = valY => {
+        if (valY >= -0.85) return mapY(valY);
+        const deepStart = mapY(-0.85);
+        const deepT = Math.max(0, Math.min(1, (-valY - 0.85) / 3.80));
+        return deepStart + deepT * (83 - deepStart);
+      };
 
       ctx.fillStyle = '#041524';
       ctx.fillRect(0, 0, w, h);
@@ -292,7 +298,7 @@ window.WildApp = window.WildApp || {};
         if (d > radarR) return;
         const rel = Math.abs(dx) >= Math.abs(dz) ? dx : dz;
         const fx = Math.max(7, Math.min(w - 7, Math.round(cx + (Math.max(-radarR, Math.min(radarR, rel)) / radarR) * (cx - 9))));
-        const fy = Math.round(mapY(f.y));
+        const fy = Math.round(mapFishY(f.y));
         const isBiting = (game.strikeActive && game.targetFish === f) || (game.state === 'BITE' && game.fight.fish === f) || (game.state === 'FAKE_BITE' && game.fakeBite.fish === f);
         const isChasing = (f.interest || 0) > 0.2 || game.stalkFish === f || game.targetFish === f;
         const needsTech = getEffectiveTechForFish(f) < (f.sp.reqTechLv || 0);
@@ -395,7 +401,8 @@ window.WildApp = window.WildApp || {};
       if (!f) return 1.0;
       let mult = 1.0;
       if (game.perfectCast) mult *= 0.85;
-      if (Math.abs((game.lure ? game.lure.y : f.y) - f.y) < 0.26) mult *= 0.84;
+      const lureY = game.lure ? game.lure.y : f.y;
+      if (Math.abs(lureY - f.y) < 0.26 || (lureY <= -0.82 && f.y <= -0.82)) mult *= 0.84;
       const lv = (game.upgrades && game.upgrades.lureLv) || 0;
       mult *= Math.max(0.75, 1.0 - lv * 0.06);
       return Math.max(0.58, Math.min(1.0, mult));
@@ -861,6 +868,16 @@ window.WildApp = window.WildApp || {};
       if (isSanctuary()) return Math.min(MAX_ACTIVE_FISH, 15);
       return Math.min(MAX_ACTIVE_FISH, NORMAL_FISH_CAP);
     }
+    function clampFishSpawnY(spY, x, z) {
+      const W = window.WildApp && window.WildApp.World;
+      let bedY = -2.0;
+      if (W) {
+        if (isCelestialGrotto() && typeof W.sampleGrottoLakebedY === 'function') bedY = W.sampleGrottoLakebedY(x, z);
+        else if (isSanctuary() && typeof W.sampleSanctuaryLakebedY === 'function') bedY = W.sampleSanctuaryLakebedY(x, z);
+        else if (typeof W.sampleCanyonLakebedY === 'function') bedY = W.sampleCanyonLakebedY(x, z);
+      }
+      return Math.max(bedY + 0.34, Math.min(-0.20, spY));
+    }
     function spawnFishes(keepLegendary = false) {
       const kept = keepLegendary ? game.fishes.filter(f => f.isLegendary) : [];
       game.fishes = kept;
@@ -886,7 +903,7 @@ window.WildApp = window.WildApp || {};
           const sp = pickWeightedSpecies(subPool.length ? subPool : pool);
           const pt = pickSpawnPoint(false, sp, sz.hab, sz.rect);
           game.fishes.push({
-            sp, x: pt.x, y: sp.y, z: pt.z,
+            sp, x: pt.x, y: clampFishSpawnY(sp.y, pt.x, pt.z), z: pt.z,
             dir: Math.random() < 0.5 ? 1 : -1,
             isLegendary: false,
             techOk: false,
@@ -905,7 +922,7 @@ window.WildApp = window.WildApp || {};
         const sp = pickWeightedSpecies(subPool.length ? subPool : pool);
         const pt = pickSpawnPoint(false, sp, hId);
         game.fishes.push({
-          sp, x: pt.x, y: sp.y, z: pt.z,
+          sp, x: pt.x, y: clampFishSpawnY(sp.y, pt.x, pt.z), z: pt.z,
           dir: Math.random() < 0.5 ? 1 : -1,
           isLegendary: false,
           techOk: false,
@@ -917,7 +934,7 @@ window.WildApp = window.WildApp || {};
         const sp = pickWeightedSpecies(pool);
         const pt = pickSpawnPoint(false, sp);
         game.fishes.push({
-          sp, x: pt.x, y: sp.y, z: pt.z,
+          sp, x: pt.x, y: clampFishSpawnY(sp.y, pt.x, pt.z), z: pt.z,
           dir: Math.random() < 0.5 ? 1 : -1,
           isLegendary: false,
           techOk: false,
@@ -942,7 +959,7 @@ window.WildApp = window.WildApp || {};
         pt = pickSpawnPoint(visibleBias, sp);
       }
       game.fishes.push({
-        sp, x: pt.x, y: sp.y, z: pt.z,
+        sp, x: pt.x, y: clampFishSpawnY(sp.y, pt.x, pt.z), z: pt.z,
         dir: Math.random() < 0.5 ? 1 : -1,
         isLegendary: false,
         techOk: false,

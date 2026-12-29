@@ -498,6 +498,21 @@ window.WildApp = window.WildApp || {};
   const sampleCanyonLakebedY = (window.WildApp.World && window.WildApp.World.sampleCanyonLakebedY)
     ? window.WildApp.World.sampleCanyonLakebedY
     : (() => -1.68);
+  const sampleSanctuaryLakebedY = (window.WildApp.World && window.WildApp.World.sampleSanctuaryLakebedY)
+    ? window.WildApp.World.sampleSanctuaryLakebedY
+    : (() => -2.25);
+  const sampleGrottoLakebedY = (window.WildApp.World && window.WildApp.World.sampleGrottoLakebedY)
+    ? window.WildApp.World.sampleGrottoLakebedY
+    : (() => -2.35);
+  function sampleActiveLakebedY(x, z) {
+    if (isCelestialGrotto()) return sampleGrottoLakebedY(x, z);
+    if (isSanctuary()) return sampleSanctuaryLakebedY(x, z);
+    return sampleCanyonLakebedY(x, z);
+  }
+  function clampFishDepthY(x, z, desiredY) {
+    const bedY = sampleActiveLakebedY(x, z);
+    return Math.max(bedY + 0.34, Math.min(-0.14, desiredY));
+  }
 
   game.glbMeshes = {};
   const GLB_MODEL_SPECS = {
@@ -3686,7 +3701,7 @@ window.WildApp = window.WildApp || {};
         playerX: game.player.x,
         playerZ: game.player.z,
         obstacles: (Data && Data.CANYON_LAKE_OBSTACLES) || [],
-        sampleLakebedY: sampleCanyonLakebedY,
+        sampleLakebedY: sampleActiveLakebedY,
         onLeapStart: (lx, lz, dist) => {
           game.extraRings.push({ x: lx, z: lz, life: 0.62, decay: 1.25, scale: 0.45, alpha: 0.62, tint: [0.84, 0.96, 1.0] });
           spawnSplashBurst(lx, 0.04, lz, 4, [0.86, 0.96, 1.0], 1.45, 'drop');
@@ -3819,7 +3834,7 @@ window.WildApp = window.WildApp || {};
         f.dir = dx >= 0 ? 1 : -1;
         f.x += dx * Math.min(1, 5.0 * dt);
         f.z += dz * Math.min(1, 5.0 * dt);
-        f.y += (Math.max(-1.15, Math.min(-0.18, game.lure.y)) - f.y) * Math.min(1, 4.0 * dt);
+        f.y += (clampFishDepthY(f.x, f.z, game.lure.y) - f.y) * Math.min(1, 4.0 * dt);
         return;
       }
       if (f.jumping) {
@@ -3839,7 +3854,7 @@ window.WildApp = window.WildApp || {};
           spawnSplashBurst(f.x, 0.05, f.z, 12, [0.85, 0.98, 1.0], 2.9);
           Audio.playSplash(false);
         }
-        if (f.jumpT >= 1.0) { f.jumping = false; f.y = f.sp.y; }
+        if (f.jumpT >= 1.0) { f.jumping = false; f.y = clampFishDepthY(f.x, f.z, f.sp.y); }
         return;
       }
       let attracted = false;
@@ -3873,7 +3888,7 @@ window.WildApp = window.WildApp || {};
             f.x += (dx / dist) * Math.min(dist - 0.18, holdSpd * dt);
             f.z += (dz / dist) * Math.min(dist - 0.18, holdSpd * dt);
           }
-          const targetFishY = Math.max(Math.max(-1.20, f.sp.y - 0.28), Math.min(Math.min(-0.14, f.sp.y + 0.28), game.lure.y));
+          const targetFishY = clampFishDepthY(f.x, f.z, Math.max(f.sp.y - 0.45, Math.min(Math.max(f.sp.y + 0.45, game.lure.y), game.lure.y)));
           f.y += (targetFishY - f.y) * 3.0 * dt;
           if (Math.random() < dt * 2.5) {
             game.extraRings.push({ x: f.x, z: f.z, life: 0.45, tint: [1.0, 0.92, 0.55] });
@@ -3884,7 +3899,7 @@ window.WildApp = window.WildApp || {};
           const st = f.stalk || (f.stalk = buildStalkPlan(f));
           const beh = st.beh || getSpeciesBehavior(f.sp);
           const dx = game.lure.x - f.x, dz = game.lure.z - f.z, dist = Math.hypot(dx, dz) || 0.001;
-          const targetFishY = Math.max(Math.max(-1.20, f.sp.y - 0.32), Math.min(Math.min(-0.14, f.sp.y + 0.32), game.lure.y));
+          const targetFishY = clampFishDepthY(f.x, f.z, Math.max(f.sp.y - 0.45, Math.min(Math.max(f.sp.y + 0.45, game.lure.y), game.lure.y)));
           f.y += (targetFishY - f.y) * 2.4 * dt;
 
           const advanceStalkStep = () => {
@@ -4009,7 +4024,7 @@ window.WildApp = window.WildApp || {};
             beginEffectiveAttack(f);
           }
         } else {
-          f.y += (f.sp.y - f.y) * 1.4 * dt;
+          f.y += (clampFishDepthY(f.x, f.z, f.sp.y) - f.y) * 1.4 * dt;
           if ((f.interest || 0) > 0) {
             f.interest = Math.max(0, f.interest - dt * 0.55);
             if (f.interest <= 0.01) f.wasChasing = false;
@@ -4017,7 +4032,7 @@ window.WildApp = window.WildApp || {};
         }
       }
       if (!attracted) {
-        if (game.state !== 'FISHING') f.y += (f.sp.y - f.y) * 1.6 * dt;
+        if (game.state !== 'FISHING') f.y += (clampFishDepthY(f.x, f.z, f.sp.y) - f.y) * 1.6 * dt;
         const cfg = getBiomeCfg();
         const zone = f.isLegendary
           ? (cfg.legendZones[f.sp.zone] || Object.values(cfg.legendZones)[0])
@@ -4072,6 +4087,7 @@ window.WildApp = window.WildApp || {};
             f.z += (sdz / sd) * sep;
           }
         }
+        f.y = clampFishDepthY(f.x, f.z, f.y);
       }
       // Subtle species-specific water cues & depth indicators
       if (!isModalOpen() && f.y <= 0 && !f.jumping) {
@@ -4834,7 +4850,7 @@ window.WildApp = window.WildApp || {};
         if (game.fight.airT >= 1.0) {
           game.fight.isJumping = false;
           game.lure.y = -0.15;
-          f.y = f.sp.y - (game.fight.diveDepth || 0) * 0.65;
+          f.y = clampFishDepthY(game.lure.x, game.lure.z, f.sp.y - (game.fight.diveDepth || 0) * 0.65);
           if (game.fight.jumpsLeft > 0) {
             game.fight.jumpsLeft = 0;
             game.fight.chainJumpTimer = 0.32;
@@ -4850,7 +4866,7 @@ window.WildApp = window.WildApp || {};
         }
       } else {
         game.lure.y = -0.15 + Math.sin(t * 18) * 0.05;
-        f.y = f.sp.y - (game.fight.diveDepth || 0) * 0.65;
+        f.y = clampFishDepthY(game.lure.x, game.lure.z, f.sp.y - (game.fight.diveDepth || 0) * 0.65);
       }
 
       f.x = game.lure.x; f.z = game.lure.z; f.dir = pullDir || f.dir || -1;
@@ -6786,8 +6802,8 @@ window.WildApp = window.WildApp || {};
       }
       // Subtle Night/Dusk Leyline, Passages & Buried Golem Core Glow
       if (meshes.canyonHorizonGlow) {
-        const hGlow = (0.28 + 0.72 * lc.nightK) * (0.85 + 0.15 * Math.sin(t * 2.2));
-        drawMesh(meshes.canyonHorizonGlow, tex.robotCore, id, 1, hGlow, 0, [0, 0], [0.45 * hGlow + 0.35, 0.95, 1.0]);
+        const hGlow = (0.04 + 0.74 * lc.nightK) * (0.85 + 0.15 * Math.sin(t * 2.2));
+        drawMesh(meshes.canyonHorizonGlow, tex.robotCore, id, 1, hGlow, 0, [0, 0], [0.45 * hGlow + 0.35, 0.95, 1.0], 0, null, null, 'horizon_layer');
       }
       // Distant Animated Waterfalls & Drifting Gorge Mist Bands
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -8778,14 +8794,15 @@ window.WildApp = window.WildApp || {};
         drawShadow(game.flyingGolem.x, 0.04, -2.5 + Math.sin(game.flyingGolem.phase * 0.45) * 2.2, 7.6, 5.2, 0.34);
       }
     }
-    const flatFloorY = (isSanctuary() || isCelestialGrotto()) ? -1.68 : null;
     if (!isOctopusArena()) game.fishes.forEach(f => {
       if (f.y > 0.0) drawShadow(f.x, 0.04, f.z, f.sp.scale[0] * 1.1, 0.7, 0.65);
       else {
-        const floorY = flatFloorY !== null ? flatFloorY : (sampleCanyonLakebedY(f.x, f.z) + 0.06);
-        const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
-        const scBoost = 1.25 - depthNorm * 0.18;
-        drawShadow(f.x, floorY, f.z, f.sp.scale[0] * scBoost, 0.76 * scBoost, 0.22 + depthNorm * 0.24);
+        const floorY = sampleActiveLakebedY(f.x, f.z) + 0.06;
+        const heightAboveBed = Math.max(0.15, f.y - floorY);
+        const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 3.85));
+        const scBoost = 1.25 - depthNorm * 0.16;
+        const alphaDist = Math.max(0.08, (0.28 + depthNorm * 0.18) * Math.exp(-heightAboveBed * 0.28));
+        drawShadow(f.x, floorY, f.z, f.sp.scale[0] * scBoost, 0.76 * scBoost, alphaDist);
       }
     });
     if (game.footprints && game.footprints.length && !isCelestialGrotto()) {
@@ -9446,7 +9463,7 @@ window.WildApp = window.WildApp || {};
       game.camRestoreTimer = 0;
     },
     setPlayerPos: (x, z) => { const c = clampPlayerPos(x, z); game.player.x = c.x; game.player.z = c.z; game.player.y = getTerrainY(c.x, c.z); updateHUD(); return c; },
-    setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; updateHUD(); return c; },
+    setBoatPos: (x, z) => { const c = clampBoatPos(x, z); game.boat.x = c.x; game.boat.y = 0.08; game.boat.z = c.z; game.boat.vx = 0; game.boat.vz = 0; if (isSailingBoat()) { game.player.x = c.x; game.player.y = 0.24; game.player.z = c.z; } updateHUD(); return c; },
     boatManager,
     selectBoat: (boatId, forceUnlock = false) => selectActiveBoat(boatId, forceUnlock),
     getActiveBoatId: () => (boatManager ? boatManager.getActiveBoatId(_boatCtx()) : (game.selectedBoatId || 'wood_starter')),

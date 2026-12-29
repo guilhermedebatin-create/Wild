@@ -237,22 +237,27 @@ button {
   pointer-events: none;
   z-index: 5;
   opacity: 0;
-  transition: opacity 0.16s ease-out;
-  -webkit-mask-image: radial-gradient(circle, transparent 38%, black 82%);
-  mask-image: radial-gradient(circle, transparent 38%, black 82%);
+  transition: opacity 0.18s ease-out;
+  -webkit-mask-image: radial-gradient(circle, transparent 48%, rgba(0, 0, 0, 0.65) 76%, black 96%);
+  mask-image: radial-gradient(circle, transparent 48%, rgba(0, 0, 0, 0.65) 76%, black 96%);
 }
 
 .impact-flash-gold {
-  background: repeating-conic-gradient(from 0deg, rgba(254, 240, 138, 0.75) 0deg 4deg, transparent 4deg 14deg);
+  background:
+    radial-gradient(circle at 50% 50%, transparent 56%, rgba(254, 240, 138, 0.24) 100%),
+    repeating-conic-gradient(from 0deg, transparent 0deg, rgba(254, 240, 138, 0.28) 2deg, transparent 5deg 15deg);
 }
 
 .impact-flash-cyan {
-  background: repeating-conic-gradient(from 4deg, rgba(103, 232, 249, 0.72) 0deg 4deg, transparent 4deg 14deg);
+  background:
+    radial-gradient(circle at 50% 50%, transparent 56%, rgba(103, 232, 249, 0.24) 100%),
+    repeating-conic-gradient(from 4deg, transparent 0deg, rgba(103, 232, 249, 0.26) 2deg, transparent 5deg 15deg);
 }
 
 .impact-flash-electric {
   background:
-    repeating-conic-gradient(from 8deg, rgba(56, 239, 255, 0.82) 0deg 3deg, rgba(253, 224, 71, 0.45) 3deg 5deg, transparent 5deg 16deg);
+    radial-gradient(circle at 50% 50%, transparent 54%, rgba(56, 239, 255, 0.26) 100%),
+    repeating-conic-gradient(from 8deg, transparent 0deg, rgba(56, 239, 255, 0.30) 2deg, rgba(253, 224, 71, 0.18) 3.5deg, transparent 6deg 16deg);
 }
 
 .impact-flash-sky {

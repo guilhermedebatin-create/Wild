@@ -767,26 +767,26 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      // Beer-Lambert underwater depth absorption + Gerstner-coupled Voronoi caustics + deep desaturation
+      // Beer-Lambert underwater depth absorption + Gerstner-coupled Voronoi caustics + deep desaturation (1m..5.6m range)
       if (vRawY < -0.02 && uSurfaceMode < 4.5) {
         float subDepth = max(0.0, -vRawY);
-        float cFade = exp(-subDepth * 0.42) * smoothstep(0.0, 0.12, subDepth);
+        float cFade = exp(-subDepth * 0.24) * smoothstep(0.0, 0.14, subDepth);
         vec2 gSlope = gerstnerSlope(vWorldPos.xz, uTime);
         float cPattern = voronoiCaustic(vWorldPos.xz * 0.86 + gSlope * 0.88 + vec2(uTime * 0.08, -uTime * 0.06), uTime);
         float sunVis = clamp(sunD.y * 1.6 + 0.25, 0.18, 1.0);
         vec3 cColor = mix(vec3(0.24, 0.86, 1.0), uSunColor * 1.12, clamp(sunD.y * 1.4, 0.0, 0.85));
-        lit += cColor * cPattern * cFade * sunVis * 0.48 * max(0.18, n.y * 0.5 + 0.5);
+        lit += cColor * cPattern * cFade * sunVis * 0.44 * max(0.18, n.y * 0.5 + 0.5);
 
-        float subPath = subDepth / max(abs(V.y), 0.28);
-        vec3 subTrans = exp(-vec3(1.12, 0.44, 0.21) * subPath * 0.82);
-        subTrans = mix(subTrans, vec3(1.0), 0.45 * clamp(vEmissive, 0.0, 1.0));
+        float subPath = subDepth / max(abs(V.y), 0.30);
+        vec3 subTrans = exp(-vec3(0.56, 0.22, 0.11) * subPath * 0.62);
+        subTrans = mix(subTrans, vec3(1.0), 0.48 * clamp(vEmissive, 0.0, 1.0));
         vec3 subScatter = vec3(0.03, 0.16, 0.24) * (uAmbientColor + uSunColor * 0.35) * (1.0 - subTrans);
         lit = lit * subTrans + subScatter;
 
-        float depthDesat = smoothstep(0.78, 2.35, subDepth) * (1.0 - 0.55 * clamp(vEmissive, 0.0, 1.0));
+        float depthDesat = smoothstep(1.10, 4.65, subDepth) * (1.0 - 0.55 * clamp(vEmissive, 0.0, 1.0));
         float lumSub = dot(lit, vec3(0.299, 0.587, 0.114));
-        vec3 desatCol = mix(lit, vec3(lumSub * 0.86, lumSub * 0.96, lumSub * 1.06), depthDesat * 0.52);
-        lit = mix(desatCol, subScatter + vec3(0.03, 0.11, 0.16) * (uAmbientColor + uSunColor * 0.25), depthDesat * 0.24);
+        vec3 desatCol = mix(lit, vec3(lumSub * 0.86, lumSub * 0.96, lumSub * 1.06), depthDesat * 0.50);
+        lit = mix(desatCol, subScatter + vec3(0.03, 0.11, 0.16) * (uAmbientColor + uSunColor * 0.25), depthDesat * 0.22);
       }
 
       float hFog = clamp(1.06 - max(vWorldPos.y, 0.0) * 0.032, 0.78, 1.06);
@@ -957,47 +957,47 @@ window.WildApp = window.WildApp || {};
     float sampleCanyonBedDepth(vec2 xz) {
       float x = xz.x;
       float z = xz.y;
-      float h = -1.64;
-      float eastS = clamp((x + 5.8) / 6.8, 0.0, 1.0);
-      h += eastS * (0.45 + 0.55 * eastS) * 0.92;
-      float westS = clamp((-31.0 - x) / 6.0, 0.0, 1.0);
-      h += westS * westS * 0.56;
-      float northS = clamp((-14.5 - z) / 6.5, 0.0, 1.0);
-      h += northS * northS * 0.52;
-      float southS = clamp((z - 14.5) / 6.5, 0.0, 1.0);
-      h += southS * southS * 0.48;
+      float h = -2.45;
+      float eastS = clamp((x + 6.2) / 7.2, 0.0, 1.0);
+      h += eastS * (0.42 + 0.58 * eastS) * 1.48;
+      float westS = clamp((-31.8 - x) / 5.4, 0.0, 1.0);
+      h += westS * westS * 1.35;
+      float northS = clamp((-15.0 - z) / 6.0, 0.0, 1.0);
+      h += northS * northS * 0.92;
+      float southS = clamp((z - 14.8) / 6.2, 0.0, 1.0);
+      h += southS * southS * 0.88;
       float tSw = max(0.0, 1.0 - length(xz - vec2(-29.8, 14.0)) / 6.4);
-      h += tSw * tSw * 0.64;
-      float tIsl = max(0.0, 1.0 - length(xz - vec2(-18.0, 2.0)) / 6.8);
-      h += tIsl * tIsl * 0.94;
+      h += tSw * tSw * 1.25;
+      float tIsl = max(0.0, 1.0 - length(xz - vec2(-18.0, 2.0)) / 7.2);
+      h += tIsl * tIsl * 1.55;
 
       float bar1X = -8.6 - 2.4 * sin((z + 5.0) * 0.28);
-      float wB1 = max(0.0, 1.0 - abs(x - bar1X) / 3.4);
+      float wB1 = max(0.0, 1.0 - abs(x - bar1X) / 3.6);
       float fadeB1 = clamp((z + 11.5) / 3.0, 0.0, 1.0) * clamp((4.5 - z) / 3.0, 0.0, 1.0);
-      h += wB1 * wB1 * 0.54 * fadeB1;
+      h += wB1 * wB1 * 0.96 * fadeB1;
 
       float bar2Z = 12.6 + 1.2 * cos((x + 12.0) * 0.36);
-      float wB2 = max(0.0, 1.0 - abs(z - bar2Z) / 3.0);
+      float wB2 = max(0.0, 1.0 - abs(z - bar2Z) / 3.2);
       float fadeB2 = clamp((x + 20.5) / 3.0, 0.0, 1.0) * clamp((-6.0 - x) / 3.0, 0.0, 1.0);
-      h += wB2 * wB2 * 0.48 * fadeB2;
+      h += wB2 * wB2 * 0.88 * fadeB2;
 
-      float tWf = max(0.0, 1.0 - length(xz - vec2(-5.2, -15.8)) / 7.2);
-      h -= tWf * tWf * 0.86;
-      float tGol = max(0.0, 1.0 - length(xz - vec2(-18.6, -17.8)) / 5.4);
-      h -= tGol * tGol * 0.72;
-      vec2 abClamped = vec2(clamp(x, -29.0, -26.8), clamp(z, -5.2, 3.5));
-      float tAb = max(0.0, 1.0 - length(xz - abClamped) / 7.6);
-      h -= tAb * tAb * 0.96;
-      float tSo = max(0.0, 1.0 - length(xz - vec2(-4.2, 16.2)) / 5.6);
-      h -= tSo * tSo * 0.62;
+      float tWf = max(0.0, 1.0 - length(xz - vec2(-5.2, -15.8)) / 7.6);
+      h -= tWf * tWf * 2.55;
+      float tGol = max(0.0, 1.0 - length(xz - vec2(-18.6, -17.8)) / 5.8);
+      h -= tGol * tGol * 2.25;
+      vec2 abClamped = vec2(clamp(x, -29.2, -26.4), clamp(z, -5.6, 3.8));
+      float tAb = max(0.0, 1.0 - length(xz - abClamped) / 8.4);
+      h -= tAb * tAb * 3.15;
+      float tSo = max(0.0, 1.0 - length(xz - vec2(-4.2, 16.2)) / 5.8);
+      h -= tSo * tSo * 1.95;
 
-      float tF1 = max(0.0, 1.0 - distToSegWater(xz, vec2(-24.5, 4.2), vec2(-19.2, -2.2)) / 1.95);
-      h -= pow(tF1, 1.8) * 0.48;
-      float tF2 = max(0.0, 1.0 - distToSegWater(xz, vec2(-14.8, -13.2), vec2(-9.8, -9.4)) / 1.85);
-      h -= pow(tF2, 1.8) * 0.42;
+      float tF1 = max(0.0, 1.0 - distToSegWater(xz, vec2(-24.5, 4.2), vec2(-19.2, -2.2)) / 2.10);
+      h -= pow(tF1, 1.75) * 1.05;
+      float tF2 = max(0.0, 1.0 - distToSegWater(xz, vec2(-14.8, -13.2), vec2(-9.8, -9.4)) / 1.95);
+      h -= pow(tF2, 1.75) * 0.96;
 
-      h += 0.14 * sin(x * 0.25 + z * 0.18) + 0.08 * cos(x * 0.45 - z * 0.34);
-      return clamp((-h - 0.54) / 2.24, 0.03, 1.0);
+      h += 0.18 * sin(x * 0.25 + z * 0.18) + 0.10 * cos(x * 0.45 - z * 0.34);
+      return clamp((-h - 0.85) / 4.80, 0.03, 1.0);
     }
 
     void main() {
@@ -1109,11 +1109,11 @@ window.WildApp = window.WildApp || {};
       vec3 abyssCol = (uWaterMode > 2.5 ? vec3(0.03, 0.14, 0.26) : vec3(0.04, 0.16, 0.22)) * (uAmbientColor + uSunColor * 0.45);
       float wcDepth = depthF;
       vec3 sigmaAbs = uWaterMode > 2.5
-        ? vec3(1.45, 0.58, 0.18)
-        : (uWaterMode > 1.5 ? vec3(1.25, 0.42, 0.20) : vec3(1.16, 0.46, 0.26));
-      float waterColDepth = 0.14 + wcDepth * 3.85;
-      float opticalDepth = waterColDepth / max(abs(V.y), 0.24);
-      vec3 beerTrans = exp(-sigmaAbs * opticalDepth * 0.54);
+        ? vec3(0.88, 0.34, 0.12)
+        : (uWaterMode > 1.5 ? vec3(0.76, 0.26, 0.13) : vec3(0.68, 0.27, 0.14));
+      float waterColDepth = 0.28 + wcDepth * 4.85;
+      float opticalDepth = waterColDepth / max(abs(V.y), 0.26);
+      vec3 beerTrans = exp(-sigmaAbs * opticalDepth * 0.42);
       vec3 lit = baseLit * beerTrans + abyssCol * (1.0 - beerTrans);
 
       float chopScale = 1.0 + windAg * 0.58 + pulseAg * 0.42;
@@ -1313,16 +1313,16 @@ window.WildApp = window.WildApp || {};
         float edgeX = smoothstep(0.0, 0.12, screenUv.x) * smoothstep(1.0, 0.88, screenUv.x);
         float edgeY = smoothstep(0.0, 0.14, screenUv.y) * smoothstep(1.0, 0.86, screenUv.y);
         float wallClear = uWaterMode < 1.5 ? (1.0 - clamp(max(shWestWall, max(shNorth, shSouth)) * 0.72, 0.0, 0.72)) : 1.0;
-        vec2 reflUv = clamp(vec2(screenUv.x, 1.0 - screenUv.y) + vec2(wNx, wNz) * 0.026, 0.006, 0.994);
+        vec2 reflUv = clamp(vec2(screenUv.x, 1.0 - screenUv.y) + vec2(wNx, wNz) * 0.024, 0.006, 0.994);
         vec3 planarCol = texture2D(uReflTex, reflUv).rgb;
-        float reflWeight = clamp(uReflStrength, 0.0, 0.44) * edgeX * edgeY * wallClear;
+        float reflWeight = clamp(uReflStrength, 0.0, 0.36) * edgeX * edgeY * wallClear;
         skyRefl = mix(skyRefl, planarCol, reflWeight);
       }
-      lit = mix(lit, skyRefl, fresnel * (0.20 + 0.34 * realK));
+      lit = mix(lit, skyRefl, fresnel * (0.18 + 0.30 * realK));
 
       float vCaus = voronoiCaustic(vWorldPos.xz * 0.76 + vec2(wNx, wNz) * 0.95 + vec2(uTime * 0.09, -uTime * 0.07), uTime);
       float softCaus = pow(clamp(vCaus, 0.0, 1.0), 0.82);
-      float shallowVis = (1.0 - smoothstep(0.05, 0.66, wcDepth));
+      float shallowVis = (1.0 - smoothstep(0.06, 0.46, wcDepth));
       float dayVis = clamp(sunD.y * 1.5 + 0.25, 0.22, 1.0);
       lit += mix(vec3(0.28, 0.86, 0.98), uSunColor * 1.06, 0.50) * softCaus * shallowVis * dayVis * (0.12 + 0.14 * realK);
 
@@ -1343,8 +1343,8 @@ window.WildApp = window.WildApp || {};
       vec3 sunSpecTint = mix(uSunColor, vec3(1.0, 0.90, 0.68), 0.32);
       vec3 moonSpecTint = vec3(0.68, 0.84, 1.0);
       vec3 specColor = mix(moonSpecTint, sunSpecTint, daySunK);
-      float ggxAmt = (ggxTight * 0.10 + ggxBroad * 0.14) * NdotL * (0.50 + 0.42 * realK);
-      float specCap = mix(0.20, 0.42, daySunK) * (1.0 - 0.22 * wcK);
+      float ggxAmt = (ggxTight * 0.09 + ggxBroad * 0.12) * NdotL * (0.48 + 0.40 * realK);
+      float specCap = mix(0.18, 0.36, daySunK) * (1.0 - 0.25 * wcK);
       lit += specColor * min(ggxAmt * (0.65 + 0.35 * nightMoonK), specCap);
 
       vec3 dL = uLanternPos - vWorldPos;
@@ -1416,10 +1416,10 @@ window.WildApp = window.WildApp || {};
       }
 
       float absOpacity = 1.0 - dot(beerTrans, vec3(0.333));
-      float baseCurve = smoothstep(0.05, 0.78, absOpacity);
-      float targetAlpha = clamp(mix(0.32, 0.86, baseCurve) + wcFoam * 0.26 + fresnel * 0.11, 0.30, 0.92);
+      float baseCurve = smoothstep(0.06, 0.76, absOpacity);
+      float targetAlpha = clamp(mix(0.26, 0.84, baseCurve) + wcFoam * 0.25 + fresnel * 0.10, 0.25, 0.89);
       float alphaScale = clamp(uAlpha / 0.56, 0.48, 1.06);
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * targetAlpha * alphaScale, 0.0, 0.92));
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * targetAlpha * alphaScale, 0.0, 0.90));
     }
   `;
 
