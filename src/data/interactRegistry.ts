@@ -64,6 +64,7 @@ const STATIC_INTERACT_PROMPTS: Record<string, PromptResolver> = {
       ? `🪵 [E] Barco Danificado (${game.woodPlanks}/${WOOD_PLANKS_NEEDED} Tábuas p/ Ark)`
       : '⛵ [E] Embarcar e Navegar (Área 1.0 → Sul p/ 1.1)',
   canyon_dock: () => '🪵 [E] Atracamento — Desembarcar ao lado do Barco',
+  canyon_lever: () => '⚙️ [E] Acionar Alavanca Antiga (Mecanismo da Cachoeira)',
   canyon_south_passage: () => '⛵ Mudança de Área → Área 1.1 (Sino Afogado) • Clique nos pilares ou pressione [E]',
   waterfall_ascent: ({ game }) =>
     game.octopusBossDefeated

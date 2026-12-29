@@ -1965,59 +1965,165 @@ window.WildApp = window.WildApp || {};
     const golemDoorL = makeDoorSlab();
     const golemDoorR = makeDoorSlab();
 
-    // Ancient Hydraulic Valve Lever Pedestal at (-15.95, 0.86, -16.25)
+    // Ancient Hydraulic Valve Lever Pedestal, Exposed Gears & Stone Energy Conduits at (-15.95, 0.86, -16.25)
     const lBaseD = mkColAcc();
-    pushColBox(lBaseD, -15.95, -0.45, -16.25, 1.32, 2.40, 1.32, 0.50, [0.94, 0.96, 1.0]);
-    pushColBox(lBaseD, -15.95,  0.80, -16.25, 0.88, 0.16, 0.88, 0.60, [0.98, 0.98, 1.0]);
-    pushColBox(lBaseD, -15.52,  0.35, -16.52, 0.44, 0.90, 0.46, 0.52, [0.94, 0.96, 1.0]);
-    pushColBox(canyonRuinSandstoneD, -15.95, 0.56, -16.25, 1.18, 0.18, 1.18, 0.65, [1.0, 0.92, 0.86]);
-    pushColBox(canyonRuinBronzeD, -16.45, 0.25, -16.65, 1.15, 0.16, 0.16, 0.85, [0.96, 1.0, 0.95], 0, 0, 0.55, 0);
-    pushColBox(canyonRuinRuneD, -15.95, 0.36, -15.58, 0.42, 0.36, 0.04, 1.0, [0.75, 1.0, 0.98], 0.55);
-    pushRuinTuft(-15.52, 0.82, -16.52, 0.78);
+    // Carved multi-stepped weathered stone plinth & engraved casing
+    pushColBox(lBaseD, -15.95, -0.45, -16.25, 1.46, 2.38, 1.46, 0.50, [0.92, 0.95, 1.0]);
+    pushColBox(lBaseD, -15.95,  0.76, -16.25, 1.04, 0.18, 1.04, 0.58, [0.96, 0.98, 1.0]);
+    pushColBox(lBaseD, -15.95,  0.90, -16.25, 0.66, 0.12, 0.68, 0.62, [0.98, 0.99, 1.0]);
+    // Recessed stone gear housing cheek walls + wear-chipped back buttress
+    pushColBox(lBaseD, -15.50,  0.34, -16.48, 0.46, 0.96, 0.52, 0.52, [0.92, 0.96, 1.0], 0, 0, 0.04, -0.05);
+    pushColBox(lBaseD, -16.40,  0.22, -16.10, 0.30, 0.68, 0.44, 0.54, [0.90, 0.94, 0.98], 0, 0, -0.06, 0.04);
+    // Sandstone coping slabs & carved stone energy channel trough leading from lever -> Golem pit
+    pushColBox(canyonRuinSandstoneD, -15.95, 0.56, -16.25, 1.32, 0.16, 1.32, 0.65, [1.0, 0.92, 0.86]);
+    pushColBox(lBaseD, -16.58, 0.18, -16.82, 1.95, 0.24, 0.42, 0.56, [0.90, 0.94, 0.98], 0, 0, 0.62, 0);
+    pushColBox(lBaseD, -17.30, 0.18, -17.36, 0.42, 0.24, 1.65, 0.56, [0.90, 0.94, 0.98], 0, 0, 0.35, 0);
+    // Bronze shaft bearings, axle trunnions & riveted conduit pipes
+    pushColBox(canyonRuinBronzeD, -15.95, 0.86, -16.52, 0.18, 0.30, 0.18, 0.85, [0.96, 1.0, 0.95]);
+    pushColBox(canyonRuinBronzeD, -15.95, 0.86, -15.98, 0.18, 0.30, 0.18, 0.85, [0.96, 1.0, 0.95]);
+    pushColBox(canyonRuinBronzeD, -15.95, 0.86, -16.25, 0.14, 0.14, 0.66, 0.85, [0.94, 0.98, 0.92]);
+    pushColBox(canyonRuinBronzeD, -16.58, 0.28, -16.82, 1.85, 0.12, 0.14, 0.85, [0.96, 1.0, 0.95], 0, 0, 0.62, 0);
+    pushRuinTuft(-15.52, 0.84, -16.48, 0.82);
     applyRuinWaterWeathering(lBaseD);
     const leverBase = mkColMesh(lBaseD);
 
+    // Partially exposed bronze gears mounted on lever pedestal (rotated dynamically)
+    const makeGearMesh = (outerR, innerR, thick, teeth) => {
+      const gD = { pos:[], norm:[], uv:[], em:[] };
+      pushBox(gD, 0, 0, 0, innerR * 1.48, innerR * 1.48, thick * 1.35, 0.8);
+      for (let ti = 0; ti < teeth; ti++) {
+        const ang = (ti / teeth) * Math.PI * 2;
+        const rMid = (outerR + innerR) * 0.5;
+        pushRotatedBox(gD, Math.cos(ang) * rMid, Math.sin(ang) * rMid, 0, (outerR - innerR) * 1.08, outerR * 0.34, thick, 0, 0, ang, 0.85);
+      }
+      return createMesh(gD.pos, gD.norm, gD.uv, gD.em);
+    };
+    const leverGearA = makeGearMesh(0.28, 0.16, 0.09, 8);
+    const leverGearB = makeGearMesh(0.20, 0.11, 0.08, 6);
+
+    // Segmented sequential energy channels & dormant runes (Stages 0 -> 3)
+    const makeConduitStage = (boxes) => {
+      const cD = { pos:[], norm:[], uv:[], em:[] };
+      boxes.forEach(([bx, by, bz, sx, sy, sz, ry]) => {
+        pushRotatedBox(cD, bx, by, bz, sx, sy, sz, 0, ry || 0, 0, 1.0, 1.0);
+      });
+      return createMesh(cD.pos, cD.norm, cD.uv, cD.em);
+    };
+    const leverConduitStages = [
+      // Stage 0: Pedestal carved sigil & socket ring
+      makeConduitStage([
+        [-15.95, 0.40, -15.56, 0.42, 0.36, 0.06, 0],
+        [-15.95, 0.78, -15.86, 0.24, 0.10, 0.06, 0]
+      ]),
+      // Stage 1: Stone conduit energy strips snaking toward vault rim
+      makeConduitStage([
+        [-16.36, 0.33, -16.62, 0.82, 0.07, 0.09, 0.62],
+        [-16.92, 0.32, -17.04, 0.78, 0.07, 0.09, 0.56]
+      ]),
+      // Stage 2: Vault rim bollards & sluice pier conduit nodes
+      makeConduitStage([
+        [-17.05, 0.49, -16.65, 0.22, 0.10, 0.22, 0],
+        [-17.05, 0.49, -18.95, 0.22, 0.10, 0.22, 0],
+        [-17.15, 2.25, -18.54, 0.34, 0.24, 0.08, 0],
+        [-20.05, 2.35, -18.54, 0.34, 0.24, 0.08, 0]
+      ]),
+      // Stage 3: Golem vault pit collar & north rim sealing runes
+      makeConduitStage([
+        [-18.60, 0.29, -16.65, 2.20, 0.08, 0.12, 0],
+        [-18.60, 0.29, -18.95, 2.20, 0.08, 0.12, 0],
+        [-20.15, 0.49, -16.65, 0.22, 0.10, 0.22, 0],
+        [-20.15, 0.49, -18.95, 0.22, 0.10, 0.22, 0]
+      ])
+    ];
+
+    // Heavy Bronze Lever Crank Arm + Counterweight + Cyan Relic Orb
     const lArmD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(lArmD, 0, 0.44, 0, 0.12, 0.88, 0.12, 1.0);
-    pushBox(lArmD, 0, 0.72, 0, 0.24, 0.08, 0.18, 1.0);
+    pushBox(lArmD, 0, -0.14, 0, 0.20, 0.26, 0.22, 0.9);
+    pushBox(lArmD, 0,  0.42, 0, 0.13, 0.92, 0.13, 1.0);
+    pushBox(lArmD, 0,  0.66, 0, 0.28, 0.10, 0.20, 1.0);
+    pushBox(lArmD, 0,  0.02, 0, 0.22, 0.18, 0.30, 0.9);
     const leverArm = createMesh(lArmD.pos, lArmD.norm, lArmD.uv, lArmD.em);
 
     const lOrbD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(lOrbD, 0, 0.90, 0, 0.22, 0.22, 0.22, 1.0, 1.0);
+    pushBox(lOrbD, 0, 0.92, 0, 0.24, 0.24, 0.24, 1.0, 1.0);
+    pushRotatedBox(lOrbD, 0, 0.92, 0, 0.19, 0.19, 0.19, 0.78, 0.78, 0, 1.0, 1.0);
     const leverOrb = createMesh(lOrbD.pos, lOrbD.norm, lOrbD.uv, lOrbD.em);
 
-    // Colossal Ancient Waterfall Golem (local space around 0,0,0, +Z forward)
-    const agBodyD = { pos:[], norm:[], uv:[], em:[] };
-    const agTrimD = { pos:[], norm:[], uv:[], em:[] };
-    const agRuneD = { pos:[], norm:[], uv:[], em:[] };
-    pushBox(agBodyD, 0, 0.75, 0, 1.30, 0.75, 0.90, 0.4);
-    pushBox(agBodyD, 0, 1.85, 0, 1.90, 1.45, 1.15, 0.38);
-    pushBox(agBodyD, 0, 2.15, -0.58, 1.10, 1.35, 0.35, 0.42);
-    pushBox(agBodyD, -1.28, 2.45, 0, 0.76, 0.96, 0.88, 0.45);
-    pushBox(agBodyD, -1.28, 3.05, 0, 0.46, 0.34, 0.56, 0.5);
-    pushBox(agBodyD, 1.28, 2.28, 0, 0.74, 0.72, 0.84, 0.45);
-    pushBox(agBodyD, -1.42, 1.65, 0.08, 0.50, 0.80, 0.52, 0.45);
-    pushBox(agBodyD, 1.42, 1.65, 0.08, 0.50, 0.80, 0.52, 0.45);
-    pushBox(agBodyD, -1.44, 0.95, 0.22, 0.58, 0.70, 0.60, 0.45);
-    pushBox(agBodyD, 1.44, 0.95, 0.22, 0.58, 0.70, 0.60, 0.45);
-    pushBox(agBodyD, 0, 2.95, 0.05, 0.88, 0.82, 0.80, 0.45);
-    pushBox(agBodyD, -0.28, 3.48, 0.0, 0.22, 0.38, 0.42, 0.5);
-    pushBox(agBodyD, 0.28, 3.48, 0.0, 0.22, 0.38, 0.42, 0.5);
-    // Oxidized bronze rings & clasps
-    pushBox(agTrimD, 0, 2.55, 0.04, 1.45, 0.16, 1.05, 0.8);
-    pushBox(agTrimD, 0, 1.12, 0.02, 1.42, 0.18, 0.98, 0.8);
-    pushBox(agTrimD, -1.42, 1.30, 0.14, 0.56, 0.14, 0.58, 0.8);
-    pushBox(agTrimD, 1.42, 1.30, 0.14, 0.56, 0.14, 0.58, 0.8);
-    // Ancient glowing Rune Core, Visor Slit & Shoulder Inlays
-    pushBox(agRuneD, 0, 1.92, 0.60, 0.46, 0.46, 0.06, 1.0, 1.0);
-    pushBox(agRuneD, 0, 2.96, 0.46, 0.62, 0.14, 0.06, 1.0, 1.0);
-    pushBox(agRuneD, -1.28, 2.45, 0.46, 0.20, 0.28, 0.05, 1.0, 1.0);
-    pushBox(agRuneD, 1.28, 2.28, 0.44, 0.20, 0.24, 0.05, 1.0, 1.0);
-    pushBox(agRuneD, -1.44, 1.05, 0.54, 0.16, 0.42, 0.05, 1.0, 1.0);
-    pushBox(agRuneD, 1.44, 1.05, 0.54, 0.16, 0.42, 0.05, 1.0, 1.0);
-    const ancientGolemBody = createMesh(agBodyD.pos, agBodyD.norm, agBodyD.uv, agBodyD.em);
-    const ancientGolemTrim = createMesh(agTrimD.pos, agTrimD.norm, agTrimD.uv, agTrimD.em);
-    const ancientGolemRunes = createMesh(agRuneD.pos, agRuneD.norm, agRuneD.uv, agRuneD.em);
+    // Colossal Ancient Waterfall Golem — Articulated Modular Components (local space, +Z forward)
+    const agTorsoBodyD = { pos:[], norm:[], uv:[], em:[] };
+    const agTorsoTrimD = { pos:[], norm:[], uv:[], em:[] };
+    const agTorsoRuneD = { pos:[], norm:[], uv:[], em:[] };
+    // Pelvis, heavy guardian pillars/legs & stepped chest carapace
+    pushBox(agTorsoBodyD, -0.42, 0.36, 0.02, 0.50, 0.76, 0.62, 0.42);
+    pushBox(agTorsoBodyD,  0.42, 0.36, 0.02, 0.50, 0.76, 0.62, 0.42);
+    pushBox(agTorsoBodyD,  0.00, 0.84, 0.00, 1.36, 0.66, 0.92, 0.40);
+    pushBox(agTorsoBodyD,  0.00, 1.88, 0.02, 1.94, 1.46, 1.18, 0.38);
+    pushBox(agTorsoBodyD,  0.00, 2.18, -0.60, 1.16, 1.36, 0.38, 0.42);
+    // Broad sculpted shoulder pauldrons & crest fins
+    pushBox(agTorsoBodyD, -1.24, 2.46, 0.00, 0.76, 0.90, 0.92, 0.45);
+    pushBox(agTorsoBodyD, -1.26, 3.04, 0.00, 0.46, 0.34, 0.58, 0.50);
+    pushBox(agTorsoBodyD,  1.24, 2.42, 0.00, 0.76, 0.84, 0.90, 0.45);
+    pushBox(agTorsoBodyD,  1.26, 2.96, 0.00, 0.44, 0.28, 0.54, 0.50);
+    // Bronze waist/shoulder collars & back hydraulic reservoir rings
+    pushBox(agTorsoTrimD,  0.00, 2.56, 0.04, 1.48, 0.16, 1.08, 0.8);
+    pushBox(agTorsoTrimD,  0.00, 1.14, 0.02, 1.44, 0.18, 1.00, 0.8);
+    pushBox(agTorsoTrimD, -1.22, 2.04, 0.00, 0.82, 0.14, 0.94, 0.8);
+    pushBox(agTorsoTrimD,  1.22, 2.04, 0.00, 0.82, 0.14, 0.94, 0.8);
+    // Central pulsing chest core diamond & shoulder inlays
+    pushBox(agTorsoRuneD,  0.00, 1.94, 0.63, 0.46, 0.46, 0.05, 1.0, 1.0);
+    pushRotatedBox(agTorsoRuneD, 0.00, 1.94, 0.655, 0.32, 0.32, 0.05, 0, 0, 0.785, 1.0, 1.0);
+    pushBox(agTorsoRuneD, -1.24, 2.46, 0.485, 0.22, 0.30, 0.05, 1.0, 1.0);
+    pushBox(agTorsoRuneD,  1.24, 2.42, 0.475, 0.22, 0.26, 0.05, 1.0, 1.0);
+    const centerCrystalUvs = (d) => {
+      for (let i = 0; i < d.uv.length; i += 2) {
+        d.uv[i] = 0.28 + 0.44 * Math.min(1, Math.max(0, d.uv[i]));
+        d.uv[i + 1] = 0.28 + 0.44 * Math.min(1, Math.max(0, d.uv[i + 1]));
+      }
+    };
+    centerCrystalUvs(agTorsoRuneD);
+    const ancientGolemTorsoBody = createMesh(agTorsoBodyD.pos, agTorsoBodyD.norm, agTorsoBodyD.uv, agTorsoBodyD.em);
+    const ancientGolemTorsoTrim = createMesh(agTorsoTrimD.pos, agTorsoTrimD.norm, agTorsoTrimD.uv, agTorsoTrimD.em);
+    const ancientGolemTorsoRunes = createMesh(agTorsoRuneD.pos, agTorsoRuneD.norm, agTorsoRuneD.uv, agTorsoRuneD.em);
+
+    // Articulated Golem Head (pivots around neck base [0, 2.66, 0.05] for bowed->raised reveal)
+    const agHeadBodyD = { pos:[], norm:[], uv:[], em:[] };
+    const agHeadEyesD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(agHeadBodyD,  0.00, 0.30, 0.00, 0.90, 0.82, 0.82, 0.45);
+    pushBox(agHeadBodyD,  0.00, 0.68, -0.02, 0.56, 0.18, 0.64, 0.48);
+    pushBox(agHeadBodyD, -0.28, 0.84, -0.05, 0.22, 0.36, 0.42, 0.50);
+    pushBox(agHeadBodyD,  0.28, 0.84, -0.05, 0.22, 0.36, 0.42, 0.50);
+    // Two distinct eyes + glowing visor brow slit (proud of faceplate, centered in bright core UVs)
+    pushBox(agHeadEyesD, -0.19, 0.30, 0.435, 0.18, 0.11, 0.05, 1.0, 1.0);
+    pushBox(agHeadEyesD,  0.19, 0.30, 0.435, 0.18, 0.11, 0.05, 1.0, 1.0);
+    pushBox(agHeadEyesD,  0.00, 0.45, 0.425, 0.58, 0.055, 0.045, 1.0, 1.0);
+    centerCrystalUvs(agHeadEyesD);
+    const ancientGolemHeadBody = createMesh(agHeadBodyD.pos, agHeadBodyD.norm, agHeadBodyD.uv, agHeadBodyD.em);
+    const ancientGolemHeadEyes = createMesh(agHeadEyesD.pos, agHeadEyesD.norm, agHeadEyesD.uv, agHeadEyesD.em);
+
+    // Unit-length (+Z = 0 -> 1) IK Arm Segments driven cleanly by solveFabrikChain
+    const agUpArmBodyD = { pos:[], norm:[], uv:[], em:[] };
+    const agUpArmTrimD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(agUpArmBodyD, 0, 0, 0.50, 0.46, 0.46, 0.98, 0.45);
+    pushBox(agUpArmTrimD, 0, 0, 0.92, 0.52, 0.52, 0.16, 0.8);
+    const ancientGolemArmUpperBody = createMesh(agUpArmBodyD.pos, agUpArmBodyD.norm, agUpArmBodyD.uv, agUpArmBodyD.em);
+    const ancientGolemArmUpperTrim = createMesh(agUpArmTrimD.pos, agUpArmTrimD.norm, agUpArmTrimD.uv, agUpArmTrimD.em);
+
+    const agForeBodyD = { pos:[], norm:[], uv:[], em:[] };
+    const agForeTrimD = { pos:[], norm:[], uv:[], em:[] };
+    const agForeRuneD = { pos:[], norm:[], uv:[], em:[] };
+    pushBox(agForeBodyD, 0, 0, 0.42, 0.54, 0.54, 0.84, 0.45);
+    pushBox(agForeBodyD, 0, 0, 0.92, 0.62, 0.60, 0.30, 0.46); // Heavy gauntlet fist
+    pushBox(agForeTrimD, 0, 0, 0.72, 0.58, 0.58, 0.15, 0.8);
+    pushBox(agForeRuneD, 0, 0.285, 0.48, 0.16, 0.05, 0.42, 1.0, 1.0);
+    centerCrystalUvs(agForeRuneD);
+    const ancientGolemArmForeBody = createMesh(agForeBodyD.pos, agForeBodyD.norm, agForeBodyD.uv, agForeBodyD.em);
+    const ancientGolemArmForeTrim = createMesh(agForeTrimD.pos, agForeTrimD.norm, agForeTrimD.uv, agForeTrimD.em);
+    const ancientGolemArmForeRunes = createMesh(agForeRuneD.pos, agForeRuneD.norm, agForeRuneD.uv, agForeRuneD.em);
+
+    // Legacy combined references preserved for backward compatibility
+    const ancientGolemBody = ancientGolemTorsoBody;
+    const ancientGolemTrim = ancientGolemTorsoTrim;
+    const ancientGolemRunes = ancientGolemTorsoRunes;
 
     // 1. Full Sky Hemisphere Dome (r = 152m enveloping far mountain chains & zenith without seams)
     const skyD = { pos:[], norm:[], uv:[], em:[] };
@@ -4930,8 +5036,12 @@ window.WildApp = window.WildApp || {};
       flameQuad: pushQuad(0.88, 1.05, 1.0),
       robotBody, robotGlow, robotScarf, robotHead, robotHeadGlow, robotArmL, robotArmLGlow, robotArmR, robotArmRGlow,
       waterfallRuins, golemPit, golemDoorL, golemDoorR,
-      leverBase, leverArm, leverOrb,
+      leverBase, leverGearA, leverGearB, leverConduitStages, leverArm, leverOrb,
       ancientGolemBody, ancientGolemTrim, ancientGolemRunes,
+      ancientGolemTorsoBody, ancientGolemTorsoTrim, ancientGolemTorsoRunes,
+      ancientGolemHeadBody, ancientGolemHeadEyes,
+      ancientGolemArmUpperBody, ancientGolemArmUpperTrim,
+      ancientGolemArmForeBody, ancientGolemArmForeTrim, ancientGolemArmForeRunes,
       skyDome, horizonMesas, horizonMonuments, canyonHorizonMid, canyonHorizonFar, canyonBuriedGolem, canyonHorizonGlow, canyonDistWaterfalls, mossRocks, abyssRuins,
       pierRope, pierMoorRope, pierPlanks, pierWetWood, pierRocks, shoreFoam, lightShaft,
       trophyPosts, trophyBoard, trophyTrim, trophyRoofShingles, trophyFramesWood, trophyFramesBrass, trophySlotQuad: pushCenteredQuad(0.42, 0.34, 1.0),

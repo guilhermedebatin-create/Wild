@@ -148,16 +148,43 @@ window.WildApp = window.WildApp || {};
     }
     function activateWaterfallLever() {
       if (game.golemEvent.phase !== 'DORMANT') return;
-      game.golemEvent.phase = 'LEVER_PULL';
-      game.golemEvent.t = 0;
+      const ge = game.golemEvent;
+      ge.phase = 'LEVER_PULL';
+      ge.t = 0;
+      ge.leverAngle = -0.58;
+      ge.gearAngle = ge.gearAngle || 0;
+      ge.energySeq = 0;
+      ge.energyProgress = 0;
+      ge.doorOpen = 0;
+      ge.riseT = 0;
+      ge.headLift = 0;
+      ge.eyeGlow = 0;
+      ge.corePulse = 0.25;
+      ge.poseT = 0;
+      ge.runeGlow = 0.25;
+      ge.dustTimer = 0;
+      ge.waveTimer = 0;
+      ge.surgeStep = 0;
+      ge.boltTimer = 0;
+      ge._fractured = false;
+      ge._fractured2 = false;
+      ge._revealBolt = false;
       saveCamSnapshot();
       game.camRestoreTimer = 0;
+      if (game.boat) {
+        game.boat.moveTarget = null;
+        game.boat.pendingInteract = null;
+      }
+      if (game.player) {
+        game.player.moveTarget = null;
+        game.player.pendingInteract = null;
+      }
       game.state = 'IDLE';
       game.reeling = false;
       game.perfectCast = false;
       game.fakeBite = { fish: null, timer: 0, cooldown: 0 };
       resetTechState();
-      game.shakeTimer = 0.32; game.shakePower = 0.12;
+      game.shakeTimer = 0.36; game.shakePower = 0.13;
       flashVignette('#22d3ee', 0.35);
       spawnSplashBurst(LEVER_POS.x, LEVER_POS.y + 0.45, LEVER_POS.z, 12, [0.22, 0.98, 0.92], 2.5);
       Audio.playLeverActivate();
@@ -165,7 +192,7 @@ window.WildApp = window.WildApp || {};
       if (game.order && game.order.id === 'c5_golem' && !game.order.done) {
         game.order.prog = 1;
         game.order.done = true;
-        setTimeout(() => showBanner('📜 Contrato "Segredo da Cachoeira" pronto! Resgate com o Ark!', 2.2), 1600);
+        setTimeout(() => showBanner('📜 Contrato "Segredo da Cachoeira" pronto! Resgate com o Ark!', 2.2), 1800);
       }
       saveProgress();
       updateHUD();
@@ -196,7 +223,7 @@ window.WildApp = window.WildApp || {};
           unlockedSkins: Array.isArray(game.unlockedSkins) ? [...game.unlockedSkins] : [],
           equippedSkins: game.equippedSkins && typeof game.equippedSkins === 'object' ? { ...game.equippedSkins } : {},
           houseCollectibles: Array.isArray(game.houseCollectibles) ? [...game.houseCollectibles] : [],
-          golemAwakened: game.golemEvent.phase === 'AWAKENED',
+          golemAwakened: Boolean(game.golemEvent && game.golemEvent.phase !== 'DORMANT'),
           campaign: { ...game.campaign },
           pastFragments: {
             found: [...game.pastFragments.found],
@@ -321,8 +348,11 @@ window.WildApp = window.WildApp || {};
         }
         if (data.golemAwakened) {
           game.golemEvent = {
-            phase: 'AWAKENED', t: 0, leverAngle: 0.58, doorOpen: 1, riseT: 1,
-            runeGlow: 0.9, dustTimer: 0
+            phase: 'AWAKENED', t: 0, leverAngle: 0.58, gearAngle: 6.28,
+            energySeq: 4, energyProgress: 1, doorOpen: 1, riseT: 1,
+            headLift: 1, eyeGlow: 1, corePulse: 0.9, poseT: 1,
+            runeGlow: 0.9, dustTimer: 0, waveTimer: 0, surgeStep: 3, boltTimer: 0,
+            _fractured: true, _fractured2: true, _revealBolt: true
           };
         }
         if (data.campaign && typeof data.campaign === 'object') {
@@ -522,7 +552,13 @@ window.WildApp = window.WildApp || {};
       game.equippedLure = game.lures[1];
       game.bestiary = {};
       game.order = { id: STORY_CONTRACTS[0].id, prog: 0, done: false };
-      game.golemEvent = { phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0, runeGlow: 0.15, dustTimer: 0 };
+      game.golemEvent = {
+        phase: 'DORMANT', t: 0, leverAngle: -0.58, gearAngle: 0,
+        energySeq: 0, energyProgress: 0, doorOpen: 0, riseT: 0,
+        headLift: 0, eyeGlow: 0, corePulse: 0.15, poseT: 0,
+        runeGlow: 0.15, dustTimer: 0, waveTimer: 0, surgeStep: 0, boltTimer: 0,
+        _fractured: false, _fractured2: false, _revealBolt: false
+      };
       game.bellEvent = { phase: 'IDLE', t: 0, swayAmp: 0, cooldown: 0, ringPulseTimer: 0 };
       game.campaign = {
         c7Riscafio: false, c7Cascudo: false, sonarCalibrated: false,

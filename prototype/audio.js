@@ -81,6 +81,8 @@ window.WildApp = window.WildApp || {};
   let guitarLoopStarted = false;
   let noiseBuf = null;
   let lastRumble = 0;
+  let lastGolemGear = 0;
+  let lastGolemSurge = 0;
 
   // External CC0 sample manifest & decoded AudioBuffer bank
   const SAMPLE_MANIFEST = {
@@ -3671,27 +3673,154 @@ window.WildApp = window.WildApp || {};
     try {
       const now = audioCtx.currentTime;
       const out = getBus('sfx');
+      // Crisp ancient bronze lever click + latch detent
+      const clickOsc = audioCtx.createOscillator();
+      const clickG = audioCtx.createGain();
+      clickOsc.type = 'square';
+      clickOsc.frequency.setValueAtTime(1420, now);
+      clickOsc.frequency.exponentialRampToValueAtTime(280, now + 0.045);
+      clickG.gain.setValueAtTime(0.08, now);
+      clickG.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      clickOsc.connect(clickG); clickG.connect(out);
+      clickOsc.start(now); clickOsc.stop(now + 0.06);
+
+      // Deep metallic lever clunk & shaft engagement
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(115, now);
-      osc.frequency.exponentialRampToValueAtTime(52, now + 0.24);
-      g.gain.setValueAtTime(0.14, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.frequency.setValueAtTime(132, now + 0.03);
+      osc.frequency.exponentialRampToValueAtTime(44, now + 0.34);
+      g.gain.setValueAtTime(0.17, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
       osc.connect(g); g.connect(out);
-      osc.start(now); osc.stop(now + 0.26);
+      osc.start(now + 0.03); osc.stop(now + 0.38);
+
+      // Heavy iron pawl lock at end of lever travel
+      const lockOsc = audioCtx.createOscillator();
+      const lockG = audioCtx.createGain();
+      lockOsc.type = 'sawtooth';
+      const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
+      lockOsc.frequency.setValueAtTime(88, now + 0.42);
+      lockOsc.frequency.exponentialRampToValueAtTime(48, now + 0.62);
+      lockG.gain.setValueAtTime(0.11, now + 0.42);
+      lockG.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      lockOsc.connect(lp); lp.connect(lockG); lockG.connect(out);
+      lockOsc.start(now + 0.42); lockOsc.stop(now + 0.66);
 
       const nb = getNoiseBuf();
       if (nb) {
         const src = audioCtx.createBufferSource(); src.buffer = nb;
-        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 640;
+        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 620;
         const ng = audioCtx.createGain();
-        ng.gain.setValueAtTime(0.11, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        ng.gain.setValueAtTime(0.12, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        src.connect(bp); bp.connect(ng); ng.connect(out);
+        src.start(now); src.stop(now + 0.24);
+      }
+      playMechanismGears(0.7);
+    } catch (e) {}
+  }
+
+  function playMechanismGears(intensity = 0.75) {
+    if (!audioOn || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    if (now - lastGolemGear < 0.24) return;
+    lastGolemGear = now;
+    try {
+      const out = getBus('sfx');
+      const toothCnt = 3;
+      for (let i = 0; i < toothCnt; i++) {
+        const t0 = now + i * 0.075;
+        const o = audioCtx.createOscillator();
+        const bp = audioCtx.createBiquadFilter();
+        const g = audioCtx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(220 + i * 18 + Math.random() * 24, t0);
+        o.frequency.exponentialRampToValueAtTime(92, t0 + 0.055);
+        bp.type = 'bandpass'; bp.frequency.value = 540; bp.Q.value = 2.4;
+        g.gain.setValueAtTime(0.085 * intensity, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06);
+        o.connect(bp); bp.connect(g); g.connect(out);
+        o.start(t0); o.stop(t0 + 0.065);
+      }
+      const hum = audioCtx.createOscillator();
+      const hg = audioCtx.createGain();
+      hum.type = 'sawtooth';
+      const hlp = audioCtx.createBiquadFilter(); hlp.type = 'lowpass'; hlp.frequency.value = 210;
+      hum.frequency.setValueAtTime(64, now);
+      hum.frequency.linearRampToValueAtTime(58, now + 0.24);
+      hg.gain.setValueAtTime(0.06 * intensity, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      hum.connect(hlp); hlp.connect(hg); hg.connect(out);
+      hum.start(now); hum.stop(now + 0.26);
+    } catch (e) {}
+  }
+
+  function playAncientEnergyPulse(stage = 0) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const out = getBus('sfx');
+      const notes = [329.63, 392.0, 493.88, 659.25];
+      const baseHz = notes[Math.max(0, Math.min(notes.length - 1, stage | 0))];
+      const o1 = audioCtx.createOscillator();
+      const o2 = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o1.type = 'sine';
+      o2.type = 'triangle';
+      o1.frequency.setValueAtTime(baseHz, now);
+      o1.frequency.exponentialRampToValueAtTime(baseHz * 1.02, now + 0.42);
+      o2.frequency.setValueAtTime(baseHz * 0.5, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.095, now + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+      o1.connect(g); o2.connect(g); g.connect(out);
+      o1.start(now); o2.start(now);
+      o1.stop(now + 0.54); o2.stop(now + 0.54);
+
+      // Subtle crystalline arc crackle along conduit
+      const nb = getNoiseBuf();
+      if (nb) {
+        const src = audioCtx.createBufferSource(); src.buffer = nb;
+        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800 + stage * 350; bp.Q.value = 3.0;
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.05, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
         src.connect(bp); bp.connect(ng); ng.connect(out);
         src.start(now); src.stop(now + 0.17);
       }
-      setTimeout(() => playPluck(392.0, 0.45, 0.06), 120);
-      setTimeout(() => playPluck(587.33, 0.55, 0.065), 220);
+    } catch (e) {}
+  }
+
+  function playGolemWaterSurge(intensity = 0.85) {
+    if (!audioOn || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    if (now - lastGolemSurge < 0.34) return;
+    lastGolemSurge = now;
+    try {
+      const out = getBus('sfx');
+      const nb = getNoiseBuf();
+      if (nb) {
+        const src = audioCtx.createBufferSource(); src.buffer = nb;
+        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(280, now);
+        bp.frequency.exponentialRampToValueAtTime(620, now + 0.16);
+        bp.frequency.exponentialRampToValueAtTime(210, now + 0.52);
+        bp.Q.value = 0.9;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.16 * intensity, now + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
+        src.connect(bp); bp.connect(g); g.connect(out);
+        src.start(now); src.stop(now + 0.56);
+      }
+      const sub = audioCtx.createOscillator();
+      const sg = audioCtx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(76, now);
+      sub.frequency.exponentialRampToValueAtTime(36, now + 0.42);
+      sg.gain.setValueAtTime(0.11 * intensity, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      sub.connect(sg); sg.connect(out);
+      sub.start(now); sub.stop(now + 0.45);
     } catch (e) {}
   }
 
@@ -3729,21 +3858,34 @@ window.WildApp = window.WildApp || {};
     try {
       const now = audioCtx.currentTime;
       const out = getBus('sfx');
-      [73.42, 110.0, 146.83, 174.61].forEach((fr, idx) => {
+      // Heavy hydraulic shoulder lock thud
+      const thud = audioCtx.createOscillator();
+      const thudG = audioCtx.createGain();
+      thud.type = 'triangle';
+      thud.frequency.setValueAtTime(98, now);
+      thud.frequency.exponentialRampToValueAtTime(34, now + 0.45);
+      thudG.gain.setValueAtTime(0.18, now);
+      thudG.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      thud.connect(thudG); thudG.connect(out);
+      thud.start(now); thud.stop(now + 0.50);
+
+      // Majestic Filgaian brass/horn resonance
+      [73.42, 110.0, 146.83, 174.61, 220.0].forEach((fr, idx) => {
         const osc = audioCtx.createOscillator();
         const lp = audioCtx.createBiquadFilter();
         const g = audioCtx.createGain();
-        osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+        osc.type = idx <= 1 ? 'sawtooth' : 'triangle';
         osc.frequency.setValueAtTime(fr, now);
-        lp.type = 'lowpass'; lp.frequency.setValueAtTime(420 + idx * 180, now);
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(460 + idx * 190, now);
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.055, now + 0.25);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+        g.gain.linearRampToValueAtTime(0.055, now + 0.26);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 2.35);
         osc.connect(lp); lp.connect(g); g.connect(out);
-        osc.start(now); osc.stop(now + 2.25);
+        osc.start(now); osc.stop(now + 2.4);
       });
-      setTimeout(() => playPluck(440.0, 1.4, 0.065), 180);
-      setTimeout(() => playPluck(587.33, 1.6, 0.06), 360);
+      setTimeout(() => playPluck(440.0, 1.4, 0.065), 160);
+      setTimeout(() => playPluck(587.33, 1.6, 0.06), 340);
+      setTimeout(() => playPluck(880.0, 1.3, 0.045), 520);
     } catch (e) {}
   }
 
@@ -5026,6 +5168,9 @@ window.WildApp = window.WildApp || {};
     playBoatAssemble,
     playTurbineRev,
     playLeverActivate,
+    playMechanismGears,
+    playAncientEnergyPulse,
+    playGolemWaterSurge,
     playGrottoLever,
     playWhirlpoolPush,
     playStoneRumble,

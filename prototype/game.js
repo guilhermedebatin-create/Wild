@@ -286,7 +286,9 @@ window.WildApp = window.WildApp || {};
     emberTimer: 0,
     golemEvent: {
       phase: 'DORMANT', t: 0, leverAngle: -0.58, doorOpen: 0, riseT: 0,
-      runeGlow: 0.15, dustTimer: 0
+      runeGlow: 0.15, dustTimer: 0, gearAngle: 0, energySeq: 0, energyProgress: 0,
+      headLift: 0, eyeGlow: 0.06, corePulse: 0.12, poseT: 0, waterTimer: 0, boltTimer: 0,
+      _fractured: false, _fractured2: false, _revealBolt: false,
     },
     bellEvent: { phase: 'IDLE', t: 0, swayAmp: 0, cooldown: 0, ringPulseTimer: 0 },
     campaign: {
@@ -1161,8 +1163,10 @@ window.WildApp = window.WildApp || {};
       const candsB = [];
       const dPierDock = Math.hypot(game.boat.x - BOAT_POS.x, game.boat.z - BOAT_POS.z);
       const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
+      const dLever = Math.hypot(game.boat.x - LEVER_POS.x, game.boat.z - LEVER_POS.z);
       if (dPierDock <= 2.55) candsB.push({ id: 'canyon_dock', score: dPierDock - 0.3 });
       if (dSouthPass <= 3.8) candsB.push({ id: 'canyon_south_passage', score: dSouthPass - 0.4 });
+      if (game.golemEvent && game.golemEvent.phase === 'DORMANT' && dLever <= 4.4) candsB.push({ id: 'canyon_lever', score: dLever - 0.35 });
       if (isTurbineBoatComplete()) {
         const dWf = Math.hypot(game.boat.x - WATERFALL_POS.x, game.boat.z - (WATERFALL_POS.z + 2.0));
         if (dWf <= 4.4) candsB.push({ id: 'waterfall_ascent', score: dWf - 0.65 });
@@ -1415,6 +1419,10 @@ window.WildApp = window.WildApp || {};
         const tWf = raySphere(ray, WATERFALL_POS.x, 1.1, WATERFALL_POS.z + 1.85, 3.2);
         if (tWf !== null && tWf < 65) boatHits.push({ t: tWf, res: { hitType: 'waterfall_ascent', x: WATERFALL_POS.x, z: WATERFALL_POS.z + 2.2 } });
       }
+      if (game.golemEvent && game.golemEvent.phase === 'DORMANT') {
+        const tLev = raySphere(ray, LEVER_POS.x, LEVER_POS.y + 0.3, LEVER_POS.z, 1.55);
+        if (tLev !== null && tLev < 65) boatHits.push({ t: tLev, res: { hitType: 'canyon_lever', x: -15.6, z: -13.9 } });
+      }
       if (boatHits.length) {
         boatHits.sort((a, b) => a.t - b.t);
         return boatHits[0].res;
@@ -1637,6 +1645,9 @@ window.WildApp = window.WildApp || {};
         if (typeof isTurbineBoatComplete === 'function' && isTurbineBoatComplete() && typeof WATERFALL_POS !== 'undefined') {
           addHit(WATERFALL_POS.x, 1.1, WATERFALL_POS.z + 1.9, '★', game.octopusBossDefeated ? 'Gruta da Cachoeira' : 'Cachoeira (Chefe)', 'legend', 0.072);
         }
+      }
+      if (game.golemEvent && game.golemEvent.phase === 'DORMANT' && typeof LEVER_POS !== 'undefined') {
+        addHit(LEVER_POS.x, LEVER_POS.y + 0.5, LEVER_POS.z, '⚙', 'Alavanca Antiga', 'quest', 0.065);
       }
     } else if (isSanctuary()) {
       addHit(-10.6, 2.0, 7.2, '!', 'Estela Antiga', 'relic', getTerrainY(-10.6, 7.2) + 0.06);
@@ -1986,6 +1997,28 @@ window.WildApp = window.WildApp || {};
     game.waterImpulses = [];
     game.waterStructCd = {};
     game.searchMarkers = [];
+    if (game.golemEvent && game.golemEvent.phase !== 'DORMANT' && game.golemEvent.phase !== 'AWAKENED') {
+      Object.assign(game.golemEvent, {
+        phase: 'AWAKENED',
+        t: 0,
+        leverAngle: 0.58,
+        doorOpen: 1,
+        riseT: 1,
+        runeGlow: 0.9,
+        energySeq: 4,
+        energyProgress: 1,
+        headLift: 1,
+        eyeGlow: 1,
+        corePulse: 0.9,
+        poseT: 1,
+        boltTimer: 0,
+        _fractured: true,
+        _fractured2: true,
+        _revealBolt: true,
+      });
+      game.camRestoreTimer = 0;
+      if (typeof saveProgress === 'function') saveProgress();
+    }
     triggerAreaTitleCard(dest, true);
     game.bellEvent.phase = 'IDLE';
     game.bellEvent.swayAmp = 0;
@@ -2126,6 +2159,15 @@ window.WildApp = window.WildApp || {};
     else if (target === 'canyon_dock') disembarkCanyonBoat();
     else if (target === 'canyon_south_passage') travelToBiome('sunken_bell', false);
     else if (target === 'waterfall_ascent') startWaterfallAscent();
+    else if (target === 'canyon_lever') {
+      if (game.golemEvent && game.golemEvent.phase === 'DORMANT') {
+        if (game.boat) {
+          game.boat.moveTarget = null;
+          game.boat.pendingInteract = null;
+        }
+        activateWaterfallLever();
+      }
+    }
     else if (target === 'sanctuary_return_passage') travelToBiome('canyon', false);
     else if (target === 'robot') {
       if (!game.arkIntroDone) openArkIntroModal();
@@ -2678,16 +2720,19 @@ window.WildApp = window.WildApp || {};
           const dPierDock = Math.hypot(game.boat.x - BOAT_POS.x, game.boat.z - BOAT_POS.z);
           const dSouthPass = Math.hypot(game.boat.x - CANYON_SOUTH_PASSAGE.x, game.boat.z - CANYON_SOUTH_PASSAGE.z);
           const dWfBase = Math.hypot(game.boat.x - WATERFALL_POS.x, game.boat.z - (WATERFALL_POS.z + 2.0));
+          const dLever = Math.hypot(game.boat.x - LEVER_POS.x, game.boat.z - LEVER_POS.z);
           if (hit.hitType === 'canyon_dock' && dPierDock <= 2.55) {
             triggerInteraction('canyon_dock');
           } else if (hit.hitType === 'canyon_south_passage' && dSouthPass <= 3.8) {
             triggerInteraction('canyon_south_passage');
           } else if (hit.hitType === 'waterfall_ascent' && isTurbineBoatComplete() && dWfBase <= 4.4) {
             triggerInteraction('waterfall_ascent');
+          } else if (hit.hitType === 'canyon_lever' && game.golemEvent.phase === 'DORMANT' && dLever <= 4.4) {
+            triggerInteraction('canyon_lever');
           } else {
             const clB = clampBoatPos(hit.x, hit.z);
             game.boat.moveTarget = { x: clB.x, z: clB.z };
-            game.boat.pendingInteract = (hit.hitType === 'canyon_dock' || hit.hitType === 'canyon_south_passage' || hit.hitType === 'waterfall_ascent') ? hit.hitType : null;
+            game.boat.pendingInteract = (hit.hitType === 'canyon_dock' || hit.hitType === 'canyon_south_passage' || hit.hitType === 'waterfall_ascent' || hit.hitType === 'canyon_lever') ? hit.hitType : null;
             game.walkRing = { x: clB.x, y: 0.10, z: clB.z, timer: 0.65 };
             Audio.playUiBlip(540);
           }
@@ -4904,57 +4949,200 @@ window.WildApp = window.WildApp || {};
       vig.style.boxShadow = 'none';
     }
 
-    // Waterfall Golem Awakening Event Sequence
+    // Waterfall Golem Awakening Event Sequence (5 Fases: Acionamento -> Energia -> Despertar -> Revelação -> Ativo)
     const ge = game.golemEvent;
-    if (ge.phase === 'LEVER_PULL') {
+    if (ge.phase === 'DORMANT') {
+      ge.runeGlow = 0.14 + 0.04 * Math.sin(t * 1.8);
+      ge.corePulse = 0.12 + 0.04 * Math.sin(t * 2.1);
+      ge.eyeGlow = 0.06;
+      ge.boltTimer = Math.max(0, (ge.boltTimer || 0) - dt);
+    } else if (ge.phase === 'LEVER_PULL') {
       ge.t += dt;
-      const p = Math.min(1, ge.t / 0.9);
-      ge.leverAngle = -0.58 + (p * p * (3 - 2 * p)) * 1.16;
-      if (ge.t >= 0.9) {
-        ge.phase = 'OPENING'; ge.t = 0; ge.dustTimer = 0;
+      const p = Math.min(1, ge.t / 0.95);
+      const s = p * p * (3 - 2 * p);
+      ge.leverAngle = -0.58 + s * 1.16;
+      ge.gearAngle = (ge.gearAngle || 0) + dt * (3.2 + Math.sin(p * Math.PI) * 5.4);
+      ge.runeGlow = 0.16 + s * 0.22;
+      game.shakeTimer = 0.08;
+      game.shakePower = 0.036;
+      if (Audio.playMechanismGears) Audio.playMechanismGears(0.45 + 0.35 * p);
+      if (ge.t >= 0.95) {
+        ge.phase = 'ENERGY';
+        ge.t = 0;
+        ge.energySeq = 1;
+        ge.energyProgress = 0;
+        ge.boltTimer = 0.28;
+        ge.waterTimer = 0.35;
+        if (Audio.playAncientEnergyPulse) Audio.playAncientEnergyPulse(1);
+        pushWaterImpulse(GOLEM_POS.x, GOLEM_POS.z + 0.35, 0.28, 1.08);
+        showBanner('⚡ Runas ancestrais despertam pelos dutos de pedra...', 2.1);
+      }
+    } else if (ge.phase === 'ENERGY') {
+      ge.t += dt;
+      const p = Math.min(1, ge.t / 2.2);
+      const prevSeq = ge.energySeq || 1;
+      const nextSeq = Math.min(4, Math.floor(p * 3.99) + 1);
+      ge.energySeq = nextSeq;
+      ge.energyProgress = p;
+      ge.gearAngle = (ge.gearAngle || 0) + dt * (1.8 * (1 - p * 0.72));
+      ge.runeGlow = 0.28 + p * 0.34;
+      ge.boltTimer = Math.max(0, (ge.boltTimer || 0) - dt);
+      if (nextSeq > prevSeq) {
+        ge.boltTimer = 0.32;
+        if (Audio.playAncientEnergyPulse) Audio.playAncientEnergyPulse(nextSeq);
+        pushWaterImpulse(GOLEM_POS.x + (Math.random() - 0.5) * 0.65, GOLEM_POS.z + 0.4, 0.26 + nextSeq * 0.07, 1.16);
+        if (RenderMod.emitGpuParticleBurst && gpuParticleProg) {
+          const frac = nextSeq / 4;
+          RenderMod.emitGpuParticleBurst(gl, {
+            x: LEVER_POS.x + (GOLEM_POS.x - LEVER_POS.x) * frac,
+            y: 0.42 + frac * 0.3,
+            z: LEVER_POS.z + (GOLEM_POS.z - LEVER_POS.z) * frac,
+            vy: 1.15,
+            spread: 0.9,
+            count: 10,
+            life: 0.62,
+            size: 0.24,
+            time: t,
+            color: [0.35, 0.98, 1.0],
+          });
+        }
+      }
+      ge.waterTimer = (ge.waterTimer || 0) - dt;
+      if (ge.waterTimer <= 0) {
+        ge.waterTimer = 0.42;
+        pushWaterImpulse(GOLEM_POS.x, GOLEM_POS.z + 0.25, 0.22, 1.1);
+      }
+      if (ge.t >= 2.2) {
+        ge.phase = 'OPENING';
+        ge.t = 0;
+        ge.dustTimer = 0;
+        ge.energySeq = 4;
+        ge.energyProgress = 1;
         showBanner('⛰️ O chão próximo à cachoeira está se abrindo...', 2.2);
       }
     } else if (ge.phase === 'OPENING') {
       ge.t += dt;
-      const p = Math.min(1, ge.t / 2.5);
-      ge.doorOpen = p * p * (3 - 2 * p);
-      ge.runeGlow = 0.15 + p * 0.35;
-      game.shakeTimer = 0.1; game.shakePower = 0.07;
+      const p = Math.min(1, ge.t / 2.4);
+      const s = p * p * (3 - 2 * p);
+      ge.doorOpen = s;
+      ge.runeGlow = 0.55 + p * 0.18;
+      ge.gearAngle = (ge.gearAngle || 0) + dt * 2.4;
+      game.shakeTimer = 0.1; game.shakePower = 0.068;
       Audio.playStoneRumble(0.75);
+      if (Audio.playMechanismGears) Audio.playMechanismGears(0.65);
       ge.dustTimer -= dt;
       if (ge.dustTimer <= 0) {
         ge.dustTimer = 0.12;
-        spawnSplashBurst(GOLEM_POS.x + (Math.random() - 0.5) * 2.4, 0.12, GOLEM_POS.z + (Math.random() - 0.5) * 1.6, 5, [0.72, 0.58, 0.45], 1.8);
+        spawnSplashBurst(GOLEM_POS.x + (Math.random() - 0.5) * 2.4, 0.15, GOLEM_POS.z + (Math.random() - 0.5) * 1.5, 5, [0.76, 0.64, 0.50], 1.75);
+        if (RenderMod.emitGpuParticleBurst && gpuParticleProg) {
+          RenderMod.emitGpuParticleBurst(gl, {
+            x: LEVER_POS.x + (Math.random() - 0.5) * 1.2,
+            y: 0.45,
+            z: LEVER_POS.z + (Math.random() - 0.5) * 1.2,
+            vy: 0.9,
+            spread: 1.1,
+            count: 6,
+            life: 0.85,
+            size: 0.34,
+            time: t,
+            color: [0.78, 0.68, 0.54],
+          });
+        }
       }
-      if (ge.t >= 2.5) {
-        ge.phase = 'RISING'; ge.t = 0; ge.dustTimer = 0;
+      if (ge.t >= 2.4) {
+        ge.phase = 'RISING';
+        ge.t = 0;
+        ge.dustTimer = 0;
+        ge.waterTimer = 0;
+        pushWaterImpulse(GOLEM_POS.x, GOLEM_POS.z, 0.95, 1.35);
+        if (Audio.playGolemWaterSurge) Audio.playGolemWaterSurge(0.88);
         showBanner('✨ Algo colossal desperta das profundezas...', 2.4);
       }
     } else if (ge.phase === 'RISING') {
       ge.t += dt;
-      const p = Math.min(1, ge.t / 4.2);
-      ge.riseT = p * p * (3 - 2 * p);
-      ge.runeGlow = 0.50 + ge.riseT * 0.50;
-      game.shakeTimer = 0.1; game.shakePower = 0.095;
-      Audio.playStoneRumble(0.95);
+      const p = Math.min(1, ge.t / 3.6);
+      const s = p * p * (3 - 2 * p);
+      ge.riseT = s;
+      ge.runeGlow = 0.66 + s * 0.24;
+      ge.corePulse = 0.35 + s * 0.45;
+      ge.headLift = Math.min(0.25, s * 0.25);
+      game.shakeTimer = 0.1; game.shakePower = 0.09;
+      Audio.playStoneRumble(0.92);
+      ge.waterTimer = (ge.waterTimer || 0) - dt;
+      if (ge.waterTimer <= 0) {
+        ge.waterTimer = 0.48;
+        pushWaterImpulse(GOLEM_POS.x, GOLEM_POS.z, 0.62 + 0.32 * (1 - p), 1.32);
+        if (Audio.playGolemWaterSurge) Audio.playGolemWaterSurge(0.55 + 0.35 * (1 - p));
+      }
       ge.dustTimer -= dt;
       if (ge.dustTimer <= 0) {
         ge.dustTimer = 0.11;
-        spawnSplashBurst(GOLEM_POS.x + (Math.random() - 0.5) * 2.6, 0.15, GOLEM_POS.z + (Math.random() - 0.5) * 1.8, 6, [0.68, 0.88, 0.92], 2.2);
+        spawnSplashBurst(GOLEM_POS.x + (Math.random() - 0.5) * 2.5, 0.16, GOLEM_POS.z + (Math.random() - 0.5) * 1.7, 5, [0.74, 0.92, 0.96], 2.1);
+        spawnSplashBurst(GOLEM_POS.x + (Math.random() - 0.5) * 1.6, 0.65 + s * 1.85, GOLEM_POS.z + (Math.random() - 0.5) * 0.9, 4, [0.70, 0.94, 0.99], 0.95, 'drop');
+        if (RenderMod.emitGpuParticleBurst && gpuParticleProg) {
+          RenderMod.emitGpuParticleBurst(gl, {
+            x: LEVER_POS.x + (Math.random() - 0.5) * 1.4,
+            y: 0.5,
+            z: LEVER_POS.z + (Math.random() - 0.5) * 1.4,
+            vy: 0.95,
+            spread: 1.25,
+            count: 6,
+            life: 0.85,
+            size: 0.36,
+            time: t,
+            color: [0.78, 0.68, 0.56],
+          });
+        }
       }
-      if (ge.t >= 4.2) {
-        ge.phase = 'AWAKENED'; ge.riseT = 1.0; ge.t = 0;
-        game.legendary.cooldown = Math.min(game.legendary.cooldown, 3.5);
+      if (ge.t >= 3.6) {
+        ge.phase = 'REVEAL';
+        ge.riseT = 1.0;
+        ge.t = 0;
+        ge.dustTimer = 0;
+        ge._revealBolt = true;
+        ge.boltTimer = 0.44;
         Audio.playGolemAwaken();
-        triggerImpactFlash('cyan', 0.55);
-        flashVignette('#22d3ee', 0.45);
-        spawnSplashBurst(GOLEM_POS.x, 0.2, GOLEM_POS.z, 20, [0.32, 0.98, 0.95], 3.4);
+        triggerImpactFlash('cyan', 0.48);
+        flashVignette('#22d3ee', 0.42);
+        pushWaterImpulse(GOLEM_POS.x, GOLEM_POS.z, 1.12, 1.45);
+        spawnSplashBurst(GOLEM_POS.x, 0.22, GOLEM_POS.z, 18, [0.35, 0.98, 0.96], 3.2);
+        showBanner('✨ O Guardião Ancestral ergue-se das ruínas!', 1.9);
+      }
+    } else if (ge.phase === 'REVEAL') {
+      ge.t += dt;
+      const p = Math.min(1, ge.t / 2.2);
+      const s = p * p * (3 - 2 * p);
+      ge.headLift = 0.25 + 0.75 * s;
+      ge.eyeGlow = Math.min(1.0, Math.max(0.08, (p - 0.16) / 0.52));
+      ge.corePulse = 0.75 + 0.32 * Math.sin(t * 7.5);
+      ge.poseT = s;
+      ge.runeGlow = 0.84 + 0.18 * Math.sin(t * 5.2);
+      ge.boltTimer = Math.max(0, (ge.boltTimer || 0) - dt);
+      ge.dustTimer -= dt;
+      if (ge.dustTimer <= 0) {
+        ge.dustTimer = 0.16;
+        spawnSplashBurst(GOLEM_POS.x + (Math.random() - 0.5) * 2.1, 1.45 + Math.random() * 0.95, GOLEM_POS.z + (Math.random() - 0.5) * 1.0, 3, [0.68, 0.92, 0.98], 1.1, 'drop');
+      }
+      if (ge.t >= 2.2) {
+        ge.phase = 'AWAKENED';
+        ge.t = 0;
+        ge.headLift = 1.0;
+        ge.eyeGlow = 1.0;
+        ge.poseT = 1.0;
+        ge.corePulse = 0.92;
+        ge.boltTimer = 0;
+        game.legendary.cooldown = Math.min(game.legendary.cooldown, 3.5);
         showBanner('⛰️ O GOLEM DESPERTOU! O Poço da Cachoeira vibra...', 2.8);
         saveProgress();
-        game.camRestoreTimer = 1.8;
+        game.camRestoreTimer = 1.6;
       }
     } else if (ge.phase === 'AWAKENED') {
-      ge.runeGlow = 0.82 + 0.18 * Math.sin(t * 2.4);
+      ge.headLift = 1.0;
+      ge.poseT = 1.0;
+      ge.eyeGlow = 0.92 + 0.14 * Math.sin(t * 2.6);
+      ge.runeGlow = 0.80 + 0.18 * Math.sin(t * 2.2);
+      ge.corePulse = 0.84 + 0.22 * Math.sin(t * 2.8);
+      ge.boltTimer = 0;
     }
     updateBellEvent(dt);
 
@@ -5104,8 +5292,11 @@ window.WildApp = window.WildApp || {};
           const dx = BELL_TOWER_POS.x - eyeX, dy = 2.6 - eyeY, dz = BELL_TOWER_POS.z - eyeZ;
           fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k);
           fpPitch += (Math.atan2(dy, Math.hypot(dx, dz) || 1) - fpPitch) * k;
-        } else if (ge.phase === 'LEVER_PULL' || ge.phase === 'OPENING' || ge.phase === 'RISING') {
-          const dx = GOLEM_POS.x - eyeX, dy = (1.35 + ge.riseT * 1.25) - eyeY, dz = GOLEM_POS.z - eyeZ;
+        } else if (ge.phase === 'LEVER_PULL' || ge.phase === 'ENERGY' || ge.phase === 'OPENING' || ge.phase === 'RISING' || ge.phase === 'REVEAL') {
+          const aimX = ge.phase === 'LEVER_PULL' ? LEVER_POS.x : GOLEM_POS.x;
+          const aimY = ge.phase === 'LEVER_PULL' ? 1.15 : (ge.phase === 'REVEAL' ? 2.25 : (1.25 + ge.riseT * 1.15));
+          const aimZ = ge.phase === 'LEVER_PULL' ? LEVER_POS.z : GOLEM_POS.z;
+          const dx = aimX - eyeX, dy = aimY - eyeY, dz = aimZ - eyeZ;
           fpYaw = lerpAngle(fpYaw, Math.atan2(-dx, -dz), k);
           fpPitch += (Math.atan2(dy, Math.hypot(dx, dz) || 1) - fpPitch) * k;
         } else if (game.state === 'FIGHTING') {
@@ -5135,13 +5326,19 @@ window.WildApp = window.WildApp || {};
         camDist += (12.2 - camDist) * k;
         camPitch += (0.26 - camPitch) * k;
         camYaw = lerpAngle(camYaw, 0.42, k);
-      } else if (ge.phase === 'LEVER_PULL' || ge.phase === 'OPENING' || ge.phase === 'RISING') {
-        camTarget[0] += ((GOLEM_POS.x + 0.9) - camTarget[0]) * k;
-        camTarget[1] += ((1.25 + ge.riseT * 1.15) - camTarget[1]) * k;
-        camTarget[2] += ((GOLEM_POS.z + 0.6) - camTarget[2]) * k;
-        camDist += (11.5 - camDist) * k;
-        camPitch += (0.30 - camPitch) * k;
-        camYaw += (0.28 - camYaw) * k;
+      } else if (ge.phase === 'LEVER_PULL' || ge.phase === 'ENERGY' || ge.phase === 'OPENING' || ge.phase === 'RISING' || ge.phase === 'REVEAL') {
+        const tgtX = ge.phase === 'LEVER_PULL' ? (LEVER_POS.x - 0.85) : (ge.phase === 'REVEAL' ? (GOLEM_POS.x + 0.35) : (GOLEM_POS.x + 0.85));
+        const tgtY = ge.phase === 'LEVER_PULL' ? 1.05 : (ge.phase === 'REVEAL' ? 2.15 : (1.15 + ge.riseT * 1.15));
+        const tgtZ = ge.phase === 'LEVER_PULL' ? (LEVER_POS.z - 0.55) : (ge.phase === 'REVEAL' ? (GOLEM_POS.z + 0.45) : (GOLEM_POS.z + 0.6));
+        const tgtDist = ge.phase === 'LEVER_PULL' ? 9.4 : (ge.phase === 'REVEAL' ? 9.0 : 10.8);
+        const tgtPitch = ge.phase === 'REVEAL' ? 0.22 : 0.30;
+        const tgtYaw = ge.phase === 'LEVER_PULL' ? 0.42 : (ge.phase === 'REVEAL' ? 0.22 : 0.30);
+        camTarget[0] += (tgtX - camTarget[0]) * k;
+        camTarget[1] += (tgtY - camTarget[1]) * k;
+        camTarget[2] += (tgtZ - camTarget[2]) * k;
+        camDist += (tgtDist - camDist) * k;
+        camPitch += (tgtPitch - camPitch) * k;
+        camYaw = lerpAngle(camYaw, tgtYaw, k);
       } else if (game.state === 'FIGHTING') {
         const isLegFight = !!(game.fight.fish && game.fight.fish.sp.type === 'LENDÁRIO');
         const sep = Math.hypot(game.player.x - game.lure.x, game.player.z - game.lure.z);
@@ -5483,6 +5680,15 @@ window.WildApp = window.WildApp || {};
         cCands.push({ x: -13.6, y: 1.5, z: 0.4, r: 0.30 * etherBoost * (1 + abyssProx * 0.48), g: 0.80 * etherBoost * (1 + abyssProx * 0.48), b: 1.0 * etherBoost * (1 + abyssProx * 0.48), rad: 7.5 + abyssProx * 1.8, prio: 3 + abyssProx * 8 });
         if (game.woodBoatRepaired) {
           cCands.push({ x: CANYON_SOUTH_PASSAGE.x, y: 0.65, z: CANYON_SOUTH_PASSAGE.z, r: 0.26 * lanBoost, g: 0.85 * lanBoost, b: 0.98 * lanBoost, rad: 5.5, prio: 2 });
+        }
+        if (game.golemEvent && game.golemEvent.phase !== 'DORMANT') {
+          const geL = game.golemEvent;
+          const eProg = geL.phase === 'ENERGY' ? (geL.energyProgress || 0) : 1.0;
+          const lx = LEVER_POS.x + (GOLEM_POS.x - LEVER_POS.x) * eProg;
+          const lz = LEVER_POS.z + (GOLEM_POS.z - LEVER_POS.z) * eProg;
+          const ly = geL.phase === 'AWAKENED' || geL.phase === 'REVEAL' ? 2.1 : (0.9 + (geL.riseT || 0) * 1.1);
+          const lInt = (geL.phase === 'AWAKENED' ? 0.55 : 1.15) * (0.65 + 0.55 * (geL.runeGlow || 0.5));
+          cCands.push({ x: lx, y: ly, z: lz, r: 0.24 * lInt, g: 0.92 * lInt, b: 1.0 * lInt, rad: 8.5, prio: 9 });
         }
         uploadExtraLights(cCands, refFocusX, refFocusZ);
       }
@@ -7001,22 +7207,101 @@ window.WildApp = window.WildApp || {};
       drawMesh(meshes.waterfallRuins, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.golemPit, tex.vaultAbyss, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone');
       drawMesh(meshes.leverBase, tex.ruinStone, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
-      const leverMat = M.mul(M.tr(LEVER_POS.x, LEVER_POS.y, LEVER_POS.z), M.rz(game.golemEvent.leverAngle));
+      const geRender = game.golemEvent;
+      if (meshes.leverGearA && meshes.leverGearB) {
+        const gAng = geRender.gearAngle || 0;
+        drawMesh(meshes.leverGearA, tex.ancientBronze, M.mul(M.tr(LEVER_POS.x - 0.16, 0.56, -15.65), M.rz(gAng)), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+        drawMesh(meshes.leverGearB, tex.rust, M.mul(M.tr(LEVER_POS.x + 0.16, 0.44, -15.62), M.rz(-gAng * 1.35 + 0.32)), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'metal');
+      }
+      if (Array.isArray(meshes.leverConduitStages)) {
+        const seqNow = geRender.phase === 'DORMANT'
+          ? 0
+          : (geRender.phase === 'ENERGY' ? (geRender.energySeq || 0) : 4);
+        meshes.leverConduitStages.forEach((cMesh, ci) => {
+          const isLit = geRender.phase !== 'DORMANT' && (ci < seqNow);
+          const pulseC = isLit
+            ? (geRender.phase === 'ENERGY' ? (1.15 + 0.25 * Math.sin(t * 14 - ci * 1.1)) : (0.85 + 0.15 * Math.sin(t * 2.6 + ci)))
+            : (0.14 + 0.04 * Math.sin(t * 1.6 + ci));
+          const cTint = isLit
+            ? [0.24 * pulseC + 0.12, 0.96 * pulseC + 0.12, 1.0 * pulseC + 0.12]
+            : [0.10 * pulseC + 0.06, 0.34 * pulseC + 0.08, 0.38 * pulseC + 0.08];
+          drawMesh(cMesh, tex.robotCore, id, 1, isLit ? 0.95 : 0.18, 0, [0, 0], cTint, 0, null, 'crystal');
+        });
+      }
+      const leverMat = M.mul(M.tr(LEVER_POS.x, LEVER_POS.y, LEVER_POS.z), M.rz(geRender.leverAngle));
       drawMesh(meshes.leverArm, tex.ancientBronze, leverMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
-      const leverOrbTint = game.golemEvent.phase === 'DORMANT' ? [0.25, 0.95, 0.9] : [1.0, 0.85, 0.35];
-      drawMesh(meshes.leverOrb, tex.robotCore, leverMat, 1, 0, 0, [0, 0], leverOrbTint, 0, null, 'crystal');
-      const dOpen = game.golemEvent.doorOpen;
+      const leverOrbTint = geRender.phase === 'DORMANT'
+        ? [0.16, 0.56, 0.58]
+        : (geRender.phase === 'ENERGY' || geRender.phase === 'LEVER_PULL' ? [0.42, 1.0, 1.0] : [0.95, 0.86, 0.42]);
+      drawMesh(meshes.leverOrb, tex.robotCore, leverMat, 1, geRender.phase === 'DORMANT' ? 0.28 : 1.0, 0, [0, 0], leverOrbTint, 0, null, 'crystal');
+      const dOpen = geRender.doorOpen;
       drawMesh(meshes.golemDoorL, tex.ruinStone, M.tr(GOLEM_POS.x - 0.71 - dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.golemDoorR, tex.ruinStone, M.tr(GOLEM_POS.x + 0.71 + dOpen * 1.38, GOLEM_POS.y, GOLEM_POS.z), 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
-      if (game.golemEvent.phase === 'RISING' || game.golemEvent.phase === 'AWAKENED') {
-        const rT = game.golemEvent.riseT;
-        const gFloat = game.golemEvent.phase === 'AWAKENED' ? Math.sin(t * 1.1) * 0.05 : Math.sin(t * 11) * 0.025;
-        const golemY = -3.15 + rT * 3.10 + gFloat;
+      if (geRender.phase === 'RISING' || geRender.phase === 'REVEAL' || geRender.phase === 'AWAKENED') {
+        const rT = geRender.riseT;
+        const gFloat = geRender.phase === 'AWAKENED'
+          ? Math.sin(t * 1.15) * 0.055
+          : (geRender.phase === 'REVEAL' ? Math.sin(t * 2.2) * 0.025 : Math.sin(t * 12) * 0.028);
+        const golemY = -3.15 + rT * 3.12 + gFloat;
         const gMat = M.mul(M.tr(GOLEM_POS.x, golemY, GOLEM_POS.z), M.ry(0.55));
-        drawMesh(meshes.ancientGolemBody, tex.ruinStone, gMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
-        drawMesh(meshes.ancientGolemTrim, tex.ancientBronze, gMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
-        const rg = game.golemEvent.runeGlow;
-        drawMesh(meshes.ancientGolemRunes, tex.robotCore, gMat, 1, 0, 0, [0, 0], [0.22 * rg + 0.15, 0.98 * rg + 0.15, 0.95 * rg + 0.15], 0, null, 'crystal');
+        const torsoBody = meshes.ancientGolemTorsoBody || meshes.ancientGolemBody;
+        const torsoTrim = meshes.ancientGolemTorsoTrim || meshes.ancientGolemTrim;
+        const torsoRunes = meshes.ancientGolemTorsoRunes || meshes.ancientGolemRunes;
+        drawMesh(torsoBody, tex.ruinStone, gMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+        drawMesh(torsoTrim, tex.ancientBronze, gMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+        const rg = geRender.runeGlow;
+        const cp = geRender.corePulse !== undefined ? geRender.corePulse : rg;
+        const coreStrength = Math.max(rg, cp);
+        drawMesh(torsoRunes, tex.robotCore, gMat, 1, coreStrength, 0, [0, 0], [0.22 * coreStrength + 0.14, 0.98 * coreStrength + 0.16, 1.0 * coreStrength + 0.16], 0, null, 'crystal');
+
+        if (meshes.ancientGolemHeadBody && meshes.ancientGolemHeadEyes) {
+          const headLift = geRender.phase === 'AWAKENED' ? 1.0 : (geRender.headLift || 0);
+          const idlePitch = geRender.phase === 'AWAKENED' ? Math.sin(t * 0.85) * 0.045 : 0;
+          const idleYaw = geRender.phase === 'AWAKENED' ? Math.sin(t * 0.55) * 0.12 : 0;
+          const headPitch = (1.0 - headLift) * 0.48 + idlePitch;
+          const headMat = M.mul(gMat, M.mul(M.tr(0, 2.66, 0.05), M.mul(M.ry(idleYaw), M.rx(headPitch))));
+          drawMesh(meshes.ancientGolemHeadBody, tex.ruinStone, headMat, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+          const eg = geRender.phase === 'AWAKENED' ? (0.92 + 0.14 * Math.sin(t * 2.6)) : (geRender.eyeGlow || 0.08);
+          drawMesh(meshes.ancientGolemHeadEyes, tex.robotCore, headMat, 1, eg, 0, [0, 0], [0.20 * eg + 0.08, 0.96 * eg + 0.10, 1.0 * eg + 0.12], 0, null, 'crystal');
+        }
+
+        if (meshes.ancientGolemArmUpperBody && meshes.ancientGolemArmForeBody) {
+          const fabrikFnG = window.WildApp.PhysicsMods && window.WildApp.PhysicsMods.solveFabrikChain;
+          const poseT = geRender.phase === 'AWAKENED' ? 1.0 : (geRender.poseT || 0);
+          const swayY = geRender.phase === 'AWAKENED' ? Math.cos(t * 1.15) * 0.06 : 0;
+          const swayZ = geRender.phase === 'AWAKENED' ? Math.sin(t * 0.9) * 0.05 : 0;
+          const armLens = [0.88, 0.94];
+          [-1, 1].forEach((side) => {
+            const sh = [side * 1.24, 2.22, 0.04];
+            const tgt = [
+              side * (1.18 + 0.40 * poseT),
+              1.12 - 0.18 * poseT + swayY * (side > 0 ? 1 : -1),
+              0.36 + 0.12 * poseT + swayZ * side
+            ];
+            let joints = [
+              [sh[0], sh[1], sh[2]],
+              [side * (1.42 + 0.18 * poseT), 1.56, -0.08],
+              [tgt[0], tgt[1], tgt[2]]
+            ];
+            if (fabrikFnG) {
+              joints = fabrikFnG(joints, tgt, armLens, 6);
+            }
+            const segMat = (j0, j1) => {
+              const dx = j1[0] - j0[0], dy = j1[1] - j0[1], dz = j1[2] - j0[2];
+              const len = Math.hypot(dx, dy, dz) || 0.01;
+              const yaw = Math.atan2(dx, dz);
+              const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+              return M.mul(gMat, M.mul(M.tr(j0[0], j0[1], j0[2]), M.mul(M.ry(yaw), M.mul(M.rx(pitch), M.sc(1, 1, len)))));
+            };
+            const mUpper = segMat(joints[0], joints[1]);
+            const mFore = segMat(joints[1], joints[2]);
+            drawMesh(meshes.ancientGolemArmUpperBody, tex.ruinStone, mUpper, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+            drawMesh(meshes.ancientGolemArmUpperTrim, tex.ancientBronze, mUpper, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+            drawMesh(meshes.ancientGolemArmForeBody, tex.ruinStone, mFore, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
+            drawMesh(meshes.ancientGolemArmForeTrim, tex.ancientBronze, mFore, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'brass');
+            drawMesh(meshes.ancientGolemArmForeRunes, tex.robotCore, mFore, 1, coreStrength, 0, [0, 0], [0.22 * coreStrength + 0.14, 0.98 * coreStrength + 0.16, 1.0 * coreStrength + 0.16], 0, null, 'crystal');
+          });
+        }
       }
       drawMesh(meshes.waterfall, tex.waterfall, id, 1, 0, 0, [0, -t * 1.4], [1, 1, 1], 4, null, 'water');
       if (meshes.upperRiver) {
@@ -8116,32 +8401,61 @@ window.WildApp = window.WildApp || {};
           }
         });
       }
-      if (isCanyon() && game.golemEvent && game.golemEvent.phase === 'RISING' && !game.golemEvent._fractured) {
-        game.golemEvent._fractured = true;
-        RenderMod.spawnVoronoiFracture(game, [GOLEM_POS.x, 1.0, GOLEM_POS.z], {
-          count: 18, speed: 4.4, scale: 0.45, tint: [0.58, 0.78, 0.88],
-        });
+      if (isCanyon() && game.golemEvent) {
+        const geFx = game.golemEvent;
+        if ((geFx.phase === 'OPENING' || geFx.phase === 'RISING') && !geFx._fractured) {
+          geFx._fractured = true;
+          RenderMod.spawnVoronoiFracture(game, [GOLEM_POS.x, 0.45, GOLEM_POS.z], {
+            count: 16, speed: 4.1, scale: 0.42, tint: [0.64, 0.78, 0.86],
+          });
+        }
+        if (geFx.phase === 'RISING' && geFx.riseT >= 0.42 && !geFx._fractured2) {
+          geFx._fractured2 = true;
+          RenderMod.spawnVoronoiFracture(game, [GOLEM_POS.x, 1.45, GOLEM_POS.z], {
+            count: 12, speed: 3.4, scale: 0.34, tint: [0.76, 0.68, 0.62],
+          });
+        }
       }
     }
     if (RenderMod.stepAndDrawVoronoiShards && !game.inHouse) {
       RenderMod.stepAndDrawVoronoiShards(_renderCtx(), game, meshes.smallPebble || meshes.relicCrystal, tex.stone, rawDt);
     }
-    if (RenderMod.drawFractalLightning && isRain && !inGrotto && !game.inHouse && meshes.dynLine) {
-      game._skyBoltTimer = (game._skyBoltTimer !== undefined ? game._skyBoltTimer : 4.5) - rawDt;
-      if (game._skyBoltTimer <= 0) {
-        game._skyBoltTimer = 5.5 + Math.random() * 4.5;
-        game._skyBoltActive = 0.24;
-        game._skyBoltX = (Math.random() - 0.5) * 26;
-        game._skyBoltZ = -14 - Math.random() * 14;
+    if (RenderMod.drawFractalLightning && !inGrotto && !game.inHouse && meshes.dynLine) {
+      if (isRain) {
+        game._skyBoltTimer = (game._skyBoltTimer !== undefined ? game._skyBoltTimer : 4.5) - rawDt;
+        if (game._skyBoltTimer <= 0) {
+          game._skyBoltTimer = 5.5 + Math.random() * 4.5;
+          game._skyBoltActive = 0.24;
+          game._skyBoltX = (Math.random() - 0.5) * 26;
+          game._skyBoltZ = -14 - Math.random() * 14;
+        }
+        if ((game._skyBoltActive || 0) > 0) {
+          game._skyBoltActive -= rawDt;
+          const bx = game._skyBoltX || -4;
+          const bz = game._skyBoltZ || -18;
+          const boltCol = game.weather.type === 'ETHER_RAIN' ? [0.58, 0.82, 1.0] : [0.88, 0.95, 1.0];
+          RenderMod.drawFractalLightning(_renderCtx(), [bx, 18.0, bz], [bx + 1.5, 0.0, bz + 1.0], [ex, ey, ez], {
+            generations: 4, displacement: 1.4, branchChance: 0.45, seed: Math.floor(t * 28), thickness: 0.08, color: boltCol,
+          });
+        }
       }
-      if ((game._skyBoltActive || 0) > 0) {
-        game._skyBoltActive -= rawDt;
-        const bx = game._skyBoltX || -4;
-        const bz = game._skyBoltZ || -18;
-        const boltCol = game.weather.type === 'ETHER_RAIN' ? [0.58, 0.82, 1.0] : [0.88, 0.95, 1.0];
-        RenderMod.drawFractalLightning(_renderCtx(), [bx, 18.0, bz], [bx + 1.5, 0.0, bz + 1.0], [ex, ey, ez], {
-          generations: 4, displacement: 1.4, branchChance: 0.45, seed: Math.floor(t * 28), thickness: 0.08, color: boltCol,
-        });
+      if (isCanyon() && game.golemEvent && (game.golemEvent.boltTimer || 0) > 0) {
+        const geB = game.golemEvent;
+        if (geB.phase === 'ENERGY') {
+          const lOrbPos = [LEVER_POS.x - Math.sin(geB.leverAngle) * 0.92, LEVER_POS.y + Math.cos(geB.leverAngle) * 0.92, LEVER_POS.z];
+          const tgtPos = geB.energySeq >= 3 ? [GOLEM_POS.x + 1.45, 0.35, GOLEM_POS.z + 1.1] : [-17.15, 2.25, -18.54];
+          RenderMod.drawFractalLightning(_renderCtx(), lOrbPos, tgtPos, [ex, ey, ez], {
+            generations: 3, displacement: 0.35, branchChance: 0.35, seed: Math.floor(t * 36), thickness: 0.045, color: [0.35, 0.96, 1.0],
+          });
+        } else if (geB.phase === 'REVEAL') {
+          const corePos = [GOLEM_POS.x + Math.sin(0.55) * 0.62, 1.94, GOLEM_POS.z + Math.cos(0.55) * 0.62];
+          RenderMod.drawFractalLightning(_renderCtx(), corePos, [GOLEM_POS.x - 1.05, 2.65, GOLEM_POS.z + 0.3], [ex, ey, ez], {
+            generations: 3, displacement: 0.32, branchChance: 0.4, seed: Math.floor(t * 42), thickness: 0.05, color: [0.42, 0.98, 1.0],
+          });
+          RenderMod.drawFractalLightning(_renderCtx(), corePos, [GOLEM_POS.x + 1.05, 2.65, GOLEM_POS.z - 0.3], [ex, ey, ez], {
+            generations: 3, displacement: 0.32, branchChance: 0.4, seed: Math.floor(t * 42 + 7), thickness: 0.05, color: [0.42, 0.98, 1.0],
+          });
+        }
       }
     }
 
@@ -8490,13 +8804,19 @@ window.WildApp = window.WildApp || {};
         }
       }
       if (game.golemEvent.phase === 'DORMANT') {
-        const lOrbY = LEVER_POS.y + Math.cos(game.golemEvent.leverAngle) * 0.90;
-        const lOrbX = LEVER_POS.x - Math.sin(game.golemEvent.leverAngle) * 0.90;
-        const lPulse = 0.28 + 0.16 * Math.sin(t * 3.5);
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, lOrbX, lOrbY, LEVER_POS.z, 1.25, 1.25, lPulse, [0.22, 0.98, 0.92]);
-      } else if (game.golemEvent.phase !== 'LEVER_PULL') {
-        const vGlow = game.golemEvent.phase === 'AWAKENED' ? (0.35 + 0.12 * Math.sin(t * 2.2)) : 0.62;
-        drawSkyBill(meshes.skyQuad, tex.glowOrb, GOLEM_POS.x, 1.6, GOLEM_POS.z, 4.2, 5.2, vGlow, [0.18, 0.92, 0.90]);
+        const lOrbY = LEVER_POS.y + Math.cos(game.golemEvent.leverAngle) * 0.92;
+        const lOrbX = LEVER_POS.x - Math.sin(game.golemEvent.leverAngle) * 0.92;
+        const lPulse = 0.14 + 0.08 * Math.sin(t * 2.1);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, lOrbX, lOrbY, LEVER_POS.z, 0.95, 0.95, lPulse, [0.18, 0.72, 0.76]);
+        const dormPit = 0.09 + 0.05 * Math.sin(t * 1.4);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, GOLEM_POS.x, 0.35, GOLEM_POS.z, 2.8, 2.8, dormPit, [0.14, 0.56, 0.68]);
+      } else {
+        const geGlow = game.golemEvent;
+        const vGlow = geGlow.phase === 'AWAKENED'
+          ? (0.36 + 0.12 * Math.sin(t * 2.2))
+          : (geGlow.phase === 'REVEAL' ? (0.72 + 0.18 * Math.sin(t * 8.0)) : (0.34 + (geGlow.energyProgress || 0.5) * 0.36));
+        const gOrbY = geGlow.phase === 'AWAKENED' || geGlow.phase === 'REVEAL' ? 1.95 : (0.7 + (geGlow.riseT || 0) * 1.2);
+        drawSkyBill(meshes.skyQuad, tex.glowOrb, GOLEM_POS.x, gOrbY, GOLEM_POS.z, 4.4, 5.4, vGlow, [0.22, 0.94, 0.95]);
       }
     }
     const twNow = getTechWindow();
