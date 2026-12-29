@@ -427,6 +427,19 @@ window.WildApp = window.WildApp || {};
            + wcNoise(p.xz * 2.4 + p.xy * 1.7) * 0.45;
     }
 
+    vec2 gerstnerSlope(vec2 xz, float t) {
+      vec2 sl = vec2(0.0);
+      float ph0 = (6.283185 / 5.4) * (dot(vec2(0.82, 0.57), xz) - sqrt(9.8 * 5.4 / 6.283185) * 1.05 * t * 0.55);
+      sl -= vec2(0.82, 0.57) * (0.16 * 0.35 * cos(ph0));
+      float ph1 = (6.283185 / 3.6) * (dot(vec2(-0.60, 0.80), xz) - sqrt(9.8 * 3.6 / 6.283185) * 1.25 * t * 0.55);
+      sl -= vec2(-0.60, 0.80) * (0.13 * 0.35 * cos(ph1));
+      float ph2 = (6.283185 / 2.3) * (dot(vec2(0.35, -0.94), xz) - sqrt(9.8 * 2.3 / 6.283185) * 1.45 * t * 0.55);
+      sl -= vec2(0.35, -0.94) * (0.10 * 0.35 * cos(ph2));
+      float ph3 = (6.283185 / 1.5) * (dot(vec2(-0.91, -0.41), xz) - sqrt(9.8 * 1.5 / 6.283185) * 1.70 * t * 0.55);
+      sl -= vec2(-0.91, -0.41) * (0.08 * 0.35 * cos(ph3));
+      return sl;
+    }
+
     void main() {
       vec4 texColor;
       if (uWaterMode > 3.5) {
@@ -465,35 +478,86 @@ window.WildApp = window.WildApp || {};
       float pbrSpecDelta = 0.0;
       float winEmissiveBoost = 0.0;
       if (uSurfaceMode > 0.5 && uSurfaceMode < 1.5) {
-        // Mode 1: Terrain Texture Splatting (sand / trail / damp shore / stone) + Decal Projection
-        float splatN = wcNoise(vWorldPos.xz * 0.72) * 0.65 + wcNoise(vWorldPos.xz * 2.3) * 0.35;
-        float shoreW = smoothstep(0.42, -0.05, vWorldPos.y);
-        float slopeW = smoothstep(0.84, 0.42, abs(n.y));
-        float dryPatchW = smoothstep(0.46, 0.76, splatN) * (1.0 - shoreW);
-        vec3 dampSandCol = texColor.rgb * vec3(0.68, 0.64, 0.60);
-        vec3 stoneSplatCol = vec3(0.54, 0.46, 0.40) * (0.85 + 0.30 * splatN);
-        vec3 warmSandCol = texColor.rgb * vec3(1.06, 0.99, 0.90);
-        texColor.rgb = mix(texColor.rgb, warmSandCol, dryPatchW * 0.45);
-        texColor.rgb = mix(texColor.rgb, dampSandCol, shoreW * 0.68);
-        texColor.rgb = mix(texColor.rgb, stoneSplatCol, slopeW * 0.62);
+        // Mode 1: Terrain Texture Splatting (dry ground vs 6-material submerged lakebed) + Decal Projection
+        if (vRawY < -0.18) {
+          float subD = max(0.0, -vRawY);
+          float macroN = wcNoise(vWorldPos.xz * 0.34 + vec2(3.1, -2.4)) * 0.62 + wcNoise(vWorldPos.xz * 0.96) * 0.38;
+          float fineGravel = wcNoise(vWorldPos.xz * 5.8 + vec2(1.7, 4.3)) * 0.65 + wcNoise(vWorldPos.xz * 13.5) * 0.35;
+          float rippleWave = 0.5 + 0.5 * sin(vWorldPos.x * 4.8 + vWorldPos.z * 2.9 + macroN * 3.4);
 
-        // Decal 1: Campfire ash / scorch ring projected around uCampfirePos
-        float dFire = length(vWorldPos.xz - uCampfirePos.xz);
-        float ashMask = smoothstep(1.55, 0.35, dFire) * step(0.15, vWorldPos.y);
-        texColor.rgb = mix(texColor.rgb, vec3(0.22, 0.17, 0.14), ashMask * 0.55);
+          // 1. Light sand on shallow banks & sandbars
+          float lightSandW = smoothstep(1.38, 0.58, subD + (macroN - 0.5) * 0.36);
+          vec3 lightSandCol = texColor.rgb * mix(vec3(1.06, 0.99, 0.84), vec3(1.16, 1.09, 0.93), rippleWave * 0.65);
 
-        // Decal 2: Wet rain puddles on flat terrain & camp trails when wet/raining
-        if (uMatPbr.w > 0.25) {
-          float puddleN = wcNoise(vWorldPos.xz * 0.95 + vec2(4.2, -3.1));
-          float puddleMask = smoothstep(0.60, 0.74, puddleN) * smoothstep(1.75, 1.32, vWorldPos.y) * smoothstep(0.65, 0.92, abs(n.y)) * smoothstep(0.25, 0.7, uMatPbr.w);
-          texColor.rgb = mix(texColor.rgb, texColor.rgb * vec3(0.62, 0.68, 0.74), puddleMask * 0.65);
-          decalWetBoost = puddleMask * 0.85;
+          // 2. Dark organic silt pooling in deep basins & crevices
+          float siltW = smoothstep(1.22, 2.25, subD + (0.5 - macroN) * 0.42);
+          vec3 darkSiltCol = vec3(0.18, 0.24, 0.24) * (0.82 + 0.36 * fineGravel);
+
+          // 3. Gravel bands across mid-depth transitions & shoal flanks
+          float midBand = smoothstep(0.65, 1.15, subD) * (1.0 - smoothstep(1.65, 2.35, subD));
+          float gravelW = clamp((midBand * 0.78 + smoothstep(0.56, 0.84, fineGravel) * 0.55) * smoothstep(0.35, 0.74, macroN), 0.0, 1.0);
+          vec3 gravelCol = mix(vec3(0.46, 0.42, 0.36), vec3(0.30, 0.31, 0.33), step(0.56, fineGravel)) * (0.86 + 0.28 * wcNoise(vWorldPos.xz * 9.5));
+
+          // 4. Wet exposed bedrock on steep walls, crater shoulders & crevices
+          float wetRockW = smoothstep(0.955, 0.74, abs(n.y)) + smoothstep(0.76, 0.92, macroN) * 0.24;
+          wetRockW = clamp(wetRockW, 0.0, 1.0);
+          vec3 wetRockCol = vec3(0.28, 0.33, 0.37) * (0.82 + 0.32 * wcNoise(vWorldPos.xz * 2.6));
+
+          // 5. Underwater moss patches clinging to mid-depth stones & shelves
+          float mossN = wcNoise(vWorldPos.xz * 0.78 + vec2(-5.4, 7.2)) * 0.68 + wcNoise(vWorldPos.xz * 2.2) * 0.32;
+          float mossW = smoothstep(0.54, 0.78, mossN) * smoothstep(2.35, 0.80, subD) * (0.55 + 0.45 * wetRockW);
+          vec3 mossCol = vec3(0.20, 0.38, 0.22) * (0.84 + 0.34 * fineGravel);
+
+          // 6. Worn ancient paving tiles peeking near submerged Filgaian zones
+          float dRing = length(vWorldPos.xz - vec2(-11.2, 0.2));
+          float dStair = length(vWorldPos.xz - vec2(-8.7, -6.7));
+          float dArch = length(vWorldPos.xz - vec2(-23.0, 5.8));
+          float dVault = length(vWorldPos.xz - vec2(-18.6, -15.5));
+          float ruinZone = max(max(smoothstep(5.4, 1.8, dRing), smoothstep(4.2, 1.4, dStair)), max(smoothstep(4.4, 1.5, dArch), smoothstep(4.8, 1.6, dVault)));
+          vec2 tileUv = fract((vWorldPos.xz + (macroN - 0.5) * 0.16) * 1.15);
+          float grout = 1.0 - smoothstep(0.03, 0.11, min(min(tileUv.x, 1.0 - tileUv.x), min(tileUv.y, 1.0 - tileUv.y)));
+          float wornSlabW = clamp(ruinZone * smoothstep(0.36, 0.66, macroN) * (1.0 - wetRockW * 0.45), 0.0, 0.85);
+          vec3 slabCol = mix(vec3(0.42, 0.46, 0.50), vec3(0.56, 0.41, 0.33), step(0.55, hash21(floor(vWorldPos.xz * 1.15)))) * (1.0 - grout * 0.38);
+
+          vec3 bedCol = mix(texColor.rgb, lightSandCol, lightSandW * 0.72);
+          bedCol = mix(bedCol, gravelCol, gravelW * 0.68);
+          bedCol = mix(bedCol, wetRockCol, wetRockW * 0.78);
+          bedCol = mix(bedCol, mossCol, mossW * 0.66);
+          bedCol = mix(bedCol, slabCol, wornSlabW);
+          bedCol = mix(bedCol, darkSiltCol, siltW * 0.72);
+          texColor.rgb = bedCol;
+          pbrRoughDelta = mix(0.10, -0.18, wetRockW);
+          pbrSpecDelta = wetRockW * 0.16;
+        } else {
+          float splatN = wcNoise(vWorldPos.xz * 0.72) * 0.65 + wcNoise(vWorldPos.xz * 2.3) * 0.35;
+          float shoreW = smoothstep(0.42, -0.05, vWorldPos.y);
+          float slopeW = smoothstep(0.84, 0.42, abs(n.y));
+          float dryPatchW = smoothstep(0.46, 0.76, splatN) * (1.0 - shoreW);
+          vec3 dampSandCol = texColor.rgb * vec3(0.68, 0.64, 0.60);
+          vec3 stoneSplatCol = vec3(0.54, 0.46, 0.40) * (0.85 + 0.30 * splatN);
+          vec3 warmSandCol = texColor.rgb * vec3(1.06, 0.99, 0.90);
+          texColor.rgb = mix(texColor.rgb, warmSandCol, dryPatchW * 0.45);
+          texColor.rgb = mix(texColor.rgb, dampSandCol, shoreW * 0.68);
+          texColor.rgb = mix(texColor.rgb, stoneSplatCol, slopeW * 0.62);
+
+          // Decal 1: Campfire ash / scorch ring projected around uCampfirePos
+          float dFire = length(vWorldPos.xz - uCampfirePos.xz);
+          float ashMask = smoothstep(1.55, 0.35, dFire) * step(0.15, vWorldPos.y);
+          texColor.rgb = mix(texColor.rgb, vec3(0.22, 0.17, 0.14), ashMask * 0.55);
+
+          // Decal 2: Wet rain puddles on flat terrain & camp trails when wet/raining
+          if (uMatPbr.w > 0.25) {
+            float puddleN = wcNoise(vWorldPos.xz * 0.95 + vec2(4.2, -3.1));
+            float puddleMask = smoothstep(0.60, 0.74, puddleN) * smoothstep(1.75, 1.32, vWorldPos.y) * smoothstep(0.65, 0.92, abs(n.y)) * smoothstep(0.25, 0.7, uMatPbr.w);
+            texColor.rgb = mix(texColor.rgb, texColor.rgb * vec3(0.62, 0.68, 0.74), puddleMask * 0.65);
+            decalWetBoost = puddleMask * 0.85;
+          }
+
+          // Decal 3: Ancient rune ring near Golem sanctuary (-18.6, -17.8)
+          float dRune = length(vWorldPos.xz - vec2(-18.6, -17.8));
+          float runeRing = smoothstep(0.14, 0.02, abs(dRune - 2.6)) * smoothstep(1.0, 0.0, vWorldPos.y);
+          texColor.rgb = mix(texColor.rgb, vec3(0.32, 0.92, 1.0), runeRing * 0.42);
         }
-
-        // Decal 3: Ancient rune ring near Golem sanctuary (-18.6, -17.8)
-        float dRune = length(vWorldPos.xz - vec2(-18.6, -17.8));
-        float runeRing = smoothstep(0.14, 0.02, abs(dRune - 2.6)) * smoothstep(1.0, 0.0, vWorldPos.y);
-        texColor.rgb = mix(texColor.rgb, vec3(0.32, 0.92, 1.0), runeRing * 0.42);
       } else if (uSurfaceMode > 1.5 && uSurfaceMode < 2.5) {
         // Mode 2: Peeling Paint exposing underlying timber / oxidized rust + PBR & flake lip normal
         float peelN = wcNoise(vWorldPos.xz * 6.2 + vWorldPos.xy * 4.8) * 0.65 + wcNoise(vWorldPos.xz * 15.0) * 0.35;
@@ -663,7 +727,8 @@ window.WildApp = window.WildApp || {};
       if (vEmissive > 0.5 && uSurfaceMode < 4.5) {
         float nightBoost = smoothstep(0.35, -0.15, sunD.y) * 0.28 + (vWorldPos.y < 0.05 ? 0.22 : 0.0);
         float bioWave = 0.78 + 0.34 * sin(uTime * 2.8 + vWorldPos.x * 1.4 + vWorldPos.z * 1.1);
-        float pulse = (0.85 + 0.15 * sin(uTime * 3.0)) * mix(1.0, bioWave, clamp(nightBoost * 2.0, 0.0, 1.0));
+        float subRuneOcc = vRawY < -0.20 ? (0.28 + 0.72 * smoothstep(0.20, 0.94, sin(uTime * 0.62 + vWorldPos.x * 1.37 - vWorldPos.z * 1.13))) : 1.0;
+        float pulse = (0.85 + 0.15 * sin(uTime * 3.0)) * mix(1.0, bioWave, clamp(nightBoost * 2.0, 0.0, 1.0)) * subRuneOcc;
         lit = mix(lit, texColor.rgb * (1.3 + nightBoost) * pulse, 0.85);
       } else if (uAlpha > 0.98 && uSurfaceMode < 4.5) {
         // Sepia ink silhouette contour on 3D geometry (excluded on flat ground & alpha-tested sprite quads)
@@ -674,20 +739,26 @@ window.WildApp = window.WildApp || {};
         }
       }
 
-      // Beer-Lambert underwater depth absorption + animated Voronoi caustics for truly submerged geometry only (vRawY)
+      // Beer-Lambert underwater depth absorption + Gerstner-coupled Voronoi caustics + deep desaturation
       if (vRawY < -0.02 && uSurfaceMode < 4.5) {
         float subDepth = max(0.0, -vRawY);
-        float cFade = exp(-subDepth * 0.48) * smoothstep(0.0, 0.14, subDepth);
-        float cPattern = voronoiCaustic(vWorldPos.xz * 0.82 + vec2(uTime * 0.12, -uTime * 0.09), uTime);
+        float cFade = exp(-subDepth * 0.42) * smoothstep(0.0, 0.12, subDepth);
+        vec2 gSlope = gerstnerSlope(vWorldPos.xz, uTime);
+        float cPattern = voronoiCaustic(vWorldPos.xz * 0.86 + gSlope * 0.88 + vec2(uTime * 0.08, -uTime * 0.06), uTime);
         float sunVis = clamp(sunD.y * 1.6 + 0.25, 0.18, 1.0);
-        vec3 cColor = mix(vec3(0.22, 0.82, 1.0), uSunColor * 1.12, clamp(sunD.y * 1.4, 0.0, 0.85));
-        lit += cColor * cPattern * cFade * sunVis * 0.42 * max(0.15, n.y * 0.5 + 0.5);
+        vec3 cColor = mix(vec3(0.24, 0.86, 1.0), uSunColor * 1.12, clamp(sunD.y * 1.4, 0.0, 0.85));
+        lit += cColor * cPattern * cFade * sunVis * 0.48 * max(0.18, n.y * 0.5 + 0.5);
 
         float subPath = subDepth / max(abs(V.y), 0.28);
-        vec3 subTrans = exp(-vec3(1.10, 0.42, 0.20) * subPath * 0.85);
+        vec3 subTrans = exp(-vec3(1.12, 0.44, 0.21) * subPath * 0.82);
         subTrans = mix(subTrans, vec3(1.0), 0.45 * clamp(vEmissive, 0.0, 1.0));
         vec3 subScatter = vec3(0.03, 0.16, 0.24) * (uAmbientColor + uSunColor * 0.35) * (1.0 - subTrans);
         lit = lit * subTrans + subScatter;
+
+        float depthDesat = smoothstep(0.78, 2.35, subDepth) * (1.0 - 0.55 * clamp(vEmissive, 0.0, 1.0));
+        float lumSub = dot(lit, vec3(0.299, 0.587, 0.114));
+        vec3 desatCol = mix(lit, vec3(lumSub * 0.86, lumSub * 0.96, lumSub * 1.06), depthDesat * 0.52);
+        lit = mix(desatCol, subScatter + vec3(0.03, 0.11, 0.16) * (uAmbientColor + uSunColor * 0.25), depthDesat * 0.24);
       }
 
       float hFog = clamp(1.06 - max(vWorldPos.y, 0.0) * 0.032, 0.78, 1.06);
@@ -849,6 +920,58 @@ window.WildApp = window.WildApp || {};
       return pow(clamp(1.0 - sqrt(md), 0.0, 1.0), 3.0);
     }
 
+    float distToSegWater(vec2 p, vec2 a, vec2 b) {
+      vec2 ab = b - a;
+      float u = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
+      return length(p - (a + ab * u));
+    }
+
+    float sampleCanyonBedDepth(vec2 xz) {
+      float x = xz.x;
+      float z = xz.y;
+      float h = -1.64;
+      float eastS = clamp((x + 5.8) / 6.8, 0.0, 1.0);
+      h += eastS * (0.45 + 0.55 * eastS) * 0.92;
+      float westS = clamp((-31.0 - x) / 6.0, 0.0, 1.0);
+      h += westS * westS * 0.56;
+      float northS = clamp((-14.5 - z) / 6.5, 0.0, 1.0);
+      h += northS * northS * 0.52;
+      float southS = clamp((z - 14.5) / 6.5, 0.0, 1.0);
+      h += southS * southS * 0.48;
+      float tSw = max(0.0, 1.0 - length(xz - vec2(-29.8, 14.0)) / 6.4);
+      h += tSw * tSw * 0.64;
+      float tIsl = max(0.0, 1.0 - length(xz - vec2(-18.0, 2.0)) / 6.8);
+      h += tIsl * tIsl * 0.94;
+
+      float bar1X = -8.6 - 2.4 * sin((z + 5.0) * 0.28);
+      float wB1 = max(0.0, 1.0 - abs(x - bar1X) / 3.4);
+      float fadeB1 = clamp((z + 11.5) / 3.0, 0.0, 1.0) * clamp((4.5 - z) / 3.0, 0.0, 1.0);
+      h += wB1 * wB1 * 0.54 * fadeB1;
+
+      float bar2Z = 12.6 + 1.2 * cos((x + 12.0) * 0.36);
+      float wB2 = max(0.0, 1.0 - abs(z - bar2Z) / 3.0);
+      float fadeB2 = clamp((x + 20.5) / 3.0, 0.0, 1.0) * clamp((-6.0 - x) / 3.0, 0.0, 1.0);
+      h += wB2 * wB2 * 0.48 * fadeB2;
+
+      float tWf = max(0.0, 1.0 - length(xz - vec2(-5.2, -15.8)) / 7.2);
+      h -= tWf * tWf * 0.86;
+      float tGol = max(0.0, 1.0 - length(xz - vec2(-18.6, -17.8)) / 5.4);
+      h -= tGol * tGol * 0.72;
+      vec2 abClamped = vec2(clamp(x, -29.0, -26.8), clamp(z, -5.2, 3.5));
+      float tAb = max(0.0, 1.0 - length(xz - abClamped) / 7.6);
+      h -= tAb * tAb * 0.96;
+      float tSo = max(0.0, 1.0 - length(xz - vec2(-4.2, 16.2)) / 5.6);
+      h -= tSo * tSo * 0.62;
+
+      float tF1 = max(0.0, 1.0 - distToSegWater(xz, vec2(-24.5, 4.2), vec2(-19.2, -2.2)) / 1.95);
+      h -= pow(tF1, 1.8) * 0.48;
+      float tF2 = max(0.0, 1.0 - distToSegWater(xz, vec2(-14.8, -13.2), vec2(-9.8, -9.4)) / 1.85);
+      h -= pow(tF2, 1.8) * 0.42;
+
+      h += 0.14 * sin(x * 0.25 + z * 0.18) + 0.08 * cos(x * 0.45 - z * 0.34);
+      return clamp((-h - 0.54) / 2.24, 0.03, 1.0);
+    }
+
     void main() {
       vec4 texColor = texture2D(uTex, vUv);
       texColor.rgb *= uTintColor * vColor;
@@ -879,20 +1002,10 @@ window.WildApp = window.WildApp || {};
 
       if (uWaterMode < 1.5) {
         float nShore = (wcNoise(vWorldPos.xz * 0.18) - 0.5) * 2.4 + (wcNoise(vWorldPos.xz * 0.52) - 0.5) * 0.7;
-        float dAbyss = clamp(1.0 - length(vWorldPos.xz - vec2(-30.0, 0.5)) / 7.5, 0.0, 1.0);
-        float dGolem = clamp(1.0 - length(vWorldPos.xz - vec2(-18.6, -17.8)) / 5.2, 0.0, 1.0);
-        float dWest = clamp((-vWorldPos.x - 1.2 + nShore * 1.1) / 28.0, 0.0, 1.0);
-        float baseDepth = clamp(max(0.24 + dWest * 0.62, max(dAbyss, dGolem)), 0.0, 1.0);
-        // Organic shallow translucent shelves (no straight dividing lines)
-        float shEast = smoothstep(-5.6, 0.35, vWorldPos.x + nShore * 0.85);
-        float shIslet = smoothstep(6.2, 2.3, length(vWorldPos.xz - vec2(-18.0, 2.0)) + nShore * 0.55);
-        float shArchN = smoothstep(5.0, 1.5, length(vWorldPos.xz - vec2(-22.5, -9.5)) + nShore * 0.4);
-        float shArchS = smoothstep(5.0, 1.5, length(vWorldPos.xz - vec2(-26.0, 11.5)) + nShore * 0.4);
         shWestWall = smoothstep(-31.0, -36.0, vWorldPos.x + nShore * 0.7);
         shNorth = smoothstep(-15.5, -20.0, vWorldPos.z + nShore * 0.7);
         shSouth = smoothstep(15.5, 20.0, vWorldPos.z + nShore * 0.7);
-        float shallowMask = clamp(max(max(max(shEast, shIslet), max(shArchN, shArchS)), max(shWestWall, max(shNorth, shSouth))), 0.0, 1.0);
-        depthF = mix(baseDepth, 0.08, shallowMask * 0.82);
+        depthF = sampleCanyonBedDepth(vWorldPos.xz);
         float wfFoam = smoothstep(2.9, 0.65, length(vWorldPos.xz - vec2(-5.2, -19.15))) * (0.65 + 0.35 * wcNoise(vWorldPos.xz * 1.6));
         if (vWorldPos.x > -0.8) {
           vec2 cFlow = vec2(-0.18, 0.96);
@@ -969,10 +1082,10 @@ window.WildApp = window.WildApp || {};
       float wcDepth = depthF;
       vec3 sigmaAbs = uWaterMode > 2.5
         ? vec3(1.45, 0.58, 0.18)
-        : (uWaterMode > 1.5 ? vec3(1.25, 0.42, 0.20) : vec3(1.18, 0.48, 0.28));
-      float waterColDepth = 0.25 + wcDepth * 3.8;
+        : (uWaterMode > 1.5 ? vec3(1.25, 0.42, 0.20) : vec3(1.16, 0.46, 0.26));
+      float waterColDepth = 0.14 + wcDepth * 3.85;
       float opticalDepth = waterColDepth / max(abs(V.y), 0.24);
-      vec3 beerTrans = exp(-sigmaAbs * opticalDepth * 0.55);
+      vec3 beerTrans = exp(-sigmaAbs * opticalDepth * 0.54);
       vec3 lit = baseLit * beerTrans + abyssCol * (1.0 - beerTrans);
 
       float chopScale = 1.0 + windAg * 0.58 + pulseAg * 0.42;
@@ -1164,7 +1277,7 @@ window.WildApp = window.WildApp || {};
       float NdotV = max(dot(wn, V), 0.03);
       float omnv = 1.0 - NdotV;
       float omnv2 = omnv * omnv;
-      float fresnel = clamp(0.04 + 0.68 * omnv2 * omnv2, 0.0, 0.78);
+      float fresnel = clamp(0.03 + 0.56 * omnv2 * omnv2, 0.0, 0.66);
       vec3 R = reflect(-V, wn);
       vec3 skyRefl = mix(uFogColor * 0.94, uSkyBounceColor * 1.12, clamp(R.y * 1.35, 0.0, 1.0));
       if (uReflStrength > 0.01 && uResolution.x > 1.0 && uResolution.y > 1.0) {
@@ -1172,28 +1285,28 @@ window.WildApp = window.WildApp || {};
         float edgeX = smoothstep(0.0, 0.12, screenUv.x) * smoothstep(1.0, 0.88, screenUv.x);
         float edgeY = smoothstep(0.0, 0.14, screenUv.y) * smoothstep(1.0, 0.86, screenUv.y);
         float wallClear = uWaterMode < 1.5 ? (1.0 - clamp(max(shWestWall, max(shNorth, shSouth)) * 0.72, 0.0, 0.72)) : 1.0;
-        vec2 reflUv = clamp(vec2(screenUv.x, 1.0 - screenUv.y) + vec2(wNx, wNz) * 0.028, 0.006, 0.994);
+        vec2 reflUv = clamp(vec2(screenUv.x, 1.0 - screenUv.y) + vec2(wNx, wNz) * 0.026, 0.006, 0.994);
         vec3 planarCol = texture2D(uReflTex, reflUv).rgb;
-        float reflWeight = clamp(uReflStrength, 0.0, 0.58) * edgeX * edgeY * wallClear;
+        float reflWeight = clamp(uReflStrength, 0.0, 0.44) * edgeX * edgeY * wallClear;
         skyRefl = mix(skyRefl, planarCol, reflWeight);
       }
-      lit = mix(lit, skyRefl, fresnel * (0.24 + 0.42 * realK));
+      lit = mix(lit, skyRefl, fresnel * (0.20 + 0.34 * realK));
 
-      float vCaus = voronoiCaustic(vWorldPos.xz * 0.72 + vec2(wNx, wNz) * 0.65 + vec2(uTime * 0.09, -uTime * 0.07), uTime);
+      float vCaus = voronoiCaustic(vWorldPos.xz * 0.76 + vec2(wNx, wNz) * 0.95 + vec2(uTime * 0.09, -uTime * 0.07), uTime);
       float softCaus = pow(clamp(vCaus, 0.0, 1.0), 0.82);
-      float shallowVis = (1.0 - smoothstep(0.08, 0.76, wcDepth));
+      float shallowVis = (1.0 - smoothstep(0.05, 0.66, wcDepth));
       float dayVis = clamp(sunD.y * 1.5 + 0.25, 0.22, 1.0);
-      lit += mix(vec3(0.28, 0.86, 0.98), uSunColor * 1.08, 0.55) * softCaus * shallowVis * dayVis * (0.10 + 0.14 * realK);
+      lit += mix(vec3(0.28, 0.86, 0.98), uSunColor * 1.06, 0.50) * softCaus * shallowVis * dayVis * (0.12 + 0.14 * realK);
 
       // Smooth dual-lobe GGX specular reflection moving continuously with sun/moon arc
       vec3 H = normalize(sunD + V);
       float NdotH = max(dot(wn, H), 0.0);
       float NdotL = max(dot(wn, sunD), 0.05);
-      float rTight = mix(0.11, 0.22, clamp(windAg * 0.65, 0.0, 1.0));
+      float rTight = mix(0.12, 0.23, clamp(windAg * 0.65, 0.0, 1.0));
       float aT2 = rTight * rTight;
       float dT = NdotH * NdotH * (aT2 - 1.0) + 1.0;
       float ggxTight = aT2 / (3.14159 * dT * dT + 0.0005);
-      float rBroad = 0.34;
+      float rBroad = 0.36;
       float aB2 = rBroad * rBroad;
       float dB = NdotH * NdotH * (aB2 - 1.0) + 1.0;
       float ggxBroad = aB2 / (3.14159 * dB * dB + 0.0005);
@@ -1202,8 +1315,8 @@ window.WildApp = window.WildApp || {};
       vec3 sunSpecTint = mix(uSunColor, vec3(1.0, 0.90, 0.68), 0.32);
       vec3 moonSpecTint = vec3(0.68, 0.84, 1.0);
       vec3 specColor = mix(moonSpecTint, sunSpecTint, daySunK);
-      float ggxAmt = (ggxTight * 0.12 + ggxBroad * 0.16) * NdotL * (0.55 + 0.45 * realK);
-      float specCap = mix(0.28, 0.56, daySunK) * (1.0 - 0.18 * wcK);
+      float ggxAmt = (ggxTight * 0.10 + ggxBroad * 0.14) * NdotL * (0.50 + 0.42 * realK);
+      float specCap = mix(0.20, 0.42, daySunK) * (1.0 - 0.22 * wcK);
       lit += specColor * min(ggxAmt * (0.65 + 0.35 * nightMoonK), specCap);
 
       vec3 dL = uLanternPos - vWorldPos;
@@ -1211,7 +1324,7 @@ window.WildApp = window.WildApp || {};
       float lAtt = clamp(1.0 - lDist / 8.2, 0.0, 1.0);
       if (lAtt > 0.002) {
         float lSpec = pow(max(dot(wn, normalize(dL / max(lDist, 0.001) + V)), 0.0), 18.0);
-        lit += uLanternColor * (lAtt * lAtt) * (0.34 + 0.20 * sin(vWorldPos.z * 5.0 + uTime * 3.2) + lSpec * 0.72 * realK);
+        lit += uLanternColor * (lAtt * lAtt) * (0.34 + 0.20 * sin(vWorldPos.z * 5.0 + uTime * 3.2) + lSpec * 0.62 * realK);
       }
 
       vec3 dF = uCampfirePos - vWorldPos;
@@ -1219,7 +1332,7 @@ window.WildApp = window.WildApp || {};
       float fAtt = clamp(1.0 - fDist / 9.8, 0.0, 1.0);
       if (fAtt > 0.002) {
         float fSpec = pow(max(dot(wn, normalize(dF / max(fDist, 0.001) + V)), 0.0), 16.0);
-        lit += uCampfireColor * (fAtt * fAtt) * (0.28 + 0.18 * cos(vWorldPos.x * 4.5 - uTime * 2.8) + fSpec * 0.65 * realK);
+        lit += uCampfireColor * (fAtt * fAtt) * (0.28 + 0.18 * cos(vWorldPos.x * 4.5 - uTime * 2.8) + fSpec * 0.56 * realK);
       }
 
       for (int i = 0; i < 6; i++) {
@@ -1230,7 +1343,7 @@ window.WildApp = window.WildApp || {};
           float eAtt = clamp(1.0 - eDist / rad, 0.0, 1.0);
           if (eAtt > 0.002) {
             float eSpec = pow(max(dot(wn, normalize(dE / max(eDist, 0.001) + V)), 0.0), 16.0);
-            lit += uExtraLightColor[i].rgb * (eAtt * eAtt) * (0.22 + eSpec * 0.72 * realK);
+            lit += uExtraLightColor[i].rgb * (eAtt * eAtt) * (0.22 + eSpec * 0.62 * realK);
           }
         }
       }
@@ -1247,7 +1360,7 @@ window.WildApp = window.WildApp || {};
         float bioSpark = 0.55 + 0.45 * sin(vWorldPos.x * 5.2 + vWorldPos.z * 4.7 - uTime * 3.8);
         float bioEnergy = clamp(dynFoam * 0.85 + jacFoam * 0.35 + wcDepth * 0.14, 0.0, 0.85);
         vec3 bioCol = uWaterMode > 2.5 ? vec3(0.24, 0.86, 1.0) : vec3(0.16, 0.96, 0.78);
-        lit += bioCol * (bioEnergy * bioSpark * bioMask * 0.42);
+        lit += bioCol * (bioEnergy * bioSpark * bioMask * 0.40);
       }
       if (wcK > 0.01) {
         lit *= 1.0 + (paperG - 0.5) * 0.04 * wcK;
@@ -1275,10 +1388,10 @@ window.WildApp = window.WildApp || {};
       }
 
       float absOpacity = 1.0 - dot(beerTrans, vec3(0.333));
-      float baseCurve = smoothstep(0.06, 0.78, absOpacity);
-      float targetAlpha = clamp(mix(0.42, 0.90, baseCurve) + wcFoam * 0.26 + fresnel * 0.14, 0.38, 0.94);
+      float baseCurve = smoothstep(0.05, 0.78, absOpacity);
+      float targetAlpha = clamp(mix(0.32, 0.86, baseCurve) + wcFoam * 0.26 + fresnel * 0.11, 0.30, 0.92);
       float alphaScale = clamp(uAlpha / 0.56, 0.48, 1.06);
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * targetAlpha * alphaScale, 0.0, 0.94));
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(texColor.a * targetAlpha * alphaScale, 0.0, 0.92));
     }
   `;
 

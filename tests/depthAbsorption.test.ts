@@ -31,4 +31,42 @@ describe('Beer-Lambert Depth Absorption', () => {
     expect(deep[0]).toBeLessThan(deep[1]);
     expect(deep[1]).toBeLessThan(deep[2]);
   });
+
+  it('sculpts shallow shelves, sandbars, crevices, and deep basins with synced shader depth', async () => {
+    (globalThis as unknown as { window: typeof globalThis }).window = globalThis;
+    (globalThis as unknown as { WildApp: Record<string, unknown> }).WildApp = {};
+    // @ts-expect-error legacy IIFE script
+    await import('../prototype/world3d.js');
+    // @ts-expect-error legacy IIFE script
+    await import('../prototype/shaders.js');
+
+    const wa = (globalThis as unknown as {
+      WildApp: {
+        World: { sampleCanyonLakebedY: (x: number, z: number) => number };
+        Shaders: { FS_SOURCE: string; FS_WATER: string };
+      };
+    }).WildApp;
+
+    const shoreline = wa.World.sampleCanyonLakebedY(0.4, 0.0);
+    const shallowPier = wa.World.sampleCanyonLakebedY(-1.2, 0.0);
+    const sandbar = wa.World.sampleCanyonLakebedY(-8.6, -5.0);
+    const deepAbyss = wa.World.sampleCanyonLakebedY(-27.8, -1.0);
+    const waterfallPool = wa.World.sampleCanyonLakebedY(-5.2, -15.8);
+    const crevice = wa.World.sampleCanyonLakebedY(-12.3, -11.3);
+    const shoulderA = wa.World.sampleCanyonLakebedY(-11.2, -12.6);
+    const shoulderB = wa.World.sampleCanyonLakebedY(-13.4, -10.0);
+
+    expect(shoreline).toBeGreaterThan(-0.95);
+    expect(shallowPier).toBeGreaterThan(-1.18);
+    expect(sandbar).toBeGreaterThan(-1.35);
+    expect(deepAbyss).toBeLessThan(-2.15);
+    expect(waterfallPool).toBeLessThan(-2.15);
+    expect(crevice).toBeLessThan(0.5 * (shoulderA + shoulderB) - 0.18);
+    expect(Math.max(shoreline, shallowPier, sandbar, deepAbyss, waterfallPool)).toBeLessThanOrEqual(-0.54);
+
+    const gfxApi = (globalThis as unknown as {
+      WildApp: { Gfx?: { initWebGL?: unknown } };
+    }).WildApp.Gfx;
+    expect(typeof gfxApi?.initWebGL).toBe('function');
+  });
 });

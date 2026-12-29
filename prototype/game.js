@@ -642,17 +642,19 @@ window.WildApp = window.WildApp || {};
     _addSurfaceRock(rx, ry, rz, s0, s1, Math.abs(rx) < 22 && ry > -0.6);
   });
 
-  // Submerged Map 1.0 lakebed gray rocks (56 rocks across full expanded lagoon)
-  for (let i = 0; i < 64; i++) {
-    const bx = -34.2 + _scenePrng() * 33.4;
-    const bz = -17.8 + _scenePrng() * 35.6;
-    if (!isLakeObstClear(bx, bz, 0.85)) continue;
+  // Submerged Map 1.0 lakebed gray rocks (partially buried in sandbars, crevices & shallow shelves)
+  for (let i = 0; i < 68; i++) {
+    const bx = -34.4 + _scenePrng() * 34.0;
+    const bz = -18.0 + _scenePrng() * 36.0;
+    if (!isLakeObstClear(bx, bz, 0.90)) continue;
     const by = sampleCanyonLakebedY(bx, bz);
     const key = _rockKeys[Math.floor(_scenePrng() * _rockKeys.length)];
-    const h = 0.35 + _scenePrng() * 1.25;
-    const shade = 0.78 + _scenePrng() * 0.18;
-    const mat = _mkInstMat(bx, by - 0.10 * h, bz, _scenePrng() * 6.283, h * (0.9 + _scenePrng() * 0.5), h * (0.65 + _scenePrng() * 0.4), h * (0.9 + _scenePrng() * 0.5));
-    _pushBatch(canyonBedRockBatches, key, { mat, tint: [shade * 0.96, shade, shade * 1.04] });
+    const h = 0.34 + _scenePrng() * 1.15;
+    const syScale = h * (0.58 + _scenePrng() * 0.35);
+    const embedY = Math.min(by - 0.22 * h, -0.50 - syScale * 0.42);
+    const shade = 0.74 + _scenePrng() * 0.22;
+    const mat = _mkInstMat(bx, embedY, bz, _scenePrng() * 6.283, h * (0.95 + _scenePrng() * 0.5), syScale, h * (0.95 + _scenePrng() * 0.5));
+    _pushBatch(canyonBedRockBatches, key, { mat, tint: [shade * 0.94, shade, shade * 1.05] });
   }
 
   // Xerophytic vegetation (cacti, agaves/succulents, dry bushes, dry grass) — clustered naturally around rocks & camp edges
@@ -6450,7 +6452,7 @@ window.WildApp = window.WildApp || {};
 
       drawMesh(meshes.canyon, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'stone', 'displacement');
       drawMesh(meshes.ground, tex.ground, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.84, 0.0, 0.25, isRain ? 0.68 : 0.14], 'terrain_splat');
-      if (meshes.canyonLakebed) drawMesh(meshes.canyonLakebed, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'sand');
+      if (meshes.canyonLakebed) drawMesh(meshes.canyonLakebed, tex.sand, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, [0.78, 0.0, 0.24, 0.35], 'terrain_splat');
       if (meshes.canyonAlgae) drawMesh(meshes.canyonAlgae, tex.algaeTex || tex.desertCanopy, id, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'foliage');
       if (meshes.canyonLakeRelics) drawMesh(meshes.canyonLakeRelics, tex.ruinStone, id, 1, 0, 0, [0, 0], [0.92, 0.88, 0.82], 0, null, 'stone');
       if (meshes.canyonLakeRelicsMetal) drawMesh(meshes.canyonLakeRelicsMetal, tex.ancientBronze, id, 1, 0, 0, [0, 0], [0.95, 0.90, 0.82], 0, null, 'brass');
@@ -7717,11 +7719,11 @@ window.WildApp = window.WildApp || {};
         const wob = Math.sin(f.phase) * 0.08;
         const depthNorm = Math.max(0, Math.min(1, (-f.y - 0.25) / 0.88));
         const subTint = [
-          1.12 - depthNorm * 0.65,
-          1.14 - depthNorm * 0.44,
-          1.10 - depthNorm * 0.08
+          1.16 - depthNorm * 0.44,
+          1.18 - depthNorm * 0.30,
+          1.14 - depthNorm * 0.05
         ];
-        const baseAlpha = 0.98 - depthNorm * 0.18;
+        const baseAlpha = 0.99 - depthNorm * 0.14;
         const alphaF = f.isLegendary ? baseAlpha * (f.fadeAlpha ?? 1) : baseAlpha;
         const scSwim = 1.24 - depthNorm * 0.08;
         const baseYaw = f.heading !== undefined ? -f.heading : (f.dir > 0 ? 0 : Math.PI);
@@ -8310,7 +8312,7 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(11.66, 0.055, 9.60), M.mul(M.rx(-Math.PI / 2), M.sc(2.6, 2.6, 1))), 0.24 * lc.nightK * flicker, 0, 0, [0, 0], [1.0, 0.70, 0.24]);
       }
     } else {
-      drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.54 : 0.56, 0, 0.05 * windWaterMul, [t * 0.015, -t * 0.055], lc.waterTint, 1);
+      drawMesh(meshes.water, tex.water, id, phaseNow === 'NIGHT' ? 0.50 : 0.52, 0, 0.05 * windWaterMul, [t * 0.015, -t * 0.055], lc.waterTint, 1);
       if (lc.nightK > 0.2) {
         if (game.canyonBoatMode) {
           drawMesh(meshes.skyQuad, tex.glowOrb, M.mul(M.tr(boatLanternWx, 0.054, boatLanternWz), M.mul(M.rx(-Math.PI / 2), M.sc(2.4, 2.4, 1))), 0.30 * lc.nightK * flicker, 0, 0, [0, 0], boatLanternCol);

@@ -2,40 +2,95 @@ window.WildApp = window.WildApp || {};
 
 (function () {
   function sampleCanyonLakebedY(x, z) {
-    let h = -1.68;
-    // Smooth shallow sandy shelves along east pier, perimeter walls, and Moonflow Islet
-    const eastShelf = Math.max(0, Math.min(1, (x + 6.0) / 7.2));
-    h += eastShelf * eastShelf * 0.72;
-    const westShelf = Math.max(0, Math.min(1, (-30.5 - x) / 6.2));
-    h += westShelf * westShelf * 0.62;
+    let h = -1.64;
+    // Smooth shallow sandy shelves along east pier, cove walls, and Moonflow Islet
+    const eastShelf = Math.max(0, Math.min(1, (x + 5.8) / 6.8));
+    h += eastShelf * (0.45 + 0.55 * eastShelf) * 0.92;
+    const westShelf = Math.max(0, Math.min(1, (-31.0 - x) / 6.0));
+    h += westShelf * westShelf * 0.56;
     const northShelf = Math.max(0, Math.min(1, (-14.5 - z) / 6.5));
-    h += northShelf * northShelf * 0.56;
+    h += northShelf * northShelf * 0.52;
     const southShelf = Math.max(0, Math.min(1, (z - 14.5) / 6.5));
-    h += southShelf * southShelf * 0.52;
+    h += southShelf * southShelf * 0.48;
+    // Southwest sandy cove shelf
+    const dSwCove = Math.hypot(x + 29.8, z - 14.0);
+    if (dSwCove < 6.4) {
+      const t = 1.0 - dSwCove / 6.4;
+      h += t * t * 0.64;
+    }
     const dIsl = Math.hypot(x + 18.0, z - 2.0);
-    if (dIsl < 6.5) {
-      const t = 1.0 - dIsl / 6.5;
-      h += t * t * 0.92;
+    if (dIsl < 6.8) {
+      const t = 1.0 - dIsl / 6.8;
+      h += t * t * 0.94;
     }
-    // Deep carved basins: Waterfall Pool, West Golem Abyss, South Channel
+
+    // Sinuous submerged sandbars (bancos de areia) curving across central & southern lagoon
+    const bar1CenterX = -8.6 - 2.4 * Math.sin((z + 5.0) * 0.28);
+    if (z > -11.5 && z < 4.5) {
+      const dBar1 = Math.abs(x - bar1CenterX);
+      if (dBar1 < 3.4) {
+        const w = 1.0 - dBar1 / 3.4;
+        const endFade = Math.min(1, (z + 11.5) / 3.0) * Math.min(1, (4.5 - z) / 3.0);
+        h += w * w * 0.54 * endFade;
+      }
+    }
+    const bar2CenterZ = 12.6 + 1.2 * Math.cos((x + 12.0) * 0.36);
+    if (x > -20.5 && x < -6.0) {
+      const dBar2 = Math.abs(z - bar2CenterZ);
+      if (dBar2 < 3.0) {
+        const w = 1.0 - dBar2 / 3.0;
+        const endFade = Math.min(1, (x + 20.5) / 3.0) * Math.min(1, (-6.0 - x) / 3.0);
+        h += w * w * 0.48 * endFade;
+      }
+    }
+
+    // Deep carved basins: Waterfall Plunge Pool, Golem Vault Pit, West Abyss Trench, South Scour
     const dWf = Math.hypot(x + 5.2, z + 15.8);
-    if (dWf < 7.0) {
-      const t = 1.0 - dWf / 7.0;
-      h -= t * t * 0.78;
+    if (dWf < 7.2) {
+      const t = 1.0 - dWf / 7.2;
+      h -= t * t * 0.86;
     }
-    const dAbyss = Math.hypot(x + 26.2, z + 5.2);
-    if (dAbyss < 8.8) {
-      const t = 1.0 - dAbyss / 8.8;
-      h -= t * t * 0.94;
+    const dGolem = Math.hypot(x + 18.6, z + 17.8);
+    if (dGolem < 5.4) {
+      const t = 1.0 - dGolem / 5.4;
+      h -= t * t * 0.72;
     }
-    const dSouth = Math.hypot(x + 4.2, z - 16.0);
+    // Elongated Western Abyss depression (-27.0, -4.5 -> -29.0, 3.2)
+    const abX = Math.max(-29.0, Math.min(-26.8, x));
+    const abZ = Math.max(-5.2, Math.min(3.5, z));
+    const dAbyss = Math.hypot(x - abX, z - abZ);
+    if (dAbyss < 7.6) {
+      const t = 1.0 - dAbyss / 7.6;
+      h -= t * t * 0.96;
+    }
+    const dSouth = Math.hypot(x + 4.2, z - 16.2);
     if (dSouth < 5.6) {
       const t = 1.0 - dSouth / 5.6;
-      h -= t * t * 0.58;
+      h -= t * t * 0.62;
     }
-    // Gentle underwater sandbar undulations
-    h += 0.13 * Math.sin(x * 0.24 + z * 0.17) + 0.07 * Math.cos(x * 0.42 - z * 0.31);
-    return Math.max(-2.62, Math.min(-0.58, h));
+
+    // Two narrow natural bedrock crevices (pequenas fendas naturais) with subtle shoulder lips
+    const distToSeg = (px, pz, ax, az, bx, bz) => {
+      const dx = bx - ax, dz = bz - az;
+      const len2 = dx * dx + dz * dz || 1;
+      const u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2));
+      return Math.hypot(px - (ax + u * dx), pz - (az + u * dz));
+    };
+    const dFiss1 = distToSeg(x, z, -24.5, 4.2, -19.2, -2.2);
+    if (dFiss1 < 1.95) {
+      const t = 1.0 - dFiss1 / 1.95;
+      h -= Math.pow(t, 1.8) * 0.48;
+      if (dFiss1 > 1.05) h += (1.0 - Math.abs(dFiss1 - 1.45) / 0.50) * 0.08;
+    }
+    const dFiss2 = distToSeg(x, z, -14.8, -13.2, -9.8, -9.4);
+    if (dFiss2 < 1.85) {
+      const t = 1.0 - dFiss2 / 1.85;
+      h -= Math.pow(t, 1.8) * 0.42;
+    }
+
+    // Multi-frequency organic seabed undulations & sand ripples
+    h += 0.14 * Math.sin(x * 0.25 + z * 0.18) + 0.08 * Math.cos(x * 0.45 - z * 0.34) + 0.04 * Math.sin(x * 0.95 + z * 0.72);
+    return Math.max(-2.78, Math.min(-0.54, h));
   }
 
   function createWorld(gl) {
@@ -4281,27 +4336,32 @@ window.WildApp = window.WildApp || {};
       return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     })();
 
-    // 1. Sculpted 36x36 Map 1.0 lakebed (x in [-38.5..3.8], z in [-22.5..22.5])
+    // 1. Sculpted 54x54 Map 1.0 lakebed (x in [-38.5..3.8], z in [-22.5..22.5])
     const lbPos = [], lbNorm = [], lbUv = [], lbEm = [], lbAo = [], lbCol = [];
-    const lbSeg = 36;
+    const lbSeg = 54;
     const lbX0 = -38.5, lbX1 = 3.8, lbZ0 = -22.5, lbZ1 = 22.5;
     const lbVert = (ix, iz) => {
       const fx = ix / lbSeg, fz = iz / lbSeg;
       const x = lbX0 + fx * (lbX1 - lbX0);
       const z = lbZ0 + fz * (lbZ1 - lbZ0);
       const y = sampleCanyonLakebedY(x, z);
-      const e = 0.45;
+      const e = 0.38;
       const hx = sampleCanyonLakebedY(x + e, z) - sampleCanyonLakebedY(x - e, z);
       const hz = sampleCanyonLakebedY(x, z + e) - sampleCanyonLakebedY(x, z - e);
       let nx = -hx, ny = 2.0 * e, nz = -hz;
       const nl = Math.hypot(nx, ny, nz) || 1;
       nx /= nl; ny /= nl; nz /= nl;
-      const depthK = Math.max(0, Math.min(1, (-y - 0.65) / 1.95));
-      const r = 0.86 * (1 - depthK) + 0.42 * depthK;
-      const g = 0.77 * (1 - depthK) + 0.54 * depthK;
-      const b = 0.60 * (1 - depthK) + 0.56 * depthK;
-      const ao = 0.96 - depthK * 0.24;
-      return { x, y, z, nx, ny, nz, u: fx * 10.0, v: fz * 10.0, r, g, b, ao };
+      const avgNb = 0.25 * (
+        sampleCanyonLakebedY(x + e * 1.8, z) + sampleCanyonLakebedY(x - e * 1.8, z) +
+        sampleCanyonLakebedY(x, z + e * 1.8) + sampleCanyonLakebedY(x, z - e * 1.8)
+      );
+      const concavity = Math.max(0, Math.min(1, (avgNb - y) * 3.8));
+      const depthK = Math.max(0, Math.min(1, (-y - 0.56) / 2.15));
+      const r = (0.94 * (1 - depthK) + 0.50 * depthK) * (1.0 - concavity * 0.20);
+      const g = (0.87 * (1 - depthK) + 0.56 * depthK) * (1.0 - concavity * 0.16);
+      const b = (0.72 * (1 - depthK) + 0.58 * depthK) * (1.0 - concavity * 0.12);
+      const ao = Math.max(0.56, 0.98 - depthK * 0.20 - concavity * 0.22);
+      return { x, y, z, nx, ny, nz, u: fx * 12.0, v: fz * 12.0, r, g, b, ao };
     };
     const pushLbV = (v) => {
       lbPos.push(v.x, v.y, v.z);
@@ -4500,6 +4560,97 @@ window.WildApp = window.WildApp || {};
       const cy = sampleCanyonLakebedY(cx, cz);
       pushRotatedBox(cRelicMetD, cx, cy + ch * 0.4, cz, cr, ch, cr, tilt, 0.4, -tilt * 0.6, 0.7, 0.85);
     });
+
+    // 3b. Submerged Environmental Storytelling POIs (Buried Staircase, Circular Astrolabe Ring, Mosaic Shards, Sediment-Covered Arch, Occasional Runes)
+    // A. Buried ancient staircase descending into silt beside the north-central sandbar (-10.2,-8.0 -> -7.2,-5.4)
+    for (let si = 0; si < 6; si++) {
+      const st = si / 5;
+      const sx = -10.2 + st * 2.85;
+      const sz = -8.0 + st * 2.45;
+      const bedY = sampleCanyonLakebedY(sx, sz);
+      const treadY = Math.min(-0.62, bedY + 0.14 - st * 0.04);
+      const yaw = 0.72;
+      pushRotatedBox(cRelicD, sx, treadY, sz, 1.85 - st * 0.10, 0.24, 0.64, 0.04, yaw, -0.05, 0.58);
+      if (si % 2 === 0) {
+        pushColBox(canyonRuinSandstoneD, sx - Math.cos(yaw) * 0.94, treadY + 0.11, sz + Math.sin(yaw) * 0.94, 0.24, 0.22, 0.68, 0.65, [0.96, 0.86, 0.78], 0, 0.04, yaw, -0.05, 0.85);
+      }
+      if (si === 1 || si === 4) {
+        pushColBox(canyonRuinRuneD, sx, treadY + 0.13, sz, 0.34, 0.04, 0.26, 0.95, [0.55, 0.98, 0.96], 0.64, 0.04, yaw, -0.05, 0.95);
+      }
+    }
+
+    // B. Ancient sunken circular astrolabe structure around (-11.2, 0.2)
+    const ringCx = -11.2, ringCz = 0.2, ringR = 2.45;
+    for (let ri = 0; ri < 12; ri++) {
+      const ang = (ri / 12) * Math.PI * 2;
+      const rx = ringCx + Math.cos(ang) * ringR;
+      const rz = ringCz + Math.sin(ang) * ringR;
+      const ry = Math.min(-0.68, sampleCanyonLakebedY(rx, rz) + (ri % 3 === 0 ? 0.18 : 0.09));
+      pushRotatedBox(cRelicD, rx, ry, rz, 0.92, 0.32, 0.62, 0.05 * Math.sin(ri * 2.1), -ang + 1.57, 0.04 * Math.cos(ri), 0.58);
+      if (ri % 3 === 0) {
+        pushColBox(canyonRuinSandstoneD, rx, ry + 0.14, rz, 0.72, 0.12, 0.54, 0.65, [0.96, 0.86, 0.78], 0, 0.04, -ang + 1.57, 0, 0.86);
+      }
+      if (ri === 1 || ri === 5 || ri === 9) {
+        pushColBox(canyonRuinRuneD, rx, ry + 0.21, rz, 0.32, 0.04, 0.26, 0.95, [0.52, 0.98, 0.96], 0.64, 0, -ang + 1.57, 0, 0.95);
+      }
+    }
+    const ringMidY = Math.min(-0.74, sampleCanyonLakebedY(ringCx, ringCz) + 0.08);
+    pushRotatedBox(cRelicD, ringCx, ringMidY, ringCz, 1.35, 0.22, 1.35, 0.02, 0.4, -0.02, 0.62);
+    pushColBox(canyonRuinBronzeD, ringCx, ringMidY + 0.13, ringCz, 0.86, 0.08, 0.86, 0.85, [0.90, 0.98, 0.94], 0, 0.02, 0.4, -0.02, 0.88);
+    for (let sp = 0; sp < 4; sp++) {
+      const sa = sp * (Math.PI * 0.5) + 0.35;
+      const sx = ringCx + Math.cos(sa) * 1.25;
+      const sz = ringCz + Math.sin(sa) * 1.25;
+      const sy = Math.min(-0.72, sampleCanyonLakebedY(sx, sz) + 0.07);
+      pushColBox(canyonRuinBronzeD, sx, sy, sz, 1.65, 0.10, 0.20, 0.85, [0.88, 0.96, 0.92], 0, 0.03, -sa, 0.02, 0.84);
+    }
+
+    // C. Broken mosaic floor fragments on shallow shelves and beside circular ring
+    [
+      [-6.8, 3.6, 1.15, 0.95, 0.35], [-7.9, 4.4, 0.92, 0.78, -0.45], [-6.1, 2.5, 0.84, 0.86, 0.92],
+      [-11.8, -1.2, 0.88, 0.82, 0.20], [-10.4, 1.3, 0.82, 0.74, -0.65],
+      [-14.8, 6.1, 1.08, 0.92, 0.52], [-13.6, 6.9, 0.86, 0.78, -0.28]
+    ].forEach(([mx, mz, mw, md, myaw], mi) => {
+      const my = Math.min(-0.56, sampleCanyonLakebedY(mx, mz) + 0.06);
+      pushRotatedBox(cRelicD, mx, my, mz, mw, 0.14, md, 0.05 * ((mi % 3) - 1), myaw, -0.04, 0.65);
+      pushColBox(canyonRuinSandstoneD, mx + 0.08, my + 0.07, mz - 0.05, mw * 0.62, 0.07, md * 0.56, 0.72, [0.98, 0.88, 0.78], 0, 0.05 * ((mi % 3) - 1), myaw, -0.04, 0.86);
+      if (mi % 3 === 0) {
+        pushColBox(canyonRuinBronzeD, mx - 0.16, my + 0.08, mz + 0.12, 0.28, 0.06, 0.28, 0.88, [0.88, 0.96, 0.92], 0, 0, myaw + 0.78, 0, 0.88);
+      }
+      if (mi === 1 || mi === 5) {
+        pushColBox(canyonRuinRuneD, mx, my + 0.11, mz, 0.28, 0.04, 0.22, 0.95, [0.55, 0.98, 0.96], 0.64, 0, myaw, 0, 0.95);
+      }
+    });
+
+    // D. Sediment-buried ancient archway around (-23.0, 5.8) (safely submerged under boats, upper haunches & keystone emerging from silt)
+    const bArchX = -23.0, bArchZ = 5.8, bArchYaw = 0.42;
+    const bArchBaseY = Math.min(-1.12, sampleCanyonLakebedY(bArchX, bArchZ));
+    const baCos = Math.cos(bArchYaw), baSin = Math.sin(bArchYaw);
+    // Buried pier shoulders & sediment mound collars
+    [-1.45, 1.45].forEach((sideOff, si) => {
+      const px = bArchX + baCos * sideOff;
+      const pz = bArchZ + baSin * sideOff;
+      const pBed = sampleCanyonLakebedY(px, pz);
+      pushRotatedBox(cRelicD, px, pBed + 0.34, pz, 0.92, 0.95, 0.88, 0.06, bArchYaw, si === 0 ? 0.12 : -0.10, 0.54);
+      pushColBox(canyonRuinSandstoneD, px, pBed + 0.74, pz, 1.04, 0.20, 0.96, 0.64, [0.96, 0.88, 0.78], 0, 0.06, bArchYaw, si === 0 ? 0.12 : -0.10, 0.84);
+    });
+    // Voussoir arch curve emerging above sediment crest (crown capped safely at <= -0.58)
+    const archCrownY = Math.min(-0.62, bArchBaseY + 1.02);
+    pushRotatedBox(cRelicD, bArchX - baCos * 0.82, archCrownY - 0.16, bArchZ - baSin * 0.82, 1.05, 0.36, 0.78, 0.04, bArchYaw, 0.38, 0.58);
+    pushRotatedBox(cRelicD, bArchX + baCos * 0.82, archCrownY - 0.18, bArchZ + baSin * 0.82, 1.02, 0.36, 0.78, 0.04, bArchYaw, -0.36, 0.58);
+    pushColBox(canyonRuinSandstoneD, bArchX, archCrownY + 0.02, bArchZ, 0.72, 0.42, 0.84, 0.65, [0.98, 0.88, 0.80], 0, 0.04, bArchYaw, -0.04, 0.90);
+    pushColBox(canyonRuinBronzeD, bArchX - baCos * 1.12, archCrownY - 0.22, bArchZ - baSin * 1.12, 0.38, 0.18, 0.92, 0.85, [0.88, 0.96, 0.92], 0, 0.04, bArchYaw, 0.22, 0.86);
+    pushColBox(canyonRuinRuneD, bArchX, archCrownY + 0.24, bArchZ, 0.34, 0.04, 0.30, 0.95, [0.55, 0.98, 0.96], 0.66, 0.04, bArchYaw, -0.04, 0.96);
+
+    // E. Small occasional-glowing rune markers tucked near bedrock crevices & submerged ruin shoulders
+    [
+      [-22.2, 1.5, 0.4], [-12.4, -11.2, -0.6], [-6.6, -2.4, 0.9], [-20.2, -1.8, 1.1]
+    ].forEach(([rx, rz, ryaw]) => {
+      const ry = Math.min(-0.58, sampleCanyonLakebedY(rx, rz) + 0.08);
+      pushRotatedBox(cRelicD, rx, ry, rz, 0.48, 0.14, 0.42, 0.06, ryaw, -0.05, 0.65);
+      pushColBox(canyonRuinRuneD, rx, ry + 0.08, rz, 0.26, 0.04, 0.22, 0.95, [0.52, 0.98, 0.96], 0.66, 0.06, ryaw, -0.05, 0.95);
+    });
+
     const canyonLakeRelics = createMesh(cRelicD.pos, cRelicD.norm, cRelicD.uv, cRelicD.em);
     const canyonLakeRelicsMetal = createMesh(cRelicMetD.pos, cRelicMetD.norm, cRelicMetD.uv, cRelicMetD.em);
     applyRuinWaterWeathering(canyonRuinSandstoneD);
