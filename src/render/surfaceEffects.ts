@@ -4,7 +4,8 @@ export type SurfaceModeName =
   | 'peeling_paint'
   | 'interior_mapping'
   | 'displacement'
-  | 'sky_scattering';
+  | 'sky_scattering'
+  | 'horizon_layer';
 
 export const SURFACE_MODE_ID: Record<SurfaceModeName, number> = {
   standard: 0,
@@ -13,6 +14,7 @@ export const SURFACE_MODE_ID: Record<SurfaceModeName, number> = {
   interior_mapping: 3,
   displacement: 4,
   sky_scattering: 5,
+  horizon_layer: 6,
 };
 
 export function resolveSurfaceMode(mode?: SurfaceModeName | number | null): number {

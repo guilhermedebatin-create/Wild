@@ -702,11 +702,13 @@ window.WildApp = window.WildApp || {};
           : _grassKeys[Math.floor(_scenePrng() * _grassKeys.length)]));
     _addFlora(key, x, 1.31, z, 0.78 + _scenePrng() * 0.42, roll < 0.14);
   }
-  // North/south cliff ledges overlooking the lagoon
+  // North/south/west/east cliff ledges overlooking the lagoon
   [
     [-31.5, 3.41, -21.0], [-24.2, 3.41, -20.8], [-16.8, 3.41, -20.9], [-12.8, 3.41, -21.1],
     [4.6, 4.21, -21.2], [11.2, 4.21, -21.4], [17.4, 4.21, -21.0],
-    [-26.0, 3.55, 22.0], [-14.2, 3.55, 22.2], [7.2, 3.85, 22.1]
+    [-26.0, 3.55, 22.0], [-18.4, 3.55, 22.4], [-14.2, 3.55, 22.2], [7.2, 3.85, 22.1], [14.8, 3.85, 22.4],
+    [-37.8, 2.70, -13.2], [-37.6, 2.70, -2.5], [-37.8, 2.70, 2.2], [-37.6, 2.70, 12.2],
+    [22.4, 4.22, -9.8], [22.8, 4.22, -5.2], [22.6, 4.15, 6.4], [22.4, 4.15, 10.6]
   ].forEach(([lx, ly, lz], li) => {
     _addFlora(_cactusKeys[li % _cactusKeys.length], lx, ly, lz, 1.05, false);
     _addFlora(_bushKeys[li % _bushKeys.length], lx + 1.1, ly, lz + 0.3, 1.0, false);
@@ -5749,7 +5751,7 @@ window.WildApp = window.WildApp || {};
     }
     const ex = cp.ex, ey = cp.ey, ez = cp.ez;
     const viewMat = M.look([cp.ex, cp.ey, cp.ez], [cp.tx, cp.ty, cp.tz], [0, 1, 0]);
-    const projMat = M.persp(camFov, canvas.width / canvas.height, 0.2, 115.0);
+    const projMat = M.persp(camFov, canvas.width / canvas.height, 0.22, 260.0);
     gl.uniform3f(loc.uCamPos, ex, ey, ez);
     gl.uniformMatrix4fv(loc.uView, false, viewMat);
     gl.uniformMatrix4fv(loc.uProj, false, projMat);
@@ -5960,7 +5962,8 @@ window.WildApp = window.WildApp || {};
       } else {
         if (meshes.canyon) drawMesh(meshes.canyon, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'terrain_splat');
         if (meshes.waterfall) drawMesh(meshes.waterfall, tex.waterfall, idRefl, 0.94, 0, 0, [0, -t * 1.4], [1, 1, 1], 4);
-        if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.sand, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'sand');
+        if (meshes.horizonMesas) drawMesh(meshes.horizonMesas, tex.distantHaze, idRefl, 1, 0, 0, [0, 0], lc.distTint, 0, null, 'stone', 'horizon_layer');
+        if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.distantHaze, idRefl, 1, 0, 0, [0, 0], lc.distTint, 0, null, 'stone', 'horizon_layer');
         if (meshes.pier) drawMesh(meshes.pier, tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
         if (meshes.pierWetWood) drawMesh(meshes.pierWetWood, tex.plank || tex.wood, idRefl, 1, 0, 0, [0, 0], [0.92, 0.88, 0.84], 0, null, [0.22, 0.0, 0.65, 0.92]);
         if (meshes.pierPlanks) drawMesh(meshes.pierPlanks, tex.plank || tex.wood, idRefl, 1, 0, 0, [0, 0], [1, 1, 1], 0, null, 'wood');
@@ -6393,27 +6396,27 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.flameQuad, sfTex, M.mul(M.tr(SANCTUARY_CAMPFIRE_POS.x, SANCTUARY_CAMPFIRE_POS.y + 0.16, SANCTUARY_CAMPFIRE_POS.z), M.mul(M.ry(sfYaw), M.sc(sfSc, sfSc, 1))), 1, 1);
       }
     } else {
-      // 1b. Multi-Layer Filgaia World Horizon (Far Mountain Ranges -> Mid-Ground Gorges/Windmills/Golem -> Drifting Mist)
+      // 1b. Multi-Layer Filgaia World Horizon (Far Mountain Chains -> Asymmetric Mesas & Arches -> Valley Mist)
       const distTint = lc.distTint;
       const farTint = [
-        distTint[0] * 0.66 + lc.fog[0] * 0.34,
-        distTint[1] * 0.66 + lc.fog[1] * 0.34,
-        distTint[2] * 0.66 + lc.fog[2] * 0.34
+        distTint[0] * 0.72 + lc.fog[0] * 0.28,
+        distTint[1] * 0.72 + lc.fog[1] * 0.28,
+        distTint[2] * 0.72 + lc.fog[2] * 0.28
       ];
       const midTint = [
-        distTint[0] * 0.84 + 0.16,
-        distTint[1] * 0.84 + 0.16,
-        distTint[2] * 0.84 + 0.16
+        distTint[0] * 0.86 + 0.14,
+        distTint[1] * 0.86 + 0.14,
+        distTint[2] * 0.86 + 0.14
       ];
-      // Far Layer (46-92m): blends into sky/fog
-      gl.uniform1f(loc.uFogStart, 24.0); gl.uniform1f(loc.uFogEnd, isRain ? 58.0 : 94.0);
-      if (meshes.canyonHorizonFar) drawMesh(meshes.canyonHorizonFar, tex.distantHaze, id, 1, 0, 0, [0, 0], farTint);
-      drawMesh(meshes.horizonMesas, tex.distantHaze, id, 1, 0, 0, [0, 0], farTint);
-      // Mid Layer (25-44m): crisper silhouettes & structures
-      gl.uniform1f(loc.uFogStart, 20.0); gl.uniform1f(loc.uFogEnd, isRain ? 44.0 : 66.0);
-      drawMesh(meshes.horizonMonuments, tex.distantHaze, id, 1, 0, 0, [0, 0], midTint);
-      if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.distantHaze, id, 1, 0, 0, [0, 0], midTint);
-      if (meshes.canyonBuriedGolem) drawMesh(meshes.canyonBuriedGolem, tex.rust, id, 1, 0, 0, [0, 0], midTint);
+      // Far Layer (82-120m): blends gently into sky scattering without double-fog flattening
+      gl.uniform1f(loc.uFogStart, 58.0); gl.uniform1f(loc.uFogEnd, isRain ? 112.0 : 195.0);
+      if (meshes.canyonHorizonFar) drawMesh(meshes.canyonHorizonFar, tex.distantHaze, id, 1, 0, 0, [0, 0], farTint, 0, null, 'stone', 'horizon_layer');
+      drawMesh(meshes.horizonMesas, tex.distantHaze, id, 1, 0, 0, [0, 0], farTint, 0, null, 'stone', 'horizon_layer');
+      // Mid Layer (28-56m): eroded arches, valleys, distant towers & windmills
+      gl.uniform1f(loc.uFogStart, 32.0); gl.uniform1f(loc.uFogEnd, isRain ? 68.0 : 128.0);
+      drawMesh(meshes.horizonMonuments, tex.distantHaze, id, 1, 0, 0, [0, 0], midTint, 0, null, 'stone', 'horizon_layer');
+      if (meshes.canyonHorizonMid) drawMesh(meshes.canyonHorizonMid, tex.distantHaze, id, 1, 0, 0, [0, 0], midTint, 0, null, 'stone', 'horizon_layer');
+      if (meshes.canyonBuriedGolem) drawMesh(meshes.canyonBuriedGolem, tex.rust, id, 1, 0, 0, [0, 0], midTint, 0, null, 'metal', 'horizon_layer');
       // Rotating Distant Frontier Windmills
       if (meshes.windmillBlades && meshes.windmillSailCloth) {
         const dwmAng = game.wind.wmAngle || 0;
@@ -6422,11 +6425,11 @@ window.WildApp = window.WildApp || {};
           [39.4, 7.0, 10.5, -Math.PI / 2 + 0.35, 1.42, 1.6]
         ].forEach(([wx, wy, wz, wyaw, wsc, ph]) => {
           const dwmMat = M.mul(M.tr(wx, wy, wz), M.mul(M.ry(wyaw), M.mul(M.rz(dwmAng * 0.82 + ph), M.sc(wsc, wsc, wsc))));
-          drawMesh(meshes.windmillBlades, tex.wood, dwmMat, 1, 0, 0, [0, 0], midTint);
-          drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, dwmMat, 1, 0, 0, [0, 0], midTint);
+          drawMesh(meshes.windmillBlades, tex.wood, dwmMat, 1, 0, 0, [0, 0], midTint, 0, null, 'wood', 'horizon_layer');
+          drawMesh(meshes.windmillSailCloth, tex.windmillSailTex || tex.tent, dwmMat, 1, 0, 0, [0, 0], midTint, 0, null, 'cloth', 'horizon_layer');
         });
       }
-      // Subtle Night/Dusk Leyline & Buried Golem Core Glow
+      // Subtle Night/Dusk Leyline, Passages & Buried Golem Core Glow
       if (meshes.canyonHorizonGlow) {
         const hGlow = (0.28 + 0.72 * lc.nightK) * (0.85 + 0.15 * Math.sin(t * 2.2));
         drawMesh(meshes.canyonHorizonGlow, tex.robotCore, id, 1, hGlow, 0, [0, 0], [0.45 * hGlow + 0.35, 0.95, 1.0]);
@@ -6437,12 +6440,12 @@ window.WildApp = window.WildApp || {};
         drawMesh(meshes.canyonDistWaterfalls, tex.waterfall, id, 0.82, 0.15, 0, [0, -((t * 0.65) % 1.0)], midTint);
       }
       gl.depthMask(false);
-      const mistCol = [lc.fog[0] * 0.75 + 0.25, lc.fog[1] * 0.75 + 0.25, lc.fog[2] * 0.75 + 0.22];
+      const mistCol = [lc.fog[0] * 0.82 + 0.18, lc.fog[1] * 0.82 + 0.18, lc.fog[2] * 0.82 + 0.16];
       [
-        [-5.2 + Math.sin(t * 0.09) * 3.5, 4.6, -36.5, 24.0, 5.4, 0.24],
-        [-1.0 + Math.cos(t * 0.07) * 3.0, 4.0, 33.0, 22.0, 5.0, 0.22],
-        [33.5, 3.8, -2.0 + Math.sin(t * 0.08) * 3.2, 18.0, 4.4, 0.18],
-        [-46.5, 4.2, 3.0 + Math.cos(t * 0.08) * 3.0, 20.0, 4.8, 0.19]
+        [-5.2 + Math.sin(t * 0.09) * 3.5, 4.8, -36.5, 28.0, 6.2, 0.22],
+        [-2.0 + Math.cos(t * 0.07) * 3.0, 4.2, 34.5, 26.0, 5.6, 0.20],
+        [34.5, 4.0, -2.0 + Math.sin(t * 0.08) * 3.2, 22.0, 5.0, 0.16],
+        [-47.5, 4.4, 3.0 + Math.cos(t * 0.08) * 3.0, 24.0, 5.4, 0.17]
       ].forEach(([mx, my, mz, mw, mh, ma]) => {
         const mYaw = Math.atan2(ex - mx, ez - mz);
         drawMesh(meshes.skyQuad, tex.cloud, M.mul(M.tr(mx, my, mz), M.mul(M.ry(mYaw), M.sc(mw, mh, 1))), ma * (isRain ? 1.25 : 1.0), 0, 0, [0, 0], mistCol);

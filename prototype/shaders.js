@@ -131,10 +131,13 @@ window.WildApp = window.WildApp || {};
       float rawWorldY = worldPos.y;
       if (uPlanetCurve > 0.0001) {
         vec2 dC = worldPos.xz - uCurveCenter;
-        float r2 = dot(dC, dC);
-        float outerR = max(0.0, length(dC) - 6.2);
+        float rLen = length(dC);
+        float effR = rLen <= 34.0 ? rLen : (34.0 + 14.0 * ((rLen - 34.0) / (14.0 + (rLen - 34.0))));
+        float r2 = effR * effR;
+        float outerR = max(0.0, effR - 6.2);
         worldPos.y -= uPlanetCurve * (0.28 * r2 + 1.15 * outerR * outerR);
-        normW = normalize(normW + vec3(dC.x, 0.0, dC.y) * (uPlanetCurve * 1.35));
+        float normScale = rLen > 0.001 ? (effR / rLen) : 1.0;
+        normW = normalize(normW + vec3(dC.x, 0.0, dC.y) * (uPlanetCurve * 1.35 * normScale));
       }
       vec4 viewPos = uView * worldPos;
       vec4 clipPos = uProj * viewPos;
@@ -246,10 +249,13 @@ window.WildApp = window.WildApp || {};
       float rawWorldY = worldPos.y;
       if (uPlanetCurve > 0.0001) {
         vec2 dC = worldPos.xz - uCurveCenter;
-        float r2 = dot(dC, dC);
-        float outerR = max(0.0, length(dC) - 6.2);
+        float rLen = length(dC);
+        float effR = rLen <= 34.0 ? rLen : (34.0 + 14.0 * ((rLen - 34.0) / (14.0 + (rLen - 34.0))));
+        float r2 = effR * effR;
+        float outerR = max(0.0, effR - 6.2);
         worldPos.y -= uPlanetCurve * (0.28 * r2 + 1.15 * outerR * outerR);
-        normW = normalize(normW + vec3(dC.x, 0.0, dC.y) * (uPlanetCurve * 1.35));
+        float normScale = rLen > 0.001 ? (effR / rLen) : 1.0;
+        normW = normalize(normW + vec3(dC.x, 0.0, dC.y) * (uPlanetCurve * 1.35 * normScale));
       }
       vec4 viewPos = uView * worldPos;
       vec4 clipPos = uProj * viewPos;
@@ -614,7 +620,7 @@ window.WildApp = window.WildApp || {};
         ) / e;
         n = normalize(n - (grad - n * dot(grad, n)) * mix(0.26, 0.48, realK));
         texColor.rgb *= 0.90 + 0.18 * h0;
-      } else if (uSurfaceMode > 4.5) {
+      } else if (uSurfaceMode > 4.5 && uSurfaceMode < 5.5) {
         // Mode 5: Atmospheric Scattering (Rayleigh + dual-lobe Mie & lunar halo) on Sky Dome
         vec3 rdSky = normalize(vWorldPos - uCamPos);
         float mu = max(0.04, rdSky.y);
@@ -634,6 +640,17 @@ window.WildApp = window.WildApp || {};
         float nightHalo = (1.0 - smoothstep(0.05, 0.32, dayK)) * pow(max(dot(rdSky, normalize(vec3(-sunD.x, abs(sunD.y) + 0.35, -sunD.z))), 0.0), 10.0) * 0.22;
         vec3 scatterCol = clamp(rayleigh + uSunColor * (mie1 + mie2) + vec3(0.45, 0.76, 0.92) * nightHalo, 0.0, 1.0);
         texColor.rgb = mix(texColor.rgb, scatterCol, 0.62);
+        float horFadeSky = smoothstep(0.24, -0.02, rdSky.y);
+        texColor.rgb = mix(texColor.rgb, uFogColor, horFadeSky * 0.92);
+      } else if (uSurfaceMode > 5.5) {
+        // Mode 6: Procedural eroded sedimentary canyon strata for mid/far mesas & ranges
+        float wBandN = wcNoise(vWorldPos.xz * 0.09 + vec2(2.4, -1.7));
+        float strataWave = 0.5 + 0.5 * sin(vWorldPos.y * 1.18 + wBandN * 4.2);
+        float benchLayer = pow(0.5 + 0.5 * cos(vWorldPos.y * 0.44 + wBandN * 2.1), 1.6);
+        float cliffDet = wcNoise(vWorldPos.xz * 0.24 + vWorldPos.y * 0.19);
+        vec3 warmBand = mix(vec3(0.88, 0.80, 0.76), vec3(1.16, 1.07, 0.96), strataWave * 0.65 + benchLayer * 0.35);
+        texColor.rgb *= warmBand * (0.90 + 0.22 * cliffDet);
+        pbrRoughDelta = 0.14;
       }
 
       float rawNdotL = dot(n, sunD);
@@ -692,13 +709,24 @@ window.WildApp = window.WildApp || {};
       vec3 wetSheen = mix(uSkyBounceColor, vec3(0.55, 0.92, 1.0), 0.45) * pow(1.0 - NdotV, 3.0) * matWet * 0.28;
 
       vec3 lit = texColor.rgb * kD * ((ambientLight + uSunColor * sunTerm * shadowVis * mix(0.76, 1.0, aoFactor)) * aoFactor + pointSum);
-      if (uSurfaceMode > 4.5) {
+      if (uSurfaceMode > 4.5 && uSurfaceMode < 5.5) {
         lit = texColor.rgb;
       } else if (vEmissive < 0.5) {
         lit += specTerm + wetSheen;
       }
       if (winEmissiveBoost > 0.005) {
         lit += texColor.rgb * winEmissiveBoost;
+      }
+      if (uSurfaceMode > 5.5) {
+        // Mode 6: Atmospheric perspective for mid/far mountain ranges & mesas
+        float horDist = clamp(0.20 + 0.80 * smoothstep(18.0, 118.0, vDist), 0.20, 1.0);
+        float horLum = dot(lit, vec3(0.299, 0.587, 0.114));
+        vec3 desatHor = mix(lit, vec3(horLum), horDist * 0.36);
+        vec3 skyMist = mix(uFogColor, uSkyBounceColor * 0.86 + uAmbientColor * 0.38, 0.46);
+        vec3 shadowFloor = mix(skyMist, uAmbientColor + uFogColor * 0.55, 0.35);
+        desatHor = max(desatHor, shadowFloor * (0.76 + 0.22 * horDist));
+        float valleyHaze = smoothstep(4.5, -3.5, vWorldPos.y) * (0.34 + 0.44 * horDist);
+        lit = mix(desatHor, skyMist, clamp(horDist * 0.46 + valleyHaze * 0.44, 0.0, 0.74));
       }
 
       if (wcK > 0.01 && vEmissive < 0.5 && uSurfaceMode < 4.5) {
@@ -1542,20 +1570,20 @@ window.WildApp = window.WildApp || {};
           vec3 litStep = baseCloud + uSunColor * (energy * phase * 1.08);
           litStep = mix(litStep, baseCloud * 0.70 + vec3(0.05, 0.09, 0.17), nightK * 0.70);
 
-          float stepAlpha = 1.0 - exp(-dens * dt * 0.092);
+          float stepAlpha = 1.0 - exp(-dens * dt * 0.125);
           accumLight += transmittance * litStep * stepAlpha;
           transmittance *= (1.0 - stepAlpha);
           if (transmittance < 0.03) break;
         }
       }
 
-      float cloudAlpha = clamp((1.0 - transmittance) * smoothstep(0.03, 0.20, rd.y) * uAlpha, 0.0, 0.92);
+      float cloudAlpha = clamp((1.0 - transmittance) * smoothstep(0.02, 0.16, rd.y) * uAlpha, 0.0, 0.92);
       if (cloudAlpha <= 0.01) discard;
 
       float wcK = clamp(uWatercolor, 0.0, 1.0);
       vec3 col = accumLight / max(1.0 - transmittance, 0.001);
       // Soft atmospheric horizon blend
-      float horFade = smoothstep(0.03, 0.28, rd.y);
+      float horFade = smoothstep(0.015, 0.30, rd.y);
       col = mix(uFogColor, col, horFade);
 
       if (wcK > 0.05) {

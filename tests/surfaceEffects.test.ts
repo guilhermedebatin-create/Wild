@@ -12,6 +12,8 @@ describe('Fase C Surface Effects & Atmospheric Scattering', () => {
     expect(resolveSurfaceMode('interior_mapping')).toBe(3);
     expect(resolveSurfaceMode('displacement')).toBe(4);
     expect(resolveSurfaceMode('sky_scattering')).toBe(5);
+    expect(resolveSurfaceMode('horizon_layer')).toBe(6);
+    expect(resolveSurfaceMode('horizon_layer')).toBe(SURFACE_MODE_ID.horizon_layer);
     expect(resolveSurfaceMode(null)).toBe(0);
   });
 

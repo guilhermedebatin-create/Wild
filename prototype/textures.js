@@ -2421,11 +2421,25 @@ window.WildApp = window.WildApp || {};
       wcPaperGrain(g, s, 2027, 0.04);
     }, false);
 
-    const distantHaze = makePaintedTex(128, (g, s) => {
-      g.fillStyle = '#7e6359'; g.fillRect(0, 0, s, s);
-      wcWash(g, 64, 48, 60, 22, '#69534b', 0.48, '#4e3c36', s);
-      wcWash(g, 64, 96, 60, 24, '#927668', 0.42, '#5a453d', s);
-      wcPaperGrain(g, s, 2031, 0.045);
+    const distantHaze = makePaintedTex(256, (g, s) => {
+      g.fillStyle = '#9b7c6e'; g.fillRect(0, 0, s, s);
+      const bands = [
+        [24, 20, '#856558', '#684e43'],
+        [62, 18, '#b28f7e', '#8b6a5b'],
+        [104, 22, '#7d5f54', '#5c443b'],
+        [150, 20, '#a68575', '#7e6155'],
+        [196, 22, '#8b6c5f', '#654b41'],
+        [236, 18, '#ae8d7d', '#866658']
+      ];
+      bands.forEach(([cy, bh, c0, c1], bi) => {
+        wcWash(g, s * 0.5, cy, s * 0.62, bh, c0, 0.55, c1, s);
+        wcInkLine(g, 0, cy + bh * 0.45, s, cy + bh * 0.45, '#59423a', 1.4, 0.28, 2031 + bi, s);
+      });
+      for (let i = 0; i < 14; i++) {
+        const vx = (i * 23 + 11) % s;
+        wcStroke(g, vx, 0, vx + ((i % 3) - 1) * 8, s * 0.5, vx, s, 6, i % 2 === 0 ? '#72564b' : '#b79684', 0.22, s);
+      }
+      wcPaperGrain(g, s, 2031, 0.05);
     });
 
     const lightShaft = makeTex(32, (g, s) => {
